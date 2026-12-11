@@ -599,7 +599,7 @@ func _test_screens() -> void:
 	check_fills(main._ui.get_child(0), "controls")
 	main.choose_hero()
 	await ticks(2)
-	check(main._ui.get_child(0).buttons.size() == Characters.DATA.size() + 1, "every hero is on offer")
+	check(main._ui.get_child(0).buttons.size() == Characters.DATA.size() + 2, "every hero is on offer, plus Random and Back")
 	main.choose_partner("mage")
 	await ticks(2)
 	# B steps back one screen at a time, and stops at the title.
@@ -609,6 +609,12 @@ func _test_screens() -> void:
 	check(main._ui.get_child(0).heading == "The Black Bloom", "B goes back from hero to title")
 	await _tap_b()
 	check(main._ui.get_child(0).heading == "The Black Bloom", "B on the title does nothing")
+	for i in 30:
+		main.choose_hero()
+		_press_random(main)
+		check(main._ui.get_child(0).heading.begins_with("Who goes with the "), "Random hero leads on to the partner")
+		_press_random(main)
+		check(main._ui.get_child(0) is MapScreen and Run.party.size() == 2 and Run.party[0].id != Run.party[1].id, "Random partner starts a run with two different heroes")
 	main.show_controls()
 	await ticks(2)
 	await _tap_b()
@@ -701,6 +707,14 @@ func _test_screens() -> void:
 ## A screen with no size draws off-screen and looks like a frozen game.
 func check_fills(screen: Node, what: String) -> void:
 	check(screen is Control and screen.size.x > 800.0 and screen.size.y > 450.0, "%s fills the window (is %s)" % [what, screen.get("size")])
+
+
+func _press_random(main: Node) -> void:
+	for button: Button in main._ui.get_child(0)._column.get_children():
+		if button.text == "Random":
+			button.pressed.emit()
+			return
+	check(false, "there is a Random button")
 
 
 func _tap_b() -> void:

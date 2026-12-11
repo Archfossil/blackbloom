@@ -32,7 +32,7 @@ Open the folder in Godot 4.7+ and press **F5**.
 
 ## A run
 
-1. Pick a hero, Warrior, Scout, Mage or Ranger, then a partner for the AI to play.
+1. Pick a hero, Warrior, Scout, Mage or Ranger, then a partner for the AI to play. **Random** picks for you on either screen.
 2. On the node chart, pick an adjacent node and an approach: **Case it** (go in quietly, partner waits) or **Breach** (go in together, foes off balance, Tension up).
 3. Fight, sneak or talk your way to the far door, the one with the glowing bloom. In trouble? The lantern-lit door you came in by lets you **retreat**, even mid-fight, for +10 Tension. Deal with every denizen and the node is **secured**: safe to rest in.
 4. Past the gate, extract with the haul or descend.

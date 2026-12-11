@@ -59,7 +59,7 @@ func choose_hero() -> void:
 func choose_partner(lead: String) -> void:
 	_clear()
 	var others: Array = Characters.DATA.keys().filter(func(id: String) -> bool: return id != lead)
-	_show_roster("Who goes with you?", others, func(partner: String) -> void: begin(lead, 0, partner), choose_hero)
+	_show_roster("Who goes with the %s?" % Characters.DATA[lead].name, others, func(partner: String) -> void: begin(lead, 0, partner), choose_hero)
 
 
 func _show_roster(heading: String, ids: Array, pick: Callable, back: Callable) -> void:
@@ -68,6 +68,7 @@ func _show_roster(heading: String, ids: Array, pick: Callable, back: Callable) -
 	for id: String in ids:
 		lines.append("%s | %s" % [Characters.DATA[id].name, Characters.DATA[id].blurb])
 		entries.append([Characters.DATA[id].name, pick.bind(id)])
+	entries.append(["Random", func() -> void: pick.call(ids.pick_random())])
 	entries.append(["Back", back])
 	_ui.add_child(MenuScreen.create(heading, lines, entries, back))
 
