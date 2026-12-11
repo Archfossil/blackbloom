@@ -33,7 +33,15 @@ func _physics_process(delta: float) -> void:
 		holding = false
 		fighter.intent.crouch = false
 		_use_abilities(foe)
-		fight(foe, delta)
+		if fighter.can_shoot():
+			var gap_to_foe := fighter.flat_distance(foe)
+			var want_ranged := gap_to_foe > (2.4 if fighter.ranged_mode else 4.5)
+			if want_ranged != fighter.ranged_mode:
+				_try(fighter.specials[0])
+		if fighter.ranged_mode:
+			fight_at_range(foe, delta)
+		else:
+			fight(foe, delta)
 		return
 	fighter.target = null
 	if holding:
@@ -77,26 +85,44 @@ func _use_abilities(foe: Fighter) -> void:
 		return
 	var distance := fighter.flat_distance(foe)
 	var crowd := AbilityRunner.foes_within(fighter, 5.0).size()
-	if fighter.id == "warrior":
-		if fighter.hp < fighter.max_hp * 0.45:
-			_try("second_wind")
-		elif is_instance_valid(leader) and leader.hp < leader.max_hp * 0.4 and leader != fighter:
-			_try("war_cry")
-		elif crowd >= 3:
-			_try("earthshaker")
-		elif distance < 2.4 and rng.randf() < 0.4:
-			_try("shield_bash")
-		elif distance > 5.0:
-			_try("hand_axe")
-	else:
-		if fighter.hp < fighter.max_hp * 0.35 and crowd >= 2:
-			_try("smoke")
-		elif foe.state == Fighter.State.STAGGER and distance < 2.2:
-			_try("cutthroat")
-		elif distance > 4.0:
-			_try("throwing_knife")
-		elif rng.randf() < 0.35:
-			_try("viper_lunge")
+	var hurt := false
+	for friend in AbilityRunner.friends_within(fighter, 6.0):
+		hurt = hurt or friend.hp < friend.max_hp * 0.5
+	match fighter.id:
+		"warrior":
+			if fighter.hp < fighter.max_hp * 0.45:
+				_try("second_wind")
+			elif is_instance_valid(leader) and leader.hp < leader.max_hp * 0.4 and leader != fighter:
+				_try("war_cry")
+			elif crowd >= 3:
+				_try("earthshaker")
+			elif distance < 2.4 and rng.randf() < 0.4:
+				_try("shield_bash")
+			elif distance > 5.0:
+				_try("hand_axe")
+		"scout":
+			if fighter.hp < fighter.max_hp * 0.35 and crowd >= 2:
+				_try("smoke")
+			elif foe.state == Fighter.State.STAGGER and distance < 2.2:
+				_try("cutthroat")
+			elif distance > 4.0:
+				_try("throwing_knife")
+			elif rng.randf() < 0.35:
+				_try("viper_lunge")
+		"mage":
+			if hurt:
+				_try("mend")
+			elif distance < 3.0:
+				_try("force_wave" if rng.randf() < 0.6 else "frost_ring")
+			elif distance > 5.0 and fighter.can_see(foe.chest()):
+				_try("fireball")
+		"ranger":
+			if hurt:
+				_try("field_dressing")
+			elif distance < 4.0:
+				_try("pinning_shot")
+			elif fighter.can_see(foe.chest()):
+				_try(["volley", "barbed_arrow", "piercing_shot"][rng.randi_range(0, 2)])
 	_ability_wait = rng.randf_range(0.8, 1.6)
 
 

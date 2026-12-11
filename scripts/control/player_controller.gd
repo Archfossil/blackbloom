@@ -113,7 +113,11 @@ func _attack() -> void:
 	elif Input.is_action_just_pressed("special_2"):
 		fighter.intent.special = 1
 	fighter.intent.ability = Controls.ability_pressed()
-	if not locked and (fighter.intent.light or fighter.intent.heavy or fighter.intent.special >= 0 or fighter.intent.ability >= 0):
+	if locked:
+		return
+	fighter.intent.aim = camera.aim_point(fighter)
+	var loosing := fighter.state == Fighter.State.WINDUP and fighter.attack.ranged
+	if loosing or fighter.intent.light or fighter.intent.heavy or fighter.intent.special >= 0 or fighter.intent.ability >= 0:
 		# Unlocked attacks go where you're looking.
 		fighter.intent.face = Vector3.FORWARD.rotated(Vector3.UP, camera.yaw)
 
@@ -195,6 +199,8 @@ func _interact(delta: float) -> void:
 	if locked:
 		if pressed:
 			swap_target()
+		if _nearest_interactable() is DungeonDoor:
+			prompt = "Let go of lock-on to use the door"
 		return
 	var fallen := _fallen_ally()
 	if fallen:
@@ -209,14 +215,18 @@ func _interact(delta: float) -> void:
 			fallen.revive_progress = 0.0
 			hold_progress = 0.0
 		return
+	var before := _interactable
 	_interactable = _nearest_interactable()
 	if _interactable:
 		prompt = "[%s] %s" % [key, _interactable.prompt_for(fighter)]
-		if _interactable.hold_seconds <= 0.0:
+		var seconds := _interactable.seconds_for(fighter)
+		if fighter.state == Fighter.State.STAGGER or _interactable != before:
+			hold_progress = 0.0  # being hit, or moving to another thing, starts you over
+		if seconds <= 0.0:
 			if pressed:
 				_interactable.use(fighter)
 		elif Input.is_action_pressed("interact") and not _used_hold:
-			hold_progress += delta / _interactable.hold_seconds
+			hold_progress += delta / seconds
 			if hold_progress >= 1.0:
 				hold_progress = 0.0
 				_used_hold = true

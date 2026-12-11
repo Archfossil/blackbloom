@@ -54,6 +54,7 @@ var intent := Intent.new()
 var guard := Dir.TOP
 var target: Fighter              ## locked opponent. Having one puts you in combat stance.
 var attack: Attack
+var ranged_mode := false         ## bow drawn or staff channelling: shoots, but can't block
 var crouched := false
 var brain: Node                  ## set by whichever brain drives this body, may be null
 var specials: Array = []
@@ -76,6 +77,7 @@ var _buffer_time := 0.0
 var _buffer_index := 0
 var _chain := 0
 var _step_distance := 0.0
+var _wound_tick := 0.0
 
 
 static func spawn(p_id: String, p_data: Dictionary, p_faction: Faction) -> Fighter:
@@ -205,6 +207,7 @@ func can_see(point: Vector3) -> bool:
 func visibility() -> float:
 	if has_effect("vanish") or has_effect("smoked"):
 		return 0.0
+	var hidden := 0.45 if has_effect("camouflage") else 1.0
 	var light := 0.3
 	for torch: Torch in get_tree().get_nodes_in_group("torches"):
 		if torch.lit:
@@ -214,7 +217,24 @@ func visibility() -> float:
 		light = maxf(light, 0.75)
 	if crouched:
 		light *= 0.5
-	return clampf(light, 0.08, 1.0)
+	return clampf(light * hidden, 0.08, 1.0)
+
+
+func can_shoot() -> bool:
+	return weapon.has("ranged")
+
+
+## Where a shot or throw goes: the locked target, else the crosshair, else straight ahead.
+func aim_direction() -> Vector3:
+	if is_instance_valid(target):
+		return chest().direction_to(target.chest())
+	if intent.aim != Vector3.INF:
+		return chest().direction_to(intent.aim)
+	return forward()
+
+
+func make_noise(radius: float) -> void:
+	Events.noise.emit(global_position, radius * (0.35 if has_effect("hushed") else 1.0), self)
 
 
 func cooldown_left(ability: String) -> float:
@@ -277,16 +297,19 @@ func _consume_buffer() -> void:
 
 
 func begin_attack(heavy: bool) -> void:
-	if not in_stance() and faction == Faction.PARTY:
+	if ranged_mode and not in_stance():
+		guard = Dir.TOP
+	elif not in_stance() and faction == Faction.PARTY:
 		# Unlocked flurries alternate sides so mashing still looks like swordplay.
 		guard = Dir.RIGHT if _chain % 2 == 0 else Dir.LEFT
 	# Exhausted fighters can only manage slow, weak lights.
 	var really_heavy := heavy and not exhausted
-	var next := Attack.from_weapon(weapon, guard, really_heavy)
+	var next := Attack.from_shot(weapon, guard, really_heavy) if ranged_mode else Attack.from_weapon(weapon, guard, really_heavy)
+	var numbers: Dictionary = weapon.ranged if ranged_mode else weapon
 	if exhausted:
 		next.windup *= 1.35
 		next.damage *= 0.7
-	_spend((weapon.heavy if really_heavy else weapon.light).stamina)
+	_spend((numbers.heavy if really_heavy else numbers.light).stamina)
 	_chain += 1
 	if _chain > 1 and not really_heavy:
 		next.windup *= 0.88
@@ -329,7 +352,7 @@ func _begin_dodge() -> void:
 
 
 func _try_parry() -> bool:
-	if not in_stance() or not (state == State.FREE or state == State.RECOVER):
+	if ranged_mode or not in_stance() or not (state == State.FREE or state == State.RECOVER):
 		return false
 	for other: Fighter in get_tree().get_nodes_in_group("fighters"):
 		if not other.is_hostile_to(self) or other.state != State.WINDUP or other.attack.unblockable:
@@ -346,7 +369,11 @@ func _try_parry() -> bool:
 func _resolve_attack() -> void:
 	var swing := attack
 	_enter(State.RECOVER)
-	Events.noise.emit(global_position, 7.0, self)
+	if swing.ranged:
+		make_noise(swing.shot.noise)
+		Projectile.loose(self, swing)
+		return
+	make_noise(7.0)
 	if swing.wide and _clangs_on_wall(swing):
 		swing.damage *= 0.4
 		swing.recover += 0.45
@@ -398,12 +425,12 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	if state == State.PARRY and matches and not swing.unblockable:
 		stamina = minf(stamina + 20.0, max_stamina)
 		Sfx.play("parry", self, -4.0)
-		Events.noise.emit(global_position, 13.0, self)
+		make_noise(13.0)
 		return Result.PARRIED
 	if not caught_unaware and _can_block(source, swing, matches):
 		_spend(swing.damage * 0.8 * float(weapon.block_cost))
 		Sfx.play("block", self)
-		Events.noise.emit(global_position, 12.0, self)
+		make_noise(12.0)
 		if exhausted:
 			take_damage(swing.damage * 0.5, source)
 			stagger(1.0)
@@ -424,6 +451,8 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	Sfx.play("hit", self)
 	if is_up() and not (state == State.WINDUP and attack.armored):
 		stagger(swing.stagger)
+	if swing.knockback > 0.0:
+		velocity += source.global_position.direction_to(global_position) * swing.knockback
 	return Result.HIT
 
 
@@ -432,7 +461,7 @@ func _can_block(source: Fighter, swing: Attack, matches: bool) -> bool:
 		return false
 	if has_effect("brace"):
 		return _faces(source, 220.0)
-	return matches and in_stance()
+	return matches and in_stance() and not ranged_mode
 
 
 func take_damage(amount: float, _source: Fighter = null) -> void:
@@ -541,6 +570,11 @@ func _tick_timers(delta: float) -> void:
 		stamina = minf(stamina + STAMINA_REGEN * delta, max_stamina)
 	if exhausted and stamina >= max_stamina * EXHAUSTED_UNTIL:
 		exhausted = false
+	if (has_effect("burn") or has_effect("bleed")) and is_up() and not pacified:
+		_wound_tick -= delta
+		if _wound_tick <= 0.0:
+			_wound_tick = 0.5
+			take_damage(2.0)
 	if target != null and (not is_instance_valid(target) or not target.is_up()):
 		target = null
 
@@ -563,7 +597,9 @@ func _move(delta: float) -> void:
 			wish = intent.move.limit_length() * speed * float(data.speed)
 		State.WINDUP:
 			wish = intent.move.limit_length() * 0.9
-			if is_instance_valid(target):
+			if attack.ranged:
+				wish *= 1.3  # shooting on the move, slowly
+			elif is_instance_valid(target):
 				if flat_distance(target) > attack.reach * 0.75 and state_time > attack.windup * 0.35:
 					wish = global_position.direction_to(target.global_position) * attack.drive
 			elif state_time > attack.windup * 0.5:
@@ -572,6 +608,8 @@ func _move(delta: float) -> void:
 			wish = _dodge_dir * DODGE_SPEED * (1.0 - 0.7 * state_time / DODGE_TIME)
 		State.CAST, State.RECOVER:
 			wish = intent.move.limit_length() * 0.8
+	if has_effect("slowed"):
+		wish *= 0.5
 	if has_effect("root") or has_effect("sleep"):
 		wish = Vector3.ZERO
 	if is_up():
@@ -626,7 +664,7 @@ func _footsteps(delta: float, sprinting: bool) -> void:
 	_step_distance = 0.0
 	if faction == Faction.PARTY:
 		var radius := 1.0 if crouched else (9.0 if sprinting else 4.5)
-		Events.noise.emit(global_position, radius * float(data.noise), self)
+		make_noise(radius * float(data.noise))
 
 
 func _update_lantern(delta: float) -> void:

@@ -51,6 +51,7 @@ func _draw() -> void:
 		return
 	var me := level.player.fighter
 	_draw_world(me)
+	_draw_crosshair(me)
 	_draw_tension()
 	_draw_phase()
 	_draw_party(me)
@@ -67,6 +68,8 @@ func _draw_world(me: Fighter) -> void:
 		if trap.armed and trap.spotted and trap.global_position.distance_to(me.global_position) < 24.0:
 			var at := _project(cam, trap.global_position + Vector3.UP * 0.4)
 			if at != Vector2.INF:
+				if absf(trap.global_position.distance_to(me.global_position) - 5.75) < 3.25:  # closer than that, the prompt names it
+					Ui.text(self, at + Vector2(0, -16), trap.label(), 16, Trap.COLOR[trap.kind].lightened(0.2), Ui.CENTER)
 				draw_colored_polygon(PackedVector2Array([at + Vector2(0, -9), at + Vector2(8, 6), at + Vector2(-8, 6)]), Color(Trap.COLOR[trap.kind], 0.85))
 	for pack in level.packs:
 		for foe in pack.active_members():
@@ -75,6 +78,19 @@ func _draw_world(me: Fighter) -> void:
 		var spot := _project(cam, _result_at + Vector3.UP * (0.5 + (0.8 - _result_time) * 0.5))
 		if spot != Vector2.INF:
 			Ui.text(self, spot, _result, 26, Color(_result_color, clampf(_result_time * 2.5, 0, 1)), Ui.CENTER)
+
+
+func _draw_crosshair(me: Fighter) -> void:
+	if not me.ranged_mode or level.player.locked or not me.is_up():
+		return
+	var c := size / 2
+	var gap := 9.0
+	if me.state == Fighter.State.WINDUP and me.attack.ranged:
+		gap = 4.0 + 12.0 * clampf(me.time_to_impact() / me.attack.windup, 0.0, 1.0)
+	for dir in Dir.ALL:
+		var v := Dir.to_screen(dir)
+		draw_line(c + v * gap, c + v * (gap + 9.0), Color(0, 0, 0, 0.6), 4.0)
+		draw_line(c + v * gap, c + v * (gap + 9.0), Ui.BONE, 2.0)
 
 
 func _draw_foe(cam: Camera3D, me: Fighter, foe: Fighter, pack: Pack) -> void:
@@ -130,9 +146,12 @@ func _draw_duel(cam: Camera3D, me: Fighter, foe: Fighter) -> void:
 		_petal(at + v * 78.0, v, SEGMENT, Color(Ui.BONE, 0.14))
 		_petal(at + v * 54.0, v, SEGMENT * 0.7, Color(Ui.BONE, 0.14))
 		if dir == me.guard:
-			_petal(at + v * 54.0, v, SEGMENT * 0.7, Color("9ec3dd"))
+			_petal(at + v * 54.0, v, SEGMENT * 0.7, me.weapon.ranged.dirs[dir].color if me.ranged_mode else Color("9ec3dd"))
 		if dir == their_dir and not attacking:
 			_petal(at + v * 78.0, v, SEGMENT, Color(Ui.BONE, 0.6))
+	if me.ranged_mode:
+		var shot: Dictionary = me.weapon.ranged.dirs[me.guard]
+		Ui.text(self, at + Vector2(0, 122), shot.name, 19, shot.color, Ui.CENTER)
 	if attacking:
 		_draw_threat(at, foe, 1.0)
 
@@ -228,7 +247,7 @@ func _draw_party(me: Fighter) -> void:
 			if level.phase == NodeLevel.Phase.CASING:
 				var seen := me.visibility()
 				Ui.text(self, at + Vector2(w + 18, 12), "hidden" if seen < 0.3 else ("dim" if seen < 0.6 else "lit"), 17, Color("7fa8c9").lerp(Color("e0913a"), seen))
-			var status := me.effects.keys().filter(func(e: String) -> bool: return e in ["stalwart", "brace", "vanish", "smoked", "exposed"])
+			var status := me.effects.keys().filter(func(e: String) -> bool: return e in ["stalwart", "brace", "vanish", "smoked", "exposed", "camouflage", "hushed", "tongues"])
 			if not status.is_empty():
 				Ui.text(self, at + Vector2(0, 46), ", ".join(status), 16, Color("9ec3dd"))
 		y -= 78.0 if mine else 56.0
@@ -242,7 +261,7 @@ func _draw_abilities(me: Fighter) -> void:
 		var v := Dir.to_screen([Dir.TOP, Dir.RIGHT, Dir.LOW, Dir.LEFT][i])
 		_slot(centre + Vector2(v.x * 125.0, v.y * 58.0), me, me.abilities[i + (4 if held else 0)], Controls.label(Controls.ABILITY_ACTIONS[i]) if not Controls.using_pad else "")
 	for i in me.specials.size():
-		_slot(centre + Vector2(-340, -24 + 52 * i), me, me.specials[i], Controls.label("special_%d" % (i + 1)))
+		_slot(centre + Vector2(-340, -32 + 64 * i), me, me.specials[i], Controls.label("special_%d" % (i + 1)))
 
 
 func _slot(at: Vector2, me: Fighter, id: String, key: String) -> void:
@@ -255,7 +274,11 @@ func _slot(at: Vector2, me: Fighter, id: String, key: String) -> void:
 		draw_rect(Rect2(rect.position, Vector2(rect.size.x * clampf(1.0 - left / float(spec.cooldown), 0, 1), rect.size.y)), Color(Ui.BONE, 0.12))
 	var useful_now: bool = level.phase == NodeLevel.Phase.CASING and spec.get("casing", false)
 	draw_rect(rect, Color("7fa8c9") if useful_now else Color(Ui.BONE, 0.35), false, 2.0 if useful_now else 1.0)
-	Ui.text(self, at + Vector2(0, 5), str(spec.name), 15, Ui.BONE if ready_now else Color(Ui.BONE, 0.4), Ui.CENTER)
+	var title: String = spec.name
+	if spec.get("stance", false):
+		title = str(me.weapon.ranged.label) + " ready" if me.ranged_mode else "Melee"
+		draw_rect(rect, Color("d8b65a"), false, 2.0)
+	Ui.text(self, at + Vector2(0, 5), title, 15, Ui.BONE if ready_now else Color(Ui.BONE, 0.4), Ui.CENTER)
 	if not key.is_empty():
 		Ui.text(self, rect.position + Vector2(4, -4), key, 14, Color("d8b65a"))
 

@@ -19,6 +19,19 @@ Four directions: **High** (overhead), **Left**, **Right** (side swings), **Low**
 - Exhausted (stamina hit 0): slow weak lights, no dodges, until 35% is back.
 - Unaware victims take 2.5x. The Scout's Cutthroat kills them outright, elites excepted.
 
+### Ranged stance: Mage and Ranger
+
+Special 1 switches between melee and ranged. In ranged stance the direction picks the shot, and you can't block or parry.
+
+| Direction | Mage (staff) | Ranger (bow) |
+|---|---|---|
+| High | Fire: burns | Head shot: 1.35x damage |
+| Left | Frost: slows | Snap shot: fast |
+| Right | Lightning: chains to one more | Snap shot: fast |
+| Low | Stone: extra stagger | Leg shot: slows |
+
+Magic can't be blocked. Arrows can, by a guard that matches their direction. Tune in the `ranged` blocks of `data/weapons.gd`.
+
 Tune: feel in the constants at the top of `fighter.gd`, weapons in `data/weapons.gd`, specials and abilities in `data/abilities.gd`.
 
 Everything that moves a body writes to an `Intent`. Player, partner AI and denizens use the same one, so co-op means sending Intents, not rewriting combat.
@@ -37,11 +50,24 @@ Tune: stats and AI skill in `data/enemies.gd`, senses at the top of `enemy_brain
 
 | Phase | What it's for |
 |---|---|
-| Casing | Scout marks foes and disarms traps; Warrior can smash traps, or charge in to cover with To My Side. Useful abilities get a blue frame. |
+| Casing | Scout marks foes and disarms traps from a distance; Mage dispels wards; Ranger reads tracks; Warrior can smash traps, or charge in to cover with To My Side. Useful abilities get a blue frame. |
 | Loud | The alarm is up. Everyone you marked takes +25% damage for 25s. |
 | Secured | All dead, gone or bought. Rest here from the chart. |
 
 Leaving without securing counts as **bypassed**: you can move on but not rest. Doing it unseen lowers Tension.
+
+**Doors** (`dungeon_door.gd`). The exit has a glowing bloom and cold light, and won't open mid-fight. The entrance has a lantern and works at any time. Retreating through it costs 10 Tension (`Tension.RETREAT`), free once the node is clear. Downed allies are dragged out at 15% health; the dead stay dead. The node remembers you: the dead stay dead, opened chests stay open and sprung traps stay sprung.
+
+**Traps** (`trap.gd`). Once spotted, anyone can hold interact to disarm one silently. Being hit resets the hold. Seconds per hero are `disarm` in `data/characters.gd`:
+
+| | Tripwire | Spikes | Ward |
+|---|---|---|---|
+| Scout | 0.9 | 0.9 | 1.1 |
+| Ranger | 1.5 | 1.5 | 2.6 |
+| Mage | 3.0 | 3.0 | 1.0 |
+| Warrior | 3.2 | 3.2 | 3.6 |
+
+The Scout's Deft Hands does it instantly from up to 10 m.
 
 ## Tension: `scripts/core/tension.gd`
 
@@ -49,7 +75,7 @@ Leaving without securing counts as **bypassed**: you can move on but not rest. D
 
 | Raises | Lowers |
 |---|---|
-| Time, fighting time, kills, alarms, traps, resting, travel | Parley, driving foes off, passing unseen, securing a node |
+| Time, fighting time, kills, alarms, traps, retreating, resting, travel | Parley, driving foes off, passing unseen, securing a node |
 
 | Tier | From | Effect |
 |---|---|---|

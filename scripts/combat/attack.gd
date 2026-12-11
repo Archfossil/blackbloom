@@ -16,7 +16,11 @@ var stagger := 0.35
 var armored := false     ## hits don't interrupt the wind-up
 var drive := 2.6         ## how fast the attacker steps in
 var ambush := false      ## extra damage to unaware or staggered victims
+var knockback := 0.0
 var special_name := ""
+## Ranged attacks release a projectile instead of swinging. See Projectile for the keys.
+var ranged := false
+var shot := {}
 
 
 static func from_weapon(weapon: Dictionary, p_dir: int, p_heavy: bool) -> Attack:
@@ -38,12 +42,31 @@ static func from_weapon(weapon: Dictionary, p_dir: int, p_heavy: bool) -> Attack
 	return a
 
 
+static func from_shot(weapon: Dictionary, p_dir: int, p_heavy: bool) -> Attack:
+	var a := Attack.new()
+	var mode: Dictionary = weapon.ranged
+	var base: Dictionary = mode.heavy if p_heavy else mode.light
+	var kind: Dictionary = mode.dirs[p_dir]
+	a.ranged = true
+	a.dir = p_dir
+	a.heavy = p_heavy
+	a.damage = base.damage * float(kind.get("damage", 1.0))
+	a.windup = base.windup * float(kind.get("windup", 1.0))
+	a.recover = base.recover
+	a.reach = mode.range
+	a.unblockable = not mode.blockable
+	a.stagger = (0.5 if p_heavy else 0.25) + float(kind.get("stagger", 0.0))
+	a.shot = {"speed": mode.speed, "range": mode.range, "noise": mode.noise, "color": kind.color,
+		"effects": kind.get("effects", {}), "chain": kind.get("chain", 0)}
+	return a
+
+
 static func from_special(spec: Dictionary, dir_now: int) -> Attack:
 	var a := Attack.new()
 	a.heavy = true
 	a.dir = spec.get("dir", dir_now)
 	a.special_name = spec.get("name", "")
-	for key: String in ["damage", "windup", "recover", "reach", "arc", "max_targets", "unblockable", "stagger", "armored", "drive", "ambush"]:
+	for key: String in ["damage", "windup", "recover", "reach", "arc", "max_targets", "unblockable", "stagger", "armored", "drive", "ambush", "knockback", "ranged", "shot"]:
 		if spec.has(key):
 			a.set(key, spec[key])
 	return a

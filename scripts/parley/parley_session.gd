@@ -46,12 +46,12 @@ func grasp() -> float:
 
 ## You can read their mood once you follow about half of what they said. Wits fill gaps.
 func mood_is_clear() -> bool:
-	return grasp() + float(hero.data.wits) * 0.04 >= 0.5
+	return hero.has_effect("tongues") or grasp() + float(hero.data.wits) * 0.04 >= 0.5
 
 
 ## How well your words come across: the language barrier working in the other direction.
 func clarity() -> float:
-	return clampf(0.4 + Run.lexicon.fluency(race) * 0.6 + float(hero.data.wits) * 0.03, 0.0, 1.0)
+	return clampf(0.4 + Run.lexicon.fluency(race) * 0.6 + float(hero.data.wits) * 0.03 + (0.25 if hero.has_effect("tongues") else 0.0), 0.0, 1.0)
 
 
 func tribute_cost() -> int:

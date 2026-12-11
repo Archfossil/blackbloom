@@ -39,7 +39,7 @@ static func fire(f: Fighter, id: String) -> void:
 		"mark":
 			_mark(f, 22.0)
 		"disarm":
-			var found := nearest_trap(f, 3.5, true)
+			var found := nearest_trap(f, 10.0, true)
 			if found:
 				found.disable()
 				Events.say("%s disarmed" % found.label().capitalize(), Color("9fc08a"))
@@ -58,6 +58,56 @@ static func fire(f: Fighter, id: String) -> void:
 			_throw(f, {"damage": 11.0, "stagger": 0.25, "speed": 22.0, "unaware_mult": 3.0, "color": Color("c8ccd0")})
 		"sleep_dart":
 			_throw(f, {"damage": 1.0, "stagger": 0.6, "speed": 20.0, "sleep": true, "color": Color("7fb6c9")})
+		"channel", "draw_bow":
+			f.ranged_mode = not f.ranged_mode
+		"dispel":
+			_dispel(f, id)
+		"tongues":
+			f.add_effect("tongues", 60.0)
+		"blink":
+			_blink(f)
+		"fireball":
+			_throw(f, {"damage": 18.0, "stagger": 0.7, "speed": 15.0, "effects": {"burn": 4.0}, "blast": 3.0, "color": Color("ff7a2e")})
+		"glyph":
+			var ward := Snare.new()
+			ward.explosive = true
+			f.get_parent().add_child(ward)
+			ward.global_position = f.global_position + f.forward() * 0.8
+		"mend":
+			for friend in friends_within(f, 12.0):
+				friend.heal(28.0)
+		"hush":
+			for friend in friends_within(f, 30.0):
+				friend.add_effect("hushed", 15.0)
+		"frost_ring":
+			for foe in foes_within(f, 5.0):
+				foe.add_effect("slowed", 4.0)
+				foe.take_damage(8.0, f)
+				foe.stagger(0.6)
+				foe.attacked_by.emit(f)
+		"read_tracks":
+			_mark(f, 40.0, false)
+		"camouflage":
+			f.add_effect("camouflage", 20.0)
+		"volley":
+			var strike := AreaStrike.new()
+			strike.source = f
+			f.get_parent().add_child(strike)
+			strike.global_position = f.target.global_position if is_instance_valid(f.target) else _aim_spot(f, 18.0)
+		"whistler":
+			Events.noise.emit(_aim_spot(f, 24.0), 14.0, null)
+			Sfx.play("learn", f, -14.0)
+		"barbed_arrow":
+			_throw(f, {"damage": 14.0, "stagger": 0.35, "speed": 30.0, "effects": {"bleed": 6.0}, "color": Color("c2452d")})
+		"field_dressing":
+			var worst: Fighter = f
+			for friend in friends_within(f, 6.0):
+				if friend.hp / friend.max_hp < worst.hp / worst.max_hp:
+					worst = friend
+			worst.heal(45.0)
+			worst.effects.erase("bleed")
+		"pinning_shot":
+			_throw(f, {"damage": 12.0, "stagger": 0.2, "speed": 30.0, "effects": {"root": 3.0}, "color": Color("9fc08a")})
 		"smoke":
 			for foe in foes_within(f, 5.0):
 				foe.stagger(0.9)
@@ -71,6 +121,14 @@ static func foes_within(f: Fighter, radius: float) -> Array[Fighter]:
 	var out: Array[Fighter] = []
 	for other: Fighter in f.get_tree().get_nodes_in_group("fighters"):
 		if other.is_up() and f.is_hostile_to(other) and f.flat_distance(other) <= radius:
+			out.append(other)
+	return out
+
+
+static func friends_within(f: Fighter, radius: float) -> Array[Fighter]:
+	var out: Array[Fighter] = []
+	for other: Fighter in f.get_tree().get_nodes_in_group("fighters"):
+		if other.is_up() and other.faction == f.faction and f.flat_distance(other) <= radius:
 			out.append(other)
 	return out
 
@@ -93,14 +151,14 @@ static func _refund(f: Fighter, id: String, why: String) -> void:
 	Events.say(why)
 
 
-static func _mark(f: Fighter, radius: float) -> void:
+static func _mark(f: Fighter, radius: float, traps := true) -> void:
 	var found := 0
 	for foe in foes_within(f, radius):
 		if not foe.has_effect("marked"):
 			found += 1
 		foe.add_effect("marked", 90.0)
 	for trap: Trap in f.get_tree().get_nodes_in_group("traps"):
-		if trap.armed and not trap.spotted and trap.global_position.distance_to(f.global_position) < radius:
+		if traps and trap.armed and not trap.spotted and trap.global_position.distance_to(f.global_position) < radius:
 			trap.spot()
 			found += 1
 	Events.say("%d new threat%s cased" % [found, "" if found == 1 else "s"] if found else "Nothing new here")
@@ -130,6 +188,39 @@ static func _rescue(f: Fighter) -> void:
 					foe.brain.taunt(f, 5.0)
 
 
+static func _dispel(f: Fighter, id: String) -> void:
+	var count := 0
+	for trap: Trap in f.get_tree().get_nodes_in_group("traps"):
+		if trap.armed and trap.kind == Trap.Kind.WARD and trap.global_position.distance_to(f.global_position) < 16.0:
+			trap.disable()
+			count += 1
+	if count:
+		Events.say("%d ward%s unmade" % [count, "" if count == 1 else "s"], Color("9a5bd0"))
+	else:
+		_refund(f, id, "No wards nearby")
+
+
+static func _blink(f: Fighter) -> void:
+	var dir := f.intent.move.normalized() if f.intent.move.length() > 0.2 else f.forward()
+	var from := f.global_position + Vector3.UP * 0.8
+	var hit := f.get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(from, from + dir * 6.5, 1))
+	var reach := maxf(from.distance_to(hit.position) - 0.6, 0.0) if hit else 6.0
+	f.global_position += dir * minf(reach, 6.0)
+
+
+## The floor under the crosshair, or under the first wall in the way.
+static func _aim_spot(f: Fighter, reach: float) -> Vector3:
+	var from := f.chest()
+	var end := from + f.aim_direction() * reach
+	if not is_instance_valid(f.target) and f.intent.aim != Vector3.INF and from.distance_to(f.intent.aim) < reach:
+		end = f.intent.aim
+	var hit := f.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, end, 1))
+	if hit:
+		end = hit.position + hit.normal * 0.5
+	return Vector3(end.x, f.global_position.y, end.z)
+
+
 static func _toss_pebble(f: Fighter) -> void:
 	var from := f.chest()
 	var spot := f.global_position + f.forward() * 9.0
@@ -149,13 +240,4 @@ static func _drop_pursuit(f: Fighter, friend: Fighter) -> void:
 
 
 static func _throw(f: Fighter, spec: Dictionary) -> void:
-	var p := Projectile.new()
-	p.source = f
-	p.spec = spec
-	p.direction = f.forward()
-	if is_instance_valid(f.target):
-		p.direction = (f.target.chest() - f.chest()).normalized()
-	elif f.intent.face.length() > 0.1:
-		p.direction = f.intent.face.normalized()
-	f.get_parent().add_child(p)
-	p.global_position = f.chest() + p.direction * 0.5
+	Projectile.launch(f, spec)

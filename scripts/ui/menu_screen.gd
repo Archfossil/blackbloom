@@ -1,20 +1,26 @@
 class_name MenuScreen
 extends Control
 ## Title, pause, end-of-run and controls: a heading, some lines, some buttons.
+## B / Esc runs `back`, if the screen has one.
 
 var heading := ""
 var lines: Array[String] = []
 ## [[label, Callable]]
 var buttons: Array = []
 var dim := 1.0
+var back := Callable()
 var _column := VBoxContainer.new()
+var _back_held := false
+## The press that opened this screen must not also close it.
+var _stale_press := false
 
 
-static func create(p_heading: String, p_lines: Array[String], p_buttons: Array, p_dim := 1.0) -> MenuScreen:
+static func create(p_heading: String, p_lines: Array[String], p_buttons: Array, p_back := Callable(), p_dim := 1.0) -> MenuScreen:
 	var m := MenuScreen.new()
 	m.heading = p_heading
 	m.lines = p_lines
 	m.buttons = p_buttons
+	m.back = p_back
 	m.dim = p_dim
 	return m
 
@@ -23,17 +29,38 @@ func _ready() -> void:
 	# set_anchors_preset alone keeps the old 0x0 size; the offsets must be set too.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_stale_press = _back_pressed()
 	_column.add_theme_constant_override("separation", 10)
 	add_child(_column)
 	for entry: Array in buttons:
 		_column.add_child(Ui.menu_button(entry[0], entry[1]))
 	if _column.get_child_count() > 0:
-		(_column.get_child(0) as Button).grab_focus.call_deferred()
+		(_column.get_child(0) as Button).grab_focus()
 
 
 func _process(_delta: float) -> void:
 	_column.position = Vector2(size.x * 0.12, size.y * 0.3 + lines.size() * 29.0)
 	queue_redraw()
+	_check_back()
+
+
+func _back_pressed() -> bool:
+	return Input.is_action_pressed("ui_cancel") or Input.is_action_just_pressed("ui_cancel")
+
+
+## Acts on release, like the buttons do, so the same press can't reach whatever comes next
+## (a dodge after resuming, or the node chart's own B).
+func _check_back() -> void:
+	var pressed := _back_pressed()
+	if _stale_press:
+		_stale_press = pressed
+	elif pressed:
+		_back_held = true
+	elif _back_held:
+		_back_held = false
+		if back.is_valid() and not is_queued_for_deletion():
+			Sfx.play("tick")
+			back.call()
 
 
 func _draw() -> void:
@@ -48,3 +75,5 @@ func _draw() -> void:
 		if parts.size() > 1:
 			Ui.text(self, Vector2(x + 330, y), parts[1], 20, Color(Ui.BONE, 0.85))
 		y += 29
+	if back.is_valid():
+		Ui.text(self, Vector2(x, size.y - 40), "[%s]  Back" % ("B" if Controls.using_pad else "Esc"), 19, Color(Ui.BONE, 0.6))

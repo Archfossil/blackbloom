@@ -48,6 +48,19 @@ func turn(yaw_by: float, pitch_by: float) -> void:
 	pitch = clampf(pitch + pitch_by, -1.1, 0.55)
 
 
+## What the crosshair is on: the first wall or foe past your own shoulder.
+func aim_point(me: Fighter) -> Vector3:
+	var dir := -camera.global_transform.basis.z
+	var from := camera.global_position + dir * _arm.get_hit_length()
+	var far := from + dir * 40.0
+	var skip: Array[RID] = []
+	for other: Fighter in get_tree().get_nodes_in_group("fighters"):
+		if other.faction == me.faction:
+			skip.append(other.get_rid())
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, far, 5, skip))
+	return hit.position if hit else far
+
+
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(_subject):
 		return

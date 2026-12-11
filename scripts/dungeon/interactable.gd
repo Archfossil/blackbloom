@@ -17,6 +17,15 @@ func can_use(_hero: Fighter) -> bool:
 	return enabled
 
 
+func seconds_for(_hero: Fighter) -> float:
+	return hold_seconds
+
+
+## Put it back the way it was left, when the party returns to a node.
+func restore_used() -> void:
+	enabled = false
+
+
 func prompt_for(_hero: Fighter) -> String:
 	return "Use"
 

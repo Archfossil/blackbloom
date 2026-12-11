@@ -1,6 +1,7 @@
 class_name Trap
-extends Node3D
+extends Interactable
 ## Hidden until someone with a good eye gets close, or the room is cased.
+## Once spotted, anyone can hold interact to disarm it safely; how long depends on the hero.
 ## TRIPWIRE rings bells, SPIKES hurt, WARD explodes.
 
 enum Kind { TRIPWIRE, SPIKES, WARD }
@@ -21,8 +22,28 @@ func label() -> String:
 	return LABEL[kind]
 
 
-func _ready() -> void:
+func can_use(_hero: Fighter) -> bool:
+	return armed and spotted
+
+
+## Scouts are quick with anything, mages with wards.
+func seconds_for(hero: Fighter) -> float:
+	return hero.data.disarm[kind]
+
+
+func prompt_for(_hero: Fighter) -> String:
+	return "Hold to disarm the %s" % label()
+
+
+func use(_hero: Fighter) -> void:
+	disable()
+	Sfx.play("tick", self)
+	Events.say("%s disarmed" % label().capitalize(), Color("9fc08a"))
+
+
+func _build() -> void:
 	add_to_group("traps")
+	radius = 2.5
 	var box := BoxMesh.new()
 	box.size = Vector3(SIZE[kind].x, 0.015, 0.02 if kind == Kind.TRIPWIRE else SIZE[kind].y)
 	_mesh.mesh = box

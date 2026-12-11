@@ -16,10 +16,14 @@ func prompt_for(_hero: Fighter) -> String:
 	return "Hold to open the chest"
 
 
-func use(_hero: Fighter) -> void:
+func restore_used() -> void:
 	enabled = false
 	_lid.position = Vector3(0, 0.62, -0.32)
 	_lid.rotation.x = -1.2
+
+
+func use(_hero: Fighter) -> void:
+	restore_used()
 	var amount := int(rng.randi_range(8, 18) * Tension.loot_mult())
 	Run.coins += amount
 	Sfx.play("coin", self)

@@ -44,6 +44,9 @@ var _blade: Vector3 = REST[1].normalized()
 var _walk := 0.0
 var _shield := false
 var _paired := false
+var _bow := false
+var _arrow: MeshInstance3D
+var _crystal: StandardMaterial3D
 var _flash := 0.0
 var _flash_mat := _overlay(Color(1, 0.85, 0.7, 0.75))
 var _mark_mat := _overlay(Color(0.9, 0.25, 0.18, 0.28), true)
@@ -66,6 +69,20 @@ func setup(look: Dictionary, weapon_id: String) -> void:
 	_mesh(_body, head, Vector3(0, 1.67, 0), skin)
 	if look.helm:
 		_box(_body, Vector3(0.31, 0.17, 0.33), Vector3(0, 1.79, 0.01), trim)
+	if look.get("hood", false):
+		_box(_body, Vector3(0.36, 0.3, 0.3), Vector3(0, 1.72, 0.05), cloth)
+		_box(_body, Vector3(0.36, 0.08, 0.38), Vector3(0, 1.86, 0.0), cloth)
+	if look.get("robe", false):
+		var skirt := CylinderMesh.new()
+		skirt.top_radius = 0.22
+		skirt.bottom_radius = 0.36
+		skirt.height = 0.78
+		_mesh(_body, skirt, Vector3(0, 0.56, 0), cloth)
+	if look.get("quiver", false):
+		var quiver := _box(_body, Vector3(0.13, 0.5, 0.11), Vector3(0.08, 1.3, 0.2), trim)
+		quiver.rotation.z = -0.35
+		for x: float in [-0.03, 0.0, 0.03]:
+			_box(quiver, Vector3(0.012, 0.16, 0.012), Vector3(x, 0.32, 0), _mat(Color("d9cfc0")))
 	if look.eyes != Color(0, 0, 0):
 		var glow := _mat(look.eyes)
 		glow.emission_enabled = true
@@ -123,6 +140,10 @@ func pose(f: Fighter, delta: float) -> void:
 				goal = [Vector3(0.1, 1.3, -0.5), Vector3(-0.7, 0.7, 0.0)]
 			elif f.in_stance():
 				goal = GUARD[f.guard]
+	if f.ranged_mode and f.is_up() and f.state != Fighter.State.STAGGER and f.state != Fighter.State.CAST:
+		goal = _ranged_pose(f)
+		lean = 0.0
+	_update_ranged_props(f)
 	var k := 1.0 - exp(-sharp * delta)
 	_hand_pos = _hand_pos.lerp(goal[0], k)
 	_blade = (_blade.lerp((goal[1] as Vector3).normalized(), k) + Vector3(0.0, 0.0, -0.001)).normalized()
@@ -138,6 +159,36 @@ func pose(f: Fighter, delta: float) -> void:
 	_update_overlay(f, delta)
 
 
+## Where the shot will go leans the aim that way: up for high, down for low, and so on.
+func _ranged_pose(f: Fighter) -> Array:
+	var ready_up := f.in_stance() or f.state == Fighter.State.WINDUP or f.state == Fighter.State.RECOVER
+	if not ready_up:
+		return [Vector3(0.36, 1.0, -0.25), Vector3(-0.2, 0.75, -0.6)]
+	var dir := f.attack.dir if f.state == Fighter.State.WINDUP else f.guard
+	var v := Dir.to_screen(dir)
+	var shift := Vector3(v.x * 0.14, -v.y * 0.14, 0)
+	if _bow:
+		# Upright, held out; the tilt shows the side.
+		return [Vector3(0.12, 1.38, -0.62) + shift, Vector3(v.x * 0.45, 1.0, 0.0)]
+	if f.state == Fighter.State.WINDUP and f.time_to_impact() > 0.1:
+		return [Vector3(0.3, 1.45, -0.2) + shift, Vector3(v.x * 0.4, 0.9, -0.35)]
+	return [Vector3(0.26, 1.2, -0.5) + shift, Vector3(v.x * 0.15, 0.25 - v.y * 0.15, -1.0)]
+
+
+func _update_ranged_props(f: Fighter) -> void:
+	if _arrow:
+		_arrow.visible = f.ranged_mode and f.state == Fighter.State.WINDUP and f.attack.ranged
+	if _crystal:
+		var color := Color("6f86a8")
+		if f.ranged_mode:
+			color = f.weapon.ranged.dirs[f.attack.dir if f.state == Fighter.State.WINDUP and f.attack.ranged else f.guard].color
+		_crystal.albedo_color = color
+		_crystal.emission = color
+		_crystal.emission_energy_multiplier = 0.4
+		if f.ranged_mode:
+			_crystal.emission_energy_multiplier = 5.0 if f.state == Fighter.State.WINDUP else 2.0
+
+
 func _pose_off_hand(f: Fighter, k: float) -> void:
 	var pos := _hand_pos - _blade * 0.32  # two-handed grip
 	var dir := Vector3(0, 0, -1)
@@ -147,6 +198,14 @@ func _pose_off_hand(f: Fighter, k: float) -> void:
 			pos = Vector3(-0.22, 1.2, -0.5)
 		if f.state == Fighter.State.WINDUP and f.attack.unblockable:
 			pos = Vector3(0.0, 1.25, -0.8) if f.time_to_impact() < 0.12 else Vector3(-0.3, 1.2, 0.0)
+	elif not _paired and not f.in_stance() and not f.ranged_mode and f.state == Fighter.State.FREE:
+		pos = Vector3(-0.36, 0.88, -0.1)  # arm at ease
+	elif _bow and f.ranged_mode:
+		# Drawing hand: on the string, pulled back as the shot winds up.
+		var pull := 0.12
+		if f.state == Fighter.State.WINDUP and f.attack.ranged:
+			pull = lerpf(0.12, 0.55, clampf(f.state_time / f.attack.windup * 1.4, 0.0, 1.0))
+		pos = _hand_pos + Vector3(-0.04, 0.0, pull)
 	elif _paired:
 		pos = Vector3(-_hand_pos.x * 0.8 - 0.1, clampf(_hand_pos.y - 0.15, 0.8, 1.5), _hand_pos.z * 0.7)
 		dir = Vector3(-_blade.x, _blade.y, _blade.z)
@@ -209,6 +268,26 @@ func _build_weapon(id: String) -> void:
 			for hand: Node3D in [_hand, _off_hand]:
 				_box(hand, Vector3(0.035, 0.02, 0.42), Vector3(0, 0, -0.3), steel)
 				_box(hand, Vector3(0.12, 0.03, 0.03), Vector3(0, 0, -0.08), wood)
+		"battle_staff":
+			_box(_hand, Vector3(0.045, 0.045, 1.75), Vector3(0, 0, -0.3), wood)
+			for x: float in [-0.07, 0.07]:
+				_box(_hand, Vector3(0.025, 0.03, 0.2), Vector3(x, 0, -1.22), steel)
+			_crystal = _mat(Color("6f86a8"))
+			_crystal.emission_enabled = true
+			var gem := SphereMesh.new()
+			gem.radius = 0.06
+			gem.height = 0.2
+			_mesh(_hand, gem, Vector3(0, 0, -1.25), _crystal).rotation.x = PI / 2.0
+		"war_bow":
+			_bow = true
+			# The stave runs along the hand's Z; its belly faces +Y, toward the archer when raised.
+			for side: float in [-1.0, 1.0]:
+				_box(_hand, Vector3(0.04, 0.05, 0.36), Vector3(0, 0.02, side * 0.24), wood).rotation.x = -side * 0.12
+				_box(_hand, Vector3(0.032, 0.035, 0.36), Vector3(0, 0.1, side * 0.56), wood).rotation.x = -side * 0.38
+			_box(_hand, Vector3(0.05, 0.07, 0.16), Vector3.ZERO, _mat(Color("2c2018")))
+			_box(_hand, Vector3(0.008, 0.008, 1.44), Vector3(0, 0.17, 0), _mat(Color("d9cfc0")))
+			_arrow = _box(_hand, Vector3(0.015, 0.72, 0.015), Vector3(0, 0.12, 0), _mat(Color("d9cfc0")))
+			_arrow.visible = false
 		"rusty_cleaver":
 			_paired = true
 			_box(_hand, Vector3(0.03, 0.16, 0.5), Vector3(0, 0.03, -0.38), rust)

@@ -10,7 +10,7 @@ Godot 4.7, GDScript with static types. Co-op dungeon crawler, currently a single
 
 Run the suite after any gameplay change. Both commands are headless and draw nothing, so they can't judge how anything looks.
 
-Screenshots: `godot --path . res://tests/shots.tscn -- <existing folder>` plays chart, parley and a fight in a real window. It's heavy on the user's PC: ask first.
+Screenshots: `godot --path . res://tests/shots.tscn -- <existing folder>` plays chart, parley and a fight in a real window; `tests/shots_new.tscn` does doors, heroes, traps and ranged poses. They're heavy on the user's PC: ask first.
 
 ## Structure
 

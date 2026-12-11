@@ -21,6 +21,9 @@ func _ready() -> void:
 	await _test_levels()
 	await _test_stealth()
 	await _test_escape()
+	await _test_ranged()
+	await _test_traps()
+	await _test_retreat()
 	await _test_parley_in_level()
 	await _test_screens()
 	if real_save.is_empty():
@@ -238,7 +241,7 @@ func _test_combat() -> void:
 	await ticks(40)
 	check(seen == [Fighter.Result.HIT], "shield bash goes through a matching guard: %s" % str(seen))
 	arena.free()
-	# Every ability runs
+	# Every ability runs (blink, disarm and friends included)
 	for hero: String in Characters.DATA:
 		for i in 8:
 			arena = _arena()
@@ -250,7 +253,7 @@ func _test_combat() -> void:
 			await ticks(2)
 			me.intent.ability = i
 			await ticks(90)
-			check(me.cooldowns.has(me.abilities[i]) or me.abilities[i] in ["disarm", "smash_trap"], "%s ability %s fires" % [hero, me.abilities[i]])
+			check(me.cooldowns.has(me.abilities[i]) or me.abilities[i] in ["disarm", "smash_trap", "dispel"], "%s ability %s fires" % [hero, me.abilities[i]])
 			arena.free()
 	Events.hit_resolved.disconnect(on_hit)
 
@@ -332,9 +335,9 @@ func _test_levels() -> void:
 	for s in 12:
 		var kind: String = ["den", "crossing", "cache", "camp", "gate"][s % 5]
 		var level := await _level(100 + s, kind, Run.Approach.CASE, 3 + s % 3)
-		var gate: ExitGate
+		var gate: DungeonDoor
 		for thing in get_tree().get_nodes_in_group("interactables"):
-			if thing is ExitGate:
+			if thing is DungeonDoor and thing.kind == DungeonDoor.Kind.EXIT:
 				gate = thing
 		check(gate != null, "seed %d has a way out" % s)
 		var from := level.heroes[0].global_position
@@ -381,6 +384,159 @@ func _test_stealth() -> void:
 	check(not level.went_loud, "and nobody hears about it")
 	check(level.phase == NodeLevel.Phase.SECURED, "killing the last one secures the node")
 	level.free()
+
+
+func _archer(arena: Node3D, hero: String, gap: float) -> Array[Fighter]:
+	var pair := _duelists(arena, gap)
+	pair[0].free()
+	var me := Fighter.spawn(hero, Characters.DATA[hero], Fighter.Faction.PARTY)
+	arena.add_child(me)
+	me.global_position = Vector3(0, 0.02, 0)
+	me.target = pair[1]
+	pair[1].target = me
+	return [me, pair[1]]
+
+
+func _test_ranged() -> void:
+	section("mage and ranger")
+	var seen: Array = []
+	var on_hit := func(_a: Node3D, _v: Node3D, result: int, _p: Vector3) -> void: seen.append(result)
+	Events.hit_resolved.connect(on_hit)
+	for hero: String in ["mage", "ranger"]:
+		for dir in Dir.ALL:
+			for guard in Dir.ALL:
+				var arena := _arena()
+				var pair := _archer(arena, hero, 8.0)
+				await ticks(3)
+				pair[0].intent.special = 0
+				await ticks(20)
+				check(pair[0].ranged_mode, "%s: X switches to ranged" % hero)
+				pair[0].guard = dir
+				pair[1].guard = guard
+				seen.clear()
+				var hp := pair[1].hp
+				pair[0].intent.light = true
+				await ticks(75)
+				var label := "%s %s shot into %s guard" % [hero, Dir.NAME[dir], Dir.NAME[guard]]
+				var blocked := hero == "ranger" and Dir.mirror(dir) == guard
+				check(seen == [Fighter.Result.BLOCKED if blocked else Fighter.Result.HIT], label + ": %s" % str(seen))
+				check((pair[1].hp == hp) == blocked, label + " damage")
+				arena.free()
+	# No guard in ranged mode, guard back in melee.
+	for ranged: bool in [true, false]:
+		var arena := _arena()
+		var pair := _archer(arena, "mage", 1.8)
+		pair[0].ranged_mode = ranged
+		await ticks(3)
+		pair[0].guard = Dir.TOP
+		pair[1].guard = Dir.TOP
+		seen.clear()
+		pair[1].intent.light = true
+		await ticks(60)
+		check(seen == [Fighter.Result.HIT if ranged else Fighter.Result.BLOCKED], "mage %s block while %s" % ["can't" if ranged else "can", "channelling" if ranged else "in melee"])
+		arena.free()
+	# Riders
+	for row: Array in [["mage", Dir.TOP, "burn"], ["mage", Dir.LEFT, "slowed"], ["ranger", Dir.LOW, "slowed"]]:
+		var arena := _arena()
+		var pair := _archer(arena, row[0], 6.0)
+		pair[0].ranged_mode = true
+		await ticks(3)
+		pair[0].guard = row[1]
+		pair[0].intent.light = true
+		await ticks(55)
+		check(pair[1].has_effect(row[2]), "%s %s shot leaves %s" % [row[0], Dir.NAME[row[1]], row[2]])
+		arena.free()
+	# Unlocked shots follow the crosshair.
+	var range_arena := _arena()
+	var duo := _archer(range_arena, "ranger", 8.0)
+	duo[0].ranged_mode = true
+	duo[0].target = null
+	duo[0].rotation.y = 1.0
+	duo[1].guard = Dir.LOW
+	await ticks(3)
+	seen.clear()
+	duo[0].intent.light = true
+	for i in 70:
+		duo[0].intent.aim = duo[1].chest()
+		duo[0].intent.face = Vector3.FORWARD
+		await ticks(1)
+	check(seen == [Fighter.Result.HIT], "free aim hits what the crosshair is on: %s" % str(seen))
+	range_arena.free()
+	Events.hit_resolved.disconnect(on_hit)
+
+
+func _test_traps() -> void:
+	section("disarming traps")
+	var level := await _level(102, "cache", Run.Approach.CASE)
+	for foe: Fighter in get_tree().get_nodes_in_group("fighters"):
+		if foe.faction == Fighter.Faction.DENIZEN:
+			foe.pacified = true
+			foe.retire()
+	var me := level.player.fighter
+	check(not level._traps.is_empty(), "there are traps to test")
+	var trap := level._traps[0]
+	var before := Tension.value
+	me.global_position = trap.global_position + trap.global_transform.basis.z * 1.4
+	await ticks(10)
+	check(trap.spotted, "the scout spots it")
+	check("disarm" in level.player.prompt, "and is told how to disarm it: '%s'" % level.player.prompt)
+	Input.action_press("interact")
+	await ticks(30)
+	check(trap.armed, "disarming takes a moment")
+	await ticks(60)
+	Input.action_release("interact")
+	check(not trap.armed, "holding interact disarms it")
+	me.global_position = trap.global_position
+	await ticks(10)
+	check(me.hp == me.max_hp and Tension.value - before < 2.0, "walking over it is now safe")
+	level.free()
+
+
+func _test_retreat() -> void:
+	section("retreat and returning")
+	Run.start("warrior", 5)
+	var info := {"id": 1, "name": "Test", "kind": "den", "seed": 777, "chain": 4, "threat": 4, "race": "goblin"}
+	var level := await _enter(info)
+	var total := level.enemies_left()
+	var entrance: DungeonDoor
+	for thing in get_tree().get_nodes_in_group("interactables"):
+		if thing is DungeonDoor and thing.kind == DungeonDoor.Kind.ENTRANCE:
+			entrance = thing
+	check(entrance != null and entrance.can_use(level.player.fighter), "there is a way back")
+	level.packs[0].members[0]._die()
+	var left := level.enemies_left()
+	check(left == total - 1, "one fewer")
+	level.packs[-1].turn_hostile(level.heroes[0])
+	level.heroes[1].take_damage(9999.0)
+	await ticks(3)
+	var used := 0
+	for prop in level._props:
+		prop.restore_used()
+		used += 1
+	var tension := Tension.value
+	var out: Array = []
+	level.retreated.connect(func(secured: bool) -> void: out.append(secured))
+	entrance.use(level.heroes[0])
+	await ticks(45)
+	check(out == [false], "you can fall back mid-fight")
+	check(Tension.value > tension + Tension.RETREAT - 1.0, "it costs Tension")
+	check(Run.party[1].alive and Run.party[1].hp > 0.0, "the fallen are dragged out alive")
+	level.free()
+	Tension.add(60.0)  # a changed dungeon must not reshuffle a node you've already seen
+	level = await _enter(info)
+	check(level.enemies_left() == left, "the dead stay dead (%d, expected %d)" % [level.enemies_left(), left])
+	check(level._props.size() == used and level._props.all(func(p: Interactable) -> bool: return not p.enabled), "opened chests stay open")
+	level.free()
+	Tension.reset()
+
+
+func _enter(info: Dictionary) -> NodeLevel:
+	var level := NodeLevel.new()
+	level.setup(info)
+	add_child(level)
+	while not level.ready_to_play:
+		await get_tree().physics_frame
+	return level
 
 
 func _test_escape() -> void:
@@ -441,6 +597,22 @@ func _test_screens() -> void:
 	main.show_controls()
 	await ticks(3)
 	check_fills(main._ui.get_child(0), "controls")
+	main.choose_hero()
+	await ticks(2)
+	check(main._ui.get_child(0).buttons.size() == Characters.DATA.size() + 1, "every hero is on offer")
+	main.choose_partner("mage")
+	await ticks(2)
+	# B steps back one screen at a time, and stops at the title.
+	await _tap_b()
+	check(main._ui.get_child(0).heading == "Who are you?", "B goes back from partner to hero")
+	await _tap_b()
+	check(main._ui.get_child(0).heading == "The Black Bloom", "B goes back from hero to title")
+	await _tap_b()
+	check(main._ui.get_child(0).heading == "The Black Bloom", "B on the title does nothing")
+	main.show_controls()
+	await ticks(2)
+	await _tap_b()
+	check(main._ui.get_child(0).heading == "The Black Bloom", "B closes the controls page")
 	main.begin("warrior", 4)
 	await ticks(5)
 	var chart: MapScreen = main._ui.get_child(0)
@@ -489,7 +661,16 @@ func _test_screens() -> void:
 	main.pause()
 	await ticks(2)
 	check(get_tree().paused, "pause pauses")
-	main.resume()
+	var resting := me.state
+	await _tap_b()
+	check(not get_tree().paused and main._pause_menu == null, "B closes the pause menu")
+	check(me.state == resting and me.state != Fighter.State.DODGE, "and that press doesn't make you dodge")
+	for wanted: bool in [true, false]:
+		await _tap_button(JOY_BUTTON_START)
+		check(get_tree().paused == wanted, "Menu button pauses and resumes")
+	for wanted: bool in [true, false]:
+		await _tap_key(KEY_ESCAPE)
+		check(get_tree().paused == wanted, "Esc pauses and resumes")
 	# Talk through the real window.
 	for pack in level.packs:
 		if pack.will_talk():
@@ -506,6 +687,11 @@ func _test_screens() -> void:
 	level.leave()
 	await ticks(5)
 	check(main._ui.get_child(0) is MapScreen and Run.current_id != 0, "leaving returns to the chart, one node on")
+	Run.current_id = 0
+	await _tap_b()
+	check(main._ui.get_child(0) is MenuScreen, "B on the chart asks before leaving the dungeon")
+	await _tap_b()
+	check(main._ui.get_child(0) is MapScreen, "and B again returns to the chart")
 	main.show_title()
 	await ticks(2)
 	main.queue_free()
@@ -515,6 +701,30 @@ func _test_screens() -> void:
 ## A screen with no size draws off-screen and looks like a frozen game.
 func check_fills(screen: Node, what: String) -> void:
 	check(screen is Control and screen.size.x > 800.0 and screen.size.y > 450.0, "%s fills the window (is %s)" % [what, screen.get("size")])
+
+
+func _tap_b() -> void:
+	await _tap_button(JOY_BUTTON_B)
+
+
+## Real events, so every action bound to the button fires, as on a controller.
+func _tap_button(index: JoyButton) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = index
+		e.pressed = down
+		Input.parse_input_event(e)
+		await ticks(3)
+
+
+func _tap_key(code: Key) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.physical_keycode = code
+		e.pressed = down
+		Input.parse_input_event(e)
+		await ticks(3)
 
 
 func _tap(action: String) -> void:

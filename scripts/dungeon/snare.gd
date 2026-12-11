@@ -1,6 +1,8 @@
 class_name Snare
 extends Node3D
-## The scout's own trap: roots and opens up the first denizen to cross it.
+## A trap of our own. Snares root the first denizen across; glyphs burst under it.
+
+var explosive := false
 
 var _life := 90.0
 
@@ -13,9 +15,9 @@ func _ready() -> void:
 	mesh.mesh = ring
 	mesh.position.y = 0.03
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("9fc08a")
+	mat.albedo_color = Color("9a5bd0") if explosive else Color("9fc08a")
 	mat.emission_enabled = true
-	mat.emission = Color("3f5a36")
+	mat.emission = Color("6a35a0") if explosive else Color("3f5a36")
 	mesh.material_override = mat
 	add_child(mesh)
 
@@ -28,9 +30,23 @@ func _physics_process(delta: float) -> void:
 	for fighter: Fighter in get_tree().get_nodes_in_group("fighters"):
 		if fighter.faction == Fighter.Faction.DENIZEN and fighter.is_up() and not fighter.pacified \
 				and fighter.global_position.distance_to(global_position) < 0.9:
+			if explosive:
+				_burst()
+				return
 			fighter.add_effect("root", 4.0)
 			fighter.add_effect("exposed", 6.0)
 			Events.say("The snare bites", Color("9fc08a"))
 			Events.noise.emit(global_position, 5.0, null)
 			queue_free()
 			return
+
+
+func _burst() -> void:
+	Events.say("Your glyph bursts", Color("9a5bd0"))
+	Sfx.play("alarm", self)
+	for fighter: Fighter in get_tree().get_nodes_in_group("fighters"):
+		if fighter.faction == Fighter.Faction.DENIZEN and fighter.global_position.distance_to(global_position) < 3.2:
+			fighter.take_damage(32.0)
+			fighter.stagger(1.1)
+	Events.noise.emit(global_position, 16.0, null)
+	queue_free()

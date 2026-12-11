@@ -22,6 +22,7 @@ const PARLEY := -9.0
 const INTIMIDATE := -5.0
 const GHOSTED := -7.0
 const SECURED := -4.0
+const RETREAT := 10.0
 const REST := 8.0
 const TRAVEL := 1.5
 

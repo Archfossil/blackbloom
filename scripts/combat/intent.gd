@@ -5,6 +5,7 @@ extends RefCounted
 
 var move := Vector3.ZERO   ## world space, length 0-1
 var face := Vector3.ZERO   ## world direction to look at when not locked on
+var aim := Vector3.INF     ## world point under the crosshair when not locked on
 var guard := -1            ## Dir, or -1 for no change
 var light := false
 var heavy := false
@@ -18,6 +19,7 @@ var crouch := false
 func clear() -> void:
 	move = Vector3.ZERO
 	face = Vector3.ZERO
+	aim = Vector3.INF
 	guard = -1
 	light = false
 	heavy = false

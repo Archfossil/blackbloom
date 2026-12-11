@@ -6,6 +6,7 @@ extends Node3D
 ##   SECURED - every denizen is dead, gone or bought. Safe ground.
 
 signal finished(secured: bool)
+signal retreated(secured: bool)
 signal party_lost
 signal parley_requested(session: ParleySession)
 signal phase_changed(phase: Phase)
@@ -30,10 +31,17 @@ var _region := NavigationRegion3D.new()
 var _environment := Environment.new()
 var _done := false
 var _lost_timer := 0.0
+var _props: Array[Interactable] = []
+var _traps: Array[Trap] = []
+var _residents := 0              ## packs that belong here, as opposed to hunters sent later
 
 
 func setup(node_info: Dictionary) -> void:
 	info = node_info
+	# Tension shapes a node the first time you see it. After that it keeps its shape.
+	if not info.has("budget"):
+		info.budget = info.threat + Tension.extra_enemies()
+		info.trap_chance = Tension.trap_chance() + (0.25 if info.kind == "cache" else 0.0)
 	_rng.seed = info.seed
 
 
@@ -53,6 +61,8 @@ func _ready() -> void:
 	_spawn_heroes()
 	_spawn_props()
 	_spawn_packs()
+	_residents = packs.size()
+	_recall()
 	player = PlayerController.new()
 	player.level = self
 	add_child(player)
@@ -71,6 +81,7 @@ func _ready() -> void:
 		phase_changed.emit(phase)
 	else:
 		_breach()
+	_check_secured()
 
 
 func _exit_tree() -> void:
@@ -181,13 +192,72 @@ func leave() -> void:
 	var secured := enemies_left() == 0
 	if not went_loud and not secured:
 		Tension.add(Tension.GHOSTED, "Passed unseen")
+	_pack_up(0.25)
+	finished.emit(secured)
+
+
+## Back out through the entrance. Costs Tension, saves lives: the fallen are dragged along.
+func retreat() -> void:
+	if _done:
+		return
+	_done = true
+	var secured := enemies_left() == 0
+	if not secured:
+		Tension.add(Tension.RETREAT, "You fall back")
+	_pack_up(0.15)
+	retreated.emit(secured)
+
+
+func _pack_up(downed_share: float) -> void:
 	for i in heroes.size():
 		var hero := heroes[i]
 		if hero.state == Fighter.State.DEAD:
 			Run.party[i].alive = false
 		else:
-			Run.party[i].hp = maxf(hero.hp, hero.max_hp * 0.25)
-	finished.emit(secured)
+			Run.party[i].hp = maxf(hero.hp, hero.max_hp * downed_share)
+	_remember()
+
+
+## A node remembers its dead, its opened chests and its sprung traps, so coming back is
+## finishing the job, not starting over. Survivors have had time to heal.
+func _remember() -> void:
+	var pack_notes: Array = []
+	for i in _residents:
+		var pack := packs[i]
+		var alive: Array = pack.members.map(func(m: Fighter) -> bool: return m.is_up() and (not m.pacified or pack.state == Pack.State.PACIFIED))
+		pack_notes.append({"alive": alive, "peace": pack.state == Pack.State.PACIFIED, "talked": pack.parley_spent})
+	info.memory = {
+		"packs": pack_notes,
+		"props": _props.map(func(p: Interactable) -> bool: return p.enabled),
+		"traps": _traps.map(func(t: Trap) -> Array: return [t.armed, t.spotted]),
+	}
+
+
+func _recall() -> void:
+	if not info.has("memory"):
+		return
+	for i in _residents:
+		var note: Dictionary = info.memory.packs[i]
+		var pack := packs[i]
+		pack.parley_spent = note.talked
+		for j in range(pack.members.size() - 1, -1, -1):
+			if not note.alive[j]:
+				pack.members[j].state = Fighter.State.DEAD
+				pack.members[j].retire()
+		if note.peace:
+			pack.state = Pack.State.PACIFIED
+			for member in pack.active_members():
+				member.brain.pacify()
+		elif pack.active_members().is_empty():
+			pack.state = Pack.State.GONE
+	for i in _props.size():
+		if not info.memory.props[i]:
+			_props[i].restore_used()
+	for i in _traps.size():
+		if not info.memory.traps[i][0]:
+			_traps[i].disable()
+		elif info.memory.traps[i][1]:
+			_traps[i].spot()
 
 
 # --- Phases ---
@@ -339,18 +409,20 @@ func _seal_doors() -> void:
 			if index in placed.used and not is_entry and not is_exit:
 				continue
 			var at := Stitcher.door(placed, index)
+			if is_entry or is_exit:
+				var door := DungeonDoor.new()
+				door.kind = DungeonDoor.Kind.EXIT if is_exit else DungeonDoor.Kind.ENTRANCE
+				door.level = self
+				_region.add_child(door)
+				door.global_transform = at * Transform3D(Basis.IDENTITY, Vector3(0, 0, DungeonDoor.SET_BACK))
+				continue
 			var plug := CSGBox3D.new()
 			plug.size = Vector3(3.1, 3.1, 0.4)
 			plug.use_collision = true
 			plug.collision_layer = 1
-			plug.material = load("res://materials/door.tres" if is_entry or is_exit else "res://materials/rubble.tres")
+			plug.material = load("res://materials/rubble.tres")
 			_region.add_child(plug)
 			plug.global_transform = at * Transform3D(Basis.IDENTITY, Vector3(0, 1.5, 0.25))
-			if is_exit:
-				var gate := ExitGate.new()
-				gate.level = self
-				add_child(gate)
-				gate.global_transform = at * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.9))
 
 
 func _bake() -> void:
@@ -443,13 +515,14 @@ func _spawn_props() -> void:
 			var fire := Campfire.new()
 			fire.level = self
 			add_child(fire)
+			_props.append(fire)
 			fire.global_position = marker.global_position
 		for marker in placed.node.markers(TileMarker.Kind.TRAP):
-			var chance := Tension.trap_chance() + (0.25 if info.kind == "cache" else 0.0)
-			if placed != tiles[0] and _rng.randf() < chance:
+			if placed != tiles[0] and _rng.randf() < float(info.trap_chance):
 				var trap := Trap.new()
 				trap.kind = _rng.randi_range(0, 2) as Trap.Kind
 				add_child(trap)
+				_traps.append(trap)
 				trap.global_transform = marker.global_transform
 		for marker in placed.node.markers(TileMarker.Kind.LOOT):
 			# Dead ends always pay. The main road only sometimes does.
@@ -466,6 +539,7 @@ func _spawn_props() -> void:
 			prop = Chest.new()
 		prop.rng.seed = _rng.randi()
 		add_child(prop)
+		_props.append(prop)
 		prop.global_transform = marker.global_transform
 
 
@@ -475,7 +549,7 @@ func _spawn_packs() -> void:
 		if placed != tiles[0] and placed.node.markers(TileMarker.Kind.ENEMY).size() > 0:
 			rooms.append(placed)
 	var last := tiles[info.chain - 1]
-	var budget: int = info.threat + Tension.extra_enemies()
+	var budget: int = info.budget
 	for room in rooms:
 		var boss: bool = info.kind == "gate" and room == last
 		if room.branch and _rng.randf() < 0.6:

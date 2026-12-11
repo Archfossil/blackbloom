@@ -2,6 +2,8 @@ class_name Weapons
 ## Weapon catalogue. An attack = weapon numbers x direction modifiers.
 
 ## low: "thrust" = long, narrow stab. "sweep" = wide ankle-breaker for weapons that can't stab.
+## ranged: optional second mode, switched with a special. Each direction is a different shot.
+##   In ranged mode you cannot block or parry. blockable = a matching guard stops the shot.
 ## side_space: metres of clear air a side swing needs. Less than that and it clangs off the wall.
 const DATA := {
 	"sword_shield": {
@@ -13,6 +15,38 @@ const DATA := {
 		"name": "Twin Daggers", "reach": 1.9, "side_space": 0.6, "low": "thrust", "block_cost": 1.2,
 		"light": {"damage": 11.0, "windup": 0.28, "recover": 0.28, "stamina": 8.0},
 		"heavy": {"damage": 24.0, "windup": 0.62, "recover": 0.46, "stamina": 18.0},
+	},
+	"battle_staff": {
+		"name": "Battle Staff", "reach": 2.3, "side_space": 1.1, "low": "thrust", "block_cost": 1.0,
+		"light": {"damage": 11.0, "windup": 0.40, "recover": 0.38, "stamina": 9.0},
+		"heavy": {"damage": 24.0, "windup": 0.82, "recover": 0.60, "stamina": 20.0},
+		"ranged": {
+			"label": "Magic", "range": 18.0, "speed": 19.0, "noise": 9.0, "blockable": false,
+			"light": {"damage": 12.0, "windup": 0.50, "recover": 0.42, "stamina": 11.0},
+			"heavy": {"damage": 27.0, "windup": 1.00, "recover": 0.55, "stamina": 24.0},
+			"dirs": {
+				Dir.TOP: {"name": "Fire", "color": Color("ff7a2e"), "damage": 1.0, "effects": {"burn": 3.0}},
+				Dir.RIGHT: {"name": "Lightning", "color": Color("b9a5ff"), "damage": 0.85, "chain": 1},
+				Dir.LOW: {"name": "Stone", "color": Color("b08d5e"), "damage": 0.9, "stagger": 0.45},
+				Dir.LEFT: {"name": "Frost", "color": Color("8fd6f0"), "damage": 0.8, "effects": {"slowed": 3.5}},
+			},
+		},
+	},
+	"war_bow": {
+		"name": "War Bow", "reach": 1.9, "side_space": 0.9, "low": "sweep", "block_cost": 1.3,
+		"light": {"damage": 10.0, "windup": 0.36, "recover": 0.36, "stamina": 9.0},
+		"heavy": {"damage": 20.0, "windup": 0.75, "recover": 0.55, "stamina": 18.0},
+		"ranged": {
+			"label": "Bow", "range": 26.0, "speed": 30.0, "noise": 4.0, "blockable": true,
+			"light": {"damage": 13.0, "windup": 0.50, "recover": 0.40, "stamina": 9.0},
+			"heavy": {"damage": 29.0, "windup": 0.95, "recover": 0.50, "stamina": 20.0},
+			"dirs": {
+				Dir.TOP: {"name": "Head shot", "color": Color("d9cfc0"), "damage": 1.35, "windup": 1.15},
+				Dir.RIGHT: {"name": "Snap shot", "color": Color("d9cfc0"), "damage": 0.85, "windup": 0.75},
+				Dir.LOW: {"name": "Leg shot", "color": Color("d9cfc0"), "damage": 0.8, "effects": {"slowed": 3.0}},
+				Dir.LEFT: {"name": "Snap shot", "color": Color("d9cfc0"), "damage": 0.85, "windup": 0.75},
+			},
+		},
 	},
 	"rusty_cleaver": {
 		"name": "Rusty Cleaver", "reach": 1.9, "side_space": 0.7, "low": "thrust", "block_cost": 1.2,

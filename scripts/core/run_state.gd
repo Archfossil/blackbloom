@@ -21,7 +21,9 @@ var standing := {"goblin": 0.0, "orc": -10.0}
 var lexicon := Lexicon.new()
 
 
-func start(lead_hero: String, forced_seed := 0) -> void:
+func start(lead_hero: String, forced_seed := 0, partner := "") -> void:
+	if partner.is_empty():
+		partner = "warrior" if lead_hero == "scout" else "scout"
 	seed_value = forced_seed if forced_seed != 0 else randi_range(1, 999999999)
 	depth = 1
 	coins = 30
@@ -29,9 +31,9 @@ func start(lead_hero: String, forced_seed := 0) -> void:
 	approach = Approach.CASE
 	standing = {"goblin": 0.0, "orc": -10.0}
 	party.clear()
-	for id: String in ["warrior", "scout"]:
+	for id: String in [lead_hero, partner]:
 		party.append({"id": id, "hp": float(Characters.DATA[id].hp), "alive": true})
-	lead = 0 if lead_hero == "warrior" else 1
+	lead = 0
 	lexicon.load_from(LEXICON_PATH)
 	Tension.reset()
 	_new_map()

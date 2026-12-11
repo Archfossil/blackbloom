@@ -61,6 +61,31 @@ func steer_to(point: Vector3, stop := 0.6, sprint := false) -> bool:
 	return false
 
 
+## Bow or staff: keep away, keep shooting, and drop to melee when someone gets through.
+func fight_at_range(foe: Fighter, delta: float) -> void:
+	fighter.target = foe
+	_defend(foe, delta)
+	_rest -= delta
+	if fighter.state != Fighter.State.FREE:
+		return
+	var distance := fighter.flat_distance(foe)
+	if not fighter.can_see(foe.chest()) or distance > float(fighter.weapon.ranged.range) * 0.8:
+		steer_to(foe.global_position, 2.0, distance > 10.0)
+		return
+	if _rest <= 0.0 and not fighter.exhausted:
+		fighter.guard = Dir.ALL[rng.randi_range(0, 3)]
+		if rng.randf() < heavy_chance and distance > 5.0:
+			fighter.intent.heavy = true
+		else:
+			fighter.intent.light = true
+		_rest = rng.randf_range(0.3, 1.0)
+		return
+	var to := foe.global_position - fighter.global_position
+	to.y = 0.0
+	to = to.normalized()
+	fighter.intent.move = to.cross(Vector3.UP) * _circle * 0.5 - to * (0.9 if distance < 6.0 else 0.0)
+
+
 ## One tick of a duel.
 func fight(foe: Fighter, delta: float) -> void:
 	fighter.target = foe

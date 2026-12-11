@@ -3,10 +3,12 @@
 ## In the slice
 
 - Four-direction combat: light, heavy, block, parry, feint, dodge, two specials and eight abilities per hero
-- Warrior and Scout, one driven by you, one by AI, swappable at any time
+- Warrior, Scout, Mage and Ranger: pick any two, one driven by you, one by AI, swappable at any time
+- Melee / ranged stances for Mage and Ranger
 - Goblin Cutter, Goblin Gutter, Orc Raider, Orc Gatewarden
 - Three stitched tiles, a camp room, four nodes per map, deeper maps after the gate
-- Casing phase, traps, light and noise stealth
+- Casing phase, traps anyone can disarm, light and noise stealth
+- Retreat through the entrance door; nodes remember what you did
 - Tension meter and its effects
 - Parley wheel, two languages, disposition and standing
 - Full controller support
@@ -22,7 +24,7 @@
 
 1. Combat feel pass, from playtesting
 2. Online co-op: one `PlayerController` per player, host runs the level, clients send `Intent`
-3. Mage: dispel and set wards in the casing phase
+3. Parties larger than two
 4. Ranger: beasts, treats and bonding (beasts don't speak, so they need their own approach)
 5. More tiles, elevation, secret doors
 6. Tension reshaping cleared ground between visits

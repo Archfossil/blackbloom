@@ -7,9 +7,10 @@ const CONTROLS_TEXT: Array[String] = [
 	"LT / Tab | Lock on (LT is a hold, Tab toggles)",
 	"RB / left click | Light attack from your current guard",
 	"RT / right click | Heavy attack. Just before a blow lands, guard matching: parry",
-	"X, Y / Q, R | Special attacks",
-	"B / Space | Dodge. During your own heavy wind-up: feint",
+	"X, Y / Q, R | Special attacks. Mage and Ranger: X switches between melee and ranged",
+	"B / Space | Dodge. During your own heavy wind-up: feint. In menus, B / Esc goes back",
 	"A / E | Swap target in a fight. Otherwise interact, parley, or signal your partner",
+	"Hold A / E | Disarm a spotted trap, open chests, raise the fallen, use doors",
 	"D-Pad / 1-4 | Abilities. Hold LB / Alt for four more",
 	"L3 / Shift | Sprint (loud)",
 	"R3 / C | Crouch: hooded lantern, quiet feet",
@@ -43,21 +44,41 @@ func _process(_delta: float) -> void:
 func show_title() -> void:
 	_clear()
 	_mouse(false)
-	_ui.add_child(MenuScreen.create("The Black Bloom", ["Something is flowering under the old road.", "Choose who you drive. The other follows until a friend takes the seat."], [
-		["Descend as the Warrior", begin.bind("warrior")],
-		["Descend as the Scout", begin.bind("scout")],
+	_ui.add_child(MenuScreen.create("The Black Bloom", ["Something is flowering under the old road."], [
+		["Descend", choose_hero],
 		["Controls", show_controls],
 		["Quit", get_tree().quit],
 	]))
 
 
+func choose_hero() -> void:
+	_clear()
+	_show_roster("Who are you?", Characters.DATA.keys(), choose_partner, show_title)
+
+
+func choose_partner(lead: String) -> void:
+	_clear()
+	var others: Array = Characters.DATA.keys().filter(func(id: String) -> bool: return id != lead)
+	_show_roster("Who goes with you?", others, func(partner: String) -> void: begin(lead, 0, partner), choose_hero)
+
+
+func _show_roster(heading: String, ids: Array, pick: Callable, back: Callable) -> void:
+	var lines: Array[String] = []
+	var entries: Array = []
+	for id: String in ids:
+		lines.append("%s | %s" % [Characters.DATA[id].name, Characters.DATA[id].blurb])
+		entries.append([Characters.DATA[id].name, pick.bind(id)])
+	entries.append(["Back", back])
+	_ui.add_child(MenuScreen.create(heading, lines, entries, back))
+
+
 func show_controls() -> void:
 	_clear()
-	_ui.add_child(MenuScreen.create("Controls", CONTROLS_TEXT, [["Back", show_title]]))
+	_ui.add_child(MenuScreen.create("Controls", CONTROLS_TEXT, [["Back", show_title]], show_title))
 
 
-func begin(hero: String, forced_seed := 0) -> void:
-	Run.start(hero, forced_seed)
+func begin(hero: String, forced_seed := 0, partner := "") -> void:
+	Run.start(hero, forced_seed, partner)
 	show_map()
 
 
@@ -66,11 +87,19 @@ func show_map() -> void:
 	_mouse(false)
 	var chart := MapScreen.new()
 	chart.travel.connect(travel_to)
-	chart.extract.connect(_on_extract)
+	chart.leave.connect(confirm_extract)
 	chart.descend.connect(func() -> void:
 		Run.descend()
 		show_map())
 	_ui.add_child(chart)
+
+
+func confirm_extract() -> void:
+	_clear()
+	_ui.add_child(MenuScreen.create("Leave the dungeon?", ["You walk out with %d coin and %d relics. This ends the run." % [Run.coins, Run.relics]], [
+		["Walk out with the haul", _on_extract],
+		["Back", show_map],
+	], show_map))
 
 
 func travel_to(id: int) -> void:
@@ -88,6 +117,7 @@ func enter_node(id: int) -> void:
 	_level = NodeLevel.new()
 	_level.setup(Run.map.nodes[id])
 	_level.finished.connect(_on_node_finished.bind(id))
+	_level.retreated.connect(_on_retreated.bind(id))
 	_level.party_lost.connect(_on_party_lost)
 	_level.parley_requested.connect(_on_parley)
 	var hud := Hud.new()
@@ -104,7 +134,7 @@ func pause() -> void:
 		["Resume", resume],
 		["Lock-on: %s" % ("toggle" if Controls.lock_is_toggle else "hold"), _toggle_lock_mode],
 		["Abandon the run", _abandon],
-	], 0.88)
+	], resume, 0.88)
 	_ui.add_child(_pause_menu)
 
 
@@ -142,6 +172,13 @@ func _on_node_finished(secured: bool, id: int) -> void:
 	show_map.call_deferred()
 
 
+## Back out the way you came: you stay on the node you entered from.
+func _on_retreated(secured: bool, id: int) -> void:
+	if secured:
+		Run.map.nodes[id].status = DungeonMap.Status.SECURED
+	show_map.call_deferred()
+
+
 func _on_party_lost() -> void:
 	_end.call_deferred("The dark keeps you", ["The Bloom has new soil.", "Lost: %d coin, %d relics." % [Run.coins, Run.relics], "What you learned of their tongues stays with you."])
 
@@ -153,7 +190,7 @@ func _on_extract() -> void:
 func _end(heading: String, lines: Array[String]) -> void:
 	_clear()
 	_mouse(false)
-	_ui.add_child(MenuScreen.create(heading, lines, [["Back to the surface", show_title]]))
+	_ui.add_child(MenuScreen.create(heading, lines, [["Back to the surface", show_title]], show_title))
 
 
 func _clear() -> void:

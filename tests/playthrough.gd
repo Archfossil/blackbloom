@@ -3,6 +3,7 @@ extends Node
 ## crashes and lopsided numbers.
 ##   bash tools/test.sh playthrough -- 20      (20 runs)
 
+const PAIRS := [["warrior", "scout"], ["warrior", "mage"], ["warrior", "ranger"], ["scout", "mage"], ["scout", "ranger"], ["mage", "ranger"]]
 const NODE_LIMIT := 420.0        ## seconds of game time before a node counts as stuck
 
 
@@ -15,8 +16,9 @@ func _ready() -> void:
 	var cleared_total := 0
 	var breach := true
 	for i in runs:
-		Run.start("warrior" if i % 2 == 0 else "scout", 1000 + i)
-		var log_line := "run %d:" % i
+		var pair: Array = PAIRS[i % PAIRS.size()]
+		Run.start(pair[0], 1000 + i, pair[1])
+		var log_line := "%s+%s:" % pair
 		var route := [1, 2 + i % 2, 4]
 		for id: int in route:
 			Run.approach = Run.Approach.BREACH if breach else Run.Approach.CASE
@@ -68,7 +70,7 @@ func _play(info: Dictionary) -> Array:
 		var foes := AbilityRunner.foes_within(lead, 400.0)
 		if foes.is_empty():
 			for thing in get_tree().get_nodes_in_group("interactables"):
-				if thing is ExitGate:
+				if thing is DungeonDoor and thing.kind == DungeonDoor.Kind.EXIT:
 					goal = thing.global_position
 					if lead.global_position.distance_to(goal) < 2.0 and thing.enabled and not Tension.fighting:
 						thing.use(lead)

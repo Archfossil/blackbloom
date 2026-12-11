@@ -3,14 +3,14 @@ extends Control
 ## The node chart between fights: pick an adjacent node, choose how to enter, rest, or get out.
 
 signal travel(id: int)
-signal extract
+## The player wants out; main asks if they're sure.
+signal leave
 signal descend
 
 const KIND_MARK := {"surface": "^", "den": "D", "crossing": "X", "cache": "C", "camp": "R", "gate": "G"}
 
 var _selected := -1
 var _t := 0.0
-var _confirm_extract := false
 var _stick_ready := true
 
 
@@ -33,11 +33,9 @@ func _process(delta: float) -> void:
 		Sfx.play("learn")
 	elif Input.is_action_just_pressed("swap_hero"):
 		_swap_lead()
-	elif Input.is_action_just_pressed("dodge") and can_extract():
-		if _confirm_extract:
-			extract.emit()
-			return
-		_confirm_extract = true
+	elif (Input.is_action_just_pressed("dodge") or Input.is_action_just_pressed("ui_cancel")) and can_extract():
+		leave.emit()
+		return
 	queue_redraw()
 
 
@@ -57,7 +55,7 @@ func can_rest() -> bool:
 
 ## You can walk out from the surface, or from the gate once it is yours.
 func can_extract() -> bool:
-	return Run.current_id == 0 and Run.map.nodes.any(func(n: Dictionary) -> bool: return n.id != 0 and n.status != DungeonMap.Status.UNKNOWN) \
+	return Run.current_id == 0 and Run.map.nodes.any(func(n: Dictionary) -> bool: return n.id != 0 and (n.status != DungeonMap.Status.UNKNOWN or n.has("memory"))) \
 		or at_the_gate()
 
 
@@ -100,7 +98,6 @@ func _navigate() -> void:
 	if not _stick_ready:
 		return
 	_stick_ready = false
-	_confirm_extract = false
 	var options: Array = Run.current().links.duplicate()
 	if at_the_gate():
 		options.append(Run.map.last_id())
@@ -205,6 +202,9 @@ func _draw_panel() -> void:
 			if n.status == DungeonMap.Status.BYPASSED:
 				Ui.text(self, Vector2(x, y + 8), "Bypassed. They're still in there.", 18, Color("e0913a"))
 				y += 28
+			elif n.has("memory"):
+				Ui.text(self, Vector2(x, y + 8), "You fled this one. The dead stay dead.", 18, Color("e0913a"))
+				y += 28
 			Ui.text(self, Vector2(x, y + 8), "Threat %s" % "I".repeat(n.threat), 18, Ui.BLOOD.lightened(0.25))
 			Ui.text(self, Vector2(x, y + 36), "Mostly %ss" % n.race, 18, Lexicon.COLOR[n.race])
 	y = size.y * 0.52
@@ -221,7 +221,7 @@ func _draw_panel() -> void:
 	if can_rest():
 		actions.append(["special_2", "Rest here (Tension +%d)" % int(Tension.REST)])
 	if can_extract():
-		actions.append(["dodge", "Press again to leave the dungeon" if _confirm_extract else "Extract with the haul"])
+		actions.append(["dodge", "Leave the dungeon"])
 	for a: Array in actions:
 		Ui.text(self, Vector2(x, y), "[%s]" % Controls.label(a[0]), 19, Color("d8b65a"))
 		Ui.text(self, Vector2(x + 78, y), a[1], 19, Ui.BONE)
