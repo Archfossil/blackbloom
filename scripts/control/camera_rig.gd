@@ -2,9 +2,10 @@ class_name CameraRig
 extends Node3D
 ## Over-the-shoulder camera. Free orbit when unlocked; swings behind you and frames the duel when locked.
 
-const DISTANCE := 3.4
-const LOCKED_DISTANCE := 3.0
-const SHOULDER := 0.55
+const DISTANCE := 3.8
+const LOCKED_DISTANCE := 3.6
+const SHOULDER := 0.6
+const LOCKED_SHOULDER := 1.05    ## wide enough that your own back never hides the duel
 
 var yaw := 0.0
 var pitch := -0.2
@@ -33,6 +34,8 @@ func _ready() -> void:
 
 func follow(subject: Fighter) -> void:
 	var first := _subject == null
+	if is_instance_valid(_subject):
+		_subject.rig.visible = true
 	_subject = subject
 	look_target = null
 	if first:
@@ -52,9 +55,9 @@ func _physics_process(delta: float) -> void:
 	if locked:
 		var to := look_target.global_position - _subject.global_position
 		yaw = lerp_angle(yaw, atan2(-to.x, -to.z), 1.0 - exp(-9.0 * delta))
-		pitch = lerpf(pitch, -0.14, 1.0 - exp(-6.0 * delta))
-	var height := 1.15 if _subject.crouched else (0.8 if not _subject.is_up() else 1.6)
-	var side := Vector3.RIGHT.rotated(Vector3.UP, yaw) * SHOULDER
+		pitch = lerpf(pitch, -0.22, 1.0 - exp(-6.0 * delta))
+	var height := 1.15 if _subject.crouched else (0.8 if not _subject.is_up() else (1.95 if locked else 1.6))
+	var side := Vector3.RIGHT.rotated(Vector3.UP, yaw) * (LOCKED_SHOULDER if locked else SHOULDER)
 	# Don't let the shoulder offset poke through a wall.
 	var base := _subject.global_position + Vector3.UP * height
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(base, base + side * 1.4, 1))
@@ -63,6 +66,8 @@ func _physics_process(delta: float) -> void:
 	global_position = global_position.lerp(base + side, 1.0 - exp(-16.0 * delta))
 	rotation = Vector3(pitch, yaw, 0.0)
 	_arm.spring_length = lerpf(_arm.spring_length, LOCKED_DISTANCE if locked else DISTANCE, 1.0 - exp(-5.0 * delta))
+	# Backed against a wall the camera ends up inside your head, so get the body out of the way.
+	_subject.rig.visible = _arm.get_hit_length() > 1.3
 	_shake = maxf(_shake - delta * 2.5, 0.0)
 	camera.h_offset = randf_range(-1.0, 1.0) * _shake * 0.06
 	camera.v_offset = randf_range(-1.0, 1.0) * _shake * 0.06

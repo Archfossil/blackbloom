@@ -20,7 +20,8 @@ static func create(p_heading: String, p_lines: Array[String], p_buttons: Array, 
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# set_anchors_preset alone keeps the old 0x0 size; the offsets must be set too.
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_column.add_theme_constant_override("separation", 10)
 	add_child(_column)

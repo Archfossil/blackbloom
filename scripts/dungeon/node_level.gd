@@ -168,6 +168,7 @@ func signal_partner(force_hold := false) -> void:
 func start_parley(pack: Pack, hero: Fighter) -> void:
 	pack.begin_parley(hero)
 	player.enabled = false
+	player.camera.look_target = pack.leader()
 	var session := ParleySession.new(pack, hero, _rng)
 	session.ended.connect(func(_how: String) -> void: player.enabled = true)
 	parley_requested.emit(session)
@@ -318,7 +319,7 @@ func _build_environment() -> void:
 	_environment.background_color = Color.BLACK
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_environment.ambient_light_color = Color("56607a")
-	_environment.ambient_light_energy = 0.16
+	_environment.ambient_light_energy = 0.26
 	_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_environment.fog_enabled = true
 	_environment.fog_density = 0.035

@@ -262,7 +262,8 @@ func _combat(delta: float) -> void:
 		fight(foe, delta)
 		return
 	fighter.target = null
-	if _unseen > LOSE_AFTER and steer_to(_last_seen, 1.5, true):
+	# Search where you were last seen, but give up if there is no way to get there.
+	if _unseen > LOSE_AFTER and (steer_to(_last_seen, 1.5, true) or _unseen > LOSE_AFTER * 2.5):
 		mood = Mood.SUSPICIOUS
 		awareness = 0.6
 		_wait = 6.0

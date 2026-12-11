@@ -137,6 +137,12 @@ func walk_away() -> void:
 		_finish("walked_away")
 
 
+## The speaker went down mid-sentence.
+func abort() -> void:
+	if not over:
+		_finish("hostile")
+
+
 func _react(kind: String) -> void:
 	var change := float(ParleyLines.REACTION[kind][mood])
 	if change > 0.0:

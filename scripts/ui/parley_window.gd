@@ -34,7 +34,8 @@ var _armed := false
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# set_anchors_preset alone keeps the old 0x0 size; the offsets must be set too.
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_speech.bbcode_enabled = true
 	_speech.fit_content = true
 	_speech.scroll_active = false
@@ -83,6 +84,9 @@ func _process(delta: float) -> void:
 		# Somebody drew blood mid-sentence.
 		session.over = true
 		session.ended.emit("hostile")
+		return
+	if not session.hero.is_up():
+		session.abort()
 		return
 	_point()
 	if _armed and Input.is_action_just_pressed("interact"):

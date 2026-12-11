@@ -20,7 +20,8 @@ var _t := 0.0
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# set_anchors_preset alone keeps the old 0x0 size; the offsets must be set too.
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tension_shown = Tension.value
 	Events.toast.connect(_on_toast)
@@ -44,6 +45,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if level == null or not level.ready_to_play or level.player == null or not is_instance_valid(level.player.fighter):
+		return
+	if not level.player.enabled:
+		_draw_toasts()  # a conversation has the screen
 		return
 	var me := level.player.fighter
 	_draw_world(me)

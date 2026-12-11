@@ -391,7 +391,7 @@ func _test_escape() -> void:
 	await ticks(2)
 	check(Tension.fighting, "a pack on your heels counts as a fight")
 	for hero in level.heroes:
-		hero.add_effect("vanish", 60.0)
+		hero.add_effect("smoked", 60.0)  # unlike vanish, attacking does not end it
 	await ticks(60 * 20)
 	check(not Tension.fighting, "once they lose you, it isn't")
 	check(level.enemies_left() > 0, "they're still out there")
@@ -400,6 +400,17 @@ func _test_escape() -> void:
 
 func _test_parley_in_level() -> void:
 	section("parley inside a level")
+	var talk := await _level(21, "den", Run.Approach.CASE)
+	var window := ParleyWindow.new()
+	talk.parley_requested.connect(func(s: ParleySession) -> void: window.session = s)
+	var speaker := talk.player.fighter
+	talk.start_parley(talk.packs[0], speaker)
+	add_child(window)
+	await ticks(2)
+	speaker.take_damage(9999.0)
+	await ticks(90)
+	check(talk.player.enabled and not is_instance_valid(window), "losing the speaker ends the talk and returns control")
+	talk.free()
 	for how: String in ["passage", "fled", "walked_away", "hostile"]:
 		var level := await _level(21, "den", Run.Approach.CASE)
 		var pack := level.packs[0]
@@ -426,16 +437,22 @@ func _test_screens() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await ticks(3)
+	check_fills(main._ui.get_child(0), "title")
 	main.show_controls()
 	await ticks(3)
+	check_fills(main._ui.get_child(0), "controls")
 	main.begin("warrior", 4)
 	await ticks(5)
 	var chart: MapScreen = main._ui.get_child(0)
 	check(chart is MapScreen, "the node chart opens")
+	check_fills(chart, "node chart")
+	for n in Run.map.nodes:
+		check(Rect2(Vector2.ZERO, chart.size).has_point(chart._at(n.id)), "chart node %d is on screen" % n.id)
 	await _tap("interact")
 	while main._level == null or not main._level.ready_to_play:
 		await ticks(1)
 	var level: NodeLevel = main._level
+	check_fills(main._ui.get_child(0), "HUD")
 	check(level.player.fighter.id == "warrior", "you drive who you picked")
 	var start := level.player.fighter.global_position
 	Input.action_press("move_forward")
@@ -479,6 +496,7 @@ func _test_screens() -> void:
 			level.start_parley(pack, me)
 			await ticks(5)
 			check(main._ui.get_children().any(func(c: Node) -> bool: return c is ParleyWindow), "the parley window opens")
+			check_fills(main._ui.get_child(-1), "parley window")
 			await _tap("interact")
 			await ticks(5)
 			await _tap("dodge")
@@ -492,6 +510,11 @@ func _test_screens() -> void:
 	await ticks(2)
 	main.queue_free()
 	await ticks(2)
+
+
+## A screen with no size draws off-screen and looks like a frozen game.
+func check_fills(screen: Node, what: String) -> void:
+	check(screen is Control and screen.size.x > 800.0 and screen.size.y > 450.0, "%s fills the window (is %s)" % [what, screen.get("size")])
 
 
 func _tap(action: String) -> void:

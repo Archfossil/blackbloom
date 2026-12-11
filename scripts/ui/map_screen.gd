@@ -15,7 +15,8 @@ var _stick_ready := true
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# set_anchors_preset alone keeps the old 0x0 size; the offsets must be set too.
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_select_default()
 
 
