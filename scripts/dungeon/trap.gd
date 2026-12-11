@@ -1,0 +1,86 @@
+class_name Trap
+extends Node3D
+## Hidden until someone with a good eye gets close, or the room is cased.
+## TRIPWIRE rings bells, SPIKES hurt, WARD explodes.
+
+enum Kind { TRIPWIRE, SPIKES, WARD }
+
+const LABEL: Array[String] = ["tripwire", "spike plate", "warding glyph"]
+const SIZE: Array[Vector2] = [Vector2(3.0, 0.35), Vector2(1.5, 1.5), Vector2(1.7, 1.7)]
+const COLOR: Array[Color] = [Color("a89c7c"), Color("8c8f94"), Color("9a5bd0")]
+
+var kind := Kind.TRIPWIRE
+var armed := true
+var spotted := false
+
+var _mesh := MeshInstance3D.new()
+var _mat := StandardMaterial3D.new()
+
+
+func label() -> String:
+	return LABEL[kind]
+
+
+func _ready() -> void:
+	add_to_group("traps")
+	var box := BoxMesh.new()
+	box.size = Vector3(SIZE[kind].x, 0.015, 0.02 if kind == Kind.TRIPWIRE else SIZE[kind].y)
+	_mesh.mesh = box
+	_mesh.position.y = 0.22 if kind == Kind.TRIPWIRE else 0.012
+	_mat.albedo_color = COLOR[kind].darkened(0.65)
+	_mat.emission = COLOR[kind]
+	_mesh.material_override = _mat
+	add_child(_mesh)
+
+
+func _physics_process(_delta: float) -> void:
+	if not armed:
+		return
+	for fighter: Fighter in get_tree().get_nodes_in_group("fighters"):
+		if fighter.faction != Fighter.Faction.PARTY or not fighter.is_up():
+			continue
+		# The AI partner walks in your footsteps. Only a human can blunder into a trap.
+		if fighter.brain is AllyBrain and fighter.brain.active:
+			continue
+		var at := to_local(fighter.global_position)
+		if not spotted and at.length() < float(fighter.data.spot_traps) and fighter.can_see(global_position + Vector3.UP * 0.3):
+			spot()
+			Events.say("%s spots a %s" % [fighter.display_name, label()], COLOR[kind])
+		if fighter.state != Fighter.State.DODGE and absf(at.x) < SIZE[kind].x * 0.5 and absf(at.z) < SIZE[kind].y * 0.5 + 0.15:
+			_spring(fighter)
+			return
+
+
+func spot() -> void:
+	spotted = true
+	_mat.albedo_color = COLOR[kind]
+	_mat.emission_enabled = true
+	_mat.emission_energy_multiplier = 1.4
+
+
+func disable() -> void:
+	armed = false
+	_mesh.visible = false
+
+
+func _spring(victim: Fighter) -> void:
+	disable()
+	Tension.add(Tension.TRAP, "A trap springs")
+	match kind:
+		Kind.TRIPWIRE:
+			Events.say("Bells clatter in the dark", COLOR[kind])
+			Sfx.play("parry", self)
+			Events.noise.emit(global_position, 30.0, null)
+		Kind.SPIKES:
+			Events.say("Spikes!", Color("c2452d"))
+			victim.take_damage(28.0)
+			victim.stagger(0.8)
+			Events.noise.emit(global_position, 9.0, null)
+		Kind.WARD:
+			Events.say("The ward bursts", COLOR[kind])
+			Sfx.play("alarm", self)
+			Events.noise.emit(global_position, 18.0, null)
+			for fighter: Fighter in get_tree().get_nodes_in_group("fighters"):
+				if fighter.global_position.distance_to(global_position) < 3.5:
+					fighter.take_damage(24.0)
+					fighter.stagger(1.0)

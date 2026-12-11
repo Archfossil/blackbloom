@@ -1,0 +1,305 @@
+class_name EnemyBrain
+extends Brain
+## A denizen: wanders, notices, challenges, fights, runs.
+## Most groups would rather shout a challenge than die. That pause is the player's window to parley.
+
+enum Mood { IDLE, SUSPICIOUS, WARY, COMBAT, FLEEING, PACIFIED }
+
+const SIGHT_RANGE := 17.0
+const FOV_DOT := 0.3
+const NOTICE_RATE := 1.5
+const FORGET_RATE := 0.18
+const LOSE_AFTER := 5.0
+
+var pack: Pack
+var mood := Mood.IDLE
+var awareness := 0.0             ## 0-1. At 1 you have been made.
+var patrol: Array[Vector3] = []
+
+var _focus: Fighter
+var _last_seen := Vector3.ZERO
+var _unseen := 0.0
+var _taunted_by: Fighter
+var _taunt_time := 0.0
+var _patrol_index := 0
+var _wait := 0.0
+var _perceive := 0.0
+var _flee_time := 0.0
+var _home := Vector3.ZERO
+var _look := Vector3.ZERO
+
+
+func _init(p_fighter: Fighter, p_level: NodeLevel, p_pack: Pack) -> void:
+	super(p_fighter, p_level)
+	pack = p_pack
+	var d := p_fighter.data
+	block_chance = d.block
+	parry_chance = d.parry
+	react_time = d.react
+	heavy_chance = d.heavy
+	feint_chance = d.feint
+	rest_range = Vector2(d.rest[0], d.rest[1])
+	dir_weights = d.dirs
+
+
+func _ready() -> void:
+	_home = fighter.global_position
+	_wait = rng.randf_range(1.0, 5.0)
+	_perceive = rng.randf() * 0.1
+	Events.noise.connect(_on_noise)
+	fighter.attacked_by.connect(_on_attacked)
+
+
+func is_unaware() -> bool:
+	return mood == Mood.IDLE or mood == Mood.SUSPICIOUS
+
+
+func _physics_process(delta: float) -> void:
+	if not fighter.is_up() or fighter.has_effect("sleep"):
+		return
+	_taunt_time -= delta
+	if pack.state == Pack.State.PARLEY:
+		fighter.target = null
+		if pack.speaker:
+			fighter.intent.face = pack.speaker.global_position - fighter.global_position
+		return
+	if mood < Mood.COMBAT:
+		_perceive -= delta
+		if _perceive <= 0.0:
+			_perceive = 0.1
+			_look_around(0.1)
+	match mood:
+		Mood.IDLE: _idle(delta)
+		Mood.SUSPICIOUS: _investigate(delta)
+		Mood.WARY: _stand_off()
+		Mood.COMBAT: _combat(delta)
+		Mood.FLEEING: _run(delta)
+		Mood.PACIFIED:
+			fighter.target = null
+			steer_to(_home, 0.8)
+
+
+# --- Senses ---
+
+func _look_around(step: float) -> void:
+	var best := 0.0
+	for hero in level.party_fighters():
+		if not hero.is_up():
+			continue
+		var gain := _sight_gain(hero)
+		if gain > best:
+			best = gain
+			_focus = hero
+	if best > 0.0:
+		awareness += best * step
+		_last_seen = _focus.global_position
+		if awareness > 0.45 and mood == Mood.IDLE:
+			_become_suspicious(_focus.global_position)
+		if awareness >= 1.0:
+			awareness = 1.0
+			if mood != Mood.WARY:
+				pack.notice(self, _focus)
+	elif mood != Mood.WARY:
+		awareness = maxf(awareness - FORGET_RATE * step, 0.0)
+
+
+func _sight_gain(hero: Fighter) -> float:
+	var visible := hero.visibility()
+	if visible <= 0.0:
+		return 0.0
+	var to := hero.global_position - fighter.global_position
+	to.y = 0.0
+	var distance := to.length()
+	var sight_range := SIGHT_RANGE * clampf(visible * 1.15, 0.2, 1.0)
+	if distance > sight_range:
+		return 0.0
+	if distance > 1.6 and fighter.forward().dot(to / distance) < FOV_DOT:
+		return 0.0
+	if not fighter.can_see(hero.chest()):
+		return 0.0
+	var gain := NOTICE_RATE * (1.15 - distance / sight_range) * (0.4 + visible)
+	return gain * (0.7 if level.phase == NodeLevel.Phase.CASING else 1.2)
+
+
+func _on_noise(at: Vector3, radius: float, source: Node3D) -> void:
+	if not fighter.is_up() or mood >= Mood.WARY or fighter.has_effect("sleep"):
+		return
+	if source is Fighter and source.faction == fighter.faction and source.state != Fighter.State.RECOVER:
+		return
+	var distance := at.distance_to(fighter.global_position)
+	if distance > radius:
+		return
+	if distance > radius * 0.6 and not fighter.can_see(at + Vector3.UP):
+		return  # stone muffles it
+	awareness = minf(awareness + 0.25 * (1.2 - distance / radius), 0.9)
+	_become_suspicious(at)
+
+
+func _on_attacked(source: Fighter) -> void:
+	# Wait for the damage to land: a clean kill raises no alarm by itself.
+	_after_attack.call_deferred(source)
+
+
+func _after_attack(source: Fighter) -> void:
+	if fighter.is_up() and is_instance_valid(source):
+		pack.turn_hostile(source)
+		_focus = source
+
+
+func _become_suspicious(at: Vector3) -> void:
+	_last_seen = at
+	_wait = rng.randf_range(2.5, 4.0)
+	if mood == Mood.IDLE:
+		mood = Mood.SUSPICIOUS
+
+
+# --- Orders from the pack, the level and abilities ---
+
+func become_wary(hero: Fighter) -> void:
+	_focus = hero
+	mood = Mood.WARY
+	fighter.effects.erase("sleep")
+
+
+func engage(hero: Fighter) -> void:
+	if mood == Mood.FLEEING or mood == Mood.PACIFIED:
+		return
+	_focus = hero
+	if hero:
+		_last_seen = hero.global_position
+	_unseen = 0.0
+	awareness = 1.0
+	mood = Mood.COMBAT
+	fighter.effects.erase("sleep")
+
+
+func calm() -> void:
+	awareness = 0.0
+	fighter.target = null
+	mood = Mood.IDLE
+
+
+func pacify() -> void:
+	mood = Mood.PACIFIED
+	fighter.pacified = true
+	fighter.target = null
+	_end_turn()
+
+
+func flee() -> void:
+	if mood == Mood.FLEEING or mood == Mood.PACIFIED:
+		return
+	mood = Mood.FLEEING
+	fighter.pacified = true
+	fighter.target = null
+	_flee_time = 0.0
+	_home = level.flee_point(fighter.global_position)
+	_end_turn()
+	pack.member_resolved(fighter)
+
+
+func taunt(hero: Fighter, seconds: float) -> void:
+	if mood == Mood.FLEEING or mood == Mood.PACIFIED:
+		return
+	_taunted_by = hero
+	_taunt_time = seconds
+	pack.turn_hostile(hero)
+
+
+func lose_track_of(hero: Fighter) -> void:
+	if _focus != hero:
+		return
+	fighter.target = null
+	_focus = null
+	_taunt_time = 0.0
+	if mood == Mood.COMBAT or mood == Mood.WARY:
+		_unseen = LOSE_AFTER - 1.0
+	else:
+		awareness *= 0.4
+
+
+# --- Behaviours ---
+
+func _idle(delta: float) -> void:
+	fighter.target = null
+	_wait -= delta
+	if _wait > 0.0:
+		if _look != Vector3.ZERO:
+			fighter.intent.face = _look
+		return
+	if patrol.is_empty() or steer_to(patrol[_patrol_index], 0.7):
+		if not patrol.is_empty():
+			_patrol_index = (_patrol_index + 1) % patrol.size()
+		_wait = rng.randf_range(2.5, 6.0)
+		_look = Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU)
+	else:
+		fighter.intent.move *= 0.5
+
+
+func _investigate(delta: float) -> void:
+	fighter.target = null
+	if steer_to(_last_seen, 1.2):
+		_wait -= delta
+		fighter.intent.face = Vector3.FORWARD.rotated(Vector3.UP, sin(_wait * 1.7) * 2.0 + fighter.rotation.y)
+		if _wait <= 0.0 and awareness < 0.4:
+			mood = Mood.IDLE
+			_wait = 1.0
+	else:
+		fighter.intent.move *= 0.65
+
+
+func _stand_off() -> void:
+	if not is_instance_valid(_focus) or not _focus.is_up():
+		return
+	fighter.target = _focus
+	_last_seen = _focus.global_position
+
+
+func _combat(delta: float) -> void:
+	var foe := _pick_target(delta)
+	if foe:
+		_last_seen = foe.global_position
+		fight(foe, delta)
+		return
+	fighter.target = null
+	if _unseen > LOSE_AFTER and steer_to(_last_seen, 1.5, true):
+		mood = Mood.SUSPICIOUS
+		awareness = 0.6
+		_wait = 6.0
+		_end_turn()
+
+
+func _pick_target(delta: float) -> Fighter:
+	if _taunt_time > 0.0 and is_instance_valid(_taunted_by) and _taunted_by.is_up():
+		_focus = _taunted_by
+		_unseen = 0.0
+		return _focus
+	var best: Fighter = null
+	var best_score := INF
+	for hero in level.party_fighters():
+		if not hero.is_up() or hero.visibility() <= 0.0:
+			continue
+		var distance := fighter.flat_distance(hero)
+		if distance > 3.0 and not fighter.can_see(hero.chest()):
+			continue
+		var score := distance - (2.0 if hero == _focus else 0.0)
+		if score < best_score:
+			best_score = score
+			best = hero
+	if best:
+		_focus = best
+		_unseen = 0.0
+		return best
+	_unseen += delta
+	# Hunt the last known position for a while before giving up.
+	if _unseen < LOSE_AFTER and is_instance_valid(_focus) and _focus.is_up() and _focus.visibility() > 0.0:
+		return _focus
+	return null
+
+
+func _run(delta: float) -> void:
+	_flee_time += delta
+	fighter.target = null
+	if steer_to(_home, 1.5, true) or _flee_time > 12.0:
+		if _flee_time > 1.5:
+			fighter.retire()

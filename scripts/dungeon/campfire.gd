@@ -1,0 +1,38 @@
+class_name Campfire
+extends Interactable
+## Rest once per camp room. Heals everyone; the hours feed Tension.
+
+var level: NodeLevel
+
+
+func _build() -> void:
+	hold_seconds = 1.5
+	for i in 5:
+		var log_mesh := block(Vector3(0.12, 0.12, 0.8), Vector3(0, 0.08, 0), Color("3a2818"))
+		log_mesh.rotation = Vector3(0.25, TAU * i / 5.0, 0)
+	block(Vector3(0.25, 0.3, 0.25), Vector3(0, 0.25, 0), Color("ff8a30"), 3.0)
+	var light := OmniLight3D.new()
+	light.light_color = Color("ff9a4a")
+	light.light_energy = 2.0
+	light.omni_range = 8.0
+	light.shadow_enabled = true
+	light.position.y = 1.0
+	add_child(light)
+
+
+func can_use(_hero: Fighter) -> bool:
+	return enabled and not Tension.fighting
+
+
+func prompt_for(_hero: Fighter) -> String:
+	return "Hold to rest (heals all, Tension +%d)" % int(Tension.REST)
+
+
+func use(_hero: Fighter) -> void:
+	enabled = false
+	for hero in level.heroes:
+		if hero.state == Fighter.State.DOWNED:
+			hero.revive()
+		hero.heal(hero.max_hp)
+	Tension.add(Tension.REST, "Hours pass")
+	Events.say("The party rests a while", Color("e0913a"))

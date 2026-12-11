@@ -1,0 +1,19 @@
+extends Node
+## Global signal bus. Systems talk through here so UI never reaches into gameplay code.
+
+@warning_ignore_start("unused_signal")
+signal toast(text: String, color: Color)
+## Anything audible. Denizens listen to this.
+signal noise(position: Vector3, radius: float, source: Node3D)
+signal hit_resolved(attacker: Node3D, victim: Node3D, result: int, position: Vector3)
+signal fighter_downed(fighter: Node3D)
+signal fighter_died(fighter: Node3D)
+signal pack_challenged(pack: RefCounted)
+signal pack_alerted(pack: RefCounted)
+signal pack_resolved(pack: RefCounted, how: String)
+signal words_learned(race: String, words: Array)
+@warning_ignore_restore("unused_signal")
+
+
+func say(text: String, color := Color("d9cfc0")) -> void:
+	toast.emit(text, color)

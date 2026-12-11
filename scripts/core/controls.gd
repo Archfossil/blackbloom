@@ -1,0 +1,129 @@
+extends Node
+## Every binding in the game, in one table. Edit BINDINGS to rebind.
+## Controller layout (Xbox names):
+##   LT lock-on | RT heavy | RB light | LB ability modifier
+##   X special 1 | Y special 2 | B dodge (feint during a heavy) | A swap target / interact
+##   D-Pad 4 abilities, LB + D-Pad 4 more | L3 sprint | R3 crouch | View swap hero | Menu pause
+
+signal device_changed(using_pad: bool)
+
+## action: [keyboard/mouse events, pad button or -1, pad axis as [axis, sign] or [], kb label, pad label]
+const BINDINGS := {
+	"move_left": [[KEY_A], -1, [JOY_AXIS_LEFT_X, -1.0], "A", "LS"],
+	"move_right": [[KEY_D], -1, [JOY_AXIS_LEFT_X, 1.0], "D", "LS"],
+	"move_forward": [[KEY_W], -1, [JOY_AXIS_LEFT_Y, -1.0], "W", "LS"],
+	"move_back": [[KEY_S], -1, [JOY_AXIS_LEFT_Y, 1.0], "S", "LS"],
+	"aim_left": [[KEY_LEFT], -1, [JOY_AXIS_RIGHT_X, -1.0], "Left", "RS"],
+	"aim_right": [[KEY_RIGHT], -1, [JOY_AXIS_RIGHT_X, 1.0], "Right", "RS"],
+	"aim_up": [[KEY_UP], -1, [JOY_AXIS_RIGHT_Y, -1.0], "Up", "RS"],
+	"aim_down": [[KEY_DOWN], -1, [JOY_AXIS_RIGHT_Y, 1.0], "Down", "RS"],
+	"lock_on": [[], -1, [JOY_AXIS_TRIGGER_LEFT, 1.0], "Tab", "LT"],
+	"lock_toggle": [[KEY_TAB, -MOUSE_BUTTON_MIDDLE], -1, [], "Tab", "LT"],
+	"light": [[-MOUSE_BUTTON_LEFT], JOY_BUTTON_RIGHT_SHOULDER, [], "LMB", "RB"],
+	"heavy": [[-MOUSE_BUTTON_RIGHT], -1, [JOY_AXIS_TRIGGER_RIGHT, 1.0], "RMB", "RT"],
+	"special_1": [[KEY_Q], JOY_BUTTON_X, [], "Q", "X"],
+	"special_2": [[KEY_R], JOY_BUTTON_Y, [], "R", "Y"],
+	"dodge": [[KEY_SPACE], JOY_BUTTON_B, [], "Space", "B"],
+	"interact": [[KEY_E], JOY_BUTTON_A, [], "E", "A"],
+	"ability_up": [[KEY_1], JOY_BUTTON_DPAD_UP, [], "1", "D-Up"],
+	"ability_right": [[KEY_2], JOY_BUTTON_DPAD_RIGHT, [], "2", "D-Right"],
+	"ability_down": [[KEY_3], JOY_BUTTON_DPAD_DOWN, [], "3", "D-Down"],
+	"ability_left": [[KEY_4], JOY_BUTTON_DPAD_LEFT, [], "4", "D-Left"],
+	"modifier": [[KEY_ALT], JOY_BUTTON_LEFT_SHOULDER, [], "Alt", "LB"],
+	"sprint": [[KEY_SHIFT], JOY_BUTTON_LEFT_STICK, [], "Shift", "L3"],
+	"crouch": [[KEY_C], JOY_BUTTON_RIGHT_STICK, [], "C", "R3"],
+	"swap_hero": [[KEY_V], JOY_BUTTON_BACK, [], "V", "View"],
+	"pause": [[KEY_ESCAPE], JOY_BUTTON_START, [], "Esc", "Menu"],
+}
+const DEADZONES := {"lock_on": 0.35, "heavy": 0.4}
+const ABILITY_ACTIONS: Array[String] = ["ability_up", "ability_right", "ability_down", "ability_left"]
+
+var using_pad := false
+## false = hold LT to stay locked (For Honor style), true = LT toggles.
+var lock_is_toggle := false
+var mouse_sensitivity := 0.0028
+var stick_sensitivity := 2.8
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for action: String in BINDINGS:
+		var b: Array = BINDINGS[action]
+		if InputMap.has_action(action):
+			InputMap.erase_action(action)
+		InputMap.add_action(action, DEADZONES.get(action, 0.25))
+		for code: int in b[0]:
+			InputMap.action_add_event(action, _mouse(-code) if code < 0 else _key(code))
+		if b[1] >= 0:
+			InputMap.action_add_event(action, _button(b[1]))
+		if not b[2].is_empty():
+			var motion := InputEventJoypadMotion.new()
+			motion.device = -1
+			motion.axis = b[2][0]
+			motion.axis_value = b[2][1]
+			InputMap.action_add_event(action, motion)
+	# Menus must always answer to A and B, whatever the engine defaults are.
+	InputMap.action_add_event("ui_accept", _button(JOY_BUTTON_A))
+	InputMap.action_add_event("ui_cancel", _button(JOY_BUTTON_B))
+
+
+func _input(event: InputEvent) -> void:
+	var pad := using_pad
+	if event is InputEventJoypadButton:
+		pad = true
+	elif event is InputEventJoypadMotion:
+		if absf(event.axis_value) > 0.4:
+			pad = true
+	elif event is InputEventKey or event is InputEventMouseButton:
+		pad = false
+	elif event is InputEventMouseMotion and event.relative.length() > 4.0:
+		pad = false
+	if pad != using_pad:
+		using_pad = pad
+		device_changed.emit(pad)
+
+
+## The on-screen name of an action for whichever device was touched last.
+func label(action: String) -> String:
+	return BINDINGS[action][4 if using_pad else 3]
+
+
+func move_vector() -> Vector2:
+	return Input.get_vector("move_left", "move_right", "move_forward", "move_back", 0.2)
+
+
+func aim_vector() -> Vector2:
+	return Input.get_vector("aim_left", "aim_right", "aim_up", "aim_down", 0.2)
+
+
+## 0-3 for the plain D-Pad, 4-7 with the modifier held, -1 for nothing pressed.
+func ability_pressed() -> int:
+	for i in ABILITY_ACTIONS.size():
+		if Input.is_action_just_pressed(ABILITY_ACTIONS[i]):
+			return i + (4 if Input.is_action_pressed("modifier") else 0)
+	return -1
+
+
+func rumble(weak: float, strong: float, seconds: float) -> void:
+	if using_pad:
+		for pad in Input.get_connected_joypads():
+			Input.start_joy_vibration(pad, weak, strong, seconds)
+
+
+func _key(code: int) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.physical_keycode = code as Key
+	return e
+
+
+func _mouse(index: int) -> InputEventMouseButton:
+	var e := InputEventMouseButton.new()
+	e.button_index = index as MouseButton
+	return e
+
+
+func _button(index: int) -> InputEventJoypadButton:
+	var e := InputEventJoypadButton.new()
+	e.device = -1
+	e.button_index = index as JoyButton
+	return e

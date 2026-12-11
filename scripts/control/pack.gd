@@ -1,0 +1,139 @@
+class_name Pack
+extends RefCounted
+## A group of denizens who think together: one disposition, one spokesperson, one decision.
+
+enum State { CALM, WARY, PARLEY, HOSTILE, PACIFIED, GONE }
+
+## Above this they challenge you instead of attacking on sight.
+const CHALLENGE_FLOOR := -55.0
+const STANDOFF_TIME := 9.0
+const PERSONAL_SPACE := 2.6
+
+var race := "goblin"
+var members: Array[Fighter] = []
+var disposition := 0.0           ## -100 murderous to 100 friendly
+var state := State.CALM
+var speaker: Fighter             ## the hero talking to them
+var parley_spent := false        ## one conversation per pack
+var bloodthirsty := false        ## Bloom-touched. Never talks.
+var level: NodeLevel
+
+var _standoff := 0.0
+
+
+func leader() -> Fighter:
+	for member in members:
+		if is_instance_valid(member) and member.is_up() and not member.pacified:
+			return member
+	return null
+
+
+func active_members() -> Array[Fighter]:
+	var out: Array[Fighter] = []
+	for member in members:
+		if is_instance_valid(member) and member.is_up() and not member.pacified:
+			out.append(member)
+	return out
+
+
+func will_talk() -> bool:
+	return not bloodthirsty and not parley_spent and Tension.parley_possible() \
+		and (state == State.CALM or state == State.WARY) and leader() != null
+
+
+func tick(delta: float) -> void:
+	if state != State.WARY:
+		return
+	_standoff -= delta
+	var head := leader()
+	if head == null:
+		return
+	var seen := false
+	for hero in level.party_fighters():
+		if not hero.is_up():
+			continue
+		var distance := head.flat_distance(hero)
+		if distance < PERSONAL_SPACE:
+			turn_hostile(hero)
+			return
+		if distance < 18.0 and hero.visibility() > 0.0 and head.can_see(hero.chest()):
+			seen = true
+	if _standoff <= 0.0:
+		if seen:
+			turn_hostile(null)
+		else:
+			# You backed off. They let it go, this time.
+			state = State.CALM
+			for member in active_members():
+				member.brain.calm()
+
+
+## 1 = plenty of time left to talk, 0 = they attack.
+func standoff_share() -> float:
+	return clampf(_standoff / STANDOFF_TIME, 0.0, 1.0)
+
+
+## A member has made one of the heroes out.
+func notice(_who: EnemyBrain, hero: Fighter) -> void:
+	if state == State.CALM and will_talk() and disposition > CHALLENGE_FLOOR:
+		state = State.WARY
+		_standoff = STANDOFF_TIME + maxf(disposition, 0.0) * 0.1
+		for member in active_members():
+			member.brain.become_wary(hero)
+		Events.pack_challenged.emit(self)
+	else:
+		turn_hostile(hero)
+
+
+func turn_hostile(hero: Fighter) -> void:
+	if state == State.PACIFIED or state == State.GONE:
+		# Striking people who let you pass has consequences.
+		if hero == null:
+			return
+		Run.shift_standing(race, -20.0)
+		for member in members:
+			if is_instance_valid(member) and member.is_up() and member.brain.mood == EnemyBrain.Mood.PACIFIED:
+				member.pacified = false
+				member.brain.mood = EnemyBrain.Mood.IDLE
+	var first := state != State.HOSTILE
+	state = State.HOSTILE
+	if hero == null:
+		hero = level.nearest_hero(leader().global_position if leader() else Vector3.ZERO)
+	for member in active_members():
+		if first or member.brain.mood != EnemyBrain.Mood.COMBAT:
+			member.brain.engage(hero)
+	if first:
+		Events.pack_alerted.emit(self)
+
+
+func begin_parley(hero: Fighter) -> void:
+	state = State.PARLEY
+	speaker = hero
+
+
+## how: "passage", "fled", "walked_away", "hostile"
+func end_parley(how: String) -> void:
+	parley_spent = true
+	match how:
+		"passage":
+			state = State.PACIFIED
+			for member in active_members():
+				member.brain.pacify()
+			Events.pack_resolved.emit(self, how)
+		"fled":
+			for member in active_members():
+				member.brain.flee()
+		"walked_away":
+			state = State.WARY
+			_standoff = 12.0
+			for member in active_members():
+				member.brain.become_wary(speaker)
+		_:
+			turn_hostile(speaker)
+	speaker = null
+
+
+func member_resolved(_member: Fighter) -> void:
+	if active_members().is_empty() and state != State.GONE and state != State.PACIFIED:
+		state = State.GONE
+		Events.pack_resolved.emit(self, "gone")

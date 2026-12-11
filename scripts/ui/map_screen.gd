@@ -1,0 +1,236 @@
+class_name MapScreen
+extends Control
+## The node chart between fights: pick an adjacent node, choose how to enter, rest, or get out.
+
+signal travel(id: int)
+signal extract
+signal descend
+
+const KIND_MARK := {"surface": "^", "den": "D", "crossing": "X", "cache": "C", "camp": "R", "gate": "G"}
+
+var _selected := -1
+var _t := 0.0
+var _confirm_extract := false
+var _stick_ready := true
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_select_default()
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	_navigate()
+	if Input.is_action_just_pressed("interact"):
+		_confirm()
+	elif Input.is_action_just_pressed("special_1"):
+		Run.approach = Run.Approach.BREACH if Run.approach == Run.Approach.CASE else Run.Approach.CASE
+		Sfx.play("tick")
+	elif Input.is_action_just_pressed("special_2") and can_rest():
+		Run.rest()
+		Sfx.play("learn")
+	elif Input.is_action_just_pressed("swap_hero"):
+		_swap_lead()
+	elif Input.is_action_just_pressed("dodge") and can_extract():
+		if _confirm_extract:
+			extract.emit()
+			return
+		_confirm_extract = true
+	queue_redraw()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		for id: int in Run.current().links:
+			if _at(id).distance_to(event.position) < 44.0:
+				_selected = id
+				if event is InputEventMouseButton:
+					_confirm()
+				return
+
+
+func can_rest() -> bool:
+	return Run.current().status == DungeonMap.Status.SECURED
+
+
+## You can walk out from the surface, or from the gate once it is yours.
+func can_extract() -> bool:
+	return Run.current_id == 0 and Run.map.nodes.any(func(n: Dictionary) -> bool: return n.id != 0 and n.status != DungeonMap.Status.UNKNOWN) \
+		or at_the_gate()
+
+
+func at_the_gate() -> bool:
+	return Run.current_id == Run.map.last_id()
+
+
+func _select_default() -> void:
+	var links: Array = Run.current().links
+	_selected = links[0]
+	for id: int in links:
+		if Run.map.nodes[id].layer > Run.map.nodes[_selected].layer:
+			_selected = id
+
+
+func _confirm() -> void:
+	if at_the_gate() and _selected == Run.map.last_id():
+		descend.emit()
+	elif _selected in Run.current().links:
+		travel.emit(_selected)
+
+
+func _swap_lead() -> void:
+	for i in Run.party.size():
+		if i != Run.lead and Run.party[i].alive:
+			Run.lead = i
+			Sfx.play("tick")
+			return
+
+
+func _navigate() -> void:
+	var v := Controls.move_vector()
+	if v.length() < 0.5:
+		v = Vector2(Input.get_axis("ability_left", "ability_right"), Input.get_axis("ability_up", "ability_down"))
+	if v.length() < 0.5:
+		v = Controls.aim_vector()
+	if v.length() < 0.5:
+		_stick_ready = true
+		return
+	if not _stick_ready:
+		return
+	_stick_ready = false
+	_confirm_extract = false
+	var options: Array = Run.current().links.duplicate()
+	if at_the_gate():
+		options.append(Run.map.last_id())
+	# Whichever option lies most nearly that way from where you stand.
+	var best := _selected
+	var best_score := 0.25
+	for id: int in options:
+		var from := _at(_selected)
+		var to := _at(id) - from
+		if id == _selected or to.length() < 1.0:
+			continue
+		var score := v.normalized().dot(to.normalized())
+		if score > best_score:
+			best_score = score
+			best = id
+	if best != _selected:
+		_selected = best
+		Sfx.play("tick")
+
+
+func _at(id: int) -> Vector2:
+	var n := Run.map.nodes[id]
+	var layers: int = Run.map.nodes[-1].layer
+	var x := lerpf(size.x * 0.12, size.x * 0.66, float(n.layer) / maxf(layers, 1.0))
+	var y := size.y * 0.5 + (float(n.lane) - (float(n.lanes) - 1.0) * 0.5) * 210.0
+	return Vector2(x, y + sin(float(n.id) * 2.4) * 22.0)
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color("0a090c"))
+	# The Bloom creeps in from the deep end as Tension climbs.
+	for i in 40:
+		var p := Vector2(size.x * (1.0 - fmod(i * 0.0371, 0.5) * (0.3 + Tension.value * 0.012)), size.y * fmod(i * 0.618, 1.0))
+		draw_circle(p, 30.0 + fmod(i * 37.0, 60.0) + sin(_t * 0.6 + i) * 6.0, Color(0.33, 0.12, 0.45, 0.035 + Tension.value * 0.0006))
+	Ui.text(self, Vector2(60, 80), "The Black Bloom", 44, Ui.BONE)
+	Ui.text(self, Vector2(60, 112), "Depth %d   Seed %d" % [Run.depth, Run.seed_value], 18, Color(Ui.BONE, 0.5))
+	_draw_status()
+	for n in Run.map.nodes:
+		for other: int in n.links:
+			if other > n.id:
+				var open: bool = Run.current_id in [n.id, other]
+				draw_line(_at(n.id), _at(other), Color(Ui.BONE, 0.55 if open else 0.16), 3.0 if open else 2.0, true)
+	for n in Run.map.nodes:
+		_draw_node(n)
+	_draw_panel()
+
+
+func _draw_status() -> void:
+	Ui.text(self, Vector2(60, size.y - 150), "Tension %d   %s" % [roundi(Tension.value), Tension.tier_name()], 22, Tension.color())
+	Ui.bar(self, Rect2(60, size.y - 138, 380, 10), Tension.value / 100.0, Tension.color())
+	for i in Run.party.size():
+		var member := Run.party[i]
+		var at := Vector2(60 + 230 * i, size.y - 85)
+		var name_text: String = Characters.DATA[member.id].name + (" (you)" if i == Run.lead else "")
+		Ui.text(self, at, name_text if member.alive else name_text + " - dead", 19, Color("d8b65a") if i == Run.lead else Ui.BONE)
+		Ui.bar(self, Rect2(at + Vector2(0, 9), Vector2(190, 9)), float(member.hp) / float(Characters.DATA[member.id].hp) if member.alive else 0.0, Ui.BLOOD)
+	Ui.text(self, Vector2(60, size.y - 32), "%d coin   %d relics   %s %d%%   %s %d%%" % [Run.coins, Run.relics,
+		Lexicon.TONGUE.goblin, roundi(Run.lexicon.fluency("goblin") * 100), Lexicon.TONGUE.orc, roundi(Run.lexicon.fluency("orc") * 100)], 18, Color(Ui.BONE, 0.7))
+
+
+func _draw_node(n: Dictionary) -> void:
+	var at := _at(n.id)
+	var here: bool = n.id == Run.current_id
+	var reachable: bool = n.id in Run.current().links
+	var fill := Color("1a181d")
+	if n.status == DungeonMap.Status.SECURED:
+		fill = Color("2c3a2a")
+	elif n.status == DungeonMap.Status.BYPASSED:
+		fill = Color("3b3222")
+	var edge := Color(Ui.BONE, 0.95 if reachable or here else 0.3)
+	draw_circle(at, 32, fill)
+	draw_arc(at, 32, 0, TAU, 40, edge, 2.5, true)
+	if here:
+		draw_arc(at, 41 + sin(_t * 3.0) * 2.0, 0, TAU, 40, Color("d8b65a"), 3.0, true)
+	if n.id == _selected:
+		draw_arc(at, 48, _t, _t + PI * 1.5, 40, Ui.BONE, 3.0, true)
+	Ui.text(self, at + Vector2(0, 9), KIND_MARK[n.kind], 26, edge, Ui.CENTER)
+	Ui.text(self, at + Vector2(0, 68), str(n.name), 17, edge, Ui.CENTER)
+
+
+func _draw_panel() -> void:
+	var x := size.x * 0.75
+	draw_rect(Rect2(x, 0, size.x - x, size.y), Color(0, 0, 0, 0.55))
+	x += 34
+	var y := 90.0
+	if at_the_gate():
+		Ui.text(self, Vector2(x, y), "The gate is behind you", 26, Ui.BONE)
+		y += 40
+		for line in ["Walk out with %d worth of haul," % Run.haul_value(), "or go down while the Bloom is %s." % Tension.tier_name().to_lower()]:
+			Ui.text(self, Vector2(x, y), line, 19, Color(Ui.BONE, 0.8))
+			y += 27
+	elif _selected >= 0:
+		var n := Run.map.nodes[_selected]
+		Ui.text(self, Vector2(x, y), str(n.name), 28, Ui.BONE)
+		y += 34
+		for line in _wrap(DungeonMap.KIND_INFO[n.kind], 38):
+			Ui.text(self, Vector2(x, y), line, 18, Color(Ui.BONE, 0.8))
+			y += 25
+		if n.status == DungeonMap.Status.SECURED:
+			Ui.text(self, Vector2(x, y + 8), "Secured. Safe to cross and rest.", 18, Color("9fc08a"))
+		else:
+			if n.status == DungeonMap.Status.BYPASSED:
+				Ui.text(self, Vector2(x, y + 8), "Bypassed. They're still in there.", 18, Color("e0913a"))
+				y += 28
+			Ui.text(self, Vector2(x, y + 8), "Threat %s" % "I".repeat(n.threat), 18, Ui.BLOOD.lightened(0.25))
+			Ui.text(self, Vector2(x, y + 36), "Mostly %ss" % n.race, 18, Lexicon.COLOR[n.race])
+	y = size.y * 0.52
+	var casing: bool = Run.approach == Run.Approach.CASE
+	Ui.text(self, Vector2(x, y), "Approach: %s" % ("Case it" if casing else "Breach"), 23, Color("7fa8c9") if casing else Color("e0913a"))
+	var about := "You slip in alone. Your partner waits at the door until you call, or the alarm does." if casing \
+		else "Straight in together. Foes reel for %d seconds, but Tension jumps." % int(NodeLevel.SURPRISE_TIME)
+	for line in _wrap(about, 38):
+		y += 25
+		Ui.text(self, Vector2(x, y), line, 17, Color(Ui.BONE, 0.75))
+	y = size.y - 220
+	var actions: Array = [["interact", "Descend deeper" if at_the_gate() and _selected == Run.map.last_id() else "Enter"],
+		["special_1", "Change approach"], ["swap_hero", "Change hero"]]
+	if can_rest():
+		actions.append(["special_2", "Rest here (Tension +%d)" % int(Tension.REST)])
+	if can_extract():
+		actions.append(["dodge", "Press again to leave the dungeon" if _confirm_extract else "Extract with the haul"])
+	for a: Array in actions:
+		Ui.text(self, Vector2(x, y), "[%s]" % Controls.label(a[0]), 19, Color("d8b65a"))
+		Ui.text(self, Vector2(x + 78, y), a[1], 19, Ui.BONE)
+		y += 32
+
+
+func _wrap(text: String, columns: int) -> Array[String]:
+	var out: Array[String] = [""]
+	for word in text.split(" "):
+		if out[-1].length() + word.length() + 1 > columns:
+			out.append("")
+		out[-1] = (out[-1] + " " + word).strip_edges()
+	return out

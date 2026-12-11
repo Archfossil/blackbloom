@@ -1,0 +1,48 @@
+class_name Interactable
+extends Node3D
+## Something a hero can use with the interact button.
+
+var radius := 2.2
+var hold_seconds := 0.0
+var enabled := true
+var rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	add_to_group("interactables")
+	_build()
+
+
+func can_use(_hero: Fighter) -> bool:
+	return enabled
+
+
+func prompt_for(_hero: Fighter) -> String:
+	return "Use"
+
+
+func use(_hero: Fighter) -> void:
+	pass
+
+
+func _build() -> void:
+	pass
+
+
+## Little helper so props can be a few lines of greybox.
+func block(size: Vector3, at: Vector3, color: Color, glow := 0.0) -> MeshInstance3D:
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	mesh.position = at
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.9
+	if glow > 0.0:
+		mat.emission_enabled = true
+		mat.emission = color
+		mat.emission_energy_multiplier = glow
+	mesh.material_override = mat
+	add_child(mesh)
+	return mesh

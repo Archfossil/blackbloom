@@ -1,0 +1,278 @@
+class_name Rig
+extends Node3D
+## Placeholder body built from primitives and posed in code, so every direction reads clearly
+## before any real art exists. A real model only needs the same calls: setup(), pose(), flash().
+
+## Weapon-hand poses: [hand position, blade direction]. Character faces -Z, right hand is +X.
+const REST := [Vector3(0.36, 0.85, -0.12), Vector3(0.1, -0.55, -0.8)]
+const GUARD := {
+	Dir.TOP: [Vector3(0.18, 1.72, -0.28), Vector3(-0.15, 0.85, 0.35)],
+	Dir.RIGHT: [Vector3(0.58, 1.25, -0.3), Vector3(0.8, 0.55, -0.15)],
+	Dir.LEFT: [Vector3(-0.4, 1.25, -0.42), Vector3(-0.8, 0.55, -0.15)],
+	Dir.LOW: [Vector3(0.36, 0.82, -0.2), Vector3(0.0, -0.12, -1.0)],
+}
+const WIND := {
+	Dir.TOP: [Vector3(0.22, 1.98, 0.08), Vector3(0.0, 0.45, 0.9)],
+	Dir.RIGHT: [Vector3(0.74, 1.38, 0.15), Vector3(0.75, 0.3, 0.65)],
+	Dir.LEFT: [Vector3(-0.58, 1.38, -0.05), Vector3(-0.8, 0.3, 0.6)],
+	Dir.LOW: [Vector3(0.42, 0.9, 0.35), Vector3(0.0, 0.0, -1.0)],
+}
+const MID := {
+	Dir.TOP: [Vector3(0.12, 1.55, -0.7), Vector3(0.0, 0.35, -0.95)],
+	Dir.RIGHT: [Vector3(0.3, 1.2, -0.75), Vector3(0.2, 0.05, -1.0)],
+	Dir.LEFT: [Vector3(-0.05, 1.2, -0.78), Vector3(-0.2, 0.05, -1.0)],
+	Dir.LOW: [Vector3(0.2, 1.0, -0.6), Vector3(0.0, 0.05, -1.0)],
+}
+const END := {
+	Dir.TOP: [Vector3(0.05, 0.85, -0.7), Vector3(0.0, -0.6, -0.8)],
+	Dir.RIGHT: [Vector3(-0.42, 1.05, -0.5), Vector3(-0.95, -0.1, -0.25)],
+	Dir.LEFT: [Vector3(0.62, 1.05, -0.45), Vector3(0.95, -0.1, -0.25)],
+	Dir.LOW: [Vector3(0.1, 1.1, -0.98), Vector3(0.0, 0.08, -1.0)],
+}
+const SHOULDER_R := Vector3(0.27, 1.42, 0.0)
+const SHOULDER_L := Vector3(-0.27, 1.42, 0.0)
+
+var _body := Node3D.new()
+var _legs: Array[Node3D] = []
+var _arm_r: MeshInstance3D
+var _arm_l: MeshInstance3D
+var _hand := Node3D.new()
+var _off_hand := Node3D.new()
+var _meshes: Array[MeshInstance3D] = []
+var _hand_pos: Vector3 = REST[0]
+var _blade: Vector3 = REST[1].normalized()
+var _walk := 0.0
+var _shield := false
+var _paired := false
+var _flash := 0.0
+var _flash_mat := _overlay(Color(1, 0.85, 0.7, 0.75))
+var _mark_mat := _overlay(Color(0.9, 0.25, 0.18, 0.28), true)
+var _ghost_mat := _overlay(Color(0.4, 0.5, 0.6, 0.55))
+
+
+func setup(look: Dictionary, weapon_id: String) -> void:
+	var bulk: float = look.bulk
+	scale = Vector3.ONE * float(look.scale)
+	add_child(_body)
+	var cloth := _mat(look.body)
+	var trim := _mat(look.trim)
+	var skin := _mat(look.skin)
+	_box(_body, Vector3(0.44 * bulk, 0.58, 0.27 * bulk), Vector3(0, 1.2, 0), cloth)
+	_box(_body, Vector3(0.46 * bulk, 0.12, 0.3 * bulk), Vector3(0, 0.95, 0), trim)
+	_box(_body, Vector3(0.66 * bulk, 0.14, 0.3 * bulk), Vector3(0, 1.46, 0), trim)
+	var head := SphereMesh.new()
+	head.radius = 0.145
+	head.height = 0.31
+	_mesh(_body, head, Vector3(0, 1.67, 0), skin)
+	if look.helm:
+		_box(_body, Vector3(0.31, 0.17, 0.33), Vector3(0, 1.79, 0.01), trim)
+	if look.eyes != Color(0, 0, 0):
+		var glow := _mat(look.eyes)
+		glow.emission_enabled = true
+		glow.emission = look.eyes
+		glow.emission_energy_multiplier = 2.0
+		for x: float in [-0.055, 0.055]:
+			_box(_body, Vector3(0.035, 0.022, 0.02), Vector3(x, 1.68, -0.145), glow)
+	for x: float in [-0.12, 0.12]:
+		var hip := Node3D.new()
+		hip.position = Vector3(x * bulk, 0.9, 0)
+		_body.add_child(hip)
+		_box(hip, Vector3(0.16 * bulk, 0.86, 0.18 * bulk), Vector3(0, -0.43, 0), cloth)
+		_box(hip, Vector3(0.17 * bulk, 0.1, 0.28), Vector3(0, -0.85, -0.04), trim)
+		_legs.append(hip)
+	_arm_r = _limb(skin)
+	_arm_l = _limb(skin)
+	_body.add_child(_hand)
+	_body.add_child(_off_hand)
+	_build_weapon(weapon_id)
+
+
+func flash() -> void:
+	_flash = 0.12
+
+
+func pose(f: Fighter, delta: float) -> void:
+	var goal: Array = REST
+	var sharp := 14.0
+	var lean := 0.0
+	var spinning := f.state == Fighter.State.WINDUP and f.attack.arc >= 360.0
+	match f.state:
+		Fighter.State.WINDUP:
+			# The blade swings through in the last moments so contact lands on the impact frame.
+			var striking := f.time_to_impact() <= 0.11
+			goal = MID[f.attack.dir] if striking else WIND[f.attack.dir]
+			sharp = 30.0 if striking else 11.0
+			lean = -0.18 if striking else 0.12
+		Fighter.State.RECOVER:
+			goal = END[f.attack.dir]
+			sharp = 26.0
+			lean = -0.15
+		Fighter.State.PARRY:
+			goal = MID[f.guard]
+			sharp = 35.0
+		Fighter.State.STAGGER:
+			goal = [Vector3(0.55, 1.0, 0.1), Vector3(0.7, -0.4, 0.5)]
+			lean = 0.4
+		Fighter.State.CAST:
+			goal = [Vector3(0.3, 1.75, -0.35), Vector3(0.1, 1.0, -0.1)]
+		Fighter.State.DODGE:
+			goal = GUARD[f.guard]
+			lean = -0.3
+		_:
+			if f.has_effect("brace"):
+				goal = [Vector3(0.1, 1.3, -0.5), Vector3(-0.7, 0.7, 0.0)]
+			elif f.in_stance():
+				goal = GUARD[f.guard]
+	var k := 1.0 - exp(-sharp * delta)
+	_hand_pos = _hand_pos.lerp(goal[0], k)
+	_blade = (_blade.lerp((goal[1] as Vector3).normalized(), k) + Vector3(0.0, 0.0, -0.001)).normalized()
+	_place(_hand, _hand_pos, _blade)
+	_pose_off_hand(f, k)
+	_pose_limb(_arm_r, SHOULDER_R, _hand_pos)
+	_pose_limb(_arm_l, SHOULDER_L, _off_hand.position)
+	if spinning:
+		_body.rotation.y -= delta * (TAU / f.attack.windup)
+	else:
+		_body.rotation.y = lerp_angle(_body.rotation.y, 0.0, k)
+	_pose_body(f, delta, lean)
+	_update_overlay(f, delta)
+
+
+func _pose_off_hand(f: Fighter, k: float) -> void:
+	var pos := _hand_pos - _blade * 0.32  # two-handed grip
+	var dir := Vector3(0, 0, -1)
+	if _shield:
+		pos = Vector3(-0.34, 1.1, -0.38)
+		if f.has_effect("brace") or (f.in_stance() and f.state == Fighter.State.FREE):
+			pos = Vector3(-0.22, 1.2, -0.5)
+		if f.state == Fighter.State.WINDUP and f.attack.unblockable:
+			pos = Vector3(0.0, 1.25, -0.8) if f.time_to_impact() < 0.12 else Vector3(-0.3, 1.2, 0.0)
+	elif _paired:
+		pos = Vector3(-_hand_pos.x * 0.8 - 0.1, clampf(_hand_pos.y - 0.15, 0.8, 1.5), _hand_pos.z * 0.7)
+		dir = Vector3(-_blade.x, _blade.y, _blade.z)
+	_place(_off_hand, _off_hand.position.lerp(pos, k), dir)
+
+
+func _pose_body(f: Fighter, delta: float, lean: float) -> void:
+	if not f.is_up() or f.has_effect("sleep"):
+		var down := 1.0 - exp(-7.0 * delta)
+		rotation.x = lerp_angle(rotation.x, PI * 0.47, down)
+		position.y = lerpf(position.y, 0.16, down)
+		return
+	var k := 1.0 - exp(-12.0 * delta)
+	rotation.x = lerp_angle(rotation.x, lean, k)
+	position.y = lerpf(position.y, 0.0, k)
+	var speed := Vector2(f.velocity.x, f.velocity.z).length()
+	_walk += speed * delta * 3.4
+	var stride := sin(_walk) * clampf(speed * 0.2, 0.0, 0.75)
+	var crouch := 0.85 if f.crouched else 0.0
+	_legs[0].rotation.x = stride + crouch
+	_legs[1].rotation.x = -stride - crouch
+	var drop := -0.36 if f.crouched else -absf(sin(_walk)) * 0.03 * minf(speed, 3.0)
+	_body.position.y = lerpf(_body.position.y, drop, k)
+
+
+func _update_overlay(f: Fighter, delta: float) -> void:
+	_flash -= delta
+	var overlay: Material = null
+	if _flash > 0.0:
+		overlay = _flash_mat
+	elif f.has_effect("marked") and f.is_up():
+		overlay = _mark_mat
+	elif f.has_effect("vanish"):
+		overlay = _ghost_mat
+	if _meshes[0].material_overlay != overlay:
+		for mesh in _meshes:
+			mesh.material_overlay = overlay
+
+
+func _build_weapon(id: String) -> void:
+	var steel := _mat(Color("9aa0a6"), 0.8, 0.35)
+	var rust := _mat(Color("7a5b45"), 0.6, 0.6)
+	var wood := _mat(Color("4a3524"))
+	match id:
+		"sword_shield":
+			_shield = true
+			_box(_hand, Vector3(0.05, 0.02, 0.85), Vector3(0, 0, -0.55), steel)
+			_box(_hand, Vector3(0.24, 0.04, 0.05), Vector3(0, 0, -0.11), wood)
+			var disc := CylinderMesh.new()
+			disc.top_radius = 0.34
+			disc.bottom_radius = 0.34
+			disc.height = 0.05
+			_mesh(_off_hand, disc, Vector3(0, 0, -0.08), wood).rotation.x = PI / 2.0
+			var boss := SphereMesh.new()
+			boss.radius = 0.09
+			boss.height = 0.18
+			_mesh(_off_hand, boss, Vector3(0, 0, -0.11), steel)
+		"twin_daggers":
+			_paired = true
+			for hand: Node3D in [_hand, _off_hand]:
+				_box(hand, Vector3(0.035, 0.02, 0.42), Vector3(0, 0, -0.3), steel)
+				_box(hand, Vector3(0.12, 0.03, 0.03), Vector3(0, 0, -0.08), wood)
+		"rusty_cleaver":
+			_paired = true
+			_box(_hand, Vector3(0.03, 0.16, 0.5), Vector3(0, 0.03, -0.38), rust)
+		"gutting_spear":
+			_box(_hand, Vector3(0.035, 0.035, 1.9), Vector3(0, 0, -0.45), wood)
+			_box(_hand, Vector3(0.07, 0.02, 0.28), Vector3(0, 0, -1.5), rust)
+		"orc_axe":
+			_box(_hand, Vector3(0.045, 0.045, 1.15), Vector3(0, 0, -0.35), wood)
+			_box(_hand, Vector3(0.03, 0.36, 0.24), Vector3(0, -0.1, -0.85), steel)
+		"war_maul":
+			_box(_hand, Vector3(0.05, 0.05, 1.35), Vector3(0, 0, -0.4), wood)
+			_box(_hand, Vector3(0.2, 0.36, 0.2), Vector3(0, 0, -1.1), rust)
+
+
+func _place(node: Node3D, pos: Vector3, dir: Vector3) -> void:
+	var up := Vector3.BACK if absf(dir.normalized().y) > 0.95 else Vector3.UP
+	node.transform = Transform3D(Basis.looking_at(dir, up), pos)
+
+
+func _limb(material: Material) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.055
+	mesh.bottom_radius = 0.065
+	mesh.height = 1.0
+	return _mesh(_body, mesh, Vector3.ZERO, material)
+
+
+## Stretch a unit cylinder between two points.
+func _pose_limb(limb: MeshInstance3D, from: Vector3, to: Vector3) -> void:
+	var span := to - from
+	var length := maxf(span.length(), 0.05)
+	var up := span / length
+	var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.UP).normalized()
+	limb.transform = Transform3D(Basis(side, up * length, side.cross(up)), (from + to) * 0.5)
+
+
+func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material) -> MeshInstance3D:
+	var box := BoxMesh.new()
+	box.size = size
+	return _mesh(parent, box, pos, material)
+
+
+func _mesh(parent: Node3D, mesh: Mesh, pos: Vector3, material: Material) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.position = pos
+	instance.material_override = material
+	parent.add_child(instance)
+	_meshes.append(instance)
+	return instance
+
+
+func _mat(color: Color, metallic := 0.0, roughness := 0.85) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.metallic = metallic
+	m.roughness = roughness
+	return m
+
+
+func _overlay(color: Color, through_walls := false) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.no_depth_test = through_walls
+	m.albedo_color = color
+	return m

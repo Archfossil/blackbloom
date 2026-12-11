@@ -1,0 +1,181 @@
+class_name ParleySession
+extends RefCounted
+## One conversation with a pack. Pure rules, no UI, so tests and netcode can run it too.
+##
+## Each turn the spokesperson says a line driven by a hidden mood. Understand enough of the line
+## and you can tell the mood; answer it well and they warm to you. Run out of patience and it's over.
+
+signal updated
+signal ended(how: String)
+
+const PASSAGE_AT := 25.0         ## disposition where passage becomes likely
+const TRIBUTE_BASE := 10
+
+var pack: Pack
+var hero: Fighter
+var race := "goblin"
+var disposition := 0.0
+var patience := 5
+var mood := ""
+var line := ""
+var reply := ""                  ## short English gloss of how the last approach landed
+var over := false
+var new_words: Array[String] = []
+
+var _rng: RandomNumberGenerator
+var _recent: Array[String] = []
+
+
+func _init(p_pack: Pack, p_hero: Fighter, rng: RandomNumberGenerator) -> void:
+	pack = p_pack
+	hero = p_hero
+	race = pack.race
+	disposition = pack.disposition
+	_rng = rng
+	patience = 4 + int(hero.data.charisma) / 2
+	_next_line()
+
+
+func speaker_name() -> String:
+	return pack.leader().display_name if pack.leader() else "Denizen"
+
+
+func grasp() -> float:
+	return Run.lexicon.grasp(race, line)
+
+
+## You can read their mood once you follow about half of what they said. Wits fill gaps.
+func mood_is_clear() -> bool:
+	return grasp() + float(hero.data.wits) * 0.04 >= 0.5
+
+
+## How well your words come across: the language barrier working in the other direction.
+func clarity() -> float:
+	return clampf(0.4 + Run.lexicon.fluency(race) * 0.6 + float(hero.data.wits) * 0.03, 0.0, 1.0)
+
+
+func tribute_cost() -> int:
+	return int((TRIBUTE_BASE + pack.active_members().size() * 4) * (1.0 + Tension.value * 0.01))
+
+
+func passage_chance() -> float:
+	return clampf(0.5 + (disposition - PASSAGE_AT) / 60.0 + (float(hero.data.charisma) - 2.0) * 0.08, 0.0, 0.97)
+
+
+## Fear works on the weak and the outnumbered, not on the proud.
+func threat_chance() -> float:
+	var head := pack.leader()
+	if head == null:
+		return 1.0
+	var nerve: float = head.data.courage + pack.active_members().size() * 0.06
+	var fear := 0.35 + float(hero.data.might) * 0.09 + (0.25 if mood == "nervous" else 0.0) - (0.2 if mood == "proud" else 0.0)
+	return clampf(0.5 + fear - nerve, 0.03, 0.9)
+
+
+func can_choose(kind: String) -> bool:
+	match kind:
+		"tribute": return Run.coins >= tribute_cost()
+		"learn": return grasp() < 1.0
+		_: return true
+
+
+func label(kind: String) -> String:
+	var text: String = ParleyLines.APPROACH[kind][0]
+	match kind:
+		"tribute": text += " (%d coin)" % tribute_cost()
+		"passage": text += " (%d%%)" % roundi(passage_chance() * 100.0)
+		"threaten": text += " (%d%%)" % roundi(threat_chance() * 100.0)
+	return text
+
+
+func choose(kind: String) -> void:
+	if over or not can_choose(kind):
+		return
+	new_words = []
+	patience -= 1
+	match kind:
+		"passage":
+			if _rng.randf() < passage_chance():
+				Tension.add(Tension.PARLEY, "Passage granted")
+				Run.shift_standing(race, 8.0)
+				_finish("passage")
+				return
+			disposition -= 12.0
+			reply = "They shake their heads. Not yet."
+		"threaten":
+			if _rng.randf() < threat_chance():
+				Tension.add(Tension.INTIMIDATE, "Foes driven off")
+				Run.shift_standing(race, -5.0)
+				_finish("fled")
+				return
+			_react(kind)
+		"learn":
+			new_words = Run.lexicon.learn(race, 1 + int(hero.data.wits) / 2, _rng, line)
+			if not new_words.is_empty():
+				Events.words_learned.emit(race, new_words)
+				Sfx.play("learn")
+				Run.save_lexicon()
+			disposition += 3.0
+			reply = "They say it again, slower."
+			_check_end()
+			updated.emit()
+			return  # same line, now a little clearer
+		"tribute":
+			Run.coins -= tribute_cost()
+			Sfx.play("coin")
+			_react(kind)
+		_:
+			_react(kind)
+	_check_end()
+	if not over:
+		_next_line()
+		updated.emit()
+
+
+func walk_away() -> void:
+	if not over:
+		_finish("walked_away")
+
+
+func _react(kind: String) -> void:
+	var change := float(ParleyLines.REACTION[kind][mood])
+	if change > 0.0:
+		change = change * clarity() + (float(hero.data.charisma) - 2.0) * 2.0
+	elif kind != "threaten":
+		change *= 1.3 - clarity() * 0.5  # a bad idea, badly phrased
+	disposition = clampf(disposition + change, -100.0, 100.0)
+	if change >= 18.0:
+		reply = "That lands well."
+	elif change >= 6.0:
+		reply = "They ease a little."
+	elif change > -4.0:
+		reply = "It means little to them."
+	else:
+		reply = "That was the wrong thing to say."
+
+
+func _check_end() -> void:
+	if disposition <= -60.0:
+		_finish("hostile")
+	elif patience <= 0:
+		# Out of time. Friendly enough and they let you go; otherwise it's steel.
+		_finish("walked_away" if disposition > -15.0 else "hostile")
+
+
+func _finish(how: String) -> void:
+	over = true
+	pack.disposition = disposition
+	pack.end_parley(how)
+	ended.emit(how)
+
+
+func _next_line() -> void:
+	var moods: Array = ParleyLines.LINES[race].keys()
+	if not mood.is_empty():
+		moods.erase(mood)
+	mood = moods[_rng.randi_range(0, moods.size() - 1)]
+	var options: Array = ParleyLines.LINES[race][mood].filter(func(l: String) -> bool: return not l in _recent)
+	if options.is_empty():
+		options = ParleyLines.LINES[race][mood]
+	line = options[_rng.randi_range(0, options.size() - 1)]
+	_recent.append(line)

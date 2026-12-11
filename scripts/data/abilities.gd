@@ -1,0 +1,53 @@
+class_name Abilities
+## X/Y specials and the eight D-Pad abilities.
+## Entries with an "attack" block are directional attacks. The rest run in AbilityRunner.
+## casing = useful before the fight starts; the HUD marks these during the casing phase.
+
+const DATA := {
+	# --- Warrior ---
+	"shield_bash": {"name": "Shield Bash", "cooldown": 5.0, "stamina": 18.0,
+		"desc": "Unblockable shove. Opens a guard.",
+		"attack": {"damage": 8.0, "windup": 0.42, "recover": 0.5, "reach": 2.0, "arc": 60.0, "unblockable": true, "stagger": 1.2, "armored": true, "drive": 4.5}},
+	"reaping_arc": {"name": "Reaping Arc", "cooldown": 9.0, "stamina": 30.0,
+		"desc": "Armoured full-circle cleave.",
+		"attack": {"damage": 28.0, "windup": 0.75, "recover": 0.7, "reach": 2.7, "arc": 360.0, "max_targets": 8, "armored": true, "stagger": 0.8, "dir": Dir.RIGHT}},
+	"war_cry": {"name": "War Cry", "cooldown": 20.0, "stamina": 0.0, "cast": 0.35, "noise": 22.0,
+		"desc": "Every foe in earshot turns on you. You shrug off a third of the damage for 8s."},
+	"second_wind": {"name": "Second Wind", "cooldown": 45.0, "stamina": 0.0, "cast": 0.6,
+		"desc": "Recover 40 health and all stamina."},
+	"brace": {"name": "Brace", "cooldown": 16.0, "stamina": 10.0, "cast": 0.1,
+		"desc": "Guard all four directions for 4s."},
+	"hand_axe": {"name": "Hand Axe", "cooldown": 8.0, "stamina": 10.0, "cast": 0.35,
+		"desc": "Throw an axe. Staggers."},
+	"intimidate": {"name": "Loom", "cooldown": 25.0, "stamina": 0.0, "cast": 0.5, "noise": 10.0,
+		"desc": "Wounded or lesser foes nearby may break and run. Lowers Tension."},
+	"earthshaker": {"name": "Earthshaker", "cooldown": 22.0, "stamina": 30.0, "cast": 0.6, "noise": 25.0,
+		"desc": "Stamp the stones. Staggers everything within 5m."},
+	"rescue": {"name": "To My Side", "cooldown": 18.0, "stamina": 15.0, "cast": 0.05, "casing": true,
+		"desc": "Charge to your partner and shield you both for 6s. For when the scout gets caught."},
+	"smash_trap": {"name": "Smash Trap", "cooldown": 6.0, "stamina": 10.0, "cast": 0.4, "noise": 13.0, "casing": true,
+		"desc": "Wreck the nearest trap within 4m. Safe, but loud."},
+	# --- Scout ---
+	"viper_lunge": {"name": "Viper Lunge", "cooldown": 5.0, "stamina": 16.0,
+		"desc": "Long, fast low thrust.",
+		"attack": {"damage": 20.0, "windup": 0.34, "recover": 0.45, "reach": 2.6, "arc": 30.0, "stagger": 0.5, "drive": 9.0, "dir": Dir.LOW}},
+	"cutthroat": {"name": "Cutthroat", "cooldown": 7.0, "stamina": 22.0,
+		"desc": "Kills the unaware outright. Brutal against the staggered.",
+		"attack": {"damage": 20.0, "windup": 0.5, "recover": 0.5, "reach": 1.9, "arc": 45.0, "stagger": 0.6, "ambush": true, "drive": 4.0, "dir": Dir.TOP}},
+	"mark": {"name": "Case the Room", "cooldown": 14.0, "stamina": 0.0, "cast": 0.5, "casing": true,
+		"desc": "Mark foes and traps within 22m, even through walls."},
+	"disarm": {"name": "Deft Hands", "cooldown": 3.0, "stamina": 0.0, "cast": 0.9, "casing": true,
+		"desc": "Silently disarm the nearest trap within 3.5m."},
+	"vanish": {"name": "Vanish", "cooldown": 28.0, "stamina": 0.0, "cast": 0.2, "casing": true,
+		"desc": "Unseen for 6s, or until you strike. Pursuers lose you."},
+	"pebble": {"name": "Pebble", "cooldown": 5.0, "stamina": 0.0, "cast": 0.2, "casing": true,
+		"desc": "Toss a stone ahead. Denizens go to look."},
+	"snare": {"name": "Snare", "cooldown": 18.0, "stamina": 0.0, "cast": 0.7, "casing": true,
+		"desc": "Set a trap of your own at your feet. Roots the first foe across it."},
+	"throwing_knife": {"name": "Throwing Knife", "cooldown": 5.0, "stamina": 8.0, "cast": 0.2,
+		"desc": "Quick ranged chip. Triple damage to the unaware."},
+	"sleep_dart": {"name": "Sleep Dart", "cooldown": 30.0, "stamina": 0.0, "cast": 0.35, "casing": true,
+		"desc": "Puts an unaware foe to sleep. Dazes an alert one."},
+	"smoke": {"name": "Smoke Pot", "cooldown": 26.0, "stamina": 10.0, "cast": 0.25,
+		"desc": "Foes within 5m lose sight of everyone and reel."},
+}
