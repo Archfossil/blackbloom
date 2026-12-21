@@ -6,7 +6,7 @@ extends Node3D
 ##   effects       {effect: seconds} on a clean hit
 ##   chain         jumps to this many more foes
 ##   pierce        keeps going through bodies
-##   blast         radius: hurts everyone near wherever it lands
+##   blast         radius: hurts everyone near wherever it lands, friends too, but not the thrower
 ##   sleep, unaware_mult, range
 
 var source: Fighter
@@ -78,9 +78,9 @@ func _physics_process(delta: float) -> void:
 		return
 	global_position += step
 	for other: Fighter in get_tree().get_nodes_in_group("fighters"):
-		if other in _struck or not other.is_up() or not source.is_hostile_to(other):
+		if other in _struck or not other.is_up() or not FriendlyFire.can_hurt(source, other):
 			continue
-		if _body_distance(other) < 0.5:
+		if _body_distance(other) < FriendlyFire.body(source, other):
 			_struck.append(other)
 			_strike(other)
 			if not spec.get("pierce", false):
@@ -90,16 +90,15 @@ func _physics_process(delta: float) -> void:
 
 ## Distance to the victim's whole body, so leg shots and short goblins both connect.
 func _body_distance(victim: Fighter) -> float:
-	var feet := victim.global_position + Vector3.UP * 0.3
-	var head := victim.global_position + Vector3.UP * (1.1 if victim.crouched else 1.7) * float(victim.data.look.scale)
-	return Geometry3D.get_closest_point_to_segment(global_position, feet, head).distance_to(global_position)
+	var body := victim.body_line()
+	return Geometry3D.get_closest_point_to_segment(global_position, body[0], body[1]).distance_to(global_position)
 
 
 func _finish() -> void:
 	if spec.has("blast"):
 		Sfx.play("hit", self)
 		for other: Fighter in get_tree().get_nodes_in_group("fighters"):
-			if not other in _struck and other.is_up() and source.is_hostile_to(other) \
+			if not other in _struck and other.is_up() and FriendlyFire.can_hurt(source, other) \
 					and other.global_position.distance_to(global_position) < float(spec.blast) + 0.6:
 				_wound(other)
 	queue_free()
@@ -124,18 +123,13 @@ func _strike(victim: Fighter) -> void:
 func _wound(victim: Fighter) -> void:
 	var mult: float = spec.get("unaware_mult", 1.5) if victim.is_unaware() else 1.0
 	Sfx.play("hit", victim)
-	victim.take_damage(float(spec.damage) * mult, source)
-	if victim.is_up():
-		victim.stagger(spec.stagger)
-		_apply_effects(victim)
-		victim.attacked_by.emit(source)
-	Events.hit_resolved.emit(source, victim, Fighter.Result.HIT, victim.chest())
+	FriendlyFire.hurt(source, victim, float(spec.damage) * mult, spec.stagger, spec.get("effects", {}))
 
 
 func _apply_effects(victim: Fighter) -> void:
 	if victim.is_up():
 		for effect: String in spec.get("effects", {}):
-			victim.add_effect(effect, spec.effects[effect])
+			victim.add_effect(effect, spec.effects[effect] * FriendlyFire.share(source, victim))
 
 
 ## Lightning leaps to the nearest foe it hasn't touched.
@@ -148,8 +142,5 @@ func _arc_onward(from: Fighter) -> void:
 		if next == null:
 			return
 		_struck.append(next)
-		next.take_damage(float(spec.attack.damage) * 0.6, source)
-		next.stagger(0.25)
-		next.attacked_by.emit(source)
-		Events.hit_resolved.emit(source, next, Fighter.Result.HIT, next.chest())
+		FriendlyFire.hurt(source, next, float(spec.attack.damage) * 0.6, 0.25)
 		from = next

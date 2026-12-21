@@ -1,6 +1,6 @@
 class_name Campfire
 extends Interactable
-## Rest once per camp room. Heals everyone; the hours feed Tension.
+## Camp once per camp room. Ends wounds and exhaustion, but not dread; the hours feed Tension.
 
 var level: NodeLevel
 
@@ -25,14 +25,19 @@ func can_use(_hero: Fighter) -> bool:
 
 
 func prompt_for(_hero: Fighter) -> String:
-	return "Hold to rest (heals all, Tension +%d)" % int(Tension.REST)
+	return "Hold to camp (ends wounds and exhaustion, Tension +%d)" % int(Tension.REST)
 
 
 func use(_hero: Fighter) -> void:
 	enabled = false
 	for hero in level.heroes:
+		if hero.escaped:
+			continue
 		if hero.state == Fighter.State.DOWNED:
 			hero.revive()
 		hero.heal(hero.max_hp)
+		hero.exhaustion = 0.0
+		hero.dread_meter = 0.0
+		hero.stood = false
 	Tension.add(Tension.REST, "Hours pass")
 	Events.say("The party rests a while", Color("e0913a"))

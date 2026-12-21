@@ -21,9 +21,8 @@ const DODGE_TIME := 0.42
 const DODGE_SPEED := 8.2
 const DODGE_COST := 18.0
 const IFRAMES := Vector2(0.04, 0.32)
-const FEINT_COST := 8.0
-const FEINT_UNTIL := 0.7          ## a heavy can be feinted for this share of its wind-up
 const BLOCK_ARC := 150.0
+const FRONT_ARC := 90.0           ## for heroes, a foe outside this who isn't the target is on a flank
 const HEAVY_CHIP := 0.15
 const STAMINA_REGEN := 20.0
 const REGEN_DELAY := 0.8
@@ -32,8 +31,17 @@ const AMBUSH_MULT := 2.5
 const BUFFER_TIME := 0.35
 const CHAIN_AT := 0.45            ## share of recovery after which the next swing may start
 const MAX_CHAIN := 3
-const BLEED_OUT := 40.0
-const FRIENDLY_FIRE := false      ## the white sheet wants this on eventually
+const BLEED_OUT := 40.0            ## seconds a downed hero lasts until someone stabilizes them
+const CRAWL_SPEED := 0.9
+const CARRY_SPEED := 0.7           ## share of walking pace with someone over your shoulder
+const TEND_TIME := 2.5             ## seconds to stabilize someone
+const FALL_EXHAUSTION := 2.0       ## what going down costs
+const MAX_STRAIN := 10.0           ## exhaustion and dread together count up to this
+const STRAIN_COST := 0.025         ## per point: less damage dealt, more taken, weaker skills
+const TORCH_REACH := 14.0         ## metres a held torch lights
+const TORCH_HELPS := 8.0          ## how near the bearer you see traps as well as they do
+const HALF_LIGHT := 0.4           ## brighter than this eases dread, darker feeds it
+const MINION_HURT := 6.0           ## any blow worth this much kills a minion outright
 
 var id := ""
 var data := {}
@@ -47,6 +55,7 @@ var stamina := 100.0
 var max_stamina := 100.0
 var exhausted := false
 var damage_mult := 1.0
+var hurt_mult := 1.0             ## share of incoming damage that gets through, before armour
 
 var state := State.FREE
 var state_time := 0.0
@@ -61,9 +70,23 @@ var specials: Array = []
 var abilities: Array = []
 var cooldowns := {}              ## ability id -> seconds left
 var effects := {}                ## effect name -> seconds left
+var escaped := false             ## ran for the entrance: safe, and out of this level for good
 var pacified := false            ## resolved without killing: no longer a threat or a target
 var bleed_out := BLEED_OUT
-var revive_progress := 0.0
+var tended := 0.0                ## 0-1, how far along someone is with stabilizing this hero
+var stable := false              ## downed, but no longer dying. Needs carrying out.
+var carrying: Fighter            ## a stable friend over your shoulder
+var carried_by: Fighter
+var stood := false               ## has used their last stand. Camping gives it back.
+var exhaustion := 0.0            ## conditions, 0-10. Camping ends exhaustion.
+var dread := 0.0                 ## only leaving the dungeon ends this
+var dread_meter := 0.0           ## 0-1. Fills in the dark, empties in the light; full, it adds a point of dread.
+var holds_torch := false:        ## the torch is in this hero's off hand
+	set(value):
+		holds_torch = value
+		if value:
+			ranged_mode = false
+var sprinting := false
 
 var rig: Rig
 var lantern: OmniLight3D
@@ -78,6 +101,7 @@ var _buffer_index := 0
 var _chain := 0
 var _step_distance := 0.0
 var _wound_tick := 0.0
+var _prey: Fighter               ## the fallen hero this blow is meant to finish
 
 
 static func spawn(p_id: String, p_data: Dictionary, p_faction: Faction) -> Fighter:
@@ -92,6 +116,7 @@ static func spawn(p_id: String, p_data: Dictionary, p_faction: Faction) -> Fight
 	f.hp = f.max_hp
 	f.max_stamina = p_data.stamina
 	f.stamina = f.max_stamina
+	f.damage_mult = p_data.get("damage", 1.0)
 	f.specials = p_data.get("specials", [])
 	f.abilities = p_data.get("abilities", [])
 	return f
@@ -148,7 +173,8 @@ func _physics_process(delta: float) -> void:
 			if state_time >= _stagger_length:
 				_enter(State.FREE)
 		State.DOWNED:
-			bleed_out -= delta
+			if not stable:
+				bleed_out -= delta
 			if bleed_out <= 0.0:
 				_die()
 	_consume_buffer()
@@ -161,7 +187,22 @@ func _physics_process(delta: float) -> void:
 # --- Queries ---
 
 func is_up() -> bool:
-	return state != State.DOWNED and state != State.DEAD
+	return not escaped and state != State.DOWNED and state != State.DEAD
+
+
+## How worn down this fighter is, 0 to MAX_STRAIN.
+func strain() -> float:
+	return minf(exhaustion + dread, MAX_STRAIN)
+
+
+## 1 when fresh. Damage dealt and every skill scale with it.
+func vigour() -> float:
+	return 1.0 - strain() * STRAIN_COST
+
+
+## Downed, still in this level, and not on somebody's shoulder.
+func needs_help() -> bool:
+	return state == State.DOWNED and not escaped and carried_by == null
 
 
 func in_stance() -> bool:
@@ -188,6 +229,16 @@ func chest() -> Vector3:
 	return global_position + Vector3.UP * (0.75 if crouched else 1.25)
 
 
+## Feet to head, for anything that flies.
+func body_line() -> Array[Vector3]:
+	return [global_position + Vector3.UP * 0.3,
+		global_position + Vector3.UP * (1.1 if crouched else 1.7) * float(data.look.scale)]
+
+
+func casting() -> String:
+	return _casting
+
+
 func time_to_impact() -> float:
 	return attack.windup - state_time if state == State.WINDUP else INF
 
@@ -203,25 +254,73 @@ func can_see(point: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
-## 0 = a shadow, 1 = standing under a torch with the lantern out. Denizens use this to spot you.
+## 0 = a shadow, 1 = standing under a torch or holding one. Denizens use this to spot you.
 func visibility() -> float:
 	if has_effect("vanish") or has_effect("smoked"):
 		return 0.0
 	var hidden := 0.45 if has_effect("camouflage") else 1.0
-	var light := 0.3
-	for torch: Torch in get_tree().get_nodes_in_group("torches"):
-		if torch.lit:
-			var d := torch.global_position.distance_to(global_position + Vector3.UP)
-			light = maxf(light, 1.0 - d / 8.0)
-	if lantern and not crouched:
+	if holds_torch:
+		return clampf(hidden, 0.08, 1.0)  # a torch can't be hooded: no hiding with one
+	var light := maxf(0.3, _other_light())
+	if lantern and Run.light == Run.Light.LANTERN and not crouched:
 		light = maxf(light, 0.75)
 	if crouched:
 		light *= 0.5
 	return clampf(light * hidden, 0.08, 1.0)
 
 
+## How well lit this hero is, 0 to 1, whether or not anyone could see them. Dread follows this.
+func brightness() -> float:
+	if holds_torch:
+		return 1.0
+	var own := 0.0
+	if lantern and Run.light == Run.Light.LANTERN:
+		own = 0.2 if crouched else 0.55
+	return maxf(own, _other_light())
+
+
+## Wall torches, and one in a friend's hand.
+func _other_light() -> float:
+	var light := 0.0
+	var here := global_position + Vector3.UP
+	for torch: Torch in get_tree().get_nodes_in_group("torches"):
+		if torch.lit:
+			light = maxf(light, 1.0 - torch.global_position.distance_to(here) / 8.0)
+	for other: Fighter in get_tree().get_nodes_in_group("fighters"):
+		if other.holds_torch and other != self:
+			light = maxf(light, 1.0 - flat_distance(other) / TORCH_REACH)
+	return light
+
+
+## What this hero has to see by.
+func sees_by() -> Run.Light:
+	if Run.light != Run.Light.TORCH or holds_torch:
+		return Run.light
+	var near := get_tree().get_nodes_in_group("fighters").any(func(f: Fighter) -> bool:
+		return f.holds_torch and flat_distance(f) < TORCH_HELPS)
+	return Run.Light.TORCH if near else Run.Light.DARK
+
+
+## fill: what a second of pitch darkness adds to the meter. ease: what a second of full light takes off.
+func feel_the_dark(delta: float, fill: float, ease_off: float) -> void:
+	var light := brightness()
+	if light >= HALF_LIGHT:
+		dread_meter = maxf(dread_meter - ease_off * delta * (light - HALF_LIGHT) / (1.0 - HALF_LIGHT), 0.0)
+		return
+	dread_meter += fill * delta * (HALF_LIGHT - light) / HALF_LIGHT
+	while dread_meter >= 1.0:
+		dread_meter -= 1.0
+		dread = minf(dread + 1.0, MAX_STRAIN)
+		Events.say("The dark gets to %s. Dread %d" % [display_name, int(dread)], Color("b98ad9"))
+
+
 func can_shoot() -> bool:
-	return weapon.has("ranged")
+	return weapon.has("ranged") and not holds_torch
+
+
+## Some things take two hands, and a torch fills one.
+func hands_free_for(ability: String) -> bool:
+	return not holds_torch or not ability in weapon.one_handed.lost
 
 
 ## Where a shot or throw goes: the locked target, else the crosshair, else straight ahead.
@@ -244,17 +343,12 @@ func cooldown_left(ability: String) -> float:
 # --- Driving ---
 
 func _read_intent() -> void:
+	if carrying and (intent.light or intent.heavy or intent.dodge or intent.special >= 0 or intent.ability >= 0):
+		put_down()  # you need your hands
 	crouched = intent.crouch and not in_stance() and state in [State.FREE, State.CAST] and not intent.sprint
 	if intent.guard >= 0 and state != State.STAGGER and state != State.WINDUP:
 		guard = intent.guard
 	if intent.dodge:
-		# B during a heavy wind-up is a feint.
-		if state == State.WINDUP and attack.heavy and attack.special_name.is_empty() \
-				and state_time < attack.windup * FEINT_UNTIL:
-			_spend(FEINT_COST)
-			_buffer = ""
-			_enter(State.FREE)
-			return
 		_buffer_action("dodge")
 	if intent.heavy:
 		if not _try_parry():
@@ -297,6 +391,7 @@ func _consume_buffer() -> void:
 
 
 func begin_attack(heavy: bool) -> void:
+	_prey = null
 	if ranged_mode and not in_stance():
 		guard = Dir.TOP
 	elif not in_stance() and faction == Faction.PARTY:
@@ -316,14 +411,25 @@ func begin_attack(heavy: bool) -> void:
 	_start(next)
 
 
+## An overhead blow at someone lying down. It takes a moment, so they may yet crawl out of reach.
+func finish_off(victim: Fighter) -> void:
+	guard = Dir.TOP
+	begin_attack(true)
+	_prey = victim
+
+
 func use_ability(ability: String) -> bool:
+	if not hands_free_for(ability):
+		if brain is AllyBrain and not brain.active:
+			Events.say("That takes both hands. Put the torch away with [%s]" % Controls.label("light_swap"))
+		return false
 	var spec: Dictionary = Abilities.DATA[ability]
 	if cooldown_left(ability) > 0.0:
 		return false
 	if spec.stamina > 0.0 and (exhausted or stamina < spec.stamina * 0.5):
 		return false
 	_spend(spec.stamina)
-	cooldowns[ability] = spec.cooldown
+	cooldowns[ability] = spec.cooldown / vigour()
 	if spec.has("attack"):
 		var block: Dictionary = spec.attack.duplicate()
 		block["name"] = spec.name
@@ -336,7 +442,9 @@ func use_ability(ability: String) -> bool:
 
 func _start(next: Attack) -> void:
 	attack = next
-	attack.damage *= damage_mult
+	if holds_torch:
+		attack.damage *= float(weapon.one_handed.damage)
+	attack.damage *= damage_mult * vigour() * (Omens.FRENZY_DAMAGE if has_effect("frenzied") else 1.0)
 	effects.erase("vanish")
 	_enter(State.WINDUP)
 	Sfx.play("swing", self, -16.0)
@@ -357,8 +465,8 @@ func _try_parry() -> bool:
 	for other: Fighter in get_tree().get_nodes_in_group("fighters"):
 		if not other.is_hostile_to(self) or other.state != State.WINDUP or other.attack.unblockable:
 			continue
-		if other.time_to_impact() <= PARRY_WINDOW and Dir.mirror(other.attack.dir) == guard \
-				and flat_distance(other) <= other.attack.reach + 0.8 and _faces(other, BLOCK_ARC):
+		if other.time_to_impact() <= PARRY_WINDOW and guards_against(other, other.attack.dir) \
+				and flat_distance(other) <= other.attack.reach + 0.8:
 			_enter(State.PARRY)
 			return true
 	return false
@@ -374,28 +482,19 @@ func _resolve_attack() -> void:
 		Projectile.loose(self, swing)
 		return
 	make_noise(7.0)
+	if _prey:
+		if is_instance_valid(_prey) and _prey.needs_help() and flat_distance(_prey) <= swing.reach:
+			Sfx.play("hit", _prey)
+			_prey.rig.flash()
+			_prey._die()
+		_prey = null
+		return
 	if swing.wide and _clangs_on_wall(swing):
 		swing.damage *= 0.4
 		swing.recover += 0.45
 		swing.max_targets = 1
 		Sfx.play("block", self)
-	var victims: Array[Fighter] = []
-	for other: Fighter in get_tree().get_nodes_in_group("fighters"):
-		if other == self or not other.is_up():
-			continue
-		if other.faction == faction and not FRIENDLY_FIRE:
-			continue
-		if other.pacified and other != target:
-			continue
-		if flat_distance(other) <= swing.reach + 0.3 and (swing.arc >= 360.0 or _faces(other, swing.arc)) \
-				and can_see(other.chest()):
-			victims.append(other)
-	victims.sort_custom(func(a: Fighter, b: Fighter) -> bool:
-		if a == target or b == target:
-			return a == target and b != target
-		return flat_distance(a) < flat_distance(b))
-	for i in mini(victims.size(), swing.max_targets):
-		var victim := victims[i]
+	for victim in victims_of(swing):
 		var result := victim.receive_attack(self, swing)
 		Events.hit_resolved.emit(self, victim, result, victim.chest())
 		if result == Result.PARRIED:
@@ -404,6 +503,41 @@ func _resolve_attack() -> void:
 		if result == Result.BLOCKED:
 			swing.recover += 0.12
 			return  # a solid block stops the whole sweep
+
+
+## Who a melee swing would hit from here, in order. `extra` reaches further, for looking ahead.
+func victims_of(swing: Attack, extra := 0.0) -> Array[Fighter]:
+	var out: Array[Fighter] = []
+	for other: Fighter in get_tree().get_nodes_in_group("fighters"):
+		if other == self or not other.is_up():
+			continue
+		if other.faction == faction and not FriendlyFire.between(self, other):
+			continue
+		if other.pacified and other != target:
+			continue
+		var friend := other.faction == faction
+		var reach := swing.reach + extra + (0.0 if friend else 0.3)
+		var arc := swing.arc * (FriendlyFire.FRIEND_ARC if friend else 1.0)
+		if flat_distance(other) <= reach and (swing.arc >= 360.0 or _faces(other, arc)) \
+				and can_see(other.chest()):
+			out.append(other)
+	# A friend standing in the way first, then the target, then whoever is nearest.
+	var rank := func(other: Fighter) -> float:
+		return -2.0 if _in_the_way(other) else (-1.0 if other == target else flat_distance(other))
+	out.sort_custom(func(a: Fighter, b: Fighter) -> bool: return rank.call(a) < rank.call(b))
+	return out.slice(0, swing.max_targets)
+
+
+## A friend squarely between you and your target takes the blow meant for them.
+func _in_the_way(friend: Fighter) -> bool:
+	if not FriendlyFire.between(self, friend) or not is_instance_valid(target):
+		return false
+	var line := target.global_position - global_position
+	line.y = 0.0
+	var to := friend.global_position - global_position
+	to.y = 0.0
+	var along := to.dot(line.normalized())
+	return along > 0.0 and along < line.length() and (to - line.normalized() * along).length() < 0.4
 
 
 func _clangs_on_wall(swing: Attack) -> bool:
@@ -421,24 +555,25 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		return Result.DODGED
 	var caught_unaware := is_unaware()
 	attacked_by.emit(source)
-	var matches := Dir.mirror(swing.dir) == guard and _faces(source, BLOCK_ARC)
-	if state == State.PARRY and matches and not swing.unblockable:
+	var part := FriendlyFire.share(source, self)
+	var matches := guards_against(source, swing.dir)
+	if state == State.PARRY and matches and not swing.unblockable and is_hostile_to(source):
 		stamina = minf(stamina + 20.0, max_stamina)
 		Sfx.play("parry", self, -4.0)
 		make_noise(13.0)
 		return Result.PARRIED
 	if not caught_unaware and _can_block(source, swing, matches):
-		_spend(swing.damage * 0.8 * float(weapon.block_cost))
+		_spend(swing.damage * part * 0.8 * float(weapon.block_cost) * (float(weapon.one_handed.block_cost) if holds_torch else 1.0))
 		Sfx.play("block", self)
 		make_noise(12.0)
 		if exhausted:
-			take_damage(swing.damage * 0.5, source)
+			take_damage(swing.damage * part * 0.5, source)
 			stagger(1.0)
 			return Result.GUARD_BROKEN
 		if swing.heavy:
-			take_damage(swing.damage * HEAVY_CHIP, source)
+			take_damage(swing.damage * part * HEAVY_CHIP, source)
 		return Result.BLOCKED
-	var damage := swing.damage
+	var damage := swing.damage * part
 	if caught_unaware:
 		if swing.ambush and not data.get("elite", false):
 			damage = max_hp * 5.0
@@ -450,10 +585,27 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	take_damage(damage, source)
 	Sfx.play("hit", self)
 	if is_up() and not (state == State.WINDUP and attack.armored):
-		stagger(swing.stagger)
+		stagger(swing.stagger * part)
 	if swing.knockback > 0.0:
-		velocity += source.global_position.direction_to(global_position) * swing.knockback
+		velocity += source.global_position.direction_to(global_position) * swing.knockback * part
 	return Result.HIT
+
+
+## Is the guard in the right place for this blow? In front, it has to match the direction.
+func guards_against(source: Fighter, dir: int) -> bool:
+	var side := flank_side(source)
+	if side >= 0:
+		return guard == side
+	return Dir.mirror(dir) == guard and _faces(source, BLOCK_ARC)
+
+
+## Dir.LEFT or Dir.RIGHT if they are beside or behind a hero busy with someone else, else -1.
+## A side guard covers that whole side, whatever the swing. Denizens don't get this: surrounding
+## one has to be worth doing.
+func flank_side(source: Fighter) -> int:
+	if faction != Faction.PARTY or source == target or _faces(source, FRONT_ARC):
+		return -1
+	return Dir.RIGHT if global_basis.x.dot(source.global_position - global_position) > 0.0 else Dir.LEFT
 
 
 func _can_block(source: Fighter, swing: Attack, matches: bool) -> bool:
@@ -464,10 +616,12 @@ func _can_block(source: Fighter, swing: Attack, matches: bool) -> bool:
 	return matches and in_stance() and not ranged_mode
 
 
-func take_damage(amount: float, _source: Fighter = null) -> void:
+func take_damage(amount: float, source: Fighter = null) -> void:
 	if not is_up():
 		return
-	amount *= 1.0 - float(data.get("armor", 0.0))
+	if source and amount >= MINION_HURT and data.get("minion", false):
+		amount = max_hp * 5.0
+	amount *= hurt_mult * (1.0 - float(data.get("armor", 0.0))) * (1.0 + strain() * STRAIN_COST)
 	if has_effect("stalwart"):
 		amount *= 0.67
 	if has_effect("exposed"):
@@ -476,20 +630,66 @@ func take_damage(amount: float, _source: Fighter = null) -> void:
 	rig.flash()
 	if hp > 0.0:
 		return
-	hp = 0.0
-	if faction == Faction.PARTY:
-		bleed_out = BLEED_OUT
-		revive_progress = 0.0
-		target = null
-		_enter(State.DOWNED)
-		Events.fighter_downed.emit(self)
-	else:
+	if faction != Faction.PARTY:
+		hp = 0.0
 		_die()
+	elif has_effect("last_stand"):
+		hp = 1.0
+	elif float(data.get("last_stand", 0.0)) > 0.0 and not stood:
+		# A few last seconds on your feet. Healing in that time saves you; otherwise you go down.
+		stood = true
+		hp = 1.0
+		add_effect("last_stand", data.last_stand)
+		Events.say("%s won't go down yet!" % display_name, Color("e0913a"))
+	else:
+		_fall()
+
+
+## Down, but crawling. Bleeds out unless stabilized, then has to be carried out.
+func _fall() -> void:
+	hp = 0.0
+	bleed_out = BLEED_OUT
+	tended = 0.0
+	stable = false
+	crouched = false
+	exhaustion = minf(exhaustion + FALL_EXHAUSTION, MAX_STRAIN)
+	target = null
+	_buffer = ""
+	put_down()
+	_enter(State.DOWNED)
+	Events.fighter_downed.emit(self)
+
+
+## Someone works on this hero for a moment. True once they're stable.
+func tend(delta: float) -> bool:
+	if not stable:
+		tended += delta / TEND_TIME
+		if tended >= 1.0:
+			stable = true
+			Events.say("%s is stable. Carry them to the entrance." % display_name, Color("9fc08a"))
+	return stable
+
+
+func pick_up(friend: Fighter) -> void:
+	if carrying or not friend.stable or not friend.needs_help():
+		return
+	carrying = friend
+	friend.carried_by = self
+	target = null
+
+
+func put_down() -> void:
+	if carrying == null:
+		return
+	carrying.global_position = global_position
+	carrying.carried_by = null
+	carrying = null
 
 
 func stagger(seconds: float) -> void:
 	if not is_up():
 		return
+	put_down()
 	_stagger_length = seconds
 	_chain = 0
 	_buffer = ""
@@ -497,6 +697,9 @@ func stagger(seconds: float) -> void:
 
 
 func revive(share := 0.35) -> void:
+	if carried_by:
+		carried_by.put_down()
+	stable = false
 	hp = max_hp * share
 	stamina = max_stamina * 0.5
 	exhausted = false
@@ -513,6 +716,9 @@ func add_effect(effect: String, seconds: float) -> void:
 
 
 func _die() -> void:
+	put_down()
+	if carried_by:
+		carried_by.put_down()
 	hp = 0.0
 	target = null
 	_enter(State.DEAD)
@@ -525,6 +731,7 @@ func _die() -> void:
 
 ## Leave play without dying. Never freed mid-level, so nobody is left holding a dead reference.
 func retire() -> void:
+	put_down()
 	visible = false
 	remove_from_group("fighters")
 	set_deferred("process_mode", Node.PROCESS_MODE_DISABLED)
@@ -557,11 +764,14 @@ func _faces(other: Fighter, arc: float) -> bool:
 # --- Bodies in motion ---
 
 func _tick_timers(delta: float) -> void:
+	var standing := has_effect("last_stand")
 	for bag: Dictionary in [effects, cooldowns]:
 		for key: String in bag.keys():
 			bag[key] -= delta
 			if bag[key] <= 0.0:
 				bag.erase(key)
+	if standing and not has_effect("last_stand") and is_up() and hp <= 1.0:
+		_fall()
 	_buffer_time -= delta
 	if _buffer_time <= 0.0:
 		_buffer = ""
@@ -580,8 +790,14 @@ func _tick_timers(delta: float) -> void:
 
 
 func _move(delta: float) -> void:
+	sprinting = false
+	if carried_by:
+		# Across their shoulders. The body lies along its own forward, so set it back by half its length.
+		rotation.y = carried_by.rotation.y + PI / 2.0
+		global_position = carried_by.global_position + Vector3.UP * 1.25 - forward() * 0.85
+		velocity = Vector3.ZERO
+		return
 	var wish := Vector3.ZERO
-	var sprinting := false
 	match state:
 		State.FREE, State.PARRY:
 			var speed := WALK_SPEED
@@ -589,11 +805,13 @@ func _move(delta: float) -> void:
 				speed = CROUCH_SPEED
 			elif in_stance():
 				speed = STANCE_SPEED
-			if intent.sprint and not exhausted and intent.move.length() > 0.5:
+			if intent.sprint and carrying == null and not exhausted and intent.move.length() > 0.5:
 				speed = SPRINT_SPEED
 				sprinting = true
 			if has_effect("rushing"):
 				speed *= 1.5
+			if carrying:
+				speed *= CARRY_SPEED
 			wish = intent.move.limit_length() * speed * float(data.speed)
 		State.WINDUP:
 			wish = intent.move.limit_length() * 0.9
@@ -608,6 +826,8 @@ func _move(delta: float) -> void:
 			wish = _dodge_dir * DODGE_SPEED * (1.0 - 0.7 * state_time / DODGE_TIME)
 		State.CAST, State.RECOVER:
 			wish = intent.move.limit_length() * 0.8
+		State.DOWNED:
+			wish = intent.move.limit_length() * CRAWL_SPEED
 	if has_effect("slowed"):
 		wish *= 0.5
 	if has_effect("root") or has_effect("sleep"):
@@ -621,7 +841,9 @@ func _move(delta: float) -> void:
 	move_and_slide()
 	if is_up():
 		_turn(delta)
-		_footsteps(delta, sprinting)
+		_footsteps(delta)
+	elif state == State.DOWNED and wish.length() > 0.1:
+		rotation.y = rotate_toward(rotation.y, atan2(-wish.x, -wish.z), 2.5 * delta)
 
 
 func _turn(delta: float) -> void:
@@ -657,7 +879,7 @@ func _separation() -> Vector3:
 	return push.limit_length(2.5)
 
 
-func _footsteps(delta: float, sprinting: bool) -> void:
+func _footsteps(delta: float) -> void:
 	_step_distance += Vector2(velocity.x, velocity.z).length() * delta
 	if _step_distance < 1.7:
 		return
@@ -670,9 +892,17 @@ func _footsteps(delta: float, sprinting: bool) -> void:
 func _update_lantern(delta: float) -> void:
 	if lantern == null or state == State.DEAD:
 		return
-	# Crouching hoods the lantern: harder to see with, harder to be seen by.
+	# A lantern is a poor light, and crouching hoods it: harder to see with, harder to be seen by.
 	var hooded := crouched or has_effect("vanish")
 	var k := 1.0 - exp(-6.0 * delta)
-	var energy := 0.35 if hooded else 1.5 * (1.0 - Tension.value * 0.004)
+	var energy := 0.3 if hooded else 1.0
+	var reach := 3.5 if hooded else 6.5
+	if holds_torch:
+		energy = 2.8
+		reach = 16.0
+	elif Run.light != Run.Light.LANTERN:
+		energy = 0.0
+	energy *= 1.0 - Tension.value * 0.004
 	lantern.light_energy = lerpf(lantern.light_energy, energy, k)
-	lantern.omni_range = lerpf(lantern.omni_range, 4.5 if hooded else 9.0, k)
+	lantern.omni_range = lerpf(lantern.omni_range, reach, k)
+	lantern.visible = lantern.light_energy > 0.02

@@ -37,8 +37,14 @@ static func menu_button(text_value: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text_value
 	b.custom_minimum_size = Vector2(420, 54)
+	style_button(b, 24)
+	b.pressed.connect(action)
+	return b
+
+
+static func style_button(b: Button, font_size: int) -> void:
 	b.add_theme_font_override("font", font())
-	b.add_theme_font_size_override("font_size", 24)
+	b.add_theme_font_size_override("font_size", font_size)
 	b.add_theme_color_override("font_color", BONE)
 	b.add_theme_color_override("font_focus_color", Color("d8b65a"))
 	var plain := StyleBoxFlat.new()
@@ -53,5 +59,3 @@ static func menu_button(text_value: String, action: Callable) -> Button:
 	for style: String in ["hover", "focus"]:
 		b.add_theme_stylebox_override(style, lit)
 	b.mouse_entered.connect(b.grab_focus)
-	b.pressed.connect(action)
-	return b

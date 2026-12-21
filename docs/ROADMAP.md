@@ -1,24 +1,31 @@
 # Roadmap
 
+The order of work is now in [SMGS.md](SMGS.md). This is the state of the original slice.
+
 ## In the slice
 
-- Four-direction combat: light, heavy, block, parry, feint, dodge, two specials and eight abilities per hero
-- Warrior, Scout, Mage and Ranger: pick any two, one driven by you, one by AI, swappable at any time
+- Four-direction combat: light, heavy, block, parry, dodge, two specials and eight abilities per hero
+- Created characters in a party of four: one driven by you, the rest by AI, swappable at any time
+- Orders for the AI party: hold, move forward, regroup, retreat, two phases each
 - Melee / ranged stances for Mage and Ranger
-- Goblin Cutter, Goblin Gutter, Orc Raider, Orc Gatewarden
+- Goblin Raiders and their Boss, Hobgoblins, Bandits and their Captain, Orcs and their Warchief
+- Crawling, stabilizing and carrying the fallen; last stands; Exhaustion and Dread
+- Torches, lantern oil and patrols on real clocks; a dread meter that follows the light
+- Heroes leave one by one when it goes wrong, and denizens finish off the fallen
+- Shrines, boons and Omen
+- Friendly fire between heroes
 - Three stitched tiles, a camp room, four nodes per map, deeper maps after the gate
 - Casing phase, traps anyone can disarm, light and noise stealth
 - Retreat through the entrance door; nodes remember what you did
 - Tension meter and its effects
-- Parley wheel, two languages, disposition and standing
+- Parley wheel, Skritt, disposition and standing
 - Full controller support
 
 ## Placeholder or missing
 
 - **Art, animation, sound.** Bodies are posed boxes. `Rig` is the one class to replace.
-- **Friendly fire.** Wired up, off: `FRIENDLY_FIRE` in `fighter.gd`.
 - **Inventory, gear, levelling.** Loot is coin and relics only, and they don't buy anything yet.
-- **Light economy.** Lanterns never run out.
+- **Town.** Nowhere to raise the dead, buy oil or leave Dread behind except by ending the run.
 
 ## Next, roughly in order
 

@@ -1,7 +1,7 @@
 class_name ParleyWindow
 extends Control
 ## Mass Effect style conversation: letterbox, one line of speech, and a wheel of approaches.
-## Point with either stick, WASD, arrows or the mouse. Interact confirms, dodge walks away.
+## Point with either stick, WASD, arrows or the mouse. Interact confirms, back walks away.
 
 signal closed
 
@@ -91,7 +91,7 @@ func _process(delta: float) -> void:
 	_point()
 	if _armed and Input.is_action_just_pressed("interact"):
 		_confirm()
-	elif Input.is_action_just_pressed("dodge"):
+	elif Input.is_action_just_pressed("back"):
 		session.walk_away()
 	queue_redraw()
 
@@ -161,9 +161,11 @@ func _draw() -> void:
 	draw_rect(Rect2(minf(x, zero), track.position.y, absf(x - zero), 10), Color("9fc08a") if x > zero else Ui.BLOOD)
 	var goal := track.position.x + track.size.x * (ParleySession.PASSAGE_AT + 100.0) / 200.0
 	draw_line(Vector2(goal, track.position.y - 4), Vector2(goal, track.end.y + 4), Ui.BONE, 2.0)
-	Ui.text(self, left + Vector2(0, 84), "%s fluency %d%%   Patience %s" % [Lexicon.TONGUE[session.race],
-		roundi(Run.lexicon.fluency(session.race) * 100.0), "I".repeat(maxi(session.patience, 0))], 17, tint)
-	Ui.text(self, left + Vector2(0, 112), "[%s] Walk away" % Controls.label("dodge"), 16, Color(Ui.BONE, 0.6))
+	var speech := "Speaks Madaic"
+	if Lexicon.has_tongue(session.race):
+		speech = "%s fluency %d%%" % [Lexicon.TONGUE[session.race], roundi(Run.lexicon.fluency(session.race) * 100.0)]
+	Ui.text(self, left + Vector2(0, 84), "%s   Patience %s" % [speech, "I".repeat(maxi(session.patience, 0))], 17, tint)
+	Ui.text(self, left + Vector2(0, 112), "[%s] Walk away" % Controls.label("back"), 16, Color(Ui.BONE, 0.6))
 	_draw_wheel()
 
 

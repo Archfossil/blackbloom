@@ -1,5 +1,7 @@
 class_name Characters
-## Player heroes. Attributes run 1-5. Wits = language learning, Charisma = parley.
+## Bodies for heroes to wear: weapon, abilities and baseline numbers. A created character
+## replaces the baselines with their own (see HeroKits); tests and AI runs use them as they are.
+## Attributes run 1-5. Wits = language learning, Charisma = parley.
 ## disarm = seconds to disarm a [tripwire, spike plate, ward] by hand. Always safe, always silent.
 ## abilities: D-Pad [up, right, down, left], then the same four with LB held.
 
@@ -39,5 +41,14 @@ const DATA := {
 		"abilities": ["read_tracks", "field_dressing", "camouflage", "volley", "whistler", "snare", "barbed_arrow", "pinning_shot"],
 		"look": {"body": Color("3f4a2c"), "trim": Color("5a4128"), "skin": Color("9c7355"), "scale": 1.02, "bulk": 0.95, "helm": false, "hood": true, "quiver": true, "eyes": Color(0, 0, 0)},
 		"blurb": "Finds them first, shoots them first. Head, legs, or quick from the hip.",
+	},
+	"cleric": {
+		"name": "Cleric", "hp": 104.0, "stamina": 112.0, "speed": 0.97, "weapon": "sword_shield",
+		"might": 3, "finesse": 1, "wits": 2, "charisma": 3,
+		"noise": 1.2, "spot_traps": 3.0, "disarm": [3.0, 3.0, 1.6], "armor": 0.12,
+		"specials": ["shield_bash", "force_wave"],
+		"abilities": ["dispel", "mend", "brace", "war_cry", "tongues", "rescue", "hush", "second_wind"],
+		"look": {"body": Color("7a6a4f"), "trim": Color("d2b45c"), "skin": Color("b98d6f"), "scale": 1.04, "bulk": 1.12, "helm": false, "hood": true, "eyes": Color(0, 0, 0)},
+		"blurb": "Keeps everyone else standing. Unmakes wards, and can take a blow.",
 	},
 }

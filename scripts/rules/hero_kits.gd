@@ -1,0 +1,127 @@
+class_name HeroKits
+## Where the tabletop meets the duels: which classes can enter the dungeon so far, what they
+## carry, and how a CharacterSheet becomes the numbers a Fighter runs on.
+
+const HP_SCALE := 8.0             ## one tabletop hit point is this much health in a duel
+const ARMOUR_PER_DEFENSE := 0.015 ## each point of average Defense bonus turns this share of a hit
+const DAMAGE_PER_VALUE := 0.05    ## each point of the attacking attribute's Mod Value
+const PARTY_SIZE := 4
+
+## body: the entry in Characters that supplies the weapon, abilities and AI.
+## gear: Simple items from the class's own catalogue. attack: attribute behind the blows.
+## wants: where a random character puts its points.
+const KITS := {
+	"Paladin": {"body": "warrior", "attack": "STR", "wants": ["STR", "CON", "ATT"],
+		"gear": ["Splint", "Heater Shield", "Arming Sword", "Javelin", "Oath Tabard"]},
+	"Fighter": {"body": "warrior", "attack": "STR", "wants": ["STR", "CON", "DEX"],
+		"gear": ["Bronze Cuirass", "Clipeus", "Spatha"]},
+	"Cleric": {"body": "cleric", "attack": "STR", "wants": ["ATT", "CON", "STR", "ESS"],
+		"gear": ["Ringmail", "Round Shield", "Mace", "Basic Holy Symbol", "Healer's Satchel"]},
+	"Rogue": {"body": "scout", "attack": "DEX", "wants": ["DEX", "PER", "CON"],
+		"gear": ["Shortsword", "Dagger", "Dagger", "Leather Jack", "Thieves' Tools", "Smoke Pellet", "Caltrops"]},
+	"Ranger": {"body": "ranger", "attack": "PER", "wants": ["PER", "DEX", "CON"],
+		"gear": ["Shortbow", "Arrow quiver", "Shortsword", "Studded Jerkin", "Hunting Knife", "Snare Kit"]},
+	"Wizard": {"body": "mage", "attack": "WIS", "wants": ["WIS", "ESS", "CON"],
+		"gear": ["Quarterstaff", "Yew Wand", "Light Crossbow", "Bolt case"]},
+}
+
+## The four from the examples of play. They fill the empty places in a party.
+const COMPANIONS: Array[Dictionary] = [
+	{"name": "Hrodna", "heritage": "Moonlit Ursus", "origin": "Acolyte", "job": "Cleric",
+		"spent": {"STR": 2, "DEX": 2, "CON": 3, "ATT": 6, "ESS": 2}, "picks": ["INT (Medicine)", "CON (Endurance)"],
+		"language": "Gladespeech", "primary": "Jade", "secondary": "Rose", "faction": "The Hearthroot Granges"},
+	{"name": "Tamsin Holt", "heritage": "Ironheart", "origin": "Legionnaire", "job": "Paladin",
+		"spent": {"STR": 3, "CON": 1, "CHA": 2, "ATT": 4}, "picks": ["PER (Insight)", "ATT (Divinity)"],
+		"language": "Zoetic", "primary": "Gold", "secondary": "White", "faction": "The Hearthroot Granges"},
+	{"name": "Mott", "heritage": "Wasteland Goblin", "origin": "Smuggler", "job": "Rogue",
+		"spent": {"STR": 2, "DEX": 4, "CON": 4, "INT": 1, "PER": 4, "CHA": 2, "ATT": 1, "WIS": 2},
+		"picks": ["DEX (Stealth)", "DEX (Agility)", "PER (Awareness)", "INT (Use Magic Device)"],
+		"language": "Wastespeak", "primary": "Black", "secondary": "Gold", "faction": "The Saltway Company"},
+	{"name": "Ysolde Vane", "heritage": "Amber Elf", "origin": "Scholar", "job": "Wizard",
+		"spent": {"CON": 3, "ESS": 4, "WIS": 8}, "picks": ["WIS (Arcana)", "PER (Investigation)"],
+		"language": "Amberwood", "primary": "Indigo", "secondary": "Teal", "faction": "The Saltway Company"},
+]
+
+const NAMES: Array[String] = ["Aldric", "Bryn", "Corvane", "Dessa", "Edda", "Faolan", "Greta", "Halvard", "Ilse", "Joren",
+	"Kestrel", "Lorn", "Maren", "Nettle", "Osric", "Petra", "Quill", "Runa", "Sorrel", "Tovin", "Una", "Vesper", "Wren", "Yarrow"]
+
+## Placeholder skin and build per lineage, until there is art.
+const LOOKS := {
+	"Anahar": {"skin": Color("a58a6a"), "scale": 0.95},
+	"Arkimyd": {"skin": Color("2f3140"), "scale": 0.96},
+	"Automus": {"skin": Color("7c8087"), "bulk": 1.15},
+	"Dryad": {"skin": Color("5f7d4a"), "bulk": 0.95},
+	"Dwarf": {"skin": Color("b98d6f"), "scale": 0.88, "bulk": 1.25},
+	"Elf": {"skin": Color("d0ab86"), "scale": 1.02, "bulk": 0.88},
+	"Elirzi": {"skin": Color("8f9bb0"), "bulk": 0.85},
+	"Fey": {"skin": Color("c4a3c0"), "scale": 0.86, "bulk": 0.8},
+	"Goblin": {"skin": Color("6f8443"), "bulk": 0.85},
+	"Human": {"skin": Color("b98d6f")},
+	"Kanid": {"skin": Color("7a6248"), "bulk": 1.05},
+	"Mastodon": {"skin": Color("7d7470"), "scale": 1.15, "bulk": 1.4},
+	"Meta-Human": {"skin": Color("8d6b4c"), "bulk": 1.05},
+	"Monyi": {"skin": Color("4a4a3a"), "bulk": 0.9},
+	"Nijidi": {"skin": Color("a87f4e"), "scale": 1.0, "bulk": 0.92},
+	"Okeanis": {"skin": Color("4f7288"), "bulk": 1.05},
+	"Orc": {"skin": Color("6d7f5c"), "scale": 1.08, "bulk": 1.25},
+	"Raask": {"skin": Color("4f7a62"), "scale": 1.0, "bulk": 1.0},
+	"Rodentai": {"skin": Color("9a8672"), "scale": 0.85, "bulk": 0.85},
+	"Sliverkin": {"skin": Color("7fa3ad"), "bulk": 1.05},
+	"Tarragon": {"skin": Color("7d4a35"), "scale": 1.05, "bulk": 1.2},
+	"Troll": {"skin": Color("5d7065"), "scale": 1.15, "bulk": 1.35},
+	"Ursus": {"skin": Color("5a4536"), "scale": 1.15, "bulk": 1.4},
+	"Vifaru": {"skin": Color("71685d"), "scale": 1.1, "bulk": 1.35},
+	"Zohis": {"skin": Color("6a5f8a"), "bulk": 0.92},
+}
+const SMALL := 0.8                ## the tallest a Small heritage gets, whatever its lineage
+
+## Seconds on your feet after your health runs out: see Fighter.take_damage(). The longest you have counts.
+const LAST_STAND := {"Fighter": 8.0}          ## Last Stand, by class
+const LINEAGE_STAND := {"Orc": 5.0}           ## Relentless, by lineage
+
+
+## The dictionary Fighter.spawn() takes.
+static func fighter_data(sheet: CharacterSheet) -> Dictionary:
+	var kit: Dictionary = KITS[sheet.job]
+	var out: Dictionary = Characters.DATA[kit.body].duplicate(true)
+	out.name = sheet.name
+	out.hp = sheet.max_hp() * HP_SCALE
+	out.stamina = 100.0 + sheet.value("CON") * 5.0
+	out.speed = 1.0 + sheet.value("DEX") * 0.02 + (int(sheet.people().speed) - 15) * 0.02
+	out.armor = clampf(sheet.defense_bonus() * ARMOUR_PER_DEFENSE, 0.0, 0.4)
+	out.damage = 1.0 + sheet.value(kit.attack) * DAMAGE_PER_VALUE
+	out.might = _one_to_five(sheet, "STR")
+	out.finesse = _one_to_five(sheet, "DEX")
+	out.wits = _one_to_five(sheet, "INT")
+	out.charisma = _one_to_five(sheet, "CHA")
+	out.spot_traps = sheet.score("PER") * 0.5
+	if sheet.trained("DEX (Stealth)"):
+		out.noise *= 0.8
+	if sheet.trained("DEX (Sleight of Hand)"):
+		out.disarm = out.disarm.map(func(seconds: float) -> float: return seconds * 0.75)
+	out.look.merge(LOOKS[sheet.people().lineage], true)
+	if sheet.people().size == "Small":
+		out.look.scale = minf(out.look.scale, SMALL)
+	out.last_stand = maxf(LAST_STAND.get(sheet.job, 0.0), LINEAGE_STAND.get(sheet.people().lineage, 0.0))
+	return out
+
+
+static func companions() -> Array[CharacterSheet]:
+	var out: Array[CharacterSheet] = []
+	for entry in COMPANIONS:
+		out.append(CharacterSheet.from_dict(entry))
+	return out
+
+
+## You, then companions until the party is full. Your own class goes last: you have that covered.
+static func fill_party(lead: CharacterSheet) -> Array[CharacterSheet]:
+	var others := companions().filter(func(c: CharacterSheet) -> bool: return c.name != lead.name)
+	var fresh := others.filter(func(c: CharacterSheet) -> bool: return c.job != lead.job)
+	var same := others.filter(func(c: CharacterSheet) -> bool: return c.job == lead.job)
+	var out: Array[CharacterSheet] = [lead]
+	out.append_array((fresh + same).slice(0, PARTY_SIZE - 1))
+	return out
+
+
+static func _one_to_five(sheet: CharacterSheet, attribute: String) -> int:
+	return clampi(2 + roundi(sheet.value(attribute) / 2.0), 1, 5)

@@ -2,8 +2,10 @@ extends Node
 ## Every binding in the game, in one table. Edit BINDINGS to rebind.
 ## Controller layout (Xbox names):
 ##   LT lock-on | RT heavy | RB light | LB ability modifier
-##   X special 1 | Y special 2 | B dodge (feint during a heavy) | A swap target / interact
-##   D-Pad 4 abilities, LB + D-Pad 4 more | L3 sprint | R3 crouch | View swap hero | Menu pause
+##   X special 1 | Y special 2 | A dodge, or interact when unlocked and prompted
+##   B pressed: next target, while locked on. B held: the D-Pad gives the party orders
+##   LB + B held: the D-Pad picks who they are for, down for everyone
+##   D-Pad 4 abilities, LB + D-Pad 4 more | L3 sprint | R3 crouch, LB + R3 torch or lantern | View swap hero | Menu pause
 
 signal device_changed(using_pad: bool)
 
@@ -23,7 +25,9 @@ const BINDINGS := {
 	"heavy": [[-MOUSE_BUTTON_RIGHT], -1, [JOY_AXIS_TRIGGER_RIGHT, 1.0], "RMB", "RT"],
 	"special_1": [[KEY_Q], JOY_BUTTON_X, [], "Q", "X"],
 	"special_2": [[KEY_R], JOY_BUTTON_Y, [], "R", "Y"],
-	"dodge": [[KEY_SPACE], JOY_BUTTON_B, [], "Space", "B"],
+	"dodge": [[KEY_SPACE], JOY_BUTTON_A, [], "Space", "A"],
+	"focus": [[KEY_F], JOY_BUTTON_B, [], "F", "B"],
+	"back": [[KEY_SPACE], JOY_BUTTON_B, [], "Space", "B"],  # on the chart and in talks
 	"interact": [[KEY_E], JOY_BUTTON_A, [], "E", "A"],
 	"ability_up": [[KEY_1], JOY_BUTTON_DPAD_UP, [], "1", "D-Up"],
 	"ability_right": [[KEY_2], JOY_BUTTON_DPAD_RIGHT, [], "2", "D-Right"],
@@ -32,6 +36,7 @@ const BINDINGS := {
 	"modifier": [[KEY_ALT], JOY_BUTTON_LEFT_SHOULDER, [], "Alt", "LB"],
 	"sprint": [[KEY_SHIFT], JOY_BUTTON_LEFT_STICK, [], "Shift", "L3"],
 	"crouch": [[KEY_C], JOY_BUTTON_RIGHT_STICK, [], "C", "R3"],
+	"light_swap": [[KEY_G], -1, [], "G", "LB+R3"],  # on a pad, crouch with the modifier held
 	"swap_hero": [[KEY_V], JOY_BUTTON_BACK, [], "V", "View"],
 	"pause": [[KEY_ESCAPE], JOY_BUTTON_START, [], "Esc", "Menu"],
 }

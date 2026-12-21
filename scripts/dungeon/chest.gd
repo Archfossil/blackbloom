@@ -2,6 +2,8 @@ class_name Chest
 extends Interactable
 ## Coins, and sometimes a relic. Pays better the angrier the dungeon is.
 
+const LIGHT_CHANCE := 0.3
+
 var _lid: MeshInstance3D
 
 
@@ -32,4 +34,8 @@ func use(_hero: Fighter) -> void:
 	if rng.randf() < 0.2 + Tension.value * 0.005:
 		Run.relics += 1
 		found += " and a relic"
+	if rng.randf() < LIGHT_CHANCE:
+		var torch := rng.randf() < 0.65
+		Run.find_light(Run.Light.TORCH if torch else Run.Light.LANTERN)
+		found += ", with a torch" if torch else ", with a flask of oil"
 	Events.say("Found %s" % found, Color("d8b65a"))

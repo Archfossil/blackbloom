@@ -8,28 +8,37 @@ const NODE_LIMIT := 420.0        ## seconds of game time before a node counts as
 
 
 func _ready() -> void:
-	var runs := 8
-	for arg in OS.get_cmdline_user_args():
-		runs = int(arg)
+	# [how many runs, which run to start from, then any of: "four" (the full party of companions), "shrines"]
+	var args := OS.get_cmdline_user_args()
+	var runs := int(args[0]) if args.size() > 0 else 8
+	var first := int(args[1]) if args.size() > 1 else 0
+	var four := "four" in args
+	var shrines := "shrines" in args  # take the first boon on offer in every node that has a shrine
 	var wins := 0
 	var stuck := 0
 	var cleared_total := 0
 	var breach := true
-	for i in runs:
+	for i in range(first, first + runs):
 		var pair: Array = PAIRS[i % PAIRS.size()]
-		Run.start(pair[0], 1000 + i, pair[1])
-		var log_line := "%s+%s:" % pair
+		if four:
+			Run.start_party(HeroKits.companions(), 1000 + i)
+		else:
+			Run.start(pair[0], 1000 + i, pair[1])
+		var log_line: String = "four:" if four else "%s+%s:" % pair
 		var route := [1, 2 + i % 2, 4]
 		for id: int in route:
 			Run.approach = Run.Approach.BREACH if breach else Run.Approach.CASE
 			Tension.add(Tension.TRAVEL)
 			var outcome: Array = await _play(Run.map.nodes[id])
-			log_line += "  %s %.0fs T%d hp%d/%d" % [outcome[0], outcome[1], roundi(Tension.value), roundi(Run.party[0].hp), roundi(Run.party[1].hp)]
+			log_line += "  %s %.0fs T%d hp%s" % [outcome[0], outcome[1], roundi(Tension.value),
+				"/".join(Run.party.map(func(m: Dictionary) -> String: return str(roundi(m.hp)) if m.alive else "dead"))]
 			if outcome[0] == "STUCK":
 				stuck += 1
 			if outcome[0] != "secured" and outcome[0] != "bypassed":
 				break
 			cleared_total += 1
+			if shrines and Run.map.nodes[id].shrine:
+				Run.accept_boon(Boons.DATA.keys()[(i + id) % Boons.DATA.size()])
 			Run.rest()
 			if id == route[-1]:
 				wins += 1
@@ -48,22 +57,24 @@ func _play(info: Dictionary) -> Array:
 	var result: Array = []
 	level.finished.connect(func(secured: bool) -> void: result.append("secured" if secured else "bypassed"))
 	level.party_lost.connect(func() -> void: result.append("LOST"))
+	level.retreated.connect(func(_secured: bool) -> void: result.append("RETREATED"))
 	var lure := 0
+	var lead: Fighter = null
 	while result.is_empty() and level.clock < NODE_LIMIT:
 		for hero in level.heroes:
 			hero.brain.active = true
-			hero.brain.holding = false
+			if hero.brain.order != Squad.Order.FOLLOW:
+				hero.brain.obey(Squad.Order.FOLLOW)
 		await get_tree().physics_frame
-		var lead := level.nearest_hero(Vector3.ZERO)
+		# Keep one leader while they stand. Re-picking every frame sends a party of four in circles.
+		if lead == null or not lead.is_up():
+			lead = level.nearest_hero(Vector3.ZERO)
 		if lead == null:
 			continue
-		for hero in level.heroes:
-			if hero.state == Fighter.State.DOWNED and lead != hero and not Tension.fighting:
-				hero.revive()
 		level.player.fighter = lead
 		for hero in level.heroes:
 			hero.brain.leader = lead
-		if lead.brain._pick_foe():
+		if lead.brain.helping or lead.brain._pick_foe():
 			continue
 		# Nobody to fight: go and find someone, then the door.
 		var goal: Vector3

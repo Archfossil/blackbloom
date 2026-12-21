@@ -1,11 +1,21 @@
 class_name CameraRig
 extends Node3D
-## Over-the-shoulder camera. Free orbit when unlocked; swings behind you and frames the duel when locked.
+## Over-the-shoulder camera. Free orbit when unlocked. Locked, it stands off your right
+## shoulder and turns inward, so you and your foe sit side by side at about the same height.
 
 const DISTANCE := 3.8
-const LOCKED_DISTANCE := 3.6
+const LOCKED_DISTANCE := 3.4
 const SHOULDER := 0.6
-const LOCKED_SHOULDER := 1.05    ## wide enough that your own back never hides the duel
+const LOCKED_SHOULDER := 0.8
+const LOCKED_HEIGHT := 1.45       ## about chest height, so both chests stay level even when walls push it in
+const LOCKED_PITCH := -0.06      ## nearly level: a steeper look puts your foe above you on screen
+const FOE_AT := 0.05             ## radians right of centre to hold the foe
+const COVER := 0.55              ## a companion this near a sight line is hiding what's behind them
+const FADE := 0.75
+const SQUEEZED := 1.3            ## walls holding the camera this close turn you see-through,
+const CROWDED := 2.6             ## and any companion this near the camera too, or they'd pass for you
+const FADE_AT_RISK := 0.4        ## one you could hit stays easier to see
+const MAX_INWARD := 0.6          ## how far it may turn off the line between you, up close
 
 var yaw := 0.0
 var pitch := -0.2
@@ -15,6 +25,7 @@ var camera := Camera3D.new()
 var _subject: Fighter
 var _arm := SpringArm3D.new()
 var _shake := 0.0
+var _reach := LOCKED_DISTANCE    ## how far back the walls let it sit, smoothed
 
 
 func _ready() -> void:
@@ -37,10 +48,30 @@ func follow(subject: Fighter) -> void:
 	if is_instance_valid(_subject):
 		_subject.rig.visible = true
 	_subject = subject
+	_subject.rig.see_through(0.0)
 	look_target = null
 	if first:
 		yaw = subject.rotation.y
 		global_position = subject.global_position + Vector3.UP * 1.6
+
+
+## Which way "forward" on the stick goes: at your foe when locked, not where the camera points.
+func heading() -> float:
+	if is_instance_valid(look_target) and is_instance_valid(_subject):
+		var to := look_target.global_position - _subject.global_position
+		return atan2(-to.x, -to.z)
+	return yaw
+
+
+## How far to turn inward so a foe this far away lands on FOE_AT.
+func inward(distance: float) -> float:
+	var across := _shoulder() * cos(FOE_AT) + _reach * sin(FOE_AT)
+	return minf(FOE_AT + asin(minf(across / maxf(distance, 0.1), 1.0)), MAX_INWARD)
+
+
+## Closer in, less to the side, so you keep your place on screen.
+func _shoulder() -> float:
+	return LOCKED_SHOULDER * _reach / LOCKED_DISTANCE
 
 
 func turn(yaw_by: float, pitch_by: float) -> void:
@@ -65,12 +96,12 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(_subject):
 		return
 	var locked := is_instance_valid(look_target)
+	_reach = lerpf(_reach, clampf(_arm.get_hit_length(), 1.0, LOCKED_DISTANCE), 1.0 - exp(-8.0 * delta))
 	if locked:
-		var to := look_target.global_position - _subject.global_position
-		yaw = lerp_angle(yaw, atan2(-to.x, -to.z), 1.0 - exp(-9.0 * delta))
-		pitch = lerpf(pitch, -0.22, 1.0 - exp(-6.0 * delta))
-	var height := 1.15 if _subject.crouched else (0.8 if not _subject.is_up() else (1.95 if locked else 1.6))
-	var side := Vector3.RIGHT.rotated(Vector3.UP, yaw) * (LOCKED_SHOULDER if locked else SHOULDER)
+		yaw = lerp_angle(yaw, heading() + inward(_subject.flat_distance(look_target)), 1.0 - exp(-9.0 * delta))
+		pitch = lerpf(pitch, LOCKED_PITCH, 1.0 - exp(-6.0 * delta))
+	var height := 1.15 if _subject.crouched else (0.8 if not _subject.is_up() else (LOCKED_HEIGHT if locked else 1.6))
+	var side := Vector3.RIGHT.rotated(Vector3.UP, yaw) * (_shoulder() if locked else SHOULDER)
 	# Don't let the shoulder offset poke through a wall.
 	var base := _subject.global_position + Vector3.UP * height
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(base, base + side * 1.4, 1))
@@ -79,11 +110,40 @@ func _physics_process(delta: float) -> void:
 	global_position = global_position.lerp(base + side, 1.0 - exp(-16.0 * delta))
 	rotation = Vector3(pitch, yaw, 0.0)
 	_arm.spring_length = lerpf(_arm.spring_length, LOCKED_DISTANCE if locked else DISTANCE, 1.0 - exp(-5.0 * delta))
-	# Backed against a wall the camera ends up inside your head, so get the body out of the way.
-	_subject.rig.visible = _arm.get_hit_length() > 1.3
+	# Backed against a wall the camera ends up on top of you, then inside your head.
+	_subject.rig.visible = _arm.get_hit_length() > 0.6
+	_subject.rig.see_through(move_toward(_subject.rig.faded(), FADE if _squeezed() else 0.0, delta * 4.0))
+	_fade_companions(delta)
 	_shake = maxf(_shake - delta * 2.5, 0.0)
 	camera.h_offset = randf_range(-1.0, 1.0) * _shake * 0.06
 	camera.v_offset = randf_range(-1.0, 1.0) * _shake * 0.06
+
+
+## Companions between the camera and you, or you and your foe, turn see-through.
+func _fade_companions(delta: float) -> void:
+	for other: Fighter in get_tree().get_nodes_in_group("fighters"):
+		if other == _subject or other.faction != _subject.faction:
+			continue
+		var hiding := other.is_up() and (_covers(other, _subject) or _crowds(other) or (is_instance_valid(look_target) and _covers(other, look_target)))
+		var goal := 0.0
+		if hiding:
+			goal = FADE_AT_RISK if other.rig.risk > 0 else FADE
+		other.rig.see_through(move_toward(other.rig.faded(), goal, delta * 4.0))
+
+
+func _squeezed() -> bool:
+	return _arm.get_hit_length() < SQUEEZED
+
+
+func _crowds(other: Fighter) -> bool:
+	var to := other.chest() - camera.global_position
+	return _squeezed() and to.length() < CROWDED and to.dot(-camera.global_basis.z) > 0.0
+
+
+func _covers(other: Fighter, what: Fighter) -> bool:
+	var body := other.body_line()
+	var near := Geometry3D.get_closest_points_between_segments(camera.global_position, what.chest(), body[0], body[1])
+	return near[0].distance_to(near[1]) < COVER * maxf(1.0, float(other.data.look.scale) * float(other.data.look.bulk))
 
 
 func _on_hit(attacker: Node3D, victim: Node3D, result: int, _at: Vector3) -> void:

@@ -23,10 +23,8 @@ static func fire(f: Fighter, id: String) -> void:
 		"intimidate":
 			_intimidate(f)
 		"earthshaker":
-			for foe in foes_within(f, 5.0):
-				foe.take_damage(10.0, f)
-				foe.stagger(1.1)
-				foe.attacked_by.emit(f)
+			for other in FriendlyFire.everyone_within(f, FriendlyFire.BURST[id]):
+				FriendlyFire.hurt(f, other, 10.0, 1.1)
 		"rescue":
 			_rescue(f)
 		"smash_trap":
@@ -67,7 +65,7 @@ static func fire(f: Fighter, id: String) -> void:
 		"blink":
 			_blink(f)
 		"fireball":
-			_throw(f, {"damage": 18.0, "stagger": 0.7, "speed": 15.0, "effects": {"burn": 4.0}, "blast": 3.0, "color": Color("ff7a2e")})
+			_throw(f, {"damage": 18.0, "stagger": 0.7, "speed": 15.0, "effects": {"burn": 4.0}, "blast": FriendlyFire.THROWN[id], "color": Color("ff7a2e")})
 		"glyph":
 			var ward := Snare.new()
 			ward.explosive = true
@@ -80,11 +78,8 @@ static func fire(f: Fighter, id: String) -> void:
 			for friend in friends_within(f, 30.0):
 				friend.add_effect("hushed", 15.0)
 		"frost_ring":
-			for foe in foes_within(f, 5.0):
-				foe.add_effect("slowed", 4.0)
-				foe.take_damage(8.0, f)
-				foe.stagger(0.6)
-				foe.attacked_by.emit(f)
+			for other in FriendlyFire.everyone_within(f, FriendlyFire.BURST[id]):
+				FriendlyFire.hurt(f, other, 8.0, 0.6, {"slowed": 4.0})
 		"read_tracks":
 			_mark(f, 40.0, false)
 		"camouflage":
@@ -93,7 +88,7 @@ static func fire(f: Fighter, id: String) -> void:
 			var strike := AreaStrike.new()
 			strike.source = f
 			f.get_parent().add_child(strike)
-			strike.global_position = f.target.global_position if is_instance_valid(f.target) else _aim_spot(f, 18.0)
+			strike.global_position = volley_spot(f)
 		"whistler":
 			Events.noise.emit(_aim_spot(f, 24.0), 14.0, null)
 			Sfx.play("learn", f, -14.0)
@@ -115,6 +110,10 @@ static func fire(f: Fighter, id: String) -> void:
 				if friend.faction == f.faction and friend.flat_distance(f) < 5.0:
 					friend.add_effect("smoked", 3.0)
 					_drop_pursuit(f, friend)
+
+
+static func volley_spot(f: Fighter) -> Vector3:
+	return f.target.global_position if is_instance_valid(f.target) else _aim_spot(f, 18.0)
 
 
 static func foes_within(f: Fighter, radius: float) -> Array[Fighter]:

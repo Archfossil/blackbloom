@@ -1,6 +1,7 @@
 class_name Snare
 extends Node3D
-## A trap of our own. Snares root the first denizen across; glyphs burst under it.
+## A trap of our own. Snares root the first denizen across; glyphs burst under it,
+## and catch any hero standing too close.
 
 var explosive := false
 
@@ -45,8 +46,9 @@ func _burst() -> void:
 	Events.say("Your glyph bursts", Color("9a5bd0"))
 	Sfx.play("alarm", self)
 	for fighter: Fighter in get_tree().get_nodes_in_group("fighters"):
-		if fighter.faction == Fighter.Faction.DENIZEN and fighter.global_position.distance_to(global_position) < 3.2:
-			fighter.take_damage(32.0)
-			fighter.stagger(1.1)
+		if not fighter.pacified and fighter.global_position.distance_to(global_position) < 3.2:
+			var part := FriendlyFire.SHARE if fighter.faction == Fighter.Faction.PARTY else 1.0
+			fighter.take_damage(32.0 * part)
+			fighter.stagger(1.1 * part)
 	Events.noise.emit(global_position, 16.0, null)
 	queue_free()

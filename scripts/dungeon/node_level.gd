@@ -9,12 +9,34 @@ signal finished(secured: bool)
 signal retreated(secured: bool)
 signal party_lost
 signal parley_requested(session: ParleySession)
+signal shrine_requested(shrine: Shrine, hero: Fighter)
+## Null: the whole party.
+signal rout_requested(who: Fighter)
 signal phase_changed(phase: Phase)
 
 enum Phase { CASING, LOUD, SECURED }
 
 const EXPOSED_TIME := 25.0       ## how long marked foes stay vulnerable once it goes loud
 const SURPRISE_TIME := 12.0
+const HANDOVER := 2.4             ## how near the entrance the porters come to meet you
+const CARRIED_OUT := 0.25         ## health of the fallen by the next node
+const LAST_CRAWL := 40.0          ## seconds the last of the party has to reach the entrance
+
+const GATHERED := 6.0             ## who counts as at the door with you
+
+## What a second of pitch darkness adds to a hero's dread meter, by Tension tier, and what full light takes off.
+const DREAD_FILL: Array[float] = [1.0 / 150.0, 1.0 / 110.0, 1.0 / 75.0, 1.0 / 45.0]
+const DREAD_EASE := 1.0 / 30.0
+const EXHAUSTION := 0.1           ## points a minute, between camps
+
+## Who may come through on patrol. The roll is capped by the Tension tier.
+const PATROLS: Array = [
+	[],
+	["goblin", ["goblin_cutter", "goblin_cutter", "goblin_spear"]],
+	["bandit", ["bandit", "bandit", "bandit"]],
+	["orc", ["orc_raider", "orc_raider"]],
+	["orc", ["orc_captain", "orc_raider"]],
+]
 
 var info := {}
 var phase := Phase.CASING
@@ -22,6 +44,7 @@ var clock := 0.0
 var heroes: Array[Fighter] = []
 var packs: Array[Pack] = []
 var player: PlayerController
+var squad := Squad.new(self)
 var tiles: Array[Stitcher.Placed] = []
 var ready_to_play := false
 var went_loud := false
@@ -31,8 +54,12 @@ var _region := NavigationRegion3D.new()
 var _environment := Environment.new()
 var _done := false
 var _lost_timer := 0.0
+var _giving_up := false          ## nobody left worth handing the controls to
+var _passed := false             ## somebody has gone on through the far door
+var _door_in := Vector3.ZERO
 var _props: Array[Interactable] = []
 var _traps: Array[Trap] = []
+var _rising: Array = []          ## [[fallen hero, seconds until Mending raises them]]
 var _residents := 0              ## packs that belong here, as opposed to hunters sent later
 
 
@@ -40,8 +67,14 @@ func setup(node_info: Dictionary) -> void:
 	info = node_info
 	# Tension shapes a node the first time you see it. After that it keeps its shape.
 	if not info.has("budget"):
-		info.budget = info.threat + Tension.extra_enemies()
+		# Threat is set for two heroes. Bigger parties meet more denizens.
+		info.budget = info.threat + Tension.extra_enemies() + maxi(0, Run.party.size() - 2)
 		info.trap_chance = Tension.trap_chance() + (0.25 if info.kind == "cache" else 0.0)
+		Run.settle_omen(info)
+		if "swarm" in info.omens:
+			info.budget += Omens.SWARM_BUDGET
+		if "snares" in info.omens:
+			info.trap_chance += Omens.SNARE_CHANCE
 	_rng.seed = info.seed
 
 
@@ -57,6 +90,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_bake()
 	await _navigation_ready()
+	_door_in = entrance_point()
 	_place_torches()
 	_spawn_heroes()
 	_spawn_props()
@@ -76,8 +110,9 @@ func _ready() -> void:
 	Tension.tier_changed.connect(_on_tension_tier)
 	Tension.ticking = true
 	ready_to_play = true
+	_announce()
 	if Run.approach == Run.Approach.CASE:
-		signal_partner(true)
+		squad.command(Squad.Order.HOLD)
 		phase_changed.emit(phase)
 	else:
 		_breach()
@@ -93,19 +128,154 @@ func _physics_process(delta: float) -> void:
 	if not ready_to_play:
 		return
 	clock += delta
+	Run.burn(delta)
+	_mind_the_torch()
+	_wear_down(delta)
+	_watch_the_fallen()
+	if phase != Phase.SECURED:
+		Run.patrol_in -= delta
+		if Run.patrol_in <= 0.0:
+			Run.patrol_in = Run.PATROL_EVERY
+			send_patrol(_rng.randi_range(0, mini(Tension.tier() + 1, PATROLS.size() - 1)))
 	for pack in packs:
 		pack.tick(delta)
 	# Being hunted counts; having shaken them off does not.
 	Tension.fighting = packs.any(func(p: Pack) -> bool:
 		return p.active_members().any(func(m: Fighter) -> bool: return m.brain.mood == EnemyBrain.Mood.COMBAT))
+	squad.tick(delta)
 	# The Bloom thickens the air.
 	_environment.fog_light_color = Color("0b0c0f").lerp(Color("2a1238"), Tension.value / 100.0)
 	_environment.fog_density = 0.035 + Tension.value * 0.0004
-	if not _done and not heroes.any(func(h: Fighter) -> bool: return h.is_up()):
+	_raise_the_mended(delta)
+	if anyone_up():
+		_lost_timer = 0.0
+	elif not _done:
 		_lost_timer += delta
-		if _lost_timer > 2.5:
-			_done = true
-			party_lost.emit()
+		if _lost_timer > LAST_CRAWL or (_lost_timer > 2.5 and not heroes.any(func(h: Fighter) -> bool: return h.needs_help())):
+			give_in()
+
+
+## Nobody is standing and nobody will crawl any further.
+func give_in() -> void:
+	if _done or anyone_up():
+		return
+	if heroes.any(func(h: Fighter) -> bool: return h.escaped):
+		_leave_the_fallen()
+	else:
+		_done = true
+		party_lost.emit()
+
+
+## The hours tell on everyone still in here, and so does the dark.
+func _wear_down(seconds: float) -> void:
+	for hero in heroes:
+		if hero.escaped or hero.state == Fighter.State.DEAD:
+			continue
+		if hero.is_up():
+			hero.exhaustion = minf(hero.exhaustion + EXHAUSTION * seconds / 60.0, Fighter.MAX_STRAIN)
+		hero.feel_the_dark(seconds, DREAD_FILL[Tension.tier()], DREAD_EASE)
+
+
+## One torch, in one hero's hand. If they fall or leave, somebody else takes it up.
+func _mind_the_torch() -> void:
+	if Run.light == Run.Light.TORCH and not heroes[Run.bearer].is_up() and anyone_up():
+		var next := player.fighter if player.fighter.is_up() else nearest_hero(heroes[Run.bearer].global_position)
+		Run.bearer = heroes.find(next)
+		Events.say("%s takes up the torch" % next.display_name, Color("e0913a"))
+	elif Run.light == Run.Light.TORCH and heroes[Run.bearer].escaped:
+		# It went out of the door with them. The fallen still have the lanterns on their belts.
+		Run.light = Run.Light.LANTERN if Run.light_left[Run.Light.LANTERN] > 0.0 else Run.Light.DARK
+	for i in heroes.size():
+		var holding := Run.light == Run.Light.TORCH and i == Run.bearer
+		if heroes[i].holds_torch != holding:
+			heroes[i].holds_torch = holding
+
+
+# --- The fallen ---
+
+## The nearest door with somebody waiting beyond it: porters at the entrance, and friends at the far
+## door once any have gone through.
+func way_out(from: Vector3) -> Vector3:
+	if _passed and from.distance_to(exit_point()) < from.distance_to(_door_in):
+		return exit_point()
+	return _door_in
+
+
+## Bring someone to a way out, or crawl there yourself, and they're safe.
+func _watch_the_fallen() -> void:
+	for hero in heroes:
+		if hero.carrying and _at_way_out(hero):
+			var friend := hero.carrying
+			hero.put_down()
+			_hand_over(friend)
+		elif hero.needs_help() and hero.state_time > 3.0 and _at_way_out(hero):
+			_hand_over(hero)
+
+
+func _at_way_out(hero: Fighter) -> bool:
+	return hero.global_position.distance_to(way_out(hero.global_position)) < HANDOVER
+
+
+func _hand_over(hero: Fighter) -> void:
+	hero.escaped = true
+	hero.retire()
+	Events.say("The porters have %s" % hero.display_name, Color("9fc08a"))
+	if player and player.fighter == hero:
+		_take_over_inside()
+
+
+## The fallen hero this one should see to, if nobody nearer will. The player is free to do it too.
+func casualty_for(helper: Fighter) -> Fighter:
+	var best: Fighter = null
+	for fallen in heroes:
+		if not fallen.needs_help():
+			continue
+		var nearest: Fighter = null
+		for hero in heroes:
+			if hero.is_up() and hero.carrying == null and hero.brain.active \
+					and (nearest == null or hero.flat_distance(fallen) < nearest.flat_distance(fallen)):
+				nearest = hero
+		if nearest == helper and (best == null or (best.stable and not fallen.stable)):
+			best = fallen
+	return best
+
+
+## Who would be abandoned if the party left now. Porters fetch the stable once a node is secured.
+func left_behind() -> Array[Fighter]:
+	return heroes.filter(func(h: Fighter) -> bool: return h.needs_help() and not (h.stable and enemies_left() == 0))
+
+
+## Mending will have them back on their feet in a moment.
+func is_rising(hero: Fighter) -> bool:
+	return _rising.any(func(entry: Array) -> bool: return entry[0] == hero)
+
+
+func anyone_up() -> bool:
+	return heroes.any(func(h: Fighter) -> bool: return h.is_up())
+
+
+# --- Patrols ---
+
+## which: a row of PATROLS. They come in by the door farther from you, walk every room and go.
+func send_patrol(which: int) -> void:
+	if PATROLS[which].is_empty():
+		Events.say("Footsteps pass by outside", Color("8d8a80"))
+		return
+	var route: Array[Vector3] = [entrance_point()]
+	for i in int(info.chain):
+		route.append(_ground(tiles[i].box.get_center()))
+	route.append(exit_point())
+	var hero := nearest_hero(route[0])
+	if hero and hero.global_position.distance_to(route[0]) < hero.global_position.distance_to(route[-1]):
+		route.reverse()
+	var ids: Array[String] = []
+	ids.assign(PATROLS[which][1])
+	var pack := _make_pack(PATROLS[which][0], ids, [route[0], route[0].lerp(route[1], 0.15)])
+	pack.passing = true
+	for member in pack.members:
+		member.brain.patrol = route.duplicate()
+	Events.say("A patrol is coming through", Color("e0913a"))
+	Sfx.play("alarm", null, -14.0)
 
 
 # --- Queries ---
@@ -136,6 +306,16 @@ func flee_point(from: Vector3) -> Vector3:
 	return best
 
 
+## Where you stand to use each door.
+func entrance_point() -> Vector3:
+	return _ground(Stitcher.door(tiles[0], tiles[0].entry) * Vector3(0, 0, DungeonDoor.SET_BACK))
+
+
+func exit_point() -> Vector3:
+	var last := tiles[info.chain - 1]
+	return _ground(Stitcher.door(last, last.exit) * Vector3(0, 0, DungeonDoor.SET_BACK))
+
+
 func enemies_left() -> int:
 	var count := 0
 	for pack in packs:
@@ -154,26 +334,102 @@ func objective() -> String:
 # --- Orders from the player ---
 
 func swap_hero() -> void:
-	var next := _other_hero(player.fighter)
+	var before := player.fighter
+	var next := _other_hero(before)
 	if next:
 		player.take(next)
+		squad.enlist(before)
 		Run.lead = heroes.find(next)
 		_update_leaders()
 
 
-## Tell the partner to wait or to follow.
-func signal_partner(force_hold := false) -> void:
-	var partner := _other_hero(player.fighter)
-	if partner == null:
+## Your hero is out, or dead. Whoever is left in here is yours now, standing or not.
+## In co-op this is where a player with nobody left to drive starts to spectate.
+func _take_over_inside() -> void:
+	if _giving_up:
 		return
-	var brain: AllyBrain = partner.brain
-	if force_hold or not brain.holding:
-		brain.hold_here()
-		if not force_hold:
-			Events.say("%s holds" % partner.display_name)
+	var before := player.fighter
+	var next := _other_hero(before)
+	if next == null:
+		for hero in heroes:
+			if hero != before and hero.needs_help() and (next == null or hero.stable and not next.stable):
+				next = hero
+	if next == null:
+		return
+	player.take(next)
+	Run.lead = heroes.find(next)
+	_update_leaders()
+	Events.say("You are %s now" % next.display_name, Color("d8b65a"))
+
+
+# --- Leaving ---
+
+## Is anyone in danger of being abandoned? If not, the party goes through a door as one.
+func in_trouble() -> bool:
+	return Tension.fighting or not left_behind().is_empty()
+
+
+## Who would still be in here if this hero went through the door now.
+func staying_inside(hero: Fighter) -> Array[Fighter]:
+	if not in_trouble():
+		return []
+	return heroes.filter(func(h: Fighter) -> bool:
+		if h == hero or h.escaped or h.state == Fighter.State.DEAD or _is_coming(h, hero):
+			return false
+		return h.carried_by == null or not (h.carried_by == hero or _is_coming(h.carried_by, hero)))
+
+
+## Standing at the door too, and not busy with the fallen.
+func _is_coming(friend: Fighter, hero: Fighter) -> bool:
+	return friend != hero and friend.is_up() and friend.flat_distance(hero) < GATHERED \
+		and (friend.carrying != null or not friend.brain.helping)
+
+
+## A hero goes through a door with whoever is beside them. True if that was the last of the party,
+## or there was no danger and everyone left together. Otherwise you play on as someone still inside.
+func go_out(hero: Fighter, onward: bool) -> bool:
+	if _done:
+		return true
+	_passed = _passed or onward
+	var staying := staying_inside(hero)
+	if staying.is_empty():
+		_end()
+		return true
+	for friend in heroes.duplicate():
+		if friend == hero or friend.is_up() and _is_coming(friend, hero):
+			escape(friend)
+	if player.fighter.escaped:
+		_take_over_inside()
+	return false
+
+
+## Everyone who is getting out has. If any went on, the party meets up beyond the far door.
+func _end() -> void:
+	if _passed:
+		leave()
 	else:
-		brain.holding = false
-		Events.say("%s moves up" % partner.display_name)
+		retreat()
+
+
+## Out and safe, with whoever is on their shoulder, whatever becomes of the rest.
+func escape(hero: Fighter) -> void:
+	var friend := hero.carrying
+	hero.put_down()
+	if friend:
+		_hand_over(friend)
+	hero.escaped = true
+	hero.target = null
+	hero.retire()
+	Events.say("%s gets out" % hero.display_name, Color("9fc08a"))
+
+
+## After a rout: some got out, nobody inside is standing, and nobody is coming back for them.
+func _leave_the_fallen() -> void:
+	_giving_up = true
+	for hero in heroes:
+		if hero.needs_help():
+			hero._die()
+	_end()
 
 
 func start_parley(pack: Pack, hero: Fighter) -> void:
@@ -185,6 +441,16 @@ func start_parley(pack: Pack, hero: Fighter) -> void:
 	parley_requested.emit(session)
 
 
+## The hero kneels: stand still until whoever shows the offer calls leave_shrine().
+func visit_shrine(shrine: Shrine, hero: Fighter) -> void:
+	player.enabled = false
+	shrine_requested.emit(shrine, hero)
+
+
+func leave_shrine() -> void:
+	player.enabled = true
+
+
 func leave() -> void:
 	if _done:
 		return
@@ -192,11 +458,11 @@ func leave() -> void:
 	var secured := enemies_left() == 0
 	if not went_loud and not secured:
 		Tension.add(Tension.GHOSTED, "Passed unseen")
-	_pack_up(0.25)
+	_pack_up()
 	finished.emit(secured)
 
 
-## Back out through the entrance. Costs Tension, saves lives: the fallen are dragged along.
+## Back out through the entrance. Costs Tension. Anyone still lying inside is lost.
 func retreat() -> void:
 	if _done:
 		return
@@ -204,17 +470,24 @@ func retreat() -> void:
 	var secured := enemies_left() == 0
 	if not secured:
 		Tension.add(Tension.RETREAT, "You fall back")
-	_pack_up(0.15)
+	_pack_up()
 	retreated.emit(secured)
 
 
-func _pack_up(downed_share: float) -> void:
+func _pack_up() -> void:
+	var abandoned := left_behind()
 	for i in heroes.size():
 		var hero := heroes[i]
-		if hero.state == Fighter.State.DEAD:
-			Run.party[i].alive = false
-		else:
-			Run.party[i].hp = maxf(hero.hp, hero.max_hp * downed_share)
+		var member := Run.party[i]
+		member.alive = hero.state != Fighter.State.DEAD and not hero in abandoned
+		member.exhaustion = hero.exhaustion
+		member.dread = hero.dread
+		member.dread_meter = hero.dread_meter
+		member.stood = hero.stood
+		if member.alive:
+			member.hp = hero.max_hp * CARRIED_OUT if hero.state == Fighter.State.DOWNED else hero.hp
+	if not Run.party[Run.lead].alive and Run.anyone_alive():
+		Run.lead = Run.party.find_custom(func(m: Dictionary) -> bool: return m.alive)
 	_remember()
 
 
@@ -260,6 +533,47 @@ func _recall() -> void:
 			_traps[i].spot()
 
 
+# --- Boons and Omen ---
+
+func _announce() -> void:
+	if info.has("memory"):
+		return
+	for id: String in info.boons:
+		Events.say("%s: %s" % [Boons.DATA[id].name, Boons.DATA[id].text], Color("9fc08a"))
+	for id: String in info.omens:
+		Events.say("Omen spent. %s: %s" % [Omens.DATA[id].name, Omens.DATA[id].text], Color("b98ad9"))
+
+
+## Boons stay with the node they were spent on, even if you retreat and come back.
+func _bless(hero: Fighter) -> void:
+	if "red_edge" in info.boons:
+		hero.damage_mult *= Boons.DAMAGE
+	if "stone_skin" in info.boons:
+		hero.hurt_mult *= Boons.TOUGHNESS
+	if "soft_tread" in info.boons:
+		hero.add_effect("hushed", INF)
+	if "mending" in info.boons and not info.has("memory"):
+		hero.hp = hero.max_hp
+
+
+func _raise_the_mended(delta: float) -> void:
+	for entry: Array in _rising.duplicate():
+		entry[1] -= delta
+		var down: bool = entry[0].state == Fighter.State.DOWNED and not entry[0].escaped
+		if entry[1] <= 0.0 or not down:
+			_rising.erase(entry)
+			if down:
+				entry[0].revive()
+				Events.say("%s gets back up" % entry[0].display_name, Color("9fc08a"))
+
+
+## Blood Frenzy: the dead one's friends saw it.
+func _enrage(body: Fighter, pack: Pack) -> void:
+	for member in pack.active_members():
+		if member.flat_distance(body) < 12.0 and member.can_see(body.global_position + Vector3.UP * 0.5):
+			member.add_effect("frenzied", Omens.FRENZY_TIME)
+
+
 # --- Phases ---
 
 func _breach() -> void:
@@ -287,8 +601,7 @@ func _go_loud() -> void:
 				marked += 1
 	if marked:
 		Events.say("%d marked foes exposed: +25%% damage" % marked, Color("e0913a"))
-	for hero in heroes:
-		hero.brain.holding = false
+	squad.stand_easy()
 	phase_changed.emit(phase)
 
 
@@ -298,8 +611,7 @@ func _check_secured() -> void:
 	phase = Phase.SECURED
 	Tension.add(Tension.SECURED, "Node secured")
 	Events.say("Node secured", Color("9fc08a"))
-	for hero in heroes:
-		hero.brain.holding = false
+	squad.stand_easy()
 	phase_changed.emit(phase)
 
 
@@ -321,7 +633,7 @@ func _on_pack_alerted(pack: Pack) -> void:
 
 
 func _on_pack_challenged(pack: Pack) -> void:
-	Events.say("The %s have made you out. Talk, back off, or draw." % ("goblins" if pack.race == "goblin" else "orcs"), Color("c9a24b"))
+	Events.say("The %s have made you out. Talk, back off, or draw." % (Enemies.PEOPLE[pack.race]), Color("c9a24b"))
 
 
 func _on_pack_resolved(_pack: Pack, _how: String) -> void:
@@ -331,13 +643,18 @@ func _on_pack_resolved(_pack: Pack, _how: String) -> void:
 func _on_fighter_died(fighter: Fighter) -> void:
 	if fighter.faction == Fighter.Faction.PARTY:
 		Events.say("%s is dead" % fighter.display_name, Color("c2452d"))
+		if player and player.fighter == fighter:
+			_take_over_inside()
 		return
-	Tension.add(Tension.KILL, "Blood spilled")
+	# Minions come in pairs for the price of one, so each spills half as much.
+	Tension.add(Tension.KILL * (0.5 if fighter.data.get("minion", false) else 1.0), "Blood spilled")
 	for pack in packs:
 		if fighter in pack.members:
-			Run.shift_standing(pack.race, -4.0)
+			Run.shift_standing(pack.race, -2.0 if fighter.data.get("minion", false) else -4.0)
 			_drop_purse(fighter)
 			_witness(fighter, pack)
+			if "frenzy" in info.omens:
+				_enrage(fighter, pack)
 			pack.member_resolved(fighter)
 	_check_secured()
 
@@ -357,8 +674,10 @@ func _drop_purse(fighter: Fighter) -> void:
 
 func _on_fighter_downed(fighter: Fighter) -> void:
 	Events.say("%s is down!" % fighter.display_name, Color("c2452d"))
-	if player.fighter == fighter:
-		swap_hero()
+	var place := heroes.find(fighter)
+	if "mending" in info.boons and not place in info.get_or_add("mended", []):
+		info.mended.append(place)
+		_rising.append([fighter, Boons.RISE_AFTER])
 
 
 func _on_tension_tier(tier: int, previous: int) -> void:
@@ -373,10 +692,12 @@ func _send_hunters() -> void:
 	if hero == null:
 		return
 	var spot := flee_point(hero.global_position)
-	var ids: Array[String] = ["goblin_cutter", "goblin_cutter"]
+	var race := "goblin"
+	var ids: Array[String] = ["hobgoblin", "goblin_cutter", "goblin_cutter"]
 	if Tension.tier() == Tension.Tier.IN_BLOOM:
-		ids = ["orc_raider", "goblin_cutter"]
-	var pack := _make_pack("goblin", ids, [spot, spot + Vector3(1.2, 0, 0)])
+		race = "orc"
+		ids = ["orc_raider", "orc_raider"]
+	var pack := _make_pack(race, ids, [spot, spot + Vector3(1.2, 0, 0)])
 	pack.bloodthirsty = true
 	pack.turn_hostile(hero)
 	Events.say("Something comes hunting", Tension.color())
@@ -442,8 +763,6 @@ func _bake() -> void:
 ## The navigation map syncs on its own schedule. Wait until it can actually answer questions.
 func _navigation_ready() -> void:
 	var map := get_world_3d().navigation_map
-	NavigationServer3D.map_set_use_async_iterations(map, false)
-	NavigationServer3D.region_set_use_async_iterations(_region.get_rid(), false)
 	var middle := tiles[0].box.get_center()
 	for i in 600:
 		await get_tree().physics_frame
@@ -492,11 +811,17 @@ func _spawn_heroes() -> void:
 	var entry := Stitcher.door(tiles[0], tiles[0].entry)
 	for i in Run.party.size():
 		var member := Run.party[i]
-		var hero := Fighter.spawn(member.id, Characters.DATA[member.id], Fighter.Faction.PARTY)
+		var hero := Fighter.spawn(member.id, member.data, Fighter.Faction.PARTY)
 		add_child(hero)
-		hero.global_position = _ground(entry * Vector3(-0.7 + 1.4 * i, 0, 2.2)) + Vector3.UP * 0.05
+		hero.global_position = _ground(entry * Vector3(-0.7 + 1.4 * (i % 2), 0, 2.2 + 1.3 * (i / 2))) + Vector3.UP * 0.05
 		hero.rotation.y = entry.basis.get_euler().y + PI
 		hero.hp = member.hp
+		hero.exhaustion = member.exhaustion
+		hero.dread = member.dread
+		hero.dread_meter = member.dread_meter
+		hero.stood = member.stood
+		if member.alive:
+			_bless(hero)
 		hero.brain = AllyBrain.new(hero, self)
 		hero.add_child(hero.brain)
 		heroes.append(hero)
@@ -509,7 +834,8 @@ func _spawn_heroes() -> void:
 
 func _spawn_props() -> void:
 	var loot_spots: Array[TileMarker] = []
-	var stone_placed := false
+	var spare_spots: Array[TileMarker] = []
+	var stone_placed: bool = not Lexicon.has_tongue(info.race)
 	for placed in tiles:
 		for marker in placed.node.markers(TileMarker.Kind.CAMPFIRE):
 			var fire := Campfire.new()
@@ -528,6 +854,18 @@ func _spawn_props() -> void:
 			# Dead ends always pay. The main road only sometimes does.
 			if placed.branch or info.kind == "cache" or _rng.randf() < 0.45:
 				loot_spots.append(marker)
+			else:
+				spare_spots.append(marker)
+	if info.get("shrine", false):
+		var spot: TileMarker = spare_spots.pop_back() if not spare_spots.is_empty() else loot_spots.pop_back()
+		var shrine := Shrine.new()
+		shrine.level = self
+		_place_prop(shrine, spot.global_transform)
+	if "gilded_road" in info.boons:
+		for i in Boons.CHESTS:
+			# An empty corner if there is one, otherwise beside another chest.
+			var at: Transform3D = spare_spots.pop_back().global_transform if not spare_spots.is_empty() else _beside(loot_spots[i % loot_spots.size()], i)
+			_place_prop(Chest.new(), at)
 	for marker in loot_spots:
 		var prop: Interactable
 		if not stone_placed:
@@ -537,10 +875,19 @@ func _spawn_props() -> void:
 			prop = stone
 		else:
 			prop = Chest.new()
-		prop.rng.seed = _rng.randi()
-		add_child(prop)
-		_props.append(prop)
-		prop.global_transform = marker.global_transform
+		_place_prop(prop, marker.global_transform)
+
+
+func _place_prop(prop: Interactable, at: Transform3D) -> void:
+	prop.rng.seed = _rng.randi()
+	add_child(prop)
+	_props.append(prop)
+	prop.global_transform = at
+
+
+func _beside(marker: TileMarker, step: int) -> Transform3D:
+	var side := Vector3((1.3 + 0.8 * (step / 2)) * (1.0 if step % 2 == 0 else -1.0), 0, 0)
+	return Transform3D(marker.global_basis, _ground(marker.global_transform * side))
 
 
 func _spawn_packs() -> void:
@@ -550,13 +897,19 @@ func _spawn_packs() -> void:
 			rooms.append(placed)
 	var last := tiles[info.chain - 1]
 	var budget: int = info.budget
+	# A champion takes a room on the main road, but not the one the gate's own leader holds.
+	var champion: Stitcher.Placed = null
+	if "champion" in info.omens:
+		var halls := rooms.filter(func(r: Stitcher.Placed) -> bool: return not r.branch and not (info.kind == "gate" and r == last))
+		champion = halls[_rng.randi_range(0, halls.size() - 1)] if not halls.is_empty() else null
 	for room in rooms:
-		var boss: bool = info.kind == "gate" and room == last
+		var boss: bool = (info.kind == "gate" and room == last) or room == champion
 		if room.branch and _rng.randf() < 0.6:
 			continue
 		var race: String = info.race
 		if info.kind == "crossing" and _rng.randf() < 0.5:
-			race = "orc" if race == "goblin" else "goblin"
+			var others := Enemies.BY_RACE.keys().filter(func(r: String) -> bool: return r != info.race)
+			race = others[_rng.randi_range(0, others.size() - 1)]
 		var spend := clampi(budget / 2 + _rng.randi_range(0, 1), 1, 5)
 		if boss:
 			spend = maxi(spend + 1, 5)
@@ -573,10 +926,10 @@ func _make_pack(race: String, ids: Array[String], spots: Array) -> Pack:
 	pack.disposition = clampf(float(Run.standing[race]) + _rng.randf_range(-20.0, 20.0) - Tension.disposition_penalty(), -100.0, 100.0)
 	packs.append(pack)
 	for i in ids.size():
-		var foe := Fighter.spawn(ids[i], Enemies.DATA[ids[i]], Fighter.Faction.DENIZEN)
+		var foe := Fighter.spawn(ids[i], Enemies.data(ids[i]), Fighter.Faction.DENIZEN)
 		foe.max_hp *= Tension.enemy_health_mult()
 		foe.hp = foe.max_hp
-		foe.damage_mult = Tension.enemy_damage_mult()
+		foe.damage_mult *= Tension.enemy_damage_mult()
 		add_child(foe)
 		var offset := Vector3(0.9 * float(i / spots.size()), 0, 0)
 		foe.global_position = _ground(spots[i % spots.size()] + offset) + Vector3.UP * 0.05
@@ -592,9 +945,12 @@ func _make_pack(race: String, ids: Array[String], spots: Array) -> Pack:
 	return pack
 
 
+## The next hero still standing, in party order.
 func _other_hero(than: Fighter) -> Fighter:
-	for hero in heroes:
-		if hero != than and hero.is_up():
+	var at := heroes.find(than)
+	for i in range(1, heroes.size()):
+		var hero := heroes[(at + i) % heroes.size()]
+		if hero.is_up():
 			return hero
 	return null
 

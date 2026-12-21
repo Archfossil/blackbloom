@@ -1,0 +1,99 @@
+# Adapting Silver Moons & Golden Suns
+
+The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moons & Golden Suns*. The working title stays.
+
+## Sources
+
+- **Rules:** https://sm-gs.tiddlyhost.com/. The wiki wins any disagreement.
+- **Handoff, wiki export and examples of play:** in the "SM&GS Co-Writer" folder on the author's PC, not in this repository. Start with `HANDOFF-Godot.md`; its section 5 has the naming rules.
+- Each example of play ends with snags that were ruled on later. Check the wiki before trusting one.
+- Rules gaps go to the user as a numbered list. Don't settle them in code.
+
+## Decided (2026-12-20)
+
+- **Combat:** real-time four-direction duels stay. SM&GS attributes, HP, DEF and ATK supply the numbers.
+- **First build:** two contracts. The Harrow Barrow first, then Fernhollow (Thornwick, a four-card Forest journey, the root cellar, the trip home).
+- **Heroes:** players create their own. Four-player co-op in dungeons is the goal; AI fills empty places until then.
+- **Presentation:** 3D everywhere. Journey cards appear between places, and every landmark on a card is a small 3D area to walk around and interact with.
+
+## Rulings (2026-12-21)
+
+**We are adapting, not recreating one to one.** Dice, turns and rounds are tabletop abstractions. The game has real clocks, so it uses timers, conditions and animation states instead.
+
+- **No dice in combat.** A blow that connects always lands, for static damage. Different attacks and combos may deal different amounts.
+- **Omen comes from decisions, not rolls.** Shrines offer boosts for the next node. Taking one gives the dungeon Omen, which it spends on more dangerous nodes.
+- A negative CON bonus can lower total starting HP, never to zero.
+- A duplicate trained skill can be swapped for any skill. A character can start in any Faction.
+- **Skritt** stays, as goblin street slang. Urghal is gone. Orcs who are a people speak Madaic and can be played; the Bloom's orcs can't speak.
+- **Friendly fire** is on between heroes. (Half damage is a starting value, not a ruling.)
+- The sheet shows armor as the share of a hit it stops, not the tabletop's d20.
+- **Tension** stays the 0-100 meter, raised and lowered as it is now. No Tension Die, no Dungeon Turns.
+- **Clocks:** a patrol every 5 minutes, a torch lasts 10, a lantern 30. Sprinting doesn't stop them, but makes traps harder to notice.
+- **At 0 health** a hero is down and can crawl. Anything that would keep them standing gives a few timed seconds first.
+- **The fallen** are stabilized, then carried to the entrance by heroes, porters or crew. The dead are raised in town.
+- **Exhaustion and Dread** are conditions: weaker skills, less damage dealt, more taken. Camping ends Exhaustion. Dread stays until you leave the dungeon.
+- **The dread meter** fills in the dark, faster at high Tension, and empties in the light. Full, it adds a point of Dread.
+- **Torches take a hand** and light far better than a lantern. Lanterns are poor lights that last longer and leave both hands free. Both are bought in town.
+- **Leaving with heroes still inside** hands you one of them. In multiplayer you spectate whoever is left instead.
+- **Denizens execute the fallen** once no hero is left standing.
+- Hidden randomness is fine outside combat.
+- Noise traps give the dungeon Omen, and monsters may spend Omen on their own moves.
+- Shrines may offer Nemesis rituals.
+
+## Stages
+
+1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
+2. **Combat on SM&GS numbers.** Monster stats, shrines, Omen, falling and carrying, Exhaustion, Dread, light, patrols, bandits: *done*, see [DESIGN.md](DESIGN.md). Left: the rest of the level 1 class features (Divine Challenge, Lay on Hands, Battle Stamina, Divine Healer, Sneak Attack, Favoured Quarry, Arcane Recovery).
+3. **The Harrow Barrow.** Fixed rooms, a checkpoint, the face puzzle, the Bloom's heart, a duel that ends when the Wight yields. Damage types and vulnerabilities. New denizens: Giant Rat, Skeleton, Zombie, Ghoul, Bloom Ooze, Wight. Monsters spending Omen on their own moves.
+4. **Nemesis.** A shrine ritual pours Tension into one hunter that stalks the party between rooms. Start with the Hound Below.
+5. **Treasure and Factions.** Ten types and five qualities replace coin and relics, with prices by Faction.
+6. **Journey.** Deck, Caravan and a 3D area per landmark.
+7. **Town and Quarters.** Walkable: contracts, Factions, supplies (torches and lanterns among them), crew, and a church that raises the dead.
+8. **Fernhollow.**
+9. **Online co-op.** Players with nobody left to drive spectate.
+
+## How characters work
+
+`tools/import_rules.py` reads the wiki export and writes `data/rules/*.json`. Never edit the JSON: fix the wiki, export, import again.
+
+| Script in `scripts/rules/` | Job |
+|---|---|
+| `rulebook.gd` | Reads the JSON; modifier and Phase tables |
+| `character_sheet.gd` | One character's choices, and every number worked out from them |
+| `hero_kits.gd` | Playable classes, their gear, the four companions, and sheet to fighter |
+| `roster.gd` | Saved characters, `user://characters.json` |
+
+The sheet holds only tabletop rules. The conversion to real time is all in `HeroKits.fighter_data()`:
+
+| In a duel | Comes from |
+|---|---|
+| Health | HP x 8 |
+| Damage | +5% per Mod Value of the class's attack attribute |
+| Damage reduction | 1.5% per point of average Defense bonus |
+| Speed, stamina | DEX and lineage speed; CON |
+| Spotting traps, noise, disarming | PER; Stealth; Sleight of Hand |
+| Parley | INT, CHA, STR |
+
+**To make another class playable**, add it to `HeroKits.KITS` with a body from `Characters`, an attack attribute and starting gear. All 23 are already imported.
+
+## How monsters work
+
+All 65 wiki monsters are imported to `data/rules/monsters.json`. `Enemies` in `scripts/data/enemies.gd` turns an entry into a fighter and adds what a stat block can't say (weapon, AI skill, looks).
+
+| In a duel | Comes from |
+|---|---|
+| Health | HP x 8, the same as heroes |
+| Damage reduction | 2% per point of DEF over 10 |
+| Heavy hit | The attack's average damage x 8 x ATK/20 |
+| Light hit | The weapon's own light/heavy ratio |
+| Minion | Any real blow kills. One point of pack budget buys two |
+
+In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin, Bandit, Bandit Captain, Orc, Orc Warchief. **To add another**, give it an entry in `Enemies.DATA`.
+
+## Not in yet
+
+- Most monster traits, second attacks and the wiki's Omen moves. Leaders don't yet raise their followers' ATK.
+- The church that raises the dead: a hero who dies is out of the run, but their saved character isn't touched.
+- Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Abilities are still Black Bloom's, not the class features.
+- Creation doesn't yet offer: hybrids, buying your own gear, spells and subclasses, Specialist, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).
+- Balance (2026-12-21): an AI party of four wins 9 runs in 12, and 9 in 12 with a boon from every shrine. Every loss is in the last node, and in half of them nobody gets out. Small samples, the same seed can end differently, and an AI party isn't a player.

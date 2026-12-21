@@ -1,0 +1,3568 @@
+{
+	"Khadrill": {
+		"lineage": "Anahar",
+		"array": {
+			"STR": 13,
+			"DEX": 10,
+			"CON": 12,
+			"INT": 8,
+			"PER": 10,
+			"CHA": 11,
+			"ATT": 8,
+			"ESS": 8,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"CHA (Poise)"
+		],
+		"choices": [],
+		"language": "Zourlandic",
+		"traits": [
+			[
+				"Climber",
+				"You have a Climb speed equal to your walking speed. See Movement Speeds."
+			],
+			[
+				"Prehensile Tail",
+				"Your tail can hold a light object that isn't a weapon or shield, such as a torch, a key or a potion, and pass it to your hand without costing AP. It can't make attacks or cast spells."
+			],
+			[
+				"Warning Colours",
+				"Spend 1 AP to flare your face. Each creature of your choice within 15 ft that can see you makes a WIS save against DC 10 + your CHA Mod Value + your level or has DisADV on its next ATK roll against anyone but you. Once per Short Rest."
+			],
+			[
+				"Mountain Guardian",
+				"While you stand between an ally and an enemy within 5 ft of you both, that ally has ADV on saves against being knocked Prone or moved."
+			]
+		]
+	},
+	"Tamirn": {
+		"lineage": "Anahar",
+		"array": {
+			"STR": 7,
+			"DEX": 14,
+			"CON": 9,
+			"INT": 10,
+			"PER": 12,
+			"CHA": 10,
+			"ATT": 7,
+			"ESS": 8,
+			"WIS": 8
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Small",
+		"skills": [
+			"DEX (Agility)"
+		],
+		"choices": [],
+		"language": "Zourlandic",
+		"traits": [
+			[
+				"Climber",
+				"You have a Climb speed equal to your walking speed. See Movement Speeds."
+			],
+			[
+				"Prehensile Tail",
+				"Your tail can hold a light object that isn't a weapon or shield, such as a torch, a key or a potion, and pass it to your hand without costing AP. It can't make attacks or cast spells."
+			],
+			[
+				"Small and Swift",
+				"You are Small. Moving through a larger creature's space doesn't cost you extra movement."
+			],
+			[
+				"Branch Runner",
+				"You take no Falling Damage from falls of 20 ft or less, and you have ADV on saves against being Restrained."
+			]
+		]
+	},
+	"Corvus": {
+		"lineage": "Arkimyd",
+		"array": {
+			"STR": 7,
+			"DEX": 12,
+			"CON": 8,
+			"INT": 13,
+			"PER": 14,
+			"CHA": 8,
+			"ATT": 7,
+			"ESS": 8,
+			"WIS": 8
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"DEX (Agility)"
+		],
+		"choices": [
+			[
+				"ATT (Divinity)",
+				"WIS (Ancient Customs)"
+			]
+		],
+		"language": "That city's, such as Tiriandi",
+		"traits": [
+			[
+				"Mimicry",
+				"You can perfectly mimic any sound you have heard. To fool a creature into thinking the sound is real, make a CHA (Oration) check opposed by its PER (Insight)."
+			],
+			[
+				"Secretkeeper",
+				"Creatures have DisADV on PER (Insight) checks made against you."
+			],
+			[
+				"Snatch",
+				"When you are the target of an attack, or an ally within 5 ft of you is, you can try to pick the attacker's pocket after the Defense roll:"
+			],
+			[
+				"Infravision",
+				"out to 30 ft. See Special Senses."
+			],
+			[
+				"Warding Charm",
+				"Over a Long Rest, you can spend 5 Wealth worth of materials to make a tiny warding charm. You can have 1 active charm, plus 1 more at level 5 and every 5 levels after. A creature you give a charm to adds +1 to its Defense rolls. The charm only works if it was given freely as a gift; if taken by force, it crumbles to dust."
+			]
+		]
+	},
+	"Cyanocitta": {
+		"lineage": "Arkimyd",
+		"array": {
+			"STR": 7,
+			"DEX": 13,
+			"CON": 9,
+			"INT": 10,
+			"PER": 12,
+			"CHA": 11,
+			"ATT": 7,
+			"ESS": 8,
+			"WIS": 8
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"CHA (Oration)"
+		],
+		"choices": [],
+		"language": "Brazen",
+		"traits": [
+			[
+				"Mimicry",
+				"You can perfectly mimic any sound you have heard. To fool a creature into thinking the sound is real, make a CHA (Oration) check opposed by its PER (Insight)."
+			],
+			[
+				"Secretkeeper",
+				"Creatures have DisADV on PER (Insight) checks made against you."
+			],
+			[
+				"Snatch",
+				"When you are the target of an attack, or an ally within 5 ft of you is, you can try to pick the attacker's pocket after the Defense roll:"
+			],
+			[
+				"Alarm Call",
+				"Once per Short Rest, spend 1 AP to shriek a warning. Each ally within 30 ft who can hear you can't be Surprised until the end of their next turn and has ADV on their next Initiative roll."
+			],
+			[
+				"Bold Crest",
+				"You have ADV on checks to distract a creature or draw its attention to you."
+			]
+		]
+	},
+	"Cardinalis": {
+		"lineage": "Arkimyd",
+		"array": {
+			"STR": 7,
+			"DEX": 11,
+			"CON": 8,
+			"INT": 9,
+			"PER": 11,
+			"CHA": 12,
+			"ATT": 12,
+			"ESS": 8,
+			"WIS": 7
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"ATT (Divinity)"
+		],
+		"choices": [],
+		"language": "Ozonic",
+		"traits": [
+			[
+				"Mimicry",
+				"You can perfectly mimic any sound you have heard. To fool a creature into thinking the sound is real, make a CHA (Oration) check opposed by its PER (Insight)."
+			],
+			[
+				"Secretkeeper",
+				"Creatures have DisADV on PER (Insight) checks made against you."
+			],
+			[
+				"Snatch",
+				"When you are the target of an attack, or an ally within 5 ft of you is, you can try to pick the attacker's pocket after the Defense roll:"
+			],
+			[
+				"Sacred Plumage",
+				"You have resistance to Radiant damage, and ADV on saves against being Frightened by undead and fiends."
+			]
+		]
+	},
+	"Dynamo": {
+		"lineage": "Automus",
+		"array": {
+			"STR": 9,
+			"DEX": 12,
+			"CON": 10,
+			"INT": 12,
+			"PER": 9,
+			"CHA": 11,
+			"ATT": 7,
+			"ESS": 10,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Use Magic Device)"
+		],
+		"choices": [],
+		"language": "Tattaran",
+		"traits": [
+			[
+				"Built",
+				"You don't need to breathe. You have ADV on saves against Poisons and resistance to Toxic damage. You still need to eat or refuel and to rest: you need Camp Supplies and Long Rests like anyone else."
+			],
+			[
+				"Sentry Rest",
+				"During a Long Rest you don't sleep. You spend 6 hours inactive but aware of your surroundings, and can keep watch while you do."
+			],
+			[
+				"Void Conduit",
+				"If you have a Mana Pool, once per Long Rest you can reroll a mana die that comes up 1, before it corrupts. You must use the new roll."
+			],
+			[
+				"Polished Finish",
+				"You have ADV on CHA checks to make a first impression on anyone who values craft, wealth or status."
+			]
+		]
+	},
+	"Axial": {
+		"lineage": "Automus",
+		"array": {
+			"STR": 14,
+			"DEX": 7,
+			"CON": 14,
+			"INT": 9,
+			"PER": 9,
+			"CHA": 8,
+			"ATT": 8,
+			"ESS": 8,
+			"WIS": 8
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"STR (Conditioning)"
+		],
+		"choices": [],
+		"language": "Tuyiman",
+		"traits": [
+			[
+				"Built",
+				"You don't need to breathe. You have ADV on saves against Poisons and resistance to Toxic damage. You still need to eat or refuel and to rest: you need Camp Supplies and Long Rests like anyone else."
+			],
+			[
+				"Sentry Rest",
+				"During a Long Rest you don't sleep. You spend 6 hours inactive but aware of your surroundings, and can keep watch while you do."
+			],
+			[
+				"Firebox",
+				"You have resistance to Heat damage. Once per Short Rest, spend 2 AP to vent steam in a 10-ft radius around you: the area is Heavily Obscured until the start of your next turn. See Lighting & Obscurement."
+			],
+			[
+				"Patchwork Frame",
+				"When you spend Hit Dice during a rest, you can reroll any 1s."
+			]
+		]
+	},
+	"Lithos": {
+		"lineage": "Automus",
+		"array": {
+			"STR": 12,
+			"DEX": 8,
+			"CON": 13,
+			"INT": 10,
+			"PER": 10,
+			"CHA": 7,
+			"ATT": 10,
+			"ESS": 9,
+			"WIS": 11
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"WIS (Lore)"
+		],
+		"choices": [],
+		"language": "Ozonic",
+		"traits": [
+			[
+				"Built",
+				"You don't need to breathe. You have ADV on saves against Poisons and resistance to Toxic damage. You still need to eat or refuel and to rest: you need Camp Supplies and Long Rests like anyone else."
+			],
+			[
+				"Sentry Rest",
+				"During a Long Rest you don't sleep. You spend 6 hours inactive but aware of your surroundings, and can keep watch while you do."
+			],
+			[
+				"Stone Body",
+				"Your unarmoured Defense roll adds your CON modifier die instead of your DEX die, as Heavy armour does, and you have 1 DR against Crush damage."
+			],
+			[
+				"Spirit-Hungry",
+				"You can see and hear spirits, ghosts and Invisible creatures that are Incorporeal out to 30 ft, though they remain hard to make out. You have ADV on checks to recall or learn anything about souls, spirits or the afterlife."
+			]
+		]
+	},
+	"Marshlands": {
+		"lineage": "Dryad",
+		"array": {
+			"STR": 9,
+			"DEX": 10,
+			"CON": 12,
+			"INT": 8,
+			"PER": 11,
+			"CHA": 8,
+			"ATT": 9,
+			"ESS": 9,
+			"WIS": 9
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Survival)"
+		],
+		"choices": [],
+		"language": "Zourlandic",
+		"traits": [
+			[
+				"Photosynthesis",
+				"If you spend at least 4 hours of a day in sunlight, you need 2 fewer Camp Supplies to be sated during that day's Long Rest."
+			],
+			[
+				"Green Speech",
+				"You can communicate simple ideas with plants. They can't do much, but they can tell you who has passed by in the last day."
+			],
+			[
+				"Rooted in Mud",
+				"You can breathe water for up to 10 minutes at a time, and you aren't slowed by Difficult Terrain made of mud, shallow water or undergrowth."
+			],
+			[
+				"Mire Grip",
+				"Once per Short Rest, when a creature within 5 ft of you moves, you can spend 1 AP as a Reaction to entangle it: it makes a STR save against DC 10 + your CON Mod Value + your level or is Restrained until the end of its next turn. See Conditions."
+			]
+		]
+	},
+	"Lotus": {
+		"lineage": "Dryad",
+		"array": {
+			"STR": 7,
+			"DEX": 11,
+			"CON": 8,
+			"INT": 9,
+			"PER": 10,
+			"CHA": 12,
+			"ATT": 11,
+			"ESS": 11,
+			"WIS": 11
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"ATT (Synchronize)"
+		],
+		"choices": [],
+		"language": "Alorian",
+		"traits": [
+			[
+				"Photosynthesis",
+				"If you spend at least 4 hours of a day in sunlight, you need 2 fewer Camp Supplies to be sated during that day's Long Rest."
+			],
+			[
+				"Green Speech",
+				"You can communicate simple ideas with plants. They can't do much, but they can tell you who has passed by in the last day."
+			],
+			[
+				"Fey-Touched Bloom",
+				"You know the Guidance or Wildcraft cantrip (see Primordial Spells). You can cast it without a Mana Pool, using ATT as your casting attribute."
+			],
+			[
+				"Heady Scent",
+				"Once per Long Rest, spend 2 AP to release your scent in a 10-ft radius. Each creature of your choice in the area makes a WIS save against DC 10 + your CHA Mod Value + your level or is Charmed by you until the end of its next turn."
+			]
+		]
+	},
+	"Alpine": {
+		"lineage": "Dryad",
+		"array": {
+			"STR": 11,
+			"DEX": 9,
+			"CON": 13,
+			"INT": 8,
+			"PER": 11,
+			"CHA": 7,
+			"ATT": 9,
+			"ESS": 9,
+			"WIS": 13
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"WIS (Ancient Customs)"
+		],
+		"choices": [],
+		"language": "Hamarric",
+		"traits": [
+			[
+				"Photosynthesis",
+				"If you spend at least 4 hours of a day in sunlight, you need 2 fewer Camp Supplies to be sated during that day's Long Rest."
+			],
+			[
+				"Green Speech",
+				"You can communicate simple ideas with plants. They can't do much, but they can tell you who has passed by in the last day."
+			],
+			[
+				"Evergreen",
+				"You have resistance to Cold damage, and you ignore Exhaustion from cold weather."
+			],
+			[
+				"Winter Sleep",
+				"Once per Long Rest, when you drop to 0 HP, you can drop to 1 HP instead and become Slowed until the end of your next turn. See Conditions."
+			]
+		]
+	},
+	"Kudzu": {
+		"lineage": "Dryad",
+		"array": {
+			"STR": 10,
+			"DEX": 11,
+			"CON": 13,
+			"INT": 8,
+			"PER": 10,
+			"CHA": 9,
+			"ATT": 8,
+			"ESS": 8,
+			"WIS": 8
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"STR (Athletics)"
+		],
+		"choices": [],
+		"language": "Asatoran",
+		"traits": [
+			[
+				"Photosynthesis",
+				"If you spend at least 4 hours of a day in sunlight, you need 2 fewer Camp Supplies to be sated during that day's Long Rest."
+			],
+			[
+				"Green Speech",
+				"You can communicate simple ideas with plants. They can't do much, but they can tell you who has passed by in the last day."
+			],
+			[
+				"Creeping Vines",
+				"You have a Climb speed equal to your walking speed. See Movement Speeds."
+			],
+			[
+				"Overgrowth",
+				"When you finish a Short Rest, you regain 1 extra HP for each Hit Die you spent."
+			]
+		]
+	},
+	"Cragmaw": {
+		"lineage": "Dwarf",
+		"array": {
+			"STR": 14,
+			"DEX": 8,
+			"CON": 16,
+			"INT": 8,
+			"PER": 7,
+			"CHA": 7,
+			"ATT": 9,
+			"ESS": 9,
+			"WIS": 12
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"CON (Endurance)"
+		],
+		"choices": [],
+		"language": "Twinspire",
+		"traits": [
+			[
+				"Darkvision",
+				"out to 60 ft. See Special Senses."
+			],
+			[
+				"Dwarven Resilience",
+				"You have ADV on saves against Poisons and against conditions caused by Toxic damage."
+			],
+			[
+				"Dwarven Toughness",
+				"Your maximum HP increases by 1, and by 1 more each time you gain a level. You also gain an extra d4 Hit Die at level 1 and another at levels 4, 7, 10 and so on."
+			],
+			[
+				"Cragmaw Toughness",
+				"This improves your Dwarven Toughness. Your maximum HP increases by 2 per level instead of 1, and the extra Hit Dice it gives you are d6s instead of d4s."
+			],
+			[
+				"Stone Speaker",
+				"Once per day, you can perform the Stone Speaker ritual: place your hands on a natural stone for 10 minutes and ask it a question. The stone answers with a vague \"memory\" of past events connected to your question. It genuinely tries to help, but it can't give details. Asked \"Did an army pass through here?\", it might show soldiers hiking through the area, but not their numbers or banners."
+			],
+			[
+				"Seismic Sense",
+				"While you touch the ground, you have Tremorsense out to 15 ft. See Special Senses."
+			]
+		]
+	},
+	"Ironheart": {
+		"lineage": "Dwarf",
+		"array": {
+			"STR": 13,
+			"DEX": 10,
+			"CON": 15,
+			"INT": 10,
+			"PER": 8,
+			"CHA": 7,
+			"ATT": 8,
+			"ESS": 9,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Crafting)",
+			"INT (Dungeoneering)"
+		],
+		"choices": [],
+		"language": "Choose any",
+		"traits": [
+			[
+				"Darkvision",
+				"out to 60 ft. See Special Senses."
+			],
+			[
+				"Dwarven Resilience",
+				"You have ADV on saves against Poisons and against conditions caused by Toxic damage."
+			],
+			[
+				"Dwarven Toughness",
+				"Your maximum HP increases by 1, and by 1 more each time you gain a level. You also gain an extra d4 Hit Die at level 1 and another at levels 4, 7, 10 and so on."
+			],
+			[
+				"Infravision",
+				"out to 60 ft. See Special Senses."
+			],
+			[
+				"Ironclad Constitution",
+				"You are immune to the Charmed, Exposed and Stunned Conditions, unless they come from Madness. You add +1d4 to Defense rolls while wearing Medium or Heavy armour."
+			],
+			[
+				"Ironheart Heritage",
+				"Trained in INT (Crafting) and INT (Dungeoneering)."
+			]
+		]
+	},
+	"Gnomish": {
+		"lineage": "Dwarf",
+		"array": {
+			"STR": 8,
+			"DEX": 11,
+			"CON": 12,
+			"INT": 13,
+			"PER": 11,
+			"CHA": 8,
+			"ATT": 7,
+			"ESS": 9,
+			"WIS": 6
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Small",
+		"skills": [
+			"INT (Crafting)"
+		],
+		"choices": [],
+		"language": "Zourlandic",
+		"traits": [
+			[
+				"Darkvision",
+				"out to 60 ft. See Special Senses."
+			],
+			[
+				"Dwarven Resilience",
+				"You have ADV on saves against Poisons and against conditions caused by Toxic damage."
+			],
+			[
+				"Dwarven Toughness",
+				"Your maximum HP increases by 1, and by 1 more each time you gain a level. You also gain an extra d4 Hit Die at level 1 and another at levels 4, 7, 10 and so on."
+			],
+			[
+				"Tinker",
+				"During a Short Rest you can repair one damaged or broken item, or build a small clockwork toy, lock or trap from scrap."
+			],
+			[
+				"Small Folk",
+				"You can be Small or Medium. You have ADV on INT, PER and CHA saves against magic."
+			]
+		]
+	},
+	"Gempalm": {
+		"lineage": "Dwarf",
+		"array": {
+			"STR": 11,
+			"DEX": 8,
+			"CON": 13,
+			"INT": 10,
+			"PER": 8,
+			"CHA": 8,
+			"ATT": 10,
+			"ESS": 12,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"ESS (Manipulation)"
+		],
+		"choices": [],
+		"language": "Alorian",
+		"traits": [
+			[
+				"Darkvision",
+				"out to 60 ft. See Special Senses."
+			],
+			[
+				"Dwarven Resilience",
+				"You have ADV on saves against Poisons and against conditions caused by Toxic damage."
+			],
+			[
+				"Dwarven Toughness",
+				"Your maximum HP increases by 1, and by 1 more each time you gain a level. You also gain an extra d4 Hit Die at level 1 and another at levels 4, 7, 10 and so on."
+			],
+			[
+				"Palm Stones",
+				"If you have a Mana Pool, your mana dice are one size larger, to a maximum of d12. If you don't, you can cast the Glimmer cantrip without one, using ESS (see Arcane Spells)."
+			],
+			[
+				"Gemstone Strike",
+				"Once per Short Rest, when you hit with an unarmed strike or a weapon held in your hand, you can deal an extra 1d8 damage of a type you choose: Heat, Cold, Shock or Radiant."
+			]
+		]
+	},
+	"Glammettle": {
+		"lineage": "Dwarf",
+		"array": {
+			"STR": 14,
+			"DEX": 8,
+			"CON": 15,
+			"INT": 7,
+			"PER": 9,
+			"CHA": 9,
+			"ATT": 10,
+			"ESS": 8,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"CHA (Performance)"
+		],
+		"choices": [],
+		"language": "Hamarric",
+		"traits": [
+			[
+				"Darkvision",
+				"out to 60 ft. See Special Senses."
+			],
+			[
+				"Dwarven Resilience",
+				"You have ADV on saves against Poisons and against conditions caused by Toxic damage."
+			],
+			[
+				"Dwarven Toughness",
+				"Your maximum HP increases by 1, and by 1 more each time you gain a level. You also gain an extra d4 Hit Die at level 1 and another at levels 4, 7, 10 and so on."
+			],
+			[
+				"War Howl",
+				"Once per Short Rest, spend 1 AP to howl. You and allies within 15 ft gain temporary HP equal to your level."
+			],
+			[
+				"Ice-Hardened",
+				"You have resistance to Cold damage."
+			]
+		]
+	},
+	"Apollo": {
+		"lineage": "Dwarf",
+		"array": {
+			"STR": 12,
+			"DEX": 9,
+			"CON": 14,
+			"INT": 9,
+			"PER": 10,
+			"CHA": 10,
+			"ATT": 9,
+			"ESS": 8,
+			"WIS": 9
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Survival)"
+		],
+		"choices": [],
+		"language": "Edenic",
+		"traits": [
+			[
+				"Darkvision",
+				"out to 60 ft. See Special Senses."
+			],
+			[
+				"Dwarven Resilience",
+				"You have ADV on saves against Poisons and against conditions caused by Toxic damage."
+			],
+			[
+				"Dwarven Toughness",
+				"Your maximum HP increases by 1, and by 1 more each time you gain a level. You also gain an extra d4 Hit Die at level 1 and another at levels 4, 7, 10 and so on."
+			],
+			[
+				"Sunlit",
+				"You don't have Darkvision. Instead you have resistance to Radiant damage, and you ignore Exhaustion from heat."
+			],
+			[
+				"Harvest Hands",
+				"When you spend Camp Supplies during a Long Rest, one ally of your choice needs 1 fewer Camp Supply to be sated."
+			]
+		]
+	},
+	"Amber Elf": {
+		"lineage": "Elf",
+		"array": {
+			"STR": 7,
+			"DEX": 10,
+			"CON": 8,
+			"INT": 11,
+			"PER": 12,
+			"CHA": 11,
+			"ATT": 8,
+			"ESS": 10,
+			"WIS": 8
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"CHA (Poise)"
+		],
+		"choices": [],
+		"language": "Amberwood",
+		"traits": [
+			[
+				"Heightened Senses",
+				"You have ADV on Perception checks that rely on sight or hearing, and you see in Dim Light as if it were Bright Light. See Lighting & Obscurement."
+			],
+			[
+				"Magic Ancestry",
+				"If you have a Mana Pool, it has 1 extra die."
+			],
+			[
+				"Trance",
+				"You don't sleep. You spend 4 hours a day in a semiconscious, meditative trance, and you choose whether you dream. After this you gain the same benefit others gain from 8 hours of sleep."
+			],
+			[
+				"Dead Drops",
+				"You know how to tap the Amber Inquisition's hidden network of supplies and contacts. During the Quarters Pillar you can use an Inquisitor lifestyle (see Lifestyles). Whether you serve the Inquisition or are robbing it is up to you."
+			],
+			[
+				"Forest Walker",
+				"During the Journey Pillar, you gain no Exhaustion from travel through Forest or Tropic biomes, and you recover 2 extra Stamina while resting in them."
+			],
+			[
+				"Inheritance",
+				"You start the game with 50 extra Wealth and one extra Holding for your Caravan or Estate."
+			]
+		]
+	},
+	"Ash Elf": {
+		"lineage": "Elf",
+		"array": {
+			"STR": 9,
+			"DEX": 11,
+			"CON": 10,
+			"INT": 9,
+			"PER": 7,
+			"CHA": 8,
+			"ATT": 8,
+			"ESS": 10,
+			"WIS": 8
+		},
+		"bp": 20,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"DEX (Stealth)"
+		],
+		"choices": [],
+		"language": "Labyrinthine",
+		"traits": [
+			[
+				"Heightened Senses",
+				"You have ADV on Perception checks that rely on sight or hearing, and you see in Dim Light as if it were Bright Light. See Lighting & Obscurement."
+			],
+			[
+				"Magic Ancestry",
+				"If you have a Mana Pool, it has 1 extra die."
+			],
+			[
+				"Trance",
+				"You don't sleep. You spend 4 hours a day in a semiconscious, meditative trance, and you choose whether you dream. After this you gain the same benefit others gain from 8 hours of sleep."
+			],
+			[
+				"Superior Darkvision",
+				"You have Darkvision out to 120 ft, and Keensense out to 60 ft while you are in darkness. Dim or Bright Light switches the Keensense off until you are back in darkness. See Special Senses."
+			],
+			[
+				"Cloud of Darkness",
+				"Spend 3 AP to fill your space and every space within 5 ft of you with magical darkness. Darkvision can't see through it. Only you and other Ash Elves can see through it."
+			],
+			[
+				"Darkfire",
+				"Spend 1 AP and 1 mana die to wreathe a creature you can see in flickering purple light. Until the end of your next turn, ATK rolls against it have ADV and it can't benefit from invisibility or concealment."
+			],
+			[
+				"The Cloister",
+				"Your service in the Cloister taught you to draw on Black mana. You have access to Black, and your Mana Pool has 1 extra die. If you have no other Mana Pool, this gives you one die (a d4 unless your ESS gives a larger one), which you can spend only on Darkfire or Black spells."
+			]
+		]
+	},
+	"Painted Elf": {
+		"lineage": "Elf",
+		"array": {
+			"STR": 8,
+			"DEX": 13,
+			"CON": 10,
+			"INT": 9,
+			"PER": 7,
+			"CHA": 7,
+			"ATT": 9,
+			"ESS": 9,
+			"WIS": 8
+		},
+		"bp": 20,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Survival)"
+		],
+		"choices": [],
+		"language": "Steppe",
+		"traits": [
+			[
+				"Heightened Senses",
+				"You have ADV on Perception checks that rely on sight or hearing, and you see in Dim Light as if it were Bright Light. See Lighting & Obscurement."
+			],
+			[
+				"Magic Ancestry",
+				"If you have a Mana Pool, it has 1 extra die."
+			],
+			[
+				"Trance",
+				"You don't sleep. You spend 4 hours a day in a semiconscious, meditative trance, and you choose whether you dream. After this you gain the same benefit others gain from 8 hours of sleep."
+			],
+			[
+				"Flash Immunity",
+				"You can't be Blinded by bright light."
+			],
+			[
+				"Mirage",
+				"Spend 3 AP to teleport up to double your speed, leaving an illusory decoy of yourself behind. You can use Mirage a number of times equal to your level, and regain all uses after a Long Rest."
+			],
+			[
+				"Lingering Essence",
+				"During a Long Rest, choose one essence. It changes your Mirage until your next Long Rest."
+			]
+		]
+	},
+	"Wild Elf": {
+		"lineage": "Elf",
+		"array": {
+			"STR": 10,
+			"DEX": 13,
+			"CON": 11,
+			"INT": 8,
+			"PER": 12,
+			"CHA": 7,
+			"ATT": 8,
+			"ESS": 9,
+			"WIS": 7
+		},
+		"bp": 15,
+		"speed": 20,
+		"size": "Medium",
+		"skills": [
+			"DEX (Stealth)"
+		],
+		"choices": [],
+		"language": "Zourlandic",
+		"traits": [
+			[
+				"Heightened Senses",
+				"You have ADV on Perception checks that rely on sight or hearing, and you see in Dim Light as if it were Bright Light. See Lighting & Obscurement."
+			],
+			[
+				"Magic Ancestry",
+				"If you have a Mana Pool, it has 1 extra die."
+			],
+			[
+				"Trance",
+				"You don't sleep. You spend 4 hours a day in a semiconscious, meditative trance, and you choose whether you dream. After this you gain the same benefit others gain from 8 hours of sleep."
+			],
+			[
+				"Fleet of Foot",
+				"Your speed is 20 ft."
+			],
+			[
+				"Mask of the Wild",
+				"You can try to hide when you are only Lightly Obscured by foliage, rain, snow or mist. See Lighting & Obscurement."
+			]
+		]
+	},
+	"Noble Elf": {
+		"lineage": "Elf",
+		"array": {
+			"STR": 7,
+			"DEX": 10,
+			"CON": 8,
+			"INT": 11,
+			"PER": 10,
+			"CHA": 12,
+			"ATT": 10,
+			"ESS": 9,
+			"WIS": 8
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"CHA (Oration)"
+		],
+		"choices": [],
+		"language": "Zourlandic",
+		"traits": [
+			[
+				"Heightened Senses",
+				"You have ADV on Perception checks that rely on sight or hearing, and you see in Dim Light as if it were Bright Light. See Lighting & Obscurement."
+			],
+			[
+				"Magic Ancestry",
+				"If you have a Mana Pool, it has 1 extra die."
+			],
+			[
+				"Trance",
+				"You don't sleep. You spend 4 hours a day in a semiconscious, meditative trance, and you choose whether you dream. After this you gain the same benefit others gain from 8 hours of sleep."
+			],
+			[
+				"Diplomat",
+				"You have ADV on CHA checks to negotiate, and you add +2 to Disposition rolls when you meet a Faction or House representative for the first time."
+			],
+			[
+				"Grove Rites",
+				"You can perform the Rituals of one Source of your choice (Primordial or Divine) that are level 1 without the Ritualist talent, as long as you have the time and components."
+			]
+		]
+	},
+	"Echo Elf": {
+		"lineage": "Elf",
+		"array": {
+			"STR": 8,
+			"DEX": 13,
+			"CON": 10,
+			"INT": 9,
+			"PER": 13,
+			"CHA": 8,
+			"ATT": 7,
+			"ESS": 8,
+			"WIS": 9
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"PER (Awareness)"
+		],
+		"choices": [],
+		"language": "Tuyiman",
+		"traits": [
+			[
+				"Heightened Senses",
+				"You have ADV on Perception checks that rely on sight or hearing, and you see in Dim Light as if it were Bright Light. See Lighting & Obscurement."
+			],
+			[
+				"Magic Ancestry",
+				"If you have a Mana Pool, it has 1 extra die."
+			],
+			[
+				"Trance",
+				"You don't sleep. You spend 4 hours a day in a semiconscious, meditative trance, and you choose whether you dream. After this you gain the same benefit others gain from 8 hours of sleep."
+			],
+			[
+				"Echo Voice",
+				"You can throw your voice to any point you can see within 30 ft."
+			],
+			[
+				"Survivor",
+				"You have ADV on saves against being Surprised, and on Initiative rolls in forests and jungles."
+			]
+		]
+	},
+	"Snow Elf": {
+		"lineage": "Elf",
+		"array": {
+			"STR": 8,
+			"DEX": 12,
+			"CON": 10,
+			"INT": 10,
+			"PER": 11,
+			"CHA": 8,
+			"ATT": 9,
+			"ESS": 10,
+			"WIS": 7
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Survival)"
+		],
+		"choices": [],
+		"language": "Hamarric",
+		"traits": [
+			[
+				"Heightened Senses",
+				"You have ADV on Perception checks that rely on sight or hearing, and you see in Dim Light as if it were Bright Light. See Lighting & Obscurement."
+			],
+			[
+				"Magic Ancestry",
+				"If you have a Mana Pool, it has 1 extra die."
+			],
+			[
+				"Trance",
+				"You don't sleep. You spend 4 hours a day in a semiconscious, meditative trance, and you choose whether you dream. After this you gain the same benefit others gain from 8 hours of sleep."
+			],
+			[
+				"Winter-Born",
+				"You have resistance to Cold damage, and you ignore Exhaustion from cold weather."
+			],
+			[
+				"Light Step",
+				"You leave no tracks in snow, and ice and snow are never Difficult Terrain for you."
+			]
+		]
+	},
+	"Shadow Elf": {
+		"lineage": "Elf",
+		"array": {
+			"STR": 8,
+			"DEX": 12,
+			"CON": 9,
+			"INT": 10,
+			"PER": 11,
+			"CHA": 9,
+			"ATT": 10,
+			"ESS": 10,
+			"WIS": 6
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"DEX (Stealth)"
+		],
+		"choices": [],
+		"language": "Confluent",
+		"traits": [
+			[
+				"Heightened Senses",
+				"You have ADV on Perception checks that rely on sight or hearing, and you see in Dim Light as if it were Bright Light. See Lighting & Obscurement."
+			],
+			[
+				"Magic Ancestry",
+				"If you have a Mana Pool, it has 1 extra die."
+			],
+			[
+				"Trance",
+				"You don't sleep. You spend 4 hours a day in a semiconscious, meditative trance, and you choose whether you dream. After this you gain the same benefit others gain from 8 hours of sleep."
+			],
+			[
+				"Shadow Step",
+				"Once per Short Rest, while you are in Dim Light or darkness, spend 1 AP to teleport up to 30 ft to another space in Dim Light or darkness that you can see."
+			],
+			[
+				"Darkvision",
+				"You have Darkvision out to 60 ft. See Special Senses."
+			]
+		]
+	},
+	"Aetheri": {
+		"lineage": "Elirzi",
+		"array": {
+			"STR": 9,
+			"DEX": 9,
+			"CON": 9,
+			"INT": 11,
+			"PER": 13,
+			"CHA": 9,
+			"ATT": 10,
+			"ESS": 11,
+			"WIS": 9
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"PER (Awareness)"
+		],
+		"choices": [],
+		"language": "That land's",
+		"traits": [
+			[
+				"Unending Breath",
+				"You can hold your breath indefinitely while you aren't Incapacitated."
+			],
+			[
+				"Air-Born",
+				"You have resistance to Shock damage, and you are immune to the Bleeding, Intense Bleeding and Static Conditions."
+			],
+			[
+				"One with the Winds",
+				"You don't take Falling Damage. Instead, for every 10 damage you would have taken, you lose 1 AP on your next turn."
+			],
+			[
+				"Levitation",
+				"You have a Fly speed of 5 ft. See Movement Speeds."
+			]
+		]
+	},
+	"Iachar": {
+		"lineage": "Elirzi",
+		"array": {
+			"STR": 8,
+			"DEX": 10,
+			"CON": 11,
+			"INT": 9,
+			"PER": 11,
+			"CHA": 13,
+			"ATT": 13,
+			"ESS": 8,
+			"WIS": 7
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"ATT (Occultism)"
+		],
+		"choices": [],
+		"language": "That land's",
+		"traits": [
+			[
+				"Infernal Wrath",
+				"Once per turn, when a creature damages you, you can spend 1 AP as a Reaction to point at it. It is ringed by flame until the end of your next turn. Each time it spends AP while ringed, it makes a DEX save against DC 10 + your CHA Mod Value + your level. On a failure, it takes 1d10 + your level Heat or Curse damage (your choice)."
+			]
+		]
+	},
+	"Voidkin": {
+		"lineage": "Elirzi",
+		"array": {
+			"STR": 9,
+			"DEX": 11,
+			"CON": 10,
+			"INT": 10,
+			"PER": 10,
+			"CHA": 10,
+			"ATT": 10,
+			"ESS": 11,
+			"WIS": 9
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"ESS (Refresh)"
+		],
+		"choices": [],
+		"language": "Tattaran",
+		"traits": [
+			[
+				"Seize the Day",
+				"Once per Long Rest, when you make a d20 Test, you can choose to roll it with ADV. If you do, gain 1 Luck if you still fail."
+			],
+			[
+				"Refined Void",
+				"You have resistance to Eldritch damage, and if you have a Mana Pool you can use Black mana in addition to your colours."
+			]
+		]
+	},
+	"Thein Diyo": {
+		"lineage": "Elirzi",
+		"array": {
+			"STR": 9,
+			"DEX": 9,
+			"CON": 10,
+			"INT": 9,
+			"PER": 10,
+			"CHA": 11,
+			"ATT": 13,
+			"ESS": 9,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"ATT (Divinity)"
+		],
+		"choices": [],
+		"language": "Hamarric",
+		"traits": [
+			[
+				"Frozen Grace",
+				"You have resistance to Cold and Radiant damage."
+			],
+			[
+				"Last Vigil",
+				"Once per Long Rest, when an ally you can see within 30 ft drops to 0 HP, you can spend 1 AP as a Reaction to have them drop to 1 HP instead."
+			]
+		]
+	},
+	"Pixie": {
+		"lineage": "Fey",
+		"array": {
+			"STR": 6,
+			"DEX": 14,
+			"CON": 8,
+			"INT": 9,
+			"PER": 12,
+			"CHA": 11,
+			"ATT": 8,
+			"ESS": 11,
+			"WIS": 6
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Small",
+		"skills": [
+			"DEX (Sleight of Hand)"
+		],
+		"choices": [],
+		"language": "Alorian",
+		"traits": [
+			[
+				"Fey Ancestry",
+				"You have ADV on saves against being Charmed, and magic can't put you to sleep."
+			],
+			[
+				"Word-Bound",
+				"You can't knowingly break a promise you made out loud. In return, you always know when someone breaks a promise they made to you."
+			],
+			[
+				"Pixie Wings",
+				"You are Small, and only about 1 ft tall. You have a Fly speed equal to your walking speed. You can't fly while wearing Medium or Heavy armour or while Overloaded, and your Inventory Slots are halved."
+			],
+			[
+				"Pixie Dust",
+				"Once per Long Rest, spend 2 AP to sprinkle dust on a creature within 5 ft. Until the end of its next turn it has a Fly speed of 20 ft, or, if it's unwilling, it makes a DEX save against DC 10 + your CHA Mod Value + your level or floats 10 ft into the air and drifts there."
+			]
+		]
+	},
+	"Averi": {
+		"lineage": "Fey",
+		"array": {
+			"STR": 8,
+			"DEX": 11,
+			"CON": 9,
+			"INT": 11,
+			"PER": 10,
+			"CHA": 12,
+			"ATT": 10,
+			"ESS": 11,
+			"WIS": 8
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"CHA (Performance)"
+		],
+		"choices": [],
+		"language": "Tattaran",
+		"traits": [
+			[
+				"Fey Ancestry",
+				"You have ADV on saves against being Charmed, and magic can't put you to sleep."
+			],
+			[
+				"Word-Bound",
+				"You can't knowingly break a promise you made out loud. In return, you always know when someone breaks a promise they made to you."
+			],
+			[
+				"Lightbender",
+				"You know the Glimmer or Witchlight cantrip (see Spells). You can cast it without a Mana Pool, using CHA as your casting attribute."
+			],
+			[
+				"Dazzle",
+				"Once per Short Rest, when a creature within 30 ft makes an ATK roll, you can spend 1 AP as a Reaction to flash light in its eyes: it has DisADV on that roll."
+			]
+		]
+	},
+	"Khahara": {
+		"lineage": "Fey",
+		"array": {
+			"STR": 8,
+			"DEX": 10,
+			"CON": 11,
+			"INT": 9,
+			"PER": 11,
+			"CHA": 12,
+			"ATT": 11,
+			"ESS": 8,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"CHA (Performance)"
+		],
+		"choices": [],
+		"language": "Khemnian",
+		"traits": [
+			[
+				"Fey Ancestry",
+				"You have ADV on saves against being Charmed, and magic can't put you to sleep."
+			],
+			[
+				"Word-Bound",
+				"You can't knowingly break a promise you made out loud. In return, you always know when someone breaks a promise they made to you."
+			],
+			[
+				"Desert Born",
+				"You need only half the water others do, and you ignore Exhaustion from heat."
+			],
+			[
+				"Chant of the Dunes",
+				"Once per Long Rest, spend 2 AP to chant. Until the end of your next turn, you and allies within 15 ft add 1d4 to saves."
+			]
+		]
+	},
+	"Wasteland Goblin": {
+		"lineage": "Goblin",
+		"array": {
+			"STR": 6,
+			"DEX": 14,
+			"CON": 12,
+			"INT": 7,
+			"PER": 10,
+			"CHA": 6,
+			"ATT": 7,
+			"ESS": 8,
+			"WIS": 10
+		},
+		"bp": 20,
+		"speed": 15,
+		"size": "Small",
+		"skills": [
+			"INT (Survival)"
+		],
+		"choices": [],
+		"language": "Wastespeak",
+		"traits": [
+			[
+				"Sufficiency",
+				"Trained in INT (Survival)."
+			],
+			[
+				"Slow Metabolism",
+				"You need only 5 Camp Supplies to be sated during a Long Rest."
+			],
+			[
+				"Beneficial Mutation",
+				"Your body never stopped adapting. You always have one mutation from the table below. When you create your character, choose your first one. Each time you finish a Long Rest, you get a new one: if you chose your last mutation, roll a d6 for this one; if you rolled your last one, choose this one."
+			]
+		]
+	},
+	"Guttersnipe Goblin": {
+		"lineage": "Goblin",
+		"array": {
+			"STR": 7,
+			"DEX": 14,
+			"CON": 10,
+			"INT": 9,
+			"PER": 12,
+			"CHA": 9,
+			"ATT": 6,
+			"ESS": 7,
+			"WIS": 6
+		},
+		"bp": 20,
+		"speed": 15,
+		"size": "Small",
+		"skills": [
+			"DEX (Sleight of Hand)"
+		],
+		"choices": [],
+		"language": "Sanctic",
+		"traits": [
+			[
+				"Light Fingers",
+				"Once per turn, you can spend 1 AP to steal or plant a small item on a creature within 5 ft: make a DEX (Sleight of Hand) check opposed by its PER (Awareness)."
+			],
+			[
+				"Rooftop Runner",
+				"You have a Climb speed equal to your walking speed in towns and cities."
+			]
+		]
+	},
+	"Jat Kittag Goblin": {
+		"lineage": "Goblin",
+		"array": {
+			"STR": 8,
+			"DEX": 12,
+			"CON": 12,
+			"INT": 11,
+			"PER": 10,
+			"CHA": 8,
+			"ATT": 9,
+			"ESS": 6,
+			"WIS": 4
+		},
+		"bp": 20,
+		"speed": 15,
+		"size": "Small",
+		"skills": [
+			"INT (Crafting)"
+		],
+		"choices": [],
+		"language": "Tattaran",
+		"traits": [
+			[
+				"Daredevil",
+				"You have ADV on saves against being knocked Prone, pushed or pulled, and you take half Falling Damage."
+			]
+		]
+	},
+	"Hob Goblin": {
+		"lineage": "Goblin",
+		"array": {
+			"STR": 14,
+			"DEX": 10,
+			"CON": 13,
+			"INT": 7,
+			"PER": 9,
+			"CHA": 7,
+			"ATT": 7,
+			"ESS": 7,
+			"WIS": 6
+		},
+		"bp": 20,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"STR (Athletics)"
+		],
+		"choices": [],
+		"language": "Ozonic",
+		"traits": [
+			[
+				"Bigger Than Most",
+				"You are Medium, not Small."
+			],
+			[
+				"Savage Blow",
+				"Once per Short Rest, when you hit with a melee attack, roll the weapon's damage dice twice and use either result."
+			]
+		]
+	},
+	"Tiriande Human": {
+		"lineage": "Human",
+		"array": {
+			"STR": 10,
+			"DEX": 10,
+			"CON": 10,
+			"INT": 10,
+			"PER": 10,
+			"CHA": 10,
+			"ATT": 10,
+			"ESS": 10,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"CHA (Oration)"
+		],
+		"choices": [
+			"*"
+		],
+		"language": "Tiriandi",
+		"traits": [
+			[
+				"Ambitious",
+				"Trained in one more skill of your choice. You also gain one Talent of your choice whose prerequisites you meet."
+			]
+		]
+	},
+	"Sanctuary Human": {
+		"lineage": "Human",
+		"array": {
+			"STR": 10,
+			"DEX": 10,
+			"CON": 10,
+			"INT": 10,
+			"PER": 10,
+			"CHA": 10,
+			"ATT": 10,
+			"ESS": 10,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"CHA (Poise)",
+			"STR (Athletics)",
+			"DEX (Stealth)",
+			"CHA (Oration)"
+		],
+		"choices": [],
+		"language": "Sanctic",
+		"traits": [
+			[
+				"Many Masks",
+				"You own three masks. When you finish a Long Rest, choose one to wear. While you wear it, you are Trained in its skill: the Mask of Iron gives STR (Athletics), the Mask of Shadows DEX (Stealth), and the Mask of Silver CHA (Oration). If you are already Trained, you are Adept instead. Changing masks costs 2 AP."
+			],
+			[
+				"Second Self",
+				"You have ADV on saves against being Charmed, and against any magic that reads your thoughts or emotions."
+			]
+		]
+	},
+	"Zourlands Human": {
+		"lineage": "Human",
+		"array": {
+			"STR": 10,
+			"DEX": 10,
+			"CON": 10,
+			"INT": 10,
+			"PER": 10,
+			"CHA": 10,
+			"ATT": 10,
+			"ESS": 10,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Survival)"
+		],
+		"choices": [],
+		"language": "Zourlandic",
+		"traits": [
+			[
+				"Borderlander",
+				"You know one more regional language of your choice. You have ADV on CHA checks to bargain with, calm or win over people from a culture other than your own."
+			],
+			[
+				"Grave-Wary",
+				"You have ADV on saves against being Frightened by undead and against disease, and your attacks against undead deal an extra 1d4 damage."
+			]
+		]
+	},
+	"Lupos": {
+		"lineage": "Kanid",
+		"array": {
+			"STR": 13,
+			"DEX": 11,
+			"CON": 12,
+			"INT": 8,
+			"PER": 12,
+			"CHA": 8,
+			"ATT": 8,
+			"ESS": 8,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 20,
+		"size": "Medium",
+		"skills": [
+			"PER (Awareness)"
+		],
+		"choices": [],
+		"language": "Scarwin Cant",
+		"traits": [
+			[
+				"Keen Nose",
+				"You have Keensense (smell) out to 15 ft. See Special Senses."
+			],
+			[
+				"Pack Tactics",
+				"When an ally is within 5 ft of a creature you attack, you can add 1d4 to the ATK roll. You can do this a number of times equal to your level, and regain all uses after a Long Rest."
+			],
+			[
+				"Drag Down",
+				"When you hit a creature no larger than you with a melee attack, you can spend 1 AP to try to knock it Prone: it makes a STR save against DC 10 + your STR Mod Value + your level."
+			]
+		]
+	},
+	"Terris": {
+		"lineage": "Kanid",
+		"array": {
+			"STR": 9,
+			"DEX": 13,
+			"CON": 11,
+			"INT": 9,
+			"PER": 12,
+			"CHA": 9,
+			"ATT": 7,
+			"ESS": 8,
+			"WIS": 7
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Small",
+		"skills": [
+			"DEX (Stealth)"
+		],
+		"choices": [],
+		"language": "Scarwin Cant",
+		"traits": [
+			[
+				"Keen Nose",
+				"You have Keensense (smell) out to 15 ft. See Special Senses."
+			],
+			[
+				"Pack Tactics",
+				"When an ally is within 5 ft of a creature you attack, you can add 1d4 to the ATK roll. You can do this a number of times equal to your level, and regain all uses after a Long Rest."
+			],
+			[
+				"Small and Scrappy",
+				"You are Small. You have a Burrow speed of 5 ft through loose earth and sand. See Movement Speeds."
+			]
+		]
+	},
+	"Ferix": {
+		"lineage": "Kanid",
+		"array": {
+			"STR": 13,
+			"DEX": 10,
+			"CON": 13,
+			"INT": 7,
+			"PER": 11,
+			"CHA": 9,
+			"ATT": 8,
+			"ESS": 9,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"STR (Athletics)"
+		],
+		"choices": [],
+		"language": "Sanctic",
+		"traits": [
+			[
+				"Keen Nose",
+				"You have Keensense (smell) out to 15 ft. See Special Senses."
+			],
+			[
+				"Pack Tactics",
+				"When an ally is within 5 ft of a creature you attack, you can add 1d4 to the ATK roll. You can do this a number of times equal to your level, and regain all uses after a Long Rest."
+			],
+			[
+				"Bone Crusher",
+				"Your bite is a natural weapon you are proficient with, dealing 1d6 Pierce damage. When you score a critical hit with it, the target is also Broken 1. See Conditions."
+			],
+			[
+				"Carrion Stomach",
+				"You can eat spoiled food and carrion safely, and you have ADV on saves against disease."
+			]
+		]
+	},
+	"Borustus": {
+		"lineage": "Kanid",
+		"array": {
+			"STR": 13,
+			"DEX": 8,
+			"CON": 13,
+			"INT": 9,
+			"PER": 11,
+			"CHA": 10,
+			"ATT": 9,
+			"ESS": 8,
+			"WIS": 9
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Medicine)"
+		],
+		"choices": [],
+		"language": "Redpine",
+		"traits": [
+			[
+				"Keen Nose",
+				"You have Keensense (smell) out to 15 ft. See Special Senses."
+			],
+			[
+				"Pack Tactics",
+				"When an ally is within 5 ft of a creature you attack, you can add 1d4 to the ATK roll. You can do this a number of times equal to your level, and regain all uses after a Long Rest."
+			],
+			[
+				"Big Frame",
+				"You can be Medium or Large. You count as one size larger for carrying, pushing and dragging, and you have resistance to Cold damage."
+			],
+			[
+				"Rescuer",
+				"You can move at full speed while carrying or dragging a creature your size or smaller, and when you stabilise a dying creature it also regains 1 HP."
+			]
+		]
+	},
+	"Sagax": {
+		"lineage": "Mastodon",
+		"array": {
+			"STR": 11,
+			"DEX": 7,
+			"CON": 12,
+			"INT": 10,
+			"PER": 10,
+			"CHA": 11,
+			"ATT": 10,
+			"ESS": 8,
+			"WIS": 11
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"WIS (Lore)"
+		],
+		"choices": [],
+		"language": "Tattaran",
+		"traits": [
+			[
+				"Trunk",
+				"Your trunk can lift, carry and handle objects like a hand, but it can't wield weapons or shields. It can hold one light object, or reach 5 ft further than your arms."
+			],
+			[
+				"Long Memory",
+				"You can perfectly recall anything you have seen or heard in the last month. You have ADV on INT (Recall) checks."
+			],
+			[
+				"Calming Presence",
+				"Once per Long Rest, spend 2 AP to speak calmly. Each creature of your choice within 30 ft that can hear you makes a WIS save against DC 10 + your WIS Mod Value + your level or can't make attacks until the end of its next turn, unless it's attacked first."
+			],
+			[
+				"Counsel",
+				"When an ally within 30 ft makes a WIS or CHA check, you can spend 1 AP to give them ADV. Once per Short Rest."
+			]
+		]
+	},
+	"Kasogo": {
+		"lineage": "Mastodon",
+		"array": {
+			"STR": 12,
+			"DEX": 8,
+			"CON": 12,
+			"INT": 8,
+			"PER": 10,
+			"CHA": 9,
+			"ATT": 10,
+			"ESS": 10,
+			"WIS": 11
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"ESS (Manipulation)"
+		],
+		"choices": [],
+		"language": "Hamarric",
+		"traits": [
+			[
+				"Trunk",
+				"Your trunk can lift, carry and handle objects like a hand, but it can't wield weapons or shields. It can hold one light object, or reach 5 ft further than your arms."
+			],
+			[
+				"Long Memory",
+				"You can perfectly recall anything you have seen or heard in the last month. You have ADV on INT (Recall) checks."
+			],
+			[
+				"Storm Trumpet",
+				"Once per Short Rest, spend 2 AP to trumpet lightning in a 15-ft cone. Each creature in it makes a DEX save against DC 10 + your CON Mod Value + your level, taking 2d6 Shock damage on a failure or half as much on a success. The damage rises to 3d6 at level 5."
+			],
+			[
+				"Grounded",
+				"You have resistance to Shock damage."
+			]
+		]
+	},
+	"Jaga": {
+		"lineage": "Mastodon",
+		"array": {
+			"STR": 14,
+			"DEX": 7,
+			"CON": 13,
+			"INT": 8,
+			"PER": 10,
+			"CHA": 9,
+			"ATT": 8,
+			"ESS": 8,
+			"WIS": 8
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"STR (Conditioning)"
+		],
+		"choices": [],
+		"language": "Edenic",
+		"traits": [
+			[
+				"Trunk",
+				"Your trunk can lift, carry and handle objects like a hand, but it can't wield weapons or shields. It can hold one light object, or reach 5 ft further than your arms."
+			],
+			[
+				"Long Memory",
+				"You can perfectly recall anything you have seen or heard in the last month. You have ADV on INT (Recall) checks."
+			],
+			[
+				"Trample",
+				"If you move at least 10 ft in a straight line toward a creature and then hit it with a melee attack on the same turn, it makes a STR save against DC 10 + your STR Mod Value + your level or is knocked Prone."
+			],
+			[
+				"Great Ears",
+				"You can't be Surprised while you're conscious, and you have ADV on PER checks that rely on hearing."
+			]
+		]
+	},
+	"Shifter": {
+		"lineage": "Meta-Human",
+		"array": {
+			"STR": 12,
+			"DEX": 12,
+			"CON": 12,
+			"INT": 8,
+			"PER": 13,
+			"CHA": 7,
+			"ATT": 8,
+			"ESS": 9,
+			"WIS": 9
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [],
+		"choices": [
+			[
+				"PER (Awareness)",
+				"INT (Survival)"
+			]
+		],
+		"language": "Redpine",
+		"traits": [
+			[
+				"Animal Instinct",
+				"Trained in PER (Awareness) or INT (Survival), your choice."
+			],
+			[
+				"Natural Weapons",
+				"You have claws, horns, hooves, fangs, spines or a similar natural weapon. Your unarmed strikes with it deal 1d6 + your STR or DEX modifier in Crush, Pierce or Slash damage. Spend 2 AP to shift, changing the damage type, the attribute, or both."
+			],
+			[
+				"Natural Adaptation",
+				"Choose one form below. You gain another at levels 5, 10, 15 and 20. Shifting into a form costs 3 AP in combat."
+			]
+		]
+	},
+	"Dhampir": {
+		"lineage": "Meta-Human",
+		"array": {
+			"STR": 11,
+			"DEX": 12,
+			"CON": 10,
+			"INT": 9,
+			"PER": 11,
+			"CHA": 11,
+			"ATT": 9,
+			"ESS": 8,
+			"WIS": 9
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"PER (Awareness)"
+		],
+		"choices": [],
+		"language": "Brazen",
+		"traits": [
+			[
+				"Vampiric Bite",
+				"Your fangs are a natural weapon you are proficient with, dealing 1d4 Pierce damage. Once per Short Rest, when you hit with them, you regain HP equal to the damage dealt."
+			],
+			[
+				"Deathless Nature",
+				"You have Darkvision out to 60 ft, resistance to Curse damage and ADV on saves against disease."
+			]
+		]
+	},
+	"Changeling": {
+		"lineage": "Meta-Human",
+		"array": {
+			"STR": 8,
+			"DEX": 11,
+			"CON": 9,
+			"INT": 10,
+			"PER": 11,
+			"CHA": 13,
+			"ATT": 9,
+			"ESS": 10,
+			"WIS": 9
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"CHA (Poise)"
+		],
+		"choices": [],
+		"language": "Scarwin Cant",
+		"traits": [
+			[
+				"Shapechanger",
+				"Spend 2 AP to change your appearance and voice to that of any humanoid of your size you have seen. Your gear doesn't change. Anyone who studies you can make a PER (Insight) check against DC 10 + your CHA Mod Value + your level to notice something off."
+			],
+			[
+				"Unsettling",
+				"You have ADV on CHA checks to lie about who you are."
+			]
+		]
+	},
+	"Synoeca": {
+		"lineage": "Monyi",
+		"array": {
+			"STR": 9,
+			"DEX": 13,
+			"CON": 10,
+			"INT": 9,
+			"PER": 12,
+			"CHA": 10,
+			"ATT": 8,
+			"ESS": 8,
+			"WIS": 11
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Survival)"
+		],
+		"choices": [],
+		"language": "Brazen",
+		"traits": [
+			[
+				"Glassy Wings",
+				"You can hover and glide. When you fall, you take no Falling Damage and can move 2 ft horizontally for every 1 ft you fall. You can't glide in Heavy armour."
+			],
+			[
+				"Compound Eyes",
+				"You have ADV on PER checks that rely on sight, and on Initiative rolls."
+			],
+			[
+				"Snake Doctor",
+				"When you use INT (Medicine) to stabilise or treat a creature, it regains extra HP equal to your level."
+			],
+			[
+				"Hive Mind",
+				"You can speak telepathically with any willing creature within 30 ft that shares a language with you."
+			],
+			[
+				"Swarm Fighter",
+				"When you and at least one ally attack the same creature in a round, your first hit on it that round deals an extra 1d4 damage."
+			]
+		]
+	},
+	"Scarab": {
+		"lineage": "Monyi",
+		"array": {
+			"STR": 11,
+			"DEX": 10,
+			"CON": 13,
+			"INT": 9,
+			"PER": 10,
+			"CHA": 8,
+			"ATT": 9,
+			"ESS": 9,
+			"WIS": 11
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"WIS (Ancient Customs)"
+		],
+		"choices": [],
+		"language": "Khemnian",
+		"traits": [
+			[
+				"Glassy Wings",
+				"You can hover and glide. When you fall, you take no Falling Damage and can move 2 ft horizontally for every 1 ft you fall. You can't glide in Heavy armour."
+			],
+			[
+				"Compound Eyes",
+				"You have ADV on PER checks that rely on sight, and on Initiative rolls."
+			],
+			[
+				"Snake Doctor",
+				"When you use INT (Medicine) to stabilise or treat a creature, it regains extra HP equal to your level."
+			],
+			[
+				"Shell Wings",
+				"While you aren't wearing Medium or Heavy armour, you have +1 Armor Rating. See Defending in Combat."
+			],
+			[
+				"Sun Roller",
+				"You ignore Exhaustion from heat, and you have resistance to Radiant damage."
+			]
+		]
+	},
+	"Hebiisha": {
+		"lineage": "Monyi",
+		"array": {
+			"STR": 8,
+			"DEX": 12,
+			"CON": 10,
+			"INT": 11,
+			"PER": 11,
+			"CHA": 9,
+			"ATT": 9,
+			"ESS": 8,
+			"WIS": 12
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Medicine)"
+		],
+		"choices": [],
+		"language": "Tuyiman",
+		"traits": [
+			[
+				"Glassy Wings",
+				"You can hover and glide. When you fall, you take no Falling Damage and can move 2 ft horizontally for every 1 ft you fall. You can't glide in Heavy armour."
+			],
+			[
+				"Compound Eyes",
+				"You have ADV on PER checks that rely on sight, and on Initiative rolls."
+			],
+			[
+				"Snake Doctor",
+				"When you use INT (Medicine) to stabilise or treat a creature, it regains extra HP equal to your level."
+			],
+			[
+				"Field Surgeon",
+				"Once per Short Rest, spend 2 AP to treat an ally within 5 ft: they regain HP equal to 1d6 + your level and end one Bleeding or Punctured condition. See Conditions."
+			],
+			[
+				"Raask-Friend",
+				"You speak Redpine, and raask treat you as one of their own. Raask NPCs start Friendly toward you unless they have reason not to be."
+			]
+		]
+	},
+	"Lynix": {
+		"lineage": "Nijidi",
+		"array": {
+			"STR": 9,
+			"DEX": 14,
+			"CON": 10,
+			"INT": 9,
+			"PER": 13,
+			"CHA": 9,
+			"ATT": 7,
+			"ESS": 8,
+			"WIS": 6
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"DEX (Stealth)"
+		],
+		"choices": [],
+		"language": "Scarwin Cant",
+		"traits": [
+			[
+				"Night Eyes",
+				"You have Darkvision out to 30 ft. See Special Senses."
+			],
+			[
+				"Claws",
+				"Your claws are a natural weapon you are proficient with, dealing 1d4 Slash damage."
+			],
+			[
+				"Ambusher",
+				"In the first round of combat, you have ADV on ATK rolls against any creature that hasn't acted yet."
+			],
+			[
+				"Tufted Ears",
+				"You have ADV on PER checks that rely on hearing."
+			]
+		]
+	},
+	"Jakali": {
+		"lineage": "Nijidi",
+		"array": {
+			"STR": 12,
+			"DEX": 13,
+			"CON": 12,
+			"INT": 8,
+			"PER": 10,
+			"CHA": 8,
+			"ATT": 7,
+			"ESS": 8,
+			"WIS": 7
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"STR (Athletics)"
+		],
+		"choices": [],
+		"language": "Sanctic",
+		"traits": [
+			[
+				"Night Eyes",
+				"You have Darkvision out to 30 ft. See Special Senses."
+			],
+			[
+				"Claws",
+				"Your claws are a natural weapon you are proficient with, dealing 1d4 Slash damage."
+			],
+			[
+				"Scrapper",
+				"When you hit a creature with an unarmed strike or your claws, you can spend 1 AP to shove it 5 ft or knock it Prone (no save). Once per turn."
+			],
+			[
+				"Hard to Kill",
+				"Once per Long Rest, when you would drop to 0 HP, you drop to 1 HP instead."
+			]
+		]
+	},
+	"Leonis": {
+		"lineage": "Nijidi",
+		"array": {
+			"STR": 13,
+			"DEX": 10,
+			"CON": 11,
+			"INT": 8,
+			"PER": 9,
+			"CHA": 12,
+			"ATT": 9,
+			"ESS": 8,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"CHA (Oration)"
+		],
+		"choices": [],
+		"language": "Sanctic",
+		"traits": [
+			[
+				"Night Eyes",
+				"You have Darkvision out to 30 ft. See Special Senses."
+			],
+			[
+				"Claws",
+				"Your claws are a natural weapon you are proficient with, dealing 1d4 Slash damage."
+			],
+			[
+				"Roar",
+				"Once per Short Rest, spend 1 AP to roar. Each enemy within 15 ft makes a WIS save against DC 10 + your CHA Mod Value + your level or is Frightened of you until the end of its next turn. See Conditions."
+			],
+			[
+				"Noble Bearing",
+				"You have ADV on CHA checks with guards, soldiers and officials."
+			]
+		]
+	},
+	"Filux": {
+		"lineage": "Nijidi",
+		"array": {
+			"STR": 10,
+			"DEX": 13,
+			"CON": 10,
+			"INT": 10,
+			"PER": 11,
+			"CHA": 11,
+			"ATT": 7,
+			"ESS": 8,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Animal Handling)"
+		],
+		"choices": [],
+		"language": "Hamarric",
+		"traits": [
+			[
+				"Night Eyes",
+				"You have Darkvision out to 30 ft. See Special Senses."
+			],
+			[
+				"Claws",
+				"Your claws are a natural weapon you are proficient with, dealing 1d4 Slash damage."
+			],
+			[
+				"Born in the Saddle",
+				"You have ADV on checks to stay mounted and to control a mount, and your mount gains +5 ft speed while you ride it."
+			]
+		]
+	},
+	"Verculo": {
+		"lineage": "Okeanis",
+		"array": {
+			"STR": 12,
+			"DEX": 10,
+			"CON": 12,
+			"INT": 10,
+			"PER": 11,
+			"CHA": 9,
+			"ATT": 8,
+			"ESS": 9,
+			"WIS": 9
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"PER (Harvesting)"
+		],
+		"choices": [],
+		"language": "Tattaran",
+		"traits": [
+			[
+				"Swimmer",
+				"You have a Swim speed equal to your walking speed. See Movement Speeds."
+			],
+			[
+				"Amphibious",
+				"You can breathe air and water."
+			],
+			[
+				"Deep-Adapted",
+				"You have resistance to Cold damage, and you ignore the effects of deep-water pressure."
+			],
+			[
+				"Echolocation",
+				"You have Keensense (echolocation) out to 30 ft while underwater, and 10 ft on land. See Special Senses."
+			],
+			[
+				"Leviathan Hunter",
+				"You deal an extra 1d6 damage to creatures of Large size or larger, once per turn."
+			]
+		]
+	},
+	"Vorax": {
+		"lineage": "Okeanis",
+		"array": {
+			"STR": 14,
+			"DEX": 11,
+			"CON": 12,
+			"INT": 7,
+			"PER": 11,
+			"CHA": 8,
+			"ATT": 7,
+			"ESS": 8,
+			"WIS": 7
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"STR (Athletics)"
+		],
+		"choices": [],
+		"language": "Tuyiman",
+		"traits": [
+			[
+				"Swimmer",
+				"You have a Swim speed equal to your walking speed. See Movement Speeds."
+			],
+			[
+				"Amphibious",
+				"You can breathe air and water."
+			],
+			[
+				"Deep-Adapted",
+				"You have resistance to Cold damage, and you ignore the effects of deep-water pressure."
+			],
+			[
+				"Blood in the Water",
+				"You can smell blood within 120 ft in water and 30 ft on land. You have ADV on ATK rolls against creatures that are Bleeding. See Conditions."
+			]
+		]
+	},
+	"Avis Natare": {
+		"lineage": "Okeanis",
+		"array": {
+			"STR": 9,
+			"DEX": 13,
+			"CON": 12,
+			"INT": 9,
+			"PER": 12,
+			"CHA": 9,
+			"ATT": 8,
+			"ESS": 8,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Survival)"
+		],
+		"choices": [],
+		"language": "Loredani",
+		"traits": [
+			[
+				"Swimmer",
+				"You have a Swim speed equal to your walking speed. See Movement Speeds."
+			],
+			[
+				"Amphibious",
+				"You can breathe air and water."
+			],
+			[
+				"Deep-Adapted",
+				"You have resistance to Cold damage, and you ignore the effects of deep-water pressure."
+			],
+			[
+				"Torpedo Dive",
+				"While swimming, your speed is doubled when you move in a straight line."
+			],
+			[
+				"Huddle",
+				"When you finish a Short Rest with at least one ally, you and each ally who rested with you regain 1 extra HP."
+			]
+		]
+	},
+	"Tamagun": {
+		"lineage": "Orc",
+		"array": {
+			"STR": 14,
+			"DEX": 12,
+			"CON": 12,
+			"INT": 7,
+			"PER": 11,
+			"CHA": 8,
+			"ATT": 7,
+			"ESS": 8,
+			"WIS": 6
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Animal Handling)"
+		],
+		"choices": [],
+		"language": "Zourlandic",
+		"traits": [
+			[
+				"Relentless",
+				"Once per Long Rest, when you drop to 0 HP but don't die outright, you drop to 1 HP instead."
+			],
+			[
+				"Mud-Born",
+				"You have ADV on saves against the effects of the Black Bloom that would take control of you or change your body. You know what you came from, and you refuse to go back."
+			],
+			[
+				"Mounted Raider",
+				"While mounted, you and your mount have +5 ft speed, and your melee attacks deal an extra 1d4 damage if your mount moved at least 10 ft this turn."
+			],
+			[
+				"Steppe Eyes",
+				"You can see clearly up to a mile away on open ground, and you have ADV on PER checks to spot movement at a distance."
+			]
+		]
+	},
+	"Blackjack": {
+		"lineage": "Orc",
+		"array": {
+			"STR": 13,
+			"DEX": 10,
+			"CON": 12,
+			"INT": 9,
+			"PER": 10,
+			"CHA": 12,
+			"ATT": 8,
+			"ESS": 8,
+			"WIS": 8
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"CHA (Poise)"
+		],
+		"choices": [],
+		"language": "Scarwin Cant",
+		"traits": [
+			[
+				"Relentless",
+				"Once per Long Rest, when you drop to 0 HP but don't die outright, you drop to 1 HP instead."
+			],
+			[
+				"Mud-Born",
+				"You have ADV on saves against the effects of the Black Bloom that would take control of you or change your body. You know what you came from, and you refuse to go back."
+			],
+			[
+				"Lucky Break",
+				"Once per Short Rest, when you fail a d20 Test, you can gain 1 Luck."
+			],
+			[
+				"Velvet Glove",
+				"You have ADV on CHA checks to intimidate someone you've already shown you could hurt."
+			]
+		]
+	},
+	"Chulkhai": {
+		"lineage": "Orc",
+		"array": {
+			"STR": 13,
+			"DEX": 13,
+			"CON": 11,
+			"INT": 8,
+			"PER": 11,
+			"CHA": 8,
+			"ATT": 8,
+			"ESS": 7,
+			"WIS": 6
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"DEX (Stealth)"
+		],
+		"choices": [],
+		"language": "Tuyiman",
+		"traits": [
+			[
+				"Relentless",
+				"Once per Long Rest, when you drop to 0 HP but don't die outright, you drop to 1 HP instead."
+			],
+			[
+				"Mud-Born",
+				"You have ADV on saves against the effects of the Black Bloom that would take control of you or change your body. You know what you came from, and you refuse to go back."
+			],
+			[
+				"Jaguar Pounce",
+				"If you move at least 10 ft toward a creature that hasn't noticed you and hit it with a melee attack on the same turn, the attack deals an extra 1d8 damage."
+			],
+			[
+				"Jungle Stride",
+				"Difficult Terrain made of plants or undergrowth doesn't slow you."
+			]
+		]
+	},
+	"Jotunn": {
+		"lineage": "Orc",
+		"array": {
+			"STR": 15,
+			"DEX": 8,
+			"CON": 14,
+			"INT": 7,
+			"PER": 10,
+			"CHA": 8,
+			"ATT": 8,
+			"ESS": 8,
+			"WIS": 7
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"STR (Conditioning)"
+		],
+		"choices": [],
+		"language": "Hamarric",
+		"traits": [
+			[
+				"Relentless",
+				"Once per Long Rest, when you drop to 0 HP but don't die outright, you drop to 1 HP instead."
+			],
+			[
+				"Mud-Born",
+				"You have ADV on saves against the effects of the Black Bloom that would take control of you or change your body. You know what you came from, and you refuse to go back."
+			],
+			[
+				"Frostblood",
+				"You have resistance to Cold damage, and you ignore Exhaustion from cold weather."
+			],
+			[
+				"Giant Stock",
+				"You count as one size larger for carrying, pushing and dragging, and you can wield Heavy weapons with one hand."
+			]
+		]
+	},
+	"Ayrari Raask": {
+		"lineage": "Raask",
+		"array": {
+			"STR": 8,
+			"DEX": 14,
+			"CON": 11,
+			"INT": 7,
+			"PER": 13,
+			"CHA": 7,
+			"ATT": 8,
+			"ESS": 8,
+			"WIS": 9
+		},
+		"bp": 15,
+		"speed": 20,
+		"size": "Small",
+		"skills": [
+			"DEX (Agility)"
+		],
+		"choices": [],
+		"language": "Redpine",
+		"traits": [
+			[
+				"Scales",
+				"Your hardened scales give you +1 Armor Rating, which stacks with any armour you wear, and resistance to Pierce damage. See Defending in Combat and Damage Alterations."
+			],
+			[
+				"Size and Speed",
+				"You are Small, usually around 3 ft tall and never more than 4 ft. Your speed is 20 ft."
+			],
+			[
+				"Raptor Pounce",
+				"Spend 2 AP to leap 10 ft in a straight line at a creature. You don't provoke Opportunity Attacks with the leap. When you land, make a Bite attack (d20 + CON modifier die; 1d6 + CON Mod Value Rend damage) and one more attack with a weapon you hold, an unarmed strike or your claws (d20 + STR or DEX modifier die; 1d6 + that Mod Value Rend damage). If there is no creature where you land, you can't make the attacks."
+			]
+		]
+	},
+	"Akvi Raask": {
+		"lineage": "Raask",
+		"array": {
+			"STR": 13,
+			"DEX": 9,
+			"CON": 13,
+			"INT": 8,
+			"PER": 11,
+			"CHA": 7,
+			"ATT": 8,
+			"ESS": 8,
+			"WIS": 8
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Survival)"
+		],
+		"choices": [],
+		"language": "Gulch",
+		"traits": [
+			[
+				"Scales",
+				"Your hardened scales give you +1 Armor Rating, which stacks with any armour you wear, and resistance to Pierce damage. See Defending in Combat and Damage Alterations."
+			],
+			[
+				"Hold Breath",
+				"You can hold your breath for 15 minutes, and you have a Swim speed equal to your walking speed."
+			],
+			[
+				"Hungry Jaws",
+				"Your bite is a natural weapon you are proficient with, dealing 1d6 Pierce damage. Once per Short Rest, when you hit with it, you gain temporary HP equal to your level."
+			]
+		]
+	},
+	"V'Siar Raask": {
+		"lineage": "Raask",
+		"array": {
+			"STR": 8,
+			"DEX": 12,
+			"CON": 10,
+			"INT": 11,
+			"PER": 11,
+			"CHA": 11,
+			"ATT": 10,
+			"ESS": 8,
+			"WIS": 4
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"ATT (Occultism)"
+		],
+		"choices": [],
+		"language": "Gulch",
+		"traits": [
+			[
+				"Scales",
+				"Your hardened scales give you +1 Armor Rating, which stacks with any armour you wear, and resistance to Pierce damage. See Defending in Combat and Damage Alterations."
+			],
+			[
+				"Venom",
+				"Once per Short Rest, when you hit with a melee attack, the target makes a CON save against DC 10 + your CON Mod Value + your level or is Poisoned until the end of its next turn and takes an extra 1d6 Toxic damage."
+			]
+		]
+	},
+	"Maaw Raask": {
+		"lineage": "Raask",
+		"array": {
+			"STR": 14,
+			"DEX": 8,
+			"CON": 14,
+			"INT": 7,
+			"PER": 11,
+			"CHA": 8,
+			"ATT": 8,
+			"ESS": 8,
+			"WIS": 7
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"STR (Athletics)"
+		],
+		"choices": [],
+		"language": "Brazen",
+		"traits": [
+			[
+				"Scales",
+				"Your hardened scales give you +1 Armor Rating, which stacks with any armour you wear, and resistance to Pierce damage. See Defending in Combat and Damage Alterations."
+			],
+			[
+				"Lurker",
+				"You have a Swim speed equal to your walking speed and can hold your breath for 1 hour. You have ADV on DEX (Stealth) checks while partly submerged."
+			],
+			[
+				"Death Roll",
+				"Your bite is a natural weapon you are proficient with, dealing 1d8 Pierce damage. When you hit a creature no larger than you with it, you can grapple it for 0 AP (see Grappling). Once per Short Rest, spend 2 AP to roll with a creature you have grappled: it takes 2d6 Rend damage and is knocked Prone."
+			]
+		]
+	},
+	"Lepus": {
+		"lineage": "Rodentai",
+		"array": {
+			"STR": 7,
+			"DEX": 14,
+			"CON": 9,
+			"INT": 11,
+			"PER": 12,
+			"CHA": 9,
+			"ATT": 7,
+			"ESS": 8,
+			"WIS": 8
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Small",
+		"skills": [
+			"DEX (Sleight of Hand)"
+		],
+		"choices": [],
+		"language": "Zourlandic",
+		"traits": [
+			[
+				"Twitching Nose",
+				"You can't be Surprised while you're conscious."
+			],
+			[
+				"Quick Escape",
+				"Once per Short Rest, you can take the Disengage Action for 0 AP."
+			],
+			[
+				"Small and Quick",
+				"You are Small. Moving through a larger creature's space doesn't cost you extra movement."
+			],
+			[
+				"Star Navigator",
+				"On a clear night you always know north, the time and roughly where you are. Your party can't become lost while you can see the stars."
+			]
+		]
+	},
+	"Paxiu": {
+		"lineage": "Rodentai",
+		"array": {
+			"STR": 8,
+			"DEX": 12,
+			"CON": 10,
+			"INT": 12,
+			"PER": 11,
+			"CHA": 9,
+			"ATT": 9,
+			"ESS": 10,
+			"WIS": 9
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Alchemy)"
+		],
+		"choices": [],
+		"language": "Zourlandic",
+		"traits": [
+			[
+				"Twitching Nose",
+				"You can't be Surprised while you're conscious."
+			],
+			[
+				"Quick Escape",
+				"Once per Short Rest, you can take the Disengage Action for 0 AP."
+			],
+			[
+				"Moon Pestle",
+				"When you make a potion or remedy with INT (Alchemy) during a rest, you make two doses instead of one."
+			],
+			[
+				"Moon-Leap",
+				"Your jump distance is doubled, and you can stand up from Prone for 0 AP."
+			]
+		]
+	},
+	"Huptus": {
+		"lineage": "Rodentai",
+		"array": {
+			"STR": 11,
+			"DEX": 9,
+			"CON": 13,
+			"INT": 8,
+			"PER": 10,
+			"CHA": 10,
+			"ATT": 9,
+			"ESS": 8,
+			"WIS": 12
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Animal Handling)"
+		],
+		"choices": [],
+		"language": "Ozonic",
+		"traits": [
+			[
+				"Twitching Nose",
+				"You can't be Surprised while you're conscious."
+			],
+			[
+				"Quick Escape",
+				"Once per Short Rest, you can take the Disengage Action for 0 AP."
+			],
+			[
+				"Unbothered",
+				"You have ADV on saves against being Frightened, and against Dread gained from Tension."
+			],
+			[
+				"Friend to All Creatures",
+				"Beasts start Friendly toward you unless they are trained to attack or already hostile. You are Medium."
+			]
+		]
+	},
+	"Nazaru": {
+		"lineage": "Rodentai",
+		"array": {
+			"STR": 8,
+			"DEX": 13,
+			"CON": 11,
+			"INT": 11,
+			"PER": 12,
+			"CHA": 8,
+			"ATT": 7,
+			"ESS": 8,
+			"WIS": 7
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Small",
+		"skills": [
+			"PER (Investigation)"
+		],
+		"choices": [],
+		"language": "Asatoran",
+		"traits": [
+			[
+				"Twitching Nose",
+				"You can't be Surprised while you're conscious."
+			],
+			[
+				"Quick Escape",
+				"Once per Short Rest, you can take the Disengage Action for 0 AP."
+			],
+			[
+				"Squeeze",
+				"You are Small. You can move through spaces as narrow as 6 inches without slowing down."
+			],
+			[
+				"Plague-Proof",
+				"You have ADV on saves against disease and Poisons."
+			]
+		]
+	},
+	"Geode": {
+		"lineage": "Sliverkin",
+		"array": {
+			"STR": 12,
+			"DEX": 8,
+			"CON": 13,
+			"INT": 9,
+			"PER": 9,
+			"CHA": 9,
+			"ATT": 10,
+			"ESS": 11,
+			"WIS": 9
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"ESS (Refresh)"
+		],
+		"choices": [],
+		"language": "Alorian",
+		"traits": [
+			[
+				"Crystal Body",
+				"You don't need to breathe or eat, but you need to rest and to spend Camp Supplies on Long Rests as others do: you absorb the mana in them instead. You have ADV on saves against Poisons and resistance to Toxic damage."
+			],
+			[
+				"Living Mana",
+				"If you have a Mana Pool, it has 1 extra die. If you don't, once per Long Rest you can add 1d4 to any d20 Test that uses ESS or ATT."
+			],
+			[
+				"Rough Shell",
+				"You have 1 DR against Crush, Pierce and Slash damage while you aren't wearing armour."
+			],
+			[
+				"Crystal Flash",
+				"Once per Short Rest, when a creature hits you with a melee attack, you can spend 1 AP as a Reaction to flash light from your cracks: it is Blinded until the end of its next turn. See Conditions."
+			]
+		]
+	},
+	"Magnis": {
+		"lineage": "Sliverkin",
+		"array": {
+			"STR": 13,
+			"DEX": 9,
+			"CON": 12,
+			"INT": 10,
+			"PER": 9,
+			"CHA": 8,
+			"ATT": 9,
+			"ESS": 10,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Crafting)"
+		],
+		"choices": [],
+		"language": "Edenic",
+		"traits": [
+			[
+				"Crystal Body",
+				"You don't need to breathe or eat, but you need to rest and to spend Camp Supplies on Long Rests as others do: you absorb the mana in them instead. You have ADV on saves against Poisons and resistance to Toxic damage."
+			],
+			[
+				"Living Mana",
+				"If you have a Mana Pool, it has 1 extra die. If you don't, once per Long Rest you can add 1d4 to any d20 Test that uses ESS or ATT."
+			],
+			[
+				"Living Metal",
+				"You have resistance to Shock damage. You never rust or corrode, and magic that targets only metal objects affects you only if you choose."
+			],
+			[
+				"Self-Tempering",
+				"When you finish a Long Rest, you can gain +1 Armor Rating until your next Long Rest. See Defending in Combat."
+			]
+		]
+	},
+	"Glazier": {
+		"lineage": "Sliverkin",
+		"array": {
+			"STR": 7,
+			"DEX": 12,
+			"CON": 9,
+			"INT": 11,
+			"PER": 11,
+			"CHA": 12,
+			"ATT": 10,
+			"ESS": 10,
+			"WIS": 8
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"CHA (Performance)"
+		],
+		"choices": [],
+		"language": "Weeping",
+		"traits": [
+			[
+				"Crystal Body",
+				"You don't need to breathe or eat, but you need to rest and to spend Camp Supplies on Long Rests as others do: you absorb the mana in them instead. You have ADV on saves against Poisons and resistance to Toxic damage."
+			],
+			[
+				"Living Mana",
+				"If you have a Mana Pool, it has 1 extra die. If you don't, once per Long Rest you can add 1d4 to any d20 Test that uses ESS or ATT."
+			],
+			[
+				"Prismatic",
+				"You shed Dim Light in a 10-ft radius in any colour you choose, and can dim or brighten it for 0 AP. See Lighting & Obscurement."
+			],
+			[
+				"Refraction",
+				"You have resistance to Radiant damage. Once per Long Rest, when a spell hits you, you can spend 1 AP as a Reaction to halve its damage."
+			]
+		]
+	},
+	"Dragonborn": {
+		"lineage": "Tarragon",
+		"array": {
+			"STR": 14,
+			"DEX": 9,
+			"CON": 12,
+			"INT": 8,
+			"PER": 10,
+			"CHA": 10,
+			"ATT": 9,
+			"ESS": 8,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"STR (Athletics)"
+		],
+		"choices": [],
+		"language": "Khemnian",
+		"traits": [
+			[
+				"Draconic Breath",
+				"Once per Short Rest, spend 2 AP to breathe in a 15-ft cone. Each creature in it makes a DEX save against DC 10 + your CON Mod Value + your level, taking 2d6 damage on a failure or half as much on a success. The damage rises to 3d6 at level 5. Your heritage sets the damage type."
+			],
+			[
+				"Scaled Hide",
+				"You have resistance to the damage type of your breath."
+			],
+			[
+				"Draconic Line",
+				"Choose Heat, Cold, Shock or Toxic for your breath and resistance. Your breath can be a 30-ft line, 5 ft wide, instead of a cone."
+			],
+			[
+				"Warrior Caste",
+				"You have ADV on saves against being Frightened. When an ally within 30 ft drops to 0 HP, your next weapon attack before the end of your next turn deals an extra 1d6 damage."
+			]
+		]
+	},
+	"Kappa": {
+		"lineage": "Tarragon",
+		"array": {
+			"STR": 13,
+			"DEX": 7,
+			"CON": 14,
+			"INT": 9,
+			"PER": 10,
+			"CHA": 9,
+			"ATT": 9,
+			"ESS": 8,
+			"WIS": 11
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"WIS (Ancient Customs)"
+		],
+		"choices": [],
+		"language": "Asatoran",
+		"traits": [
+			[
+				"Draconic Breath",
+				"Once per Short Rest, spend 2 AP to breathe in a 15-ft cone. Each creature in it makes a DEX save against DC 10 + your CON Mod Value + your level, taking 2d6 damage on a failure or half as much on a success. The damage rises to 3d6 at level 5. Your heritage sets the damage type."
+			],
+			[
+				"Scaled Hide",
+				"You have resistance to the damage type of your breath."
+			],
+			[
+				"River Breath",
+				"Your breath deals Cold damage, and you have a Swim speed equal to your walking speed."
+			],
+			[
+				"Shell",
+				"You can be Medium or Large. Spend 1 AP to withdraw into your shell: until the start of your next turn you add +4 to Defense rolls and have ADV on STR and CON saves, but your speed is 0. Spend 1 AP to come back out."
+			]
+		]
+	},
+	"Skeg": {
+		"lineage": "Troll",
+		"array": {
+			"STR": 12,
+			"DEX": 8,
+			"CON": 13,
+			"INT": 8,
+			"PER": 9,
+			"CHA": 8,
+			"ATT": 10,
+			"ESS": 12,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"ESS (Manipulation)"
+		],
+		"choices": [],
+		"language": "Alorian",
+		"traits": [
+			[
+				"Regeneration",
+				"At the start of each of your turns, if you have at least 1 HP and took no Heat damage since your last turn, you regain HP equal to half your level (minimum 1)."
+			],
+			[
+				"Mud-Born",
+				"You have ADV on saves against the effects of the Black Bloom that would take control of you or change your body."
+			],
+			[
+				"Sour Mana",
+				"If you have a Mana Pool, your mana dice corrupt on a 1 or 2. When you spend a Corrupt die, add +2 to the Mana Roll."
+			],
+			[
+				"Burn-Proof",
+				"You take half damage from Mana Burn."
+			]
+		]
+	},
+	"Yeti": {
+		"lineage": "Troll",
+		"array": {
+			"STR": 15,
+			"DEX": 8,
+			"CON": 14,
+			"INT": 7,
+			"PER": 11,
+			"CHA": 7,
+			"ATT": 8,
+			"ESS": 8,
+			"WIS": 7
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"DEX (Stealth)"
+		],
+		"choices": [],
+		"language": "Hamarric",
+		"traits": [
+			[
+				"Regeneration",
+				"At the start of each of your turns, if you have at least 1 HP and took no Heat damage since your last turn, you regain HP equal to half your level (minimum 1)."
+			],
+			[
+				"Mud-Born",
+				"You have ADV on saves against the effects of the Black Bloom that would take control of you or change your body."
+			],
+			[
+				"Snow Coat",
+				"You have resistance to Cold damage, and ADV on DEX (Stealth) checks in snow and ice."
+			],
+			[
+				"Avalanche",
+				"When you move at least 15 ft in a straight line and then hit with a melee attack, the target makes a STR save against DC 10 + your STR Mod Value + your level or is knocked Prone."
+			]
+		]
+	},
+	"Scrofa": {
+		"lineage": "Troll",
+		"array": {
+			"STR": 15,
+			"DEX": 7,
+			"CON": 14,
+			"INT": 7,
+			"PER": 10,
+			"CHA": 10,
+			"ATT": 8,
+			"ESS": 7,
+			"WIS": 7
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"STR (Conditioning)"
+		],
+		"choices": [],
+		"language": "Ozonic",
+		"traits": [
+			[
+				"Regeneration",
+				"At the start of each of your turns, if you have at least 1 HP and took no Heat damage since your last turn, you regain HP equal to half your level (minimum 1)."
+			],
+			[
+				"Mud-Born",
+				"You have ADV on saves against the effects of the Black Bloom that would take control of you or change your body."
+			],
+			[
+				"Tusks",
+				"Your tusks are a natural weapon you are proficient with, dealing 1d8 Pierce damage."
+			],
+			[
+				"Glutton",
+				"When you eat a full meal, you gain temporary HP equal to your level. During a Long Rest you need 2 extra Camp Supplies to be sated."
+			]
+		]
+	},
+	"Moonlit Ursus": {
+		"lineage": "Ursus",
+		"array": {
+			"STR": 12,
+			"DEX": 6,
+			"CON": 11,
+			"INT": 10,
+			"PER": 6,
+			"CHA": 10,
+			"ATT": 10,
+			"ESS": 10,
+			"WIS": 10
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"WIS (Ancient Customs)"
+		],
+		"choices": [],
+		"language": "Gladespeech",
+		"traits": [
+			[
+				"Noble Presence",
+				"You and allies within 30 ft of you have ADV on saves against being Frightened."
+			],
+			[
+				"Passionate Strength",
+				"When you make a STR or CON roll (including ATK rolls), you can also roll your CHA modifier die and add it. When you make a CHA roll, you can add your STR or CON modifier die instead. Either way, the bonus is at least +1. You can do this a number of times equal to your level, and regain all uses after a Long Rest."
+			],
+			[
+				"Thick Coat",
+				"You have resistance to Cold damage."
+			],
+			[
+				"Moonlit Rite",
+				"You have mastered two Rituals: Moonlit Vigil (Primordial) and Lunar Augury (Wyrd). You can perform them without the Ritualist talent, even if you can't cast spells, as long as you have the time and components."
+			],
+			[
+				"Silvery Sight",
+				"You have Darkvision out to 30 ft, Infravision out to 15 ft and Truesight out to 5 ft. See Special Senses."
+			]
+		]
+	},
+	"Grizzled Ursus": {
+		"lineage": "Ursus",
+		"array": {
+			"STR": 15,
+			"DEX": 7,
+			"CON": 14,
+			"INT": 7,
+			"PER": 9,
+			"CHA": 9,
+			"ATT": 8,
+			"ESS": 8,
+			"WIS": 8
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"STR (Athletics)"
+		],
+		"choices": [],
+		"language": "Zourlandic",
+		"traits": [
+			[
+				"Noble Presence",
+				"You and allies within 30 ft of you have ADV on saves against being Frightened."
+			],
+			[
+				"Passionate Strength",
+				"When you make a STR or CON roll (including ATK rolls), you can also roll your CHA modifier die and add it. When you make a CHA roll, you can add your STR or CON modifier die instead. Either way, the bonus is at least +1. You can do this a number of times equal to your level, and regain all uses after a Long Rest."
+			],
+			[
+				"Thick Coat",
+				"You have resistance to Cold damage."
+			],
+			[
+				"Bear Hug",
+				"When you hit a creature no larger than you with an unarmed strike, you can also grapple it for 0 AP (see Grappling). You have ADV on checks to keep it Grappled."
+			],
+			[
+				"Loyal Beyond Doubt",
+				"When an ally within 5 ft of you is hit by an attack, you can spend 1 AP as a Reaction to take the damage instead. Once per round."
+			]
+		]
+	},
+	"Polis Ursus": {
+		"lineage": "Ursus",
+		"array": {
+			"STR": 14,
+			"DEX": 8,
+			"CON": 14,
+			"INT": 8,
+			"PER": 11,
+			"CHA": 8,
+			"ATT": 8,
+			"ESS": 8,
+			"WIS": 6
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"PER (Awareness)"
+		],
+		"choices": [],
+		"language": "Hamarric",
+		"traits": [
+			[
+				"Noble Presence",
+				"You and allies within 30 ft of you have ADV on saves against being Frightened."
+			],
+			[
+				"Passionate Strength",
+				"When you make a STR or CON roll (including ATK rolls), you can also roll your CHA modifier die and add it. When you make a CHA roll, you can add your STR or CON modifier die instead. Either way, the bonus is at least +1. You can do this a number of times equal to your level, and regain all uses after a Long Rest."
+			],
+			[
+				"Thick Coat",
+				"You have resistance to Cold damage."
+			],
+			[
+				"Ice Swimmer",
+				"You have a Swim speed equal to your walking speed, and you ignore Exhaustion from cold weather."
+			],
+			[
+				"Patient Hunter",
+				"If you haven't moved this turn, your first ATK roll this turn has ADV."
+			]
+		]
+	},
+	"Hive Nomad Ursus": {
+		"lineage": "Ursus",
+		"array": {
+			"STR": 13,
+			"DEX": 8,
+			"CON": 13,
+			"INT": 8,
+			"PER": 10,
+			"CHA": 10,
+			"ATT": 9,
+			"ESS": 8,
+			"WIS": 6
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Medicine)"
+		],
+		"choices": [],
+		"language": "Edenic",
+		"traits": [
+			[
+				"Noble Presence",
+				"You and allies within 30 ft of you have ADV on saves against being Frightened."
+			],
+			[
+				"Passionate Strength",
+				"When you make a STR or CON roll (including ATK rolls), you can also roll your CHA modifier die and add it. When you make a CHA roll, you can add your STR or CON modifier die instead. Either way, the bonus is at least +1. You can do this a number of times equal to your level, and regain all uses after a Long Rest."
+			],
+			[
+				"Thick Coat",
+				"You have resistance to Cold damage."
+			],
+			[
+				"Honey-Keeper",
+				"During a Long Rest you can turn 1 Camp Supply into a pot of medicinal honey. Spending 1 AP to eat it heals 1d6 + your level HP. It keeps for a week."
+			],
+			[
+				"Sting-Proof",
+				"You are immune to the stings of insects and resistant to Toxic damage."
+			]
+		]
+	},
+	"Tricera": {
+		"lineage": "Vifaru",
+		"array": {
+			"STR": 14,
+			"DEX": 8,
+			"CON": 13,
+			"INT": 8,
+			"PER": 11,
+			"CHA": 9,
+			"ATT": 8,
+			"ESS": 8,
+			"WIS": 11
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"PER (Insight)"
+		],
+		"choices": [],
+		"language": "Tattaran",
+		"traits": [
+			[
+				"Thick Hide",
+				"While you aren't wearing Medium or Heavy armour, you have +1 Armor Rating. See Defending in Combat."
+			],
+			[
+				"Horn Charge",
+				"Your horn is a natural weapon you are proficient with, dealing 1d6 Pierce damage. If you move at least 10 ft in a straight line before hitting with it, it deals an extra 1d6 damage."
+			],
+			[
+				"Shield-Frill",
+				"When a creature you can see attacks an ally within 5 ft of you, you can spend 1 AP as a Reaction to give the attack DisADV. Once per round."
+			],
+			[
+				"Sworn",
+				"Choose one ally after each Long Rest. While you're within 5 ft of them, you both have ADV on saves against being Frightened."
+			]
+		]
+	},
+	"Wooly": {
+		"lineage": "Vifaru",
+		"array": {
+			"STR": 15,
+			"DEX": 7,
+			"CON": 14,
+			"INT": 8,
+			"PER": 10,
+			"CHA": 8,
+			"ATT": 8,
+			"ESS": 8,
+			"WIS": 7
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"STR (Conditioning)"
+		],
+		"choices": [],
+		"language": "Hamarric",
+		"traits": [
+			[
+				"Thick Hide",
+				"While you aren't wearing Medium or Heavy armour, you have +1 Armor Rating. See Defending in Combat."
+			],
+			[
+				"Horn Charge",
+				"Your horn is a natural weapon you are proficient with, dealing 1d6 Pierce damage. If you move at least 10 ft in a straight line before hitting with it, it deals an extra 1d6 damage."
+			],
+			[
+				"Wool Coat",
+				"You have resistance to Cold damage, and you ignore Exhaustion from cold weather."
+			],
+			[
+				"Snowplough",
+				"Difficult Terrain made of snow, ice or loose earth doesn't slow you."
+			]
+		]
+	},
+	"Stark": {
+		"lineage": "Vifaru",
+		"array": {
+			"STR": 14,
+			"DEX": 8,
+			"CON": 14,
+			"INT": 8,
+			"PER": 10,
+			"CHA": 9,
+			"ATT": 8,
+			"ESS": 7,
+			"WIS": 7
+		},
+		"bp": 15,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"STR (Athletics)"
+		],
+		"choices": [],
+		"language": "Edenic",
+		"traits": [
+			[
+				"Thick Hide",
+				"While you aren't wearing Medium or Heavy armour, you have +1 Armor Rating. See Defending in Combat."
+			],
+			[
+				"Horn Charge",
+				"Your horn is a natural weapon you are proficient with, dealing 1d6 Pierce damage. If you move at least 10 ft in a straight line before hitting with it, it deals an extra 1d6 damage."
+			],
+			[
+				"Iron Hide",
+				"You have 1 DR against Crush, Pierce and Slash damage."
+			],
+			[
+				"Gore",
+				"When your Horn Charge hits, the target is also Punctured 1. See Conditions."
+			]
+		]
+	},
+	"Starchild": {
+		"lineage": "Zohis",
+		"array": {
+			"STR": 8,
+			"DEX": 10,
+			"CON": 10,
+			"INT": 13,
+			"PER": 11,
+			"CHA": 9,
+			"ATT": 9,
+			"ESS": 10,
+			"WIS": 10
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"INT (Psicraft)"
+		],
+		"choices": [],
+		"language": "Scarwin Cant",
+		"traits": [
+			[
+				"Rebreather",
+				"Your mask lets you breathe air. Without it you can breathe for 1 hour before you start to suffocate. While you wear it, you have ADV on saves against inhaled Poisons, gases and spores."
+			],
+			[
+				"Star-Sight",
+				"You have Darkvision out to 60 ft. See Special Senses."
+			],
+			[
+				"Quiet Mind",
+				"You can speak telepathically with any creature within 30 ft that shares a language with you. It can answer you the same way."
+			],
+			[
+				"Old World Memory",
+				"You have ADV on checks to recall or decipher anything from before the current age: ruins, dead languages, old magic."
+			],
+			[
+				"Mind Grip",
+				"Once per Short Rest, spend 2 AP to seize a creature's mind within 30 ft. It makes a WIS save against DC 10 + your INT Mod Value + your level or is Restrained until the end of its next turn. See Conditions."
+			]
+		]
+	},
+	"Galti": {
+		"lineage": "Zohis",
+		"array": {
+			"STR": 9,
+			"DEX": 11,
+			"CON": 12,
+			"INT": 11,
+			"PER": 12,
+			"CHA": 8,
+			"ATT": 9,
+			"ESS": 9,
+			"WIS": 9
+		},
+		"bp": 10,
+		"speed": 15,
+		"size": "Medium",
+		"skills": [
+			"PER (Awareness)"
+		],
+		"choices": [],
+		"language": "Tuyiman",
+		"traits": [
+			[
+				"Rebreather",
+				"Your mask lets you breathe air. Without it you can breathe for 1 hour before you start to suffocate. While you wear it, you have ADV on saves against inhaled Poisons, gases and spores."
+			],
+			[
+				"Star-Sight",
+				"You have Darkvision out to 60 ft. See Special Senses."
+			],
+			[
+				"Quiet Mind",
+				"You can speak telepathically with any creature within 30 ft that shares a language with you. It can answer you the same way."
+			],
+			[
+				"Gas-Breather",
+				"You are immune to inhaled Poisons, gases and spores, and you can breathe in toxic air with no ill effect."
+			],
+			[
+				"Sinkhole Senses",
+				"You have Keensense (taste of the air) out to 15 ft. See Special Senses."
+			]
+		]
+	}
+}

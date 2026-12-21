@@ -3,7 +3,18 @@ extends Node
 
 enum Approach { CASE, BREACH }
 
+enum Light { DARK, LANTERN, TORCH }
+
 const LEXICON_PATH := "user://lexicon.json"
+const START_STANDING := {"goblin": 0.0, "bandit": -10.0, "orc": -100.0}
+
+## A lantern is a poor light, but it hangs from a belt, lasts and can be hooded. A torch is far brighter,
+## takes up a hand, and there is no hiding with one.
+const LIGHT_NAME: Array[String] = ["Darkness", "Lantern", "Torch"]
+const BURN: Array[float] = [0.0, 1800.0, 600.0]        ## seconds a filling or a torch lasts
+const TRAP_SIGHT: Array[float] = [0.3, 0.85, 1.6]       ## times a hero's own eye for traps
+const STARTING_SPARES: Array[int] = [0, 1, 3]
+const PATROL_EVERY := 300.0
 
 var seed_value := 0
 var depth := 1
@@ -12,29 +23,61 @@ var current_id := 0
 var coins := 0
 var relics := 0
 var approach := Approach.CASE
-## [{id, hp, alive}] in party order.
+## [{id, data, hp, alive, exhaustion, dread, dread_meter, stood}] in party order. stood: has used their last stand since camping.
+## id = the body in Characters, data = this hero's numbers.
 var party: Array[Dictionary] = []
 ## Index of the hero the player drives.
 var lead := 0
 ## How each people feels about you, -100 to 100. Feeds every pack's disposition.
-var standing := {"goblin": 0.0, "orc": -10.0}
+var standing := START_STANDING.duplicate()
 var lexicon := Lexicon.new()
+## Boons taken at shrines, waiting for the next node you haven't seen.
+var boons: Array[String] = []
+## What the dungeon was paid for them and hasn't spent yet.
+var omen := 0
+## One light for the whole party, and what's left of each kind: seconds in use, and spares.
+var light := Light.LANTERN
+var light_left: Array[float] = BURN.duplicate()
+var spares: Array[int] = STARTING_SPARES.duplicate()
+## Who holds the torch, as an index into the party. Everyone has a lantern on their belt.
+var bearer := 0
+## Counts down only while the party is somewhere dangerous.
+var patrol_in := PATROL_EVERY
 
 
+## Two ready-made heroes, for tests and AI runs.
 func start(lead_hero: String, forced_seed := 0, partner := "") -> void:
 	if partner.is_empty():
 		partner = "warrior" if lead_hero == "scout" else "scout"
+	_begin([[lead_hero, Characters.DATA[lead_hero]], [partner, Characters.DATA[partner]]], forced_seed)
+
+
+## Created characters. The first is the one you drive.
+func start_party(sheets: Array[CharacterSheet], forced_seed := 0) -> void:
+	_begin(sheets.map(func(s: CharacterSheet) -> Array: return [HeroKits.KITS[s.job].body, HeroKits.fighter_data(s)]), forced_seed)
+
+
+## heroes: [[body id, numbers]]
+func _begin(heroes: Array, forced_seed: int) -> void:
 	seed_value = forced_seed if forced_seed != 0 else randi_range(1, 999999999)
 	depth = 1
 	coins = 30
 	relics = 0
 	approach = Approach.CASE
-	standing = {"goblin": 0.0, "orc": -10.0}
+	standing = START_STANDING.duplicate()
 	party.clear()
-	for id: String in [lead_hero, partner]:
-		party.append({"id": id, "hp": float(Characters.DATA[id].hp), "alive": true})
+	for hero: Array in heroes:
+		party.append({"id": hero[0], "data": hero[1], "hp": float(hero[1].hp), "alive": true,
+			"exhaustion": 0.0, "dread": 0.0, "dread_meter": 0.0, "stood": false})
 	lead = 0
 	lexicon.load_from(LEXICON_PATH)
+	boons.clear()
+	omen = 0
+	light = Light.LANTERN
+	bearer = 0
+	light_left = BURN.duplicate()
+	spares = STARTING_SPARES.duplicate()
+	patrol_in = PATROL_EVERY
 	Tension.reset()
 	_new_map()
 
@@ -57,10 +100,90 @@ func shift_standing(race: String, amount: float) -> void:
 	standing[race] = clampf(standing.get(race, 0.0) + amount, -100.0, 100.0)
 
 
+func accept_boon(id: String) -> void:
+	boons.append(id)
+	omen += int(Boons.DATA[id].omen)
+
+
+## A new node takes the waiting boons, and the dungeon spends its Omen on the same ground.
+func settle_omen(info: Dictionary) -> void:
+	info.boons = boons.duplicate()
+	boons.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([info.seed, "omen"])  # its own stream, so the layout stays what the seed says
+	var bought := Omens.buy(omen, rng)
+	info.omens = bought
+	omen -= Omens.price(bought)
+
+
+# --- Light ---
+
+func burn(delta: float) -> void:
+	if light == Light.DARK:
+		return
+	light_left[light] -= delta
+	if light_left[light] > 0.0:
+		return
+	light_left[light] = 0.0
+	if _refill(light):
+		Events.say("You light another torch" if light == Light.TORCH else "You refill the lantern", Color("e0913a"))
+		return
+	var other := Light.LANTERN if light == Light.TORCH else Light.TORCH
+	light = other if has_light(other) else Light.DARK
+	bearer = lead
+	if light != Light.DARK and light_left[light] <= 0.0:
+		_refill(light)
+	Events.say("Your last light goes out" if light == Light.DARK else "It burns out. You switch to the %s." % LIGHT_NAME[light].to_lower(), Color("e0913a"))
+
+
+func has_light(kind: Light) -> bool:
+	return light_left[kind] > 0.0 or spares[kind] > 0
+
+
+## Torch to lantern and back. What you put away keeps what it had left. who: takes the torch in hand.
+func switch_light(who := lead) -> void:
+	var other := Light.TORCH if light == Light.LANTERN else Light.LANTERN
+	if light == Light.DARK and not has_light(other):
+		other = Light.TORCH
+	if not has_light(other):
+		Events.say("You have no %s" % ("torches left" if other == Light.TORCH else "oil left"))
+		return
+	light = other
+	bearer = who
+	if light_left[light] <= 0.0:
+		_refill(light)
+	if light == Light.TORCH:
+		var held: Dictionary = Weapons.DATA[party[who].data.weapon].one_handed
+		Events.say("Torch in hand: %s" % held.text, Color("e0913a"))
+	else:
+		Events.say("Lanterns lit, both hands free", Color("e0913a"))
+
+
+func find_light(kind: Light) -> void:
+	spares[kind] += 1
+	if light == Light.DARK:
+		light = kind
+		bearer = lead
+		if light_left[kind] <= 0.0:
+			_refill(kind)
+
+
+func _refill(kind: Light) -> bool:
+	if spares[kind] <= 0:
+		return false
+	spares[kind] -= 1
+	light_left[kind] = BURN[kind]
+	return true
+
+
+## Camping: wounds and exhaustion go. Dread stays until you leave the dungeon.
 func rest() -> void:
 	for member in party:
 		if member.alive:
-			member.hp = float(Characters.DATA[member.id].hp)
+			member.hp = float(member.data.hp)
+			member.exhaustion = 0.0
+			member.dread_meter = 0.0
+			member.stood = false
 	Tension.add(Tension.REST, "Hours pass")
 
 

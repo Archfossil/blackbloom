@@ -1,6 +1,6 @@
 class_name AreaStrike
 extends Node3D
-## Arrows out of the dark: a warning ring, then everything inside it is hit.
+## Arrows out of the dark: a warning ring, then everything inside it is hit, friends too.
 
 const RADIUS := 3.0
 const DELAY := 0.8
@@ -13,6 +13,7 @@ var _arrows: Array[MeshInstance3D] = []
 
 
 func _ready() -> void:
+	add_to_group("area_strikes")
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color("d9cfc0")
 	mat.emission_enabled = true
@@ -44,11 +45,10 @@ func _physics_process(delta: float) -> void:
 		arrow.position.y = lerpf(4.2, 0.3, clampf((_time - DELAY + 0.2) / 0.2, 0.0, 1.0))
 	if before < DELAY and _time >= DELAY and is_instance_valid(source):
 		Events.noise.emit(global_position, 8.0, null)
-		for foe in AbilityRunner.foes_within(source, 80.0):
-			if foe.global_position.distance_to(global_position) < RADIUS + 0.3:
-				foe.take_damage(DAMAGE, source)
-				foe.stagger(0.5)
-				foe.attacked_by.emit(source)
-				Events.hit_resolved.emit(source, foe, Fighter.Result.HIT, foe.chest())
+		for other in FriendlyFire.everyone_within(source, 80.0):
+			if other.global_position.distance_to(global_position) < RADIUS + 0.3:
+				FriendlyFire.hurt(source, other, DAMAGE, 0.5)
+	if _time >= DELAY:
+		remove_from_group("area_strikes")
 	if _time > DELAY + 2.0:
 		queue_free()

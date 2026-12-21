@@ -32,6 +32,12 @@ window/stretch/aspect="expand"
 3d_physics/layer_2="Ceiling"
 3d_physics/layer_3="Fighters"
 
+[navigation]
+
+; Never async: switching a map over while a build was in flight left it stuck for good.
+world/map_use_async_iterations=false
+world/region_use_async_iterations=false
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

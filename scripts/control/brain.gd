@@ -6,6 +6,9 @@ extends Node
 ## target -> {attacker: seconds left}. Limits how many swing at one target at once.
 static var tokens := {}
 
+## Metres an AI leaves between its shots and a friend, who will have moved by the time it lands.
+const CLEAR_LANE := 0.4
+
 var fighter: Fighter
 var level: NodeLevel
 var rng := RandomNumberGenerator.new()
@@ -15,7 +18,6 @@ var block_chance := 0.4
 var parry_chance := 0.05
 var react_time := 0.28
 var heavy_chance := 0.35
-var feint_chance := 0.0
 var rest_range := Vector2(1.0, 2.0)
 var dir_weights: Array = [1.0, 1.0, 1.0, 1.0]
 
@@ -73,6 +75,10 @@ func fight_at_range(foe: Fighter, delta: float) -> void:
 		steer_to(foe.global_position, 2.0, distance > 10.0)
 		return
 	if _rest <= 0.0 and not fighter.exhausted:
+		if not FriendlyFire.caught_by_attack(fighter, Attack.from_shot(fighter.weapon, fighter.guard, false), CLEAR_LANE).is_empty():
+			# A friend is in the line of fire: go round until it's clear.
+			fighter.intent.move = fighter.global_position.direction_to(foe.global_position).cross(Vector3.UP) * _circle
+			return
 		fighter.guard = Dir.ALL[rng.randi_range(0, 3)]
 		if rng.randf() < heavy_chance and distance > 5.0:
 			fighter.intent.heavy = true
@@ -92,10 +98,6 @@ func fight(foe: Fighter, delta: float) -> void:
 	_defend(foe, delta)
 	_rest -= delta
 	if fighter.state == Fighter.State.WINDUP:
-		if _plan.get("feint", false) and fighter.state_time > fighter.attack.windup * 0.45:
-			fighter.intent.dodge = true
-			_plan = {}
-			_rest = 0.1
 		return
 	if fighter.state != Fighter.State.FREE:
 		if _swung and fighter.state == Fighter.State.STAGGER:
@@ -116,6 +118,11 @@ func fight(foe: Fighter, delta: float) -> void:
 		var reach: float = fighter.weapon.reach * float(Weapons.mod_for(fighter.weapon, _plan.dir).reach)
 		if distance > reach * 0.95 or not fighter.can_see(foe.chest()):
 			steer_to(foe.global_position, 0.8, distance > 6.0)
+		elif fighter._faces(foe, 40.0) and not _find_clear_swing():
+			# Every swing would catch a friend: step round the foe, away from them.
+			var side := fighter.global_position.direction_to(foe.global_position).cross(Vector3.UP)
+			var friend: Fighter = FriendlyFire.caught_by_attack(fighter, Attack.from_weapon(fighter.weapon, _plan.dir, _plan.heavy))[0]
+			fighter.intent.move = side * (-1.0 if side.dot(friend.global_position - fighter.global_position) > 0.0 else 1.0)
 		elif fighter._faces(foe, 40.0):
 			fighter.guard = _plan.dir
 			fighter.intent.heavy = _plan.heavy
@@ -123,6 +130,16 @@ func fight(foe: Fighter, delta: float) -> void:
 			_swung = true
 		return
 	_circle_around(foe, distance, delta)
+
+
+## Changes the planned direction if that swing would hit a friend. False if they all would.
+func _find_clear_swing() -> bool:
+	var dirs := [_plan.dir] + Dir.ALL.filter(func(d: int) -> bool: return d != _plan.dir)
+	for dir: int in dirs:
+		if FriendlyFire.caught_by_attack(fighter, Attack.from_weapon(fighter.weapon, dir, _plan.heavy)).is_empty():
+			_plan.dir = dir
+			return true
+	return false
 
 
 func _choose_plan(foe: Fighter) -> Dictionary:
@@ -137,8 +154,7 @@ func _choose_plan(foe: Fighter) -> Dictionary:
 		if fighter._clangs_on_wall(probe):
 			weights[dir] *= 0.05  # no room to swing
 	var heavy := rng.randf() < heavy_chance or foe.state == Fighter.State.STAGGER
-	return {"dir": rng.rand_weighted(PackedFloat32Array(weights)), "heavy": heavy,
-		"feint": heavy and rng.randf() < feint_chance}
+	return {"dir": rng.rand_weighted(PackedFloat32Array(weights)), "heavy": heavy}
 
 
 func _defend(foe: Fighter, delta: float) -> void:

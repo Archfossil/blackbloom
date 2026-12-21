@@ -3,34 +3,46 @@ extends Node
 ##   godot --headless --fixed-fps 60 --path . res://tests/test_suite.tscn
 ## Exit code is the number of failures.
 
+## Independent parts, so tools/test.sh can run them side by side. No argument runs them all.
+const PARTS := {
+	"rules": ["_test_map", "_test_stitcher", "_test_lexicon", "_test_tension", "_test_parley_rules", "_test_sheets", "_test_monsters", "_test_omen"],
+	"combat": ["_test_combat", "_test_flanks", "_test_ranged"],
+	"friends": ["_test_friendly_fire"],
+	"levels": ["_test_levels", "_test_stealth", "_test_escape"],
+	"orders": ["_test_one_hero", "_test_hold_and_regroup"],
+	"marches": ["_test_forward", "_test_retreat_orders"],
+	"places": ["_test_traps", "_test_retreat", "_test_parley_in_level"],
+	"shrines": ["_test_shrines", "_test_boons"],
+	"screens": ["_test_screens"],
+	"creator": ["_test_creator"],
+	"fallen": ["_test_last_stand", "_test_conditions", "_test_carrying", "_test_last_crawl"],
+	"ends": ["_test_who_gets_out", "_test_no_mercy"],
+	"dangers": ["_test_dread", "_test_light", "_test_torch_hand", "_test_peoples", "_test_patrols"],
+}
+
 var fails := 0
 var checks := 0
 
 
 func _ready() -> void:
 	# Never touch the player's real save from a test.
-	var real_save := ""
-	if FileAccess.file_exists(Run.LEXICON_PATH):
-		real_save = FileAccess.get_file_as_string(Run.LEXICON_PATH)
-	_test_map()
-	_test_stitcher()
-	_test_lexicon()
-	_test_tension()
-	await _test_combat()
-	_test_parley_rules()
-	await _test_levels()
-	await _test_stealth()
-	await _test_escape()
-	await _test_ranged()
-	await _test_traps()
-	await _test_retreat()
-	await _test_parley_in_level()
-	await _test_screens()
-	if real_save.is_empty():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(Run.LEXICON_PATH))
-	else:
-		var f := FileAccess.open(Run.LEXICON_PATH, FileAccess.WRITE)
-		f.store_string(real_save)
+	var real_saves := {}
+	for path: String in [Run.LEXICON_PATH, Roster.PATH]:
+		if FileAccess.file_exists(path):
+			real_saves[path] = FileAccess.get_file_as_string(path)
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var parts := OS.get_cmdline_user_args()
+	if parts.is_empty():
+		parts = PackedStringArray(PARTS.keys())
+	for part in parts:
+		check(PARTS.has(part), "'%s' is a part of the suite" % part)
+		for test: String in PARTS.get(part, []):
+			await call(test)
+	for path: String in [Run.LEXICON_PATH, Roster.PATH]:
+		if real_saves.has(path):
+			FileAccess.open(path, FileAccess.WRITE).store_string(real_saves[path])
+		else:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("\n%d checks, %d failed" % [checks, fails])
 	get_tree().quit(fails)
 
@@ -101,7 +113,9 @@ func _test_lexicon() -> void:
 	section("languages")
 	var lex := Lexicon.new()
 	var rng := RandomNumberGenerator.new()
-	for race: String in ["goblin", "orc"]:
+	var plain: String = ParleyLines.LINES.bandit.proud[0]
+	check(lex.grasp("bandit", plain) == 1.0 and lex.render("bandit", plain) == plain, "bandits speak plainly")
+	for race: String in Lexicon.TONGUE:
 		var forms := {}
 		for word: String in Lexicon.vocabulary(race):
 			forms[Lexicon.foreign(race, word)] = word
@@ -150,7 +164,7 @@ func _arena() -> Node3D:
 
 func _duelists(arena: Node3D, gap := 1.8) -> Array[Fighter]:
 	var a := Fighter.spawn("warrior", Characters.DATA.warrior, Fighter.Faction.PARTY)
-	var b := Fighter.spawn("orc_raider", Enemies.DATA.orc_raider, Fighter.Faction.DENIZEN)
+	var b := Fighter.spawn("orc_raider", Enemies.data("orc_raider"), Fighter.Faction.DENIZEN)
 	arena.add_child(a)
 	arena.add_child(b)
 	a.global_position = Vector3(0, 0.02, 0)
@@ -222,7 +236,7 @@ func _test_combat() -> void:
 	await ticks(20)
 	check(pair[0].hp == pair[0].max_hp, "dodge avoids the blow")
 	arena.free()
-	# Feint
+	# Committed
 	arena = _arena()
 	pair = _duelists(arena)
 	await ticks(3)
@@ -230,7 +244,11 @@ func _test_combat() -> void:
 	await ticks(10)
 	pair[0].intent.dodge = true
 	await ticks(2)
-	check(pair[0].state == Fighter.State.FREE, "B cancels a heavy wind-up")
+	check(pair[0].state == Fighter.State.WINDUP, "dodge doesn't cancel a heavy")
+	arena.free()
+	arena = _arena()
+	pair = _duelists(arena)
+	await ticks(3)
 	# Unblockable
 	seen.clear()
 	for dir in Dir.ALL:
@@ -258,6 +276,156 @@ func _test_combat() -> void:
 	Events.hit_resolved.disconnect(on_hit)
 
 
+## A side guard stops everything from that side, whichever way it is swung.
+func _test_flanks() -> void:
+	section("guarding the flanks")
+	var seen: Array = []
+	var on_hit := func(_a: Node3D, _v: Node3D, result: int, _p: Vector3) -> void: seen.append(result)
+	Events.hit_resolved.connect(on_hit)
+	# Degrees clockwise from straight ahead of the hero.
+	for bearing: float in [-170.0, -100.0, -60.0, 0.0, 60.0, 100.0, 170.0]:
+		for guard in Dir.ALL:
+			for swing in Dir.ALL:
+				var arena := _arena()
+				var pair := _duelists(arena, 3.5)
+				var other := Fighter.spawn("orc_raider", Enemies.data("orc_raider"), Fighter.Faction.DENIZEN)
+				arena.add_child(other)
+				other.global_position = Vector3.FORWARD.rotated(Vector3.UP, -deg_to_rad(bearing)) * 1.8
+				other.look_at(Vector3.ZERO)
+				other.target = pair[0]
+				await ticks(2)
+				seen.clear()
+				pair[0].guard = guard
+				other.guard = swing
+				other.intent.light = true
+				await ticks(55)
+				var wanted := Dir.mirror(swing) if bearing == 0.0 else (Dir.LEFT if bearing < 0.0 else Dir.RIGHT)
+				check(seen == [Fighter.Result.BLOCKED if guard == wanted else Fighter.Result.HIT],
+					"%s swing from %d degrees into %s guard: %s" % [Dir.NAME[swing], bearing, Dir.NAME[guard], seen])
+				arena.free()
+	Events.hit_resolved.disconnect(on_hit)
+
+
+## Heroes can hurt each other, half as much. Denizens can't.
+func _test_friendly_fire() -> void:
+	section("friendly fire")
+	# [who swings, where the friend stands, what they do, does it hit the friend, does it hit the foe]
+	for row: Array in [
+			["warrior", Vector3(0, 0, -1.0), "light", true, false, "a friend in the way takes the blow"],
+			["warrior", Vector3(0, 0, 1.2), "light", false, true, "a friend behind you is safe"],
+			["warrior", Vector3(1.6, 0, 0.3), "light", false, true, "a friend beside you is safe"],
+			["ranger", Vector3(0, 0, -1.0), "shot", true, false, "an arrow stops in a friend"],
+			["ranger", Vector3(0.8, 0, -1.0), "shot", false, true, "an arrow passes a friend with room to spare"],
+			["mage", Vector3(1.0, 0, -2.6), "fireball", true, true, "a fireball catches a friend beside the foe"],
+			["mage", Vector3(0, 0, 3.0), "frost_ring", true, true, "a frost ring catches everyone round you"],
+			["warrior", Vector3(0, 0, 1.5), "reaping_arc", true, true, "a full circle catches the friend behind"]]:
+		var arena := _arena()
+		var pair := _archer(arena, row[0], 2.0)
+		var me := pair[0]
+		var foe := pair[1]
+		var friend := Fighter.spawn("cleric", Characters.DATA.cleric, Fighter.Faction.PARTY)
+		arena.add_child(friend)
+		friend.global_position = row[1]
+		foe.data = foe.data.duplicate()
+		foe.data.armor = 0.0
+		friend.data = friend.data.duplicate()
+		friend.data.armor = 0.0
+		me.guard = Dir.TOP
+		foe.guard = Dir.LOW
+		await ticks(3)
+		me.ranged_mode = row[2] == "shot"
+		var id: String = row[2]
+		if id in me.abilities:
+			me.intent.ability = me.abilities.find(id)
+		elif id in me.specials:
+			me.intent.special = me.specials.find(id)
+		else:
+			me.intent.light = true
+		await ticks(6)
+		check((FriendlyFire.at_risk(me).get(friend, 0) == FriendlyFire.Risk.COMING) == row[3], row[5] + ": and it is foreseen")
+		await ticks(80)
+		var on_friend := friend.max_hp - friend.hp
+		var on_foe := foe.max_hp - foe.hp
+		check((on_friend > 0.0) == row[3], "%s (friend lost %.1f)" % [row[5], on_friend])
+		check((on_foe > 0.0) == row[4], "%s (foe lost %.1f)" % [row[5], on_foe])
+		check(me.hp == me.max_hp, row[5] + ": never the attacker")
+		if id == "frost_ring":
+			check(is_equal_approx(on_friend, on_foe * FriendlyFire.SHARE), "a friend takes half")
+		arena.free()
+	# Denizens don't hit their own, and a friend's blow can't be parried.
+	var arena := _arena()
+	var pair := _duelists(arena)
+	var other := Fighter.spawn("orc_raider", Enemies.data("orc_raider"), Fighter.Faction.DENIZEN)
+	arena.add_child(other)
+	other.global_position = Vector3(0, 0, -0.9)
+	var swing := Attack.from_weapon(pair[1].weapon, Dir.TOP, false)
+	await ticks(2)
+	check(not other in pair[1].victims_of(swing), "denizens don't hit their own")
+	var ally := Fighter.spawn("cleric", Characters.DATA.cleric, Fighter.Faction.PARTY)
+	arena.add_child(ally)
+	pair[0].target = ally
+	pair[0]._enter(Fighter.State.PARRY)
+	check(pair[0].receive_attack(ally, swing) != Fighter.Result.PARRIED, "a friend's blow isn't parried")
+	arena.free()
+	# The AI: swings where no friend stands, and steps out of a friend's swing.
+	arena = _arena()
+	pair = _duelists(arena, 2.0)
+	ally = Fighter.spawn("cleric", Characters.DATA.cleric, Fighter.Faction.PARTY)
+	arena.add_child(ally)
+	ally.global_position = Vector3(0.9, 0, -1.4)
+	await ticks(2)
+	var brain := AllyBrain.new(pair[0], null)
+	brain._plan = {"dir": Dir.RIGHT, "heavy": false}
+	check(brain._find_clear_swing() and brain._plan.dir in [Dir.TOP, Dir.LOW], "with a friend alongside it swings narrow")
+	ally.global_position = Vector3(0, 0, -0.9)
+	check(not brain._find_clear_swing(), "with a friend in the way it holds back")
+	brain.free()
+	brain = AllyBrain.new(ally, null)
+	brain.active = false  # driven by hand below
+	arena.add_child(brain)
+	pair[0].guard = Dir.TOP
+	pair[0].intent.heavy = true
+	for i in 70:
+		brain._heed_friends(1.0 / 60.0)
+		await ticks(1)
+	check(ally.hp == ally.max_hp, "and steps out of a friend's heavy swing")
+	arena.free()
+	# A companion hiding you from the camera turns see-through, less so if you could hit them.
+	arena = _arena()
+	pair = _duelists(arena, 2.0)
+	ally = Fighter.spawn("cleric", Characters.DATA.cleric, Fighter.Faction.PARTY)
+	arena.add_child(ally)
+	var cam := CameraRig.new()
+	arena.add_child(cam)
+	cam.follow(pair[0])
+	await ticks(40)
+	var eye := cam.camera.global_position
+	ally.global_position = Vector3(eye.x, 0, eye.z).lerp(Vector3.ZERO, 0.6)
+	await ticks(30)
+	check(is_equal_approx(ally.rig.faded(), CameraRig.FADE), "a companion in front of the camera fades (%.2f)" % ally.rig.faded())
+	ally.rig.risk = FriendlyFire.Risk.IN_REACH
+	await ticks(30)
+	check(is_equal_approx(ally.rig.faded(), CameraRig.FADE_AT_RISK), "but stays plainer when you could hit them")
+	ally.global_position = Vector3(4, 0, 0)
+	await ticks(40)
+	check(ally.rig.faded() == 0.0, "and is solid again out of the way")
+	# A wall at your back: the camera is on top of you, and a companion just ahead could pass for you.
+	var wall := StaticBody3D.new()
+	var slab := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(8, 6, 0.4)
+	slab.shape = box
+	wall.add_child(slab)
+	arena.add_child(wall)
+	wall.global_position = Vector3(0, 0, 1.3)
+	ally.global_position = Vector3(0.6, 0, -0.8)
+	ally.rig.risk = FriendlyFire.Risk.NONE
+	await ticks(40)
+	check(is_equal_approx(ally.rig.faded(), CameraRig.FADE), "with a wall at your back a companion near the camera fades")
+	check(pair[0].rig.visible and pair[0].rig.faded() > 0.5, "and you turn see-through rather than vanish")
+	arena.free()
+
+
 # --- Parley ---
 
 func _test_parley_rules() -> void:
@@ -265,15 +433,15 @@ func _test_parley_rules() -> void:
 	Run.start("scout", 1)
 	for fluent: bool in [false, true]:
 		for hero_id: String in ["scout", "warrior"]:
-			for race: String in ["goblin", "orc"]:
+			for race: String in ["goblin", "bandit"]:
 				var tally := {"passage": 0, "fled": 0, "walked_away": 0, "hostile": 0}
 				for i in 1000:
-					Run.lexicon.known = {"goblin": {}, "orc": {}}
+					Run.lexicon.known = {"goblin": {}}
 					Run.coins = 40
 					Tension.reset()
 					var rng := RandomNumberGenerator.new()
 					rng.seed = i
-					if fluent:
+					if fluent and Lexicon.has_tongue(race):
 						Run.lexicon.learn(race, 999, rng)
 					var s := _fake_session(hero_id, race, rng)
 					while not s.over:
@@ -284,18 +452,20 @@ func _test_parley_rules() -> void:
 				print("  %s to %s, %s: %s" % [hero_id, race, "fluent" if fluent else "no words", str(tally)])
 				if fluent and hero_id == "scout":
 					check(tally.passage > 600, "a fluent scout usually talks past %ss" % race)
-				if not fluent and hero_id == "warrior":
+				if race == "bandit":
+					check(tally.passage > 250 and tally.passage < 900, "bandits can be talked round, but not by just anyone")
+				elif not fluent and hero_id == "warrior":
 					check(tally.passage < 600, "a warrior with no words often fails with %ss" % race)
-	Run.lexicon.known = {"goblin": {}, "orc": {}}
+	Run.lexicon.known = {"goblin": {}}
 
 
 func _fake_session(hero_id: String, race: String, rng: RandomNumberGenerator) -> ParleySession:
 	var hero := Fighter.spawn(hero_id, Characters.DATA[hero_id], Fighter.Faction.PARTY)
-	var enemy: String = {"goblin": "goblin_cutter", "orc": "orc_raider"}[race]
-	var foe := Fighter.spawn(enemy, Enemies.DATA[enemy], Fighter.Faction.DENIZEN)
+	var enemy: String = {"goblin": "goblin_cutter", "bandit": "bandit"}[race]
+	var foe := Fighter.spawn(enemy, Enemies.data(enemy), Fighter.Faction.DENIZEN)
 	var pack := FakePack.new()
 	pack.race = race
-	pack.disposition = rng.randf_range(-20, 20) - (10 if race == "orc" else 0) - Tension.disposition_penalty()
+	pack.disposition = rng.randf_range(-20, 20) - (10 if race == "bandit" else 0) - Tension.disposition_penalty()
 	pack.members = [foe]
 	var s := ParleySession.new(pack, hero, rng)
 	var weak: WeakRef = weakref(s)
@@ -323,7 +493,7 @@ func _level(map_seed: int, kind: String, approach: int, chain := 4, threat := 3)
 	Run.start("scout", map_seed)
 	Run.approach = approach as Run.Approach
 	var level := NodeLevel.new()
-	level.setup({"id": 1, "name": "Test", "kind": kind, "seed": map_seed, "chain": chain, "threat": threat, "race": "goblin" if map_seed % 2 else "orc"})
+	level.setup({"id": 1, "name": "Test", "kind": kind, "seed": map_seed, "chain": chain, "threat": threat, "race": "goblin" if map_seed % 2 else "orc", "shrine": map_seed % 2 == 0})
 	add_child(level)
 	while not level.ready_to_play:
 		await get_tree().physics_frame
@@ -508,7 +678,11 @@ func _test_retreat() -> void:
 	check(left == total - 1, "one fewer")
 	level.packs[-1].turn_hostile(level.heroes[0])
 	level.heroes[1].take_damage(9999.0)
-	await ticks(3)
+	check(level.left_behind() == [level.heroes[1]], "leaving now would abandon the fallen")
+	check(entrance.prompt_for(level.heroes[0]).contains(level.heroes[1].display_name), "and the door says so")
+	level.heroes[1].stable = true
+	level.heroes[0].pick_up(level.heroes[1])
+	check(level.left_behind().is_empty(), "unless you carry them")
 	var used := 0
 	for prop in level._props:
 		prop.restore_used()
@@ -520,7 +694,7 @@ func _test_retreat() -> void:
 	await ticks(45)
 	check(out == [false], "you can fall back mid-fight")
 	check(Tension.value > tension + Tension.RETREAT - 1.0, "it costs Tension")
-	check(Run.party[1].alive and Run.party[1].hp > 0.0, "the fallen are dragged out alive")
+	check(Run.party[1].alive and Run.party[1].hp > 0.0, "whoever you carry gets out alive")
 	level.free()
 	Tension.add(60.0)  # a changed dungeon must not reshuffle a node you've already seen
 	level = await _enter(info)
@@ -599,12 +773,12 @@ func _test_screens() -> void:
 	check_fills(main._ui.get_child(0), "controls")
 	main.choose_hero()
 	await ticks(2)
-	check(main._ui.get_child(0).buttons.size() == Characters.DATA.size() + 2, "every hero is on offer, plus Random and Back")
-	main.choose_partner("mage")
+	check(main._ui.get_child(0).buttons.size() == HeroKits.COMPANIONS.size() + 3, "the four companions are on offer, plus Create, Random and Back")
+	main.create_character()
 	await ticks(2)
 	# B steps back one screen at a time, and stops at the title.
 	await _tap_b()
-	check(main._ui.get_child(0).heading == "Who are you?", "B goes back from partner to hero")
+	check(not main._ui.get_child(0) is CreatorScreen and main._ui.get_child(0).heading == "Who are you?", "B goes back from creation to the hero list")
 	await _tap_b()
 	check(main._ui.get_child(0).heading == "The Black Bloom", "B goes back from hero to title")
 	await _tap_b()
@@ -612,9 +786,8 @@ func _test_screens() -> void:
 	for i in 30:
 		main.choose_hero()
 		_press_random(main)
-		check(main._ui.get_child(0).heading.begins_with("Who goes with the "), "Random hero leads on to the partner")
-		_press_random(main)
-		check(main._ui.get_child(0) is MapScreen and Run.party.size() == 2 and Run.party[0].id != Run.party[1].id, "Random partner starts a run with two different heroes")
+		var names := Run.party.map(func(m: Dictionary) -> String: return m.data.name)
+		check(main._ui.get_child(0) is MapScreen and names.size() == 4 and names.all(func(n: String) -> bool: return names.count(n) == 1), "Random starts a run with four different heroes")
 	main.show_controls()
 	await ticks(2)
 	await _tap_b()
@@ -663,7 +836,96 @@ func _test_screens() -> void:
 	Input.action_release("modifier")
 	await ticks(50)
 	check(me.cooldowns.has(me.abilities[4]), "LB + D-Pad up uses the fifth ability")
+	# The two roses sit side by side, clear of each other, at about the same height.
+	await ticks(60)
+	var hud: Hud = main._ui.get_child(0)
+	# Two fresh foes: raiders fall in one blow, and the partner has been busy. Everyone else sits out.
+	var here := foe.global_position
+	for other: Fighter in get_tree().get_nodes_in_group("fighters"):
+		if other != me:
+			other.process_mode = Node.PROCESS_MODE_DISABLED
+			other.pacified = other.faction == Fighter.Faction.DENIZEN
+	level._make_pack("goblin", ["hobgoblin", "hobgoblin"] as Array[String], [here])
+	foe = level.packs[-1].members[0]
+	var second := level.packs[-1].members[1]
+	level.packs[-1].turn_hostile(me)  # locked onto someone who would still talk, A parleys
+	second.pacified = true  # not a target until it's wanted
+	second.process_mode = Node.PROCESS_MODE_DISABLED
+	foe.process_mode = Node.PROCESS_MODE_DISABLED
+	foe.global_position = me.global_position + me.forward() * 2.2
+	foe.max_hp = 9999.0
+	foe.hp = 9999.0
+	me.max_hp = 9999.0
+	me.hp = 9999.0
+	await ticks(90)
+	var cam: Camera3D = level.player.camera.camera
+	var theirs := hud._project(cam, foe.global_position + Vector3.UP * 1.25 * float(foe.data.look.scale))
+	var mine := hud.my_rose(cam, me, theirs)
+	var raw := hud._project(cam, me.global_position + Vector3.UP * 1.25 * float(me.data.look.scale))
+	print("  roses on a %s screen: yours %s (body %s), theirs %s, foe %.1fm away" % [hud.size, mine.round(), raw.round(), theirs.round(), me.flat_distance(foe)])
+	var scale := 1080.0 / hud.size.y  # the headless window isn't the shape of a real one
+	print("  at 1080p: %d apart, %d different in height, camera %.1fm back" % [(theirs.x - mine.x) * scale, absf(theirs.y - mine.y) * scale, level.player.camera._reach])
+	check((theirs.x - mine.x) * scale > 185.0 and (theirs.x - mine.x) * scale < 300.0, "the roses are apart but close")
+	check(absf(theirs.y - mine.y) * scale < 70.0, "and level with each other")
+	check(mine.distance_to(raw) < 60.0, "yours is on your body")
+	second.global_position = foe.global_position + me.global_basis.x * 0.9
+	second.pacified = false
+	# Three foes round the first: near left, right, and further off.
+	level._make_pack("goblin", ["hobgoblin", "hobgoblin"] as Array[String], [here])
+	level.packs[-1].turn_hostile(me)
+	var third := level.packs[-1].members[0]
+	var fourth := level.packs[-1].members[1]
+	for extra: Fighter in [third, fourth]:
+		extra.process_mode = Node.PROCESS_MODE_DISABLED
+	var right := Vector3.RIGHT.rotated(Vector3.UP, level.player.camera.yaw)
+	var away := Vector3.FORWARD.rotated(Vector3.UP, level.player.camera.yaw)
+	third.global_position = foe.global_position
+	foe.global_position += right * 0.6
+	second.global_position = foe.global_position + right * 0.7
+	fourth.global_position = foe.global_position + away * 1.2
+	me.target = foe
+	level.player._indicated.assign([foe])
+	await ticks(2)
+	check(level.player._candidates().size() == 4, "all four stand in the open")
+	var visited: Array = [foe]
+	for i in 3:
+		await _tap_b()
+		var left := [foe, second, third, fourth].filter(func(f: Fighter) -> bool: return not f in visited)
+		left.sort_custom(func(a: Fighter, b: Fighter) -> bool: return me.flat_distance(a) < me.flat_distance(b))
+		check(me.target == left[0], "B, press %d, goes to the nearest foe not yet locked" % (i + 1))
+		visited.append(me.target)
+	await _tap_b()
+	check(me.target != null and me.target != visited[-1], "after the last one it goes round again")
+	# Held, B turns the D-Pad into orders, and is no longer a tap.
+	var on := me.target
+	var spent := me.cooldowns.keys()
+	Input.action_press("focus")
+	await ticks(2)
+	check(level.player.ordering(), "holding B opens the orders")
+	await _tap("ability_left")
+	check(level.squad.order == Squad.Order.HOLD and not level.squad.firm, "D-Pad left: hold")
+	await _tap("ability_left")
+	check(level.squad.firm, "again: hold fast")
+	await _tap("ability_down")
+	check(level.squad.order == Squad.Order.RETREAT and not get_tree().paused, "D-Pad down: fall back, no questions")
+	await _tap("ability_down")
+	check(get_tree().paused and main._pause_menu.heading == "Every man for himself?", "again: the game stops and asks")
+	Input.action_release("focus")
+	await ticks(3)
+	main._pause_menu.buttons[0][1].call()
+	await ticks(3)
+	check(not get_tree().paused and not level.squad.firm, "saying no leaves them falling back")
+	check(me.target == on, "giving orders doesn't change target")
+	check(me.cooldowns.keys().all(func(id: String) -> bool: return id in spent), "or use an ability")
+	level.squad.command(Squad.Order.FOLLOW)
+	# A real A press dodges while locked, and never swaps or interacts.
+	me._enter(Fighter.State.FREE)
+	me.stamina = me.max_stamina
+	me.exhausted = false
+	await _tap_button(JOY_BUTTON_A)
+	check(me.state == Fighter.State.DODGE, "A dodges")
 	Input.action_release("lock_on")
+	await ticks(40)
 	main.pause()
 	await ticks(2)
 	check(get_tree().paused, "pause pauses")
@@ -686,7 +948,7 @@ func _test_screens() -> void:
 			check_fills(main._ui.get_child(-1), "parley window")
 			await _tap("interact")
 			await ticks(5)
-			await _tap("dodge")
+			await _tap("back")
 			await ticks(200)
 			check(level.player.enabled, "and lets go of you")
 			break
@@ -702,6 +964,545 @@ func _test_screens() -> void:
 	await ticks(2)
 	main.queue_free()
 	await ticks(2)
+
+
+## The example characters on the wiki's own numbers (examples-of-play parts 1 and 2).
+func _test_sheets() -> void:
+	section("character sheets")
+	#                  HP  phase PER slots followers mana     DC  wealth defense
+	var expected := {
+		"Ysolde Vane": [6, 3, 12, 7, 6, [6, 6], 18, 93, "d20"],
+		"Mott": [12, 1, 14, 8, 4, [], 0, 29, "d20 + d10 + 2"],
+		"Hrodna": [13, 3, 6, 14, 5, [4, 4], 18, 10, "d20 + d6 + 5"],
+		"Tamsin Holt": [17, 3, 8, 16, 5, [], 0, 9, "d20 + d8 + d4 + 6"],
+	}
+	for sheet in HeroKits.companions():
+		var got: Array = [sheet.max_hp(), sheet.phase(), sheet.score("PER"), sheet.inventory_slots(), sheet.follower_capacity(),
+			sheet.mana_pool(), sheet.spell_dc(), sheet.wealth(), sheet.defense_text()]
+		check(str(got) == str(expected[sheet.name]), "%s: %s, expected %s" % [sheet.name, got, expected[sheet.name]])
+		check(sheet.problems().is_empty(), "%s is a legal character" % sheet.name)
+	for pair: Array in [[1, -6], [3, -5], [4, -4], [7, -3], [9, -2], [10, 0], [11, 0], [12, 2], [15, 3], [16, 4], [19, 5], [20, 6]]:
+		check(Rulebook.mod_value(pair[0]) == pair[1], "a score of %d is worth %d" % pair)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in 400:
+		var sheet := CharacterSheet.random(rng)
+		_check_legal(sheet, "random %d" % i)
+		# Changing your mind must leave a legal sheet behind.
+		sheet.heritage = Rulebook.heritages().keys()[i % Rulebook.heritages().size()]
+		sheet.job = HeroKits.KITS.keys()[i % HeroKits.KITS.size()]
+		sheet.tidy()
+		check(sheet.points_left() >= 0, "random %d: no overspending after a change" % i)
+		while sheet.points_left() > 0:
+			sheet.spend(Rulebook.ATTRIBUTES[rng.randi_range(0, 8)], 1)
+		_check_legal(sheet, "changed %d" % i)
+		var again := CharacterSheet.from_dict(JSON.parse_string(JSON.stringify(sheet.to_dict())))
+		check(again.to_dict() == sheet.to_dict(), "changed %d survives saving" % i)
+		var data := HeroKits.fighter_data(sheet)
+		check(data.hp > 0.0 and data.speed > 0.8 and data.speed < 1.3 and data.damage > 0.6, "changed %d makes a workable fighter" % i)
+
+
+func _test_monsters() -> void:
+	section("monsters on wiki numbers")
+	for id: String in Enemies.DATA:
+		var foe := Enemies.data(id)
+		var heavy: float = foe.damage * Weapons.DATA[foe.weapon].heavy.damage
+		print("  %s: %d health, %d%% armour, heavy hits for %d" % [foe.name, foe.hp, roundi(foe.armor * 100), roundi(heavy)])
+		check(foe.hp > 0.0 and heavy > 10.0 and heavy < 70.0, "%s has workable numbers" % id)
+	check(Enemies.data("orc_raider").hp == 18 * HeroKits.HP_SCALE, "an orc has the wiki's 18 HP")
+	check(Enemies.data("orc_captain").hp == 28 * HeroKits.HP_SCALE, "and its Warchief 10 more")
+	check(Enemies.data("goblin_cutter").minion and not Enemies.data("goblin_boss").minion, "raiders are minions, their Boss isn't")
+	check(not Enemies.DATA.orc_raider.has("hp"), "building one leaves the catalogue alone")
+	var rng := RandomNumberGenerator.new()
+	for i in 200:
+		rng.seed = i
+		var race: String = ["goblin", "bandit", "orc"][i % 3]
+		var budget := 1 + i % 6
+		var led := i % 2 == 0
+		var ids := Enemies.compose(race, budget, led, rng)
+		check(ids.all(func(id: String) -> bool: return Enemies.DATA[id].race == race), "a %s pack is all %s: %s" % [race, Enemies.PEOPLE[race], ids])
+		check(ids.size() >= 1 and ids.size() <= budget * 2 + 1, "a budget of %d buys a sane pack: %s" % [budget, ids])
+		check((ids[0] == Enemies.LEADER[race]) == led, "a leader comes first, and only when asked for")
+
+
+func _test_omen() -> void:
+	section("shrines and Omen")
+	var rng := RandomNumberGenerator.new()
+	for i in 300:
+		rng.seed = i
+		var owed := i % 7
+		var bought := Omens.buy(owed, rng)
+		check(Omens.price(bought) == mini(owed, Omens.LIMIT), "%d Omen: spends all it can, up to the limit" % owed)
+		check(bought.all(func(id: String) -> bool: return bought.count(id) == 1), "never the same twice")
+	for map_seed in 100:
+		var map := DungeonMap.generate(map_seed, 1 + map_seed % 4)
+		check(map.nodes[1].shrine and not map.nodes[0].shrine and not map.nodes[-1].shrine, "the first node has a shrine; the surface and the gate don't")
+	Run.start("warrior", 3)
+	Run.accept_boon("red_edge")
+	Run.accept_boon("mending")
+	check(Run.omen == 4, "boons are paid for in Omen")
+	var info := {"seed": 9}
+	Run.settle_omen(info)
+	check(info.boons == ["red_edge", "mending"] and Run.boons.is_empty(), "the next node takes the boons")
+	check(Run.omen == 1 and not info.omens.is_empty(), "the dungeon spends three and keeps one")
+	Run.start("warrior", 3)
+	check(Run.omen == 0, "a new run starts clean")
+
+
+func _nodeinfo(extra := {}) -> Dictionary:
+	var info := {"id": 1, "name": "Test", "kind": "den", "seed": 4242, "chain": 4, "threat": 3, "race": "goblin", "shrine": false}
+	info.merge(extra, true)
+	return info
+
+
+## Four heroes in a node, too tough to fall, waiting at the door.
+func _squad_level(map_seed: int) -> NodeLevel:
+	Run.start_party(HeroKits.companions(), 5)
+	Run.approach = Run.Approach.CASE
+	var level := await _enter(_nodeinfo({"seed": map_seed}))
+	for hero in level.heroes:
+		hero.hp = 4000.0
+	return level
+
+
+## LB + B picks one hero; Down is everyone again.
+func _test_one_hero() -> void:
+	section("orders: one hero at a time")
+	var level := await _squad_level(611)
+	var squad := level.squad
+	var me := level.player.fighter
+	var others := squad.members()
+	squad.command(Squad.Order.FOLLOW)
+	check(squad.slots() == [others[1], others[2], null, others[0]], "left, up, right are the others in party order, down is everyone")
+	Input.action_press("modifier")
+	Input.action_press("focus")
+	await ticks(2)
+	check(level.player.picking(), "LB + B asks who")
+	await _tap("ability_up")
+	check(squad.selected == others[1] and not level.player.picking() and level.player.ordering(), "picking one goes straight on to the orders")
+	Input.action_release("modifier")
+	await _tap("ability_left")
+	check(others[1].brain.order == Squad.Order.HOLD and not others[1].brain.firm, "the order reaches them")
+	check(others[0].brain.order == Squad.Order.FOLLOW and others[2].brain.order == Squad.Order.FOLLOW, "and nobody else")
+	Input.action_release("focus")
+	await ticks(3)
+	Input.action_press("focus")
+	await ticks(2)
+	check(not level.player.picking() and squad.selected == others[1], "B alone keeps to the one you picked")
+	await _tap("ability_left")
+	check(others[1].brain.firm, "a repeat firms up their order")
+	# One out scouting while another holds and the third follows.
+	squad.pick(3)
+	squad.give(Squad.Order.FORWARD)
+	check(squad.front(false) == others[0], "someone sent alone leads themselves")
+	check(others[1].brain.firm and others[2].brain.order == Squad.Order.FOLLOW, "the others carry on as they were")
+	# Down: everyone.
+	Input.action_press("modifier")
+	await ticks(2)
+	await _tap("ability_down")
+	check(squad.selected == null, "down goes back to everyone")
+	Input.action_release("modifier")
+	await _tap("ability_left")
+	check(others.all(func(h: Fighter) -> bool: return h.brain.order == Squad.Order.HOLD and not h.brain.firm), "one order for all, starting from its first phase")
+	await _tap("ability_left")
+	check(squad.firm, "and a repeat firms up all three")
+	Input.action_release("focus")
+	await ticks(3)
+	# Someone who falls doesn't pass their orders on to the rest.
+	squad.pick(1)
+	others[2].take_damage(99999.0)
+	squad.give(Squad.Order.RETREAT)
+	check(others[0].brain.order == Squad.Order.HOLD and others[1].brain.order == Squad.Order.HOLD, "an order for the fallen reaches nobody")
+	check(not squad.pick(1), "and they can't be picked")
+	Input.action_press("focus")
+	await ticks(2)
+	Input.action_release("focus")
+	await ticks(2)
+	check(squad.selected == null, "next time you give orders they're for everyone")
+	# Sending one hero home, and the question names them.
+	var asked: Array = []
+	level.rout_requested.connect(func(who: Fighter) -> void: asked.append(who))
+	squad.pick(3)
+	squad.give(Squad.Order.RETREAT)
+	squad.give(Squad.Order.RETREAT)
+	check(asked == [others[0]], "the rout is asked about for them alone")
+	squad.rout(others[0])
+	await ticks(60 * 4)
+	check(others[0].escaped and not others[1].escaped and others[1].brain.order == Squad.Order.HOLD, "one leaves, the others stay")
+	# Swapping heroes: the one you leave does as the rest do.
+	squad.selected = null
+	level.swap_hero()
+	check(me.brain.order == Squad.Order.HOLD and me.brain.firm, "the hero you leave joins the hold")
+	level.free()
+
+
+func _test_hold_and_regroup() -> void:
+	section("orders: hold and regroup")
+	for firm: bool in [false, true]:
+		var level := await _squad_level(611)
+		var squad := level.squad
+		check(squad.order == Squad.Order.HOLD and squad.members().size() == 3, "casing starts with three heroes waiting")
+		squad.give(Squad.Order.HOLD)
+		check(not squad.firm, "the first Hold you give is the soft one")
+		if firm:
+			squad.give(Squad.Order.HOLD)
+			check(squad.firm, "the second is firm")
+		var spots := squad.members().map(func(h: Fighter) -> Vector3: return h.global_position)
+		var me := level.player.fighter
+		me.global_position = level.packs[-1].leader().global_position + Vector3(0.5, 0, 0)
+		level.packs[-1].turn_hostile(me)
+		await ticks(60 * 5)
+		var moved := 0
+		for i in 3:
+			if squad.members()[i].global_position.distance_to(spots[i]) > 4.0:
+				moved += 1
+		check(moved == (0 if firm else 3), "a fight brings %s (%d came): %s" % ["nobody" if firm else "everyone", moved,
+			squad.members().map(func(h: Fighter) -> String: return "%s %.1fm away, state %d" % [h.display_name, h.flat_distance(me), h.state])])
+		level.free()
+	var speeds: Array = []
+	for firm: bool in [false, true]:
+		var level := await _squad_level(611)
+		for pack in level.packs:
+			for foe in pack.members:
+				foe.pacified = true
+				foe.retire()
+		level.squad.command(Squad.Order.HOLD)
+		level.player.fighter.global_position = level.exit_point()
+		level.squad.give(Squad.Order.REGROUP)
+		if firm:
+			level.squad.give(Squad.Order.REGROUP)
+		await ticks(60)
+		var hero := level.squad.members()[0]
+		var top := 0.0
+		for i in 60:
+			await ticks(1)
+			top = maxf(top, Vector2(hero.velocity.x, hero.velocity.z).length())
+		speeds.append(top)
+		await ticks(60 * 25)
+		check(level.squad.members().all(func(h: Fighter) -> bool: return h.flat_distance(level.player.fighter) < 4.5), "regroup brings them back")
+		check(level.squad.order == Squad.Order.FOLLOW, "and then they simply follow")
+		level.free()
+	print("  regrouping: %.1f m/s, then %.1f m/s" % speeds)
+	check(speeds[0] < 4.0 and speeds[1] > speeds[0] * 1.3, "first a walk, then a run")
+
+
+func _test_forward() -> void:
+	section("orders: move forward")
+	for firm: bool in [false, true]:
+		var talked := 0
+		var charged := 0
+		for s in 3:
+			var level := await _squad_level(620 + s)
+			var squad := level.squad
+			var me := level.player.fighter
+			squad.give(Squad.Order.FORWARD)
+			if firm:
+				squad.give(Squad.Order.FORWARD)
+			var front := squad.front(firm)
+			var door := level.entrance_point()
+			var led := false
+			var strayed := 0.0
+			for i in 60 * 40:
+				await ticks(1)
+				strayed = maxf(strayed, front.flat_distance(me))
+				# The player trails along, unseen, catching up now and then.
+				me.add_effect("vanish", 1.0)
+				if i % 60 == 0 and front.flat_distance(me) > 7.0:
+					me.global_position = squad.members().filter(func(h: Fighter) -> bool: return h != front)[0].global_position
+				led = led or front.global_position.distance_to(door) > me.global_position.distance_to(door) + 2.0
+				if level.packs.any(func(p: Pack) -> bool: return p.state == Pack.State.PARLEY):
+					talked += 1
+					break
+				if Tension.fighting:
+					charged += 1
+					break
+				check(front.crouched != firm or i < 5, "seed %d: %s all the way" % [s, "upright" if firm else "sneaking"])
+			check(led, "seed %d: someone goes ahead of you" % s)
+			check(strayed < AllyBrain.MAX_LEAD + 1.5, "seed %d: but not out of reach (%.1fm)" % [s, strayed])
+			if squad.is_talking(front):
+				for i in 60 * 30:
+					await ticks(1)
+					if not squad.is_talking(front):
+						break
+				check(not squad.is_talking(front), "seed %d: the talk ends by itself" % s)
+			level.free()
+		print("  %s: talked %d, charged %d, of 3" % ["pushing on" if firm else "creeping", talked, charged])
+		check(charged == 3 if firm else talked >= 2, "pushing on starts fights" if firm else "creeping starts talks")
+	var lead := await _squad_level(630)
+	lead.squad.command(Squad.Order.FORWARD, true)
+	var tank := lead.squad.front(true)
+	lead.squad.command(Squad.Order.FORWARD, false)
+	print("  %s leads a push, %s creeps ahead" % [tank.display_name, lead.squad.front(false).display_name])
+	check(tank.display_name == "Tamsin Holt", "the toughest leads a push")
+	lead.free()
+
+
+func _test_retreat_orders() -> void:
+	section("orders: retreat")
+	# Soft: out of the fight and back to the door, together.
+	var level := await _squad_level(640)
+	var out: Array = []
+	level.retreated.connect(func(secured: bool) -> void: out.append(secured))
+	for hero in level.squad.members():
+		hero.global_position = level.exit_point()
+	level.packs[-1].turn_hostile(level.squad.members()[0])
+	await ticks(30)
+	level.squad.give(Squad.Order.RETREAT)
+	await ticks(60 * 25)
+	var at_door := level.squad.members().filter(func(h: Fighter) -> bool: return h.global_position.distance_to(level.entrance_point()) < 5.0)
+	check(at_door.size() == 3, "falling back ends at the entrance (%d of 3)" % at_door.size())
+	check(out.is_empty() and not level.heroes.any(func(h: Fighter) -> bool: return h.escaped), "and nobody leaves without you")
+	# Firm: they're gone. You can still walk out after them.
+	var asked: Array = []
+	level.rout_requested.connect(func(who: Fighter) -> void: asked.append(who))
+	level.squad.give(Squad.Order.RETREAT)
+	check(asked == [null] and not level.squad.firm, "a second order only asks")
+	level.squad.rout()
+	await ticks(60 * 5)
+	check(level.squad.members().is_empty(), "every man for himself: the others are out")
+	check(level.nearest_hero(Vector3.ZERO) == level.player.fighter, "nobody hunts the ones who left")
+	level.retreat()
+	check(out == [false] and Run.party.all(func(m: Dictionary) -> bool: return m.alive), "you follow, and everyone lives")
+	level.free()
+	# Left behind.
+	level = await _squad_level(640)
+	out.clear()
+	var lost: Array = []
+	level.retreated.connect(func(secured: bool) -> void: out.append(secured))
+	level.party_lost.connect(func() -> void: lost.append(true))
+	level.squad.rout()
+	await ticks(60 * 6)
+	check(level.squad.members().is_empty(), "from the door they're out in moments")
+	var last := level.player.fighter
+	last.global_position = level.exit_point()
+	last.take_damage(99999.0)
+	await ticks(60 * 4)
+	check(out.is_empty() and lost.is_empty() and level.player.prompt.contains("Crawl"), "the last to fall may still crawl")
+	level.give_in()
+	check(out == [false] and lost.is_empty(), "if you fall after a rout the run goes on")
+	check(not Run.party[0].alive and Run.party.slice(1).all(func(m: Dictionary) -> bool: return m.alive), "without you")
+	check(Run.party[Run.lead].alive, "and a survivor takes the lead")
+	level.free()
+	Run.start("warrior", 5)
+
+
+func _test_shrines() -> void:
+	section("kneeling at a shrine")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	main.begin("warrior", 4)
+	main.enter_node(1)
+	while main._level == null or not main._level.ready_to_play:
+		await ticks(1)
+	var level: NodeLevel = main._level
+	for pack in level.packs:
+		for foe in pack.members:
+			foe.pacified = true
+			foe.retire()
+	var shrines := level._props.filter(func(p: Interactable) -> bool: return p is Shrine)
+	check(shrines.size() == 1, "the first node has one shrine")
+	var shrine: Shrine = shrines[0]
+	var me := level.player.fighter
+	check(shrine.offers().size() == 2, "it offers two boons")
+	me.global_position = level._ground(shrine.global_position + shrine.global_basis.z * 1.2)
+	await ticks(5)
+	Input.action_press("interact")
+	await ticks(60)
+	Input.action_release("interact")
+	check(main._shrine_menu != null and not level.player.enabled, "holding interact kneels: '%s'" % level.player.prompt)
+	check(main._shrine_menu.buttons.size() == 3, "two boons, or leave it")
+	await _tap_b()
+	check(main._shrine_menu == null and level.player.enabled and Run.omen == 0 and shrine.enabled, "B walks away for free")
+	level.visit_shrine(shrine, me)
+	Tension.fighting = true
+	var hunter := level.packs[0]
+	hunter.members[0].pacified = false
+	hunter.members[0].state = Fighter.State.FREE
+	hunter.members[0].brain.mood = EnemyBrain.Mood.COMBAT
+	await ticks(3)
+	check(main._shrine_menu == null and level.player.enabled, "a fight gets you off your knees")
+	hunter.members[0].pacified = true
+	await ticks(2)
+	level.visit_shrine(shrine, me)
+	var pick: String = shrine.offers()[0]
+	main._shrine_menu.buttons[0][1].call()
+	await ticks(2)
+	check(Run.boons == [pick] and Run.omen == Boons.DATA[pick].omen, "taking one costs its Omen")
+	check(not shrine.enabled and level.player.enabled and level.info.shrine_used, "and spends the shrine")
+	main.queue_free()
+	await ticks(2)
+
+
+func _test_boons() -> void:
+	section("boons and omens in a node")
+	Run.start("warrior", 5)
+	var plain := await _enter(_nodeinfo({"shrine": true}))
+	var chests := plain._props.filter(func(p: Interactable) -> bool: return p is Chest).size()
+	var foes := plain.enemies_left()
+	plain.free()
+	Run.start("warrior", 5)
+	Run.party[0].hp = 10.0
+	for id: String in Boons.DATA:
+		Run.accept_boon(id)
+	Run.omen = 0
+	var info := _nodeinfo({"shrine": true})
+	var level := await _enter(info)
+	var hero := level.heroes[0]
+	check(level._props.filter(func(p: Interactable) -> bool: return p is Chest).size() == chests + Boons.CHESTS, "Gilded Road adds two chests")
+	for prop in level._props:
+		check(prop.global_position.distance_to(level._ground(prop.global_position)) < 1.6, "every prop can be reached")
+	check(is_equal_approx(hero.damage_mult, Boons.DAMAGE), "Red Edge")
+	check(hero.has_effect("hushed"), "Soft Tread")
+	check(hero.hp == hero.max_hp, "Mending heals on the way in")
+	hero.take_damage(20.0)
+	check(is_equal_approx(hero.max_hp - hero.hp, 20.0 * Boons.TOUGHNESS * (1.0 - hero.data.armor)), "Stone Skin")
+	hero.take_damage(9999.0)
+	check(hero.state == Fighter.State.DOWNED, "a hero falls")
+	await ticks(130)
+	check(hero.is_up(), "and Mending raises them")
+	hero.take_damage(9999.0)
+	await ticks(130)
+	check(hero.state == Fighter.State.DOWNED, "once")
+	hero.revive()
+	level.retreat()
+	level.free()
+	level = await _enter(info)
+	check(is_equal_approx(level.heroes[0].damage_mult, Boons.DAMAGE) and level.heroes[0].hp < level.heroes[0].max_hp, "coming back keeps the edge but doesn't heal again")
+	level.free()
+	# Every omen shows up in the node it was spent on.
+	var seen := {}
+	for s in 30:
+		if seen.size() == Omens.DATA.size():
+			break
+		Run.start("warrior", 5)
+		Run.omen = 3
+		info = _nodeinfo({"seed": 5000 + s})
+		var trial := NodeLevel.new()
+		trial.setup(info)
+		var fresh := false
+		for id: String in info.omens:
+			fresh = fresh or not seen.has(id)
+		if not fresh:
+			trial._region.free()  # never entered the tree, so nothing else owns it
+			trial.free()
+			continue
+		add_child(trial)
+		while not trial.ready_to_play:
+			await ticks(1)
+		for id: String in info.omens:
+			seen[id] = true
+		if "champion" in info.omens:
+			check(trial.packs.any(func(p: Pack) -> bool: return p.members[0].data.get("elite", false)), "a champion leads a pack")
+		if "swarm" in info.omens:
+			check(info.budget == info.threat + Omens.SWARM_BUDGET, "a gathered host is bigger")
+		if "snares" in info.omens:
+			check(info.trap_chance > 0.75, "laid snares fill the trap spots")
+		if "frenzy" in info.omens:
+			var pack: Pack = trial.packs.filter(func(p: Pack) -> bool: return p.members.size() > 1)[0]
+			var friend := pack.members[1]
+			friend.global_position = pack.members[0].global_position + Vector3(0.6, 0, 0)
+			await ticks(1)
+			pack.members[0]._die()
+			check(friend.has_effect("frenzied"), "a death in sight enrages the rest")
+		trial.free()
+	check(seen.size() == Omens.DATA.size(), "every omen was tried: %s" % str(seen.keys()))
+	# Minions fall to one clean blow, but not to a sleep dart.
+	var arena := _arena()
+	var raider := Fighter.spawn("goblin_cutter", Enemies.data("goblin_cutter"), Fighter.Faction.DENIZEN)
+	arena.add_child(raider)
+	raider.take_damage(1.0, raider)
+	check(raider.is_up(), "a scratch leaves a raider standing")
+	raider.take_damage(Fighter.MINION_HURT, raider)
+	check(not raider.is_up(), "a real blow doesn't")
+	arena.free()
+	Run.start("warrior", 5)
+	check(foes > 0, "the plain node had denizens")
+
+
+func _check_legal(sheet: CharacterSheet, what: String) -> void:
+	var total := 0
+	for attribute in Rulebook.ATTRIBUTES:
+		total += sheet.score(attribute)
+		check(sheet.score(attribute) <= Rulebook.MAX_SCORE, "%s: %s within 18" % [what, attribute])
+	check(total == 100, "%s: scores add up to 100, not %d" % [what, total])
+	check(sheet.problems().is_empty(), "%s has no problems: %s" % [what, sheet.problems()])
+	var skills := sheet.skills()
+	check(skills.all(func(s: String) -> bool: return skills.count(s) == 1), "%s: no skill twice" % what)
+	check(sheet.wealth() >= 0, "%s can afford their kit" % what)
+
+
+func _test_creator() -> void:
+	section("character creation")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	main.create_character()
+	await ticks(3)
+	var screen: CreatorScreen = main._ui.get_child(0)
+	check_fills(screen, "creation")
+	screen.finish()
+	check(main._ui.get_child(0) == screen, "an unfinished character can't leave")
+	# Down the whole chain until it comes back round.
+	var seen := {}
+	for i in 60:
+		var focus := get_viewport().gui_get_focus_owner()
+		if focus == null or seen.has(focus):
+			break
+		seen[focus] = true
+		await _tap_ui("ui_down")
+	var rows := screen._choices.get_child_count() + screen._skills.get_child_count() + screen._numbers.get_child_count()
+	check(seen.size() == rows, "down reaches every row (%d of %d)" % [seen.size(), rows])
+	check("Armor" in screen._summary.get_parsed_text() and not "d20" in screen._summary.get_parsed_text(), "the sheet shows armor, not a die")
+	(screen._choices.get_child(1) as Control).grab_focus()
+	var before := screen.sheet.heritage
+	await _tap_ui("ui_right")
+	check(screen.sheet.heritage != before, "right changes the heritage")
+	await _tap_ui("ui_left")
+	check(screen.sheet.heritage == before, "left changes it back")
+	# Every heritage and class must fit on the screen.
+	for heritage: String in Rulebook.heritages():
+		for job: String in HeroKits.KITS:
+			screen.sheet.heritage = heritage
+			screen.sheet.job = job
+			screen.sheet.tidy()
+			screen._refresh()
+			await get_tree().process_frame
+			var last: Control = screen._skills.get_child(-1)
+			check(last.get_global_rect().end.y < screen.size.y - 45, "%s %s: the rows fit" % [heritage, job])
+	screen.randomise()
+	screen.sheet.name = "Testing Tess"
+	screen.finish()
+	await ticks(2)
+	check(main._ui.get_child(0) is MapScreen and Run.party[0].data.name == "Testing Tess" and Run.party.size() == 4, "a finished character starts a run in a party of four")
+	check(Roster.all().size() == 1 and Roster.all()[0].name == "Testing Tess", "and is saved")
+	# All four can walk in, and swapping goes round everyone.
+	main.enter_node(1)
+	while main._level == null or not main._level.ready_to_play:
+		await ticks(1)
+	var level: NodeLevel = main._level
+	check(level.heroes.size() == 4, "four heroes enter")
+	var driven := {}
+	for i in 4:
+		driven[level.player.fighter] = true
+		level.swap_hero()
+	check(driven.size() == 4, "swapping reaches all four")
+	level.squad.command(Squad.Order.HOLD)
+	level.squad.give(Squad.Order.REGROUP)
+	check(level.squad.members().all(func(h: Fighter) -> bool: return h.brain.order == Squad.Order.REGROUP), "one order reaches everyone")
+	check(not NavigationServer3D.map_get_use_async_iterations(level.get_world_3d().navigation_map), "navigation never builds async")
+	await ticks(30)
+	main.show_title()
+	await ticks(2)
+	main.queue_free()
+	await ticks(2)
+
+
+func _tap_ui(action: String) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventAction.new()
+		e.action = action
+		e.pressed = down
+		Input.parse_input_event(e)
+		await ticks(2)
 
 
 ## A screen with no size draws off-screen and looks like a frozen game.
@@ -746,3 +1547,551 @@ func _tap(action: String) -> void:
 	await ticks(2)
 	Input.action_release(action)
 	await ticks(1)
+
+
+# --- Falling, and what wears you down ---
+
+func _clear_out(level: NodeLevel) -> void:
+	for pack in level.packs:
+		for foe in pack.members:
+			foe.pacified = true
+			foe.retire()
+
+
+func _test_last_stand() -> void:
+	section("last stand")
+	var sheet: CharacterSheet = HeroKits.companions()[1]
+	check(HeroKits.fighter_data(sheet).last_stand == 0.0, "not every hero has one")
+	sheet.heritage = "Blackjack"
+	check(HeroKits.fighter_data(sheet).last_stand == HeroKits.LINEAGE_STAND.Orc, "orcs are Relentless")
+	sheet.job = "Fighter"
+	sheet.tidy()
+	var data := HeroKits.fighter_data(sheet)
+	check(data.last_stand == HeroKits.LAST_STAND.Fighter, "fighters hold out longer")
+	var arena := _arena()
+	var hero := Fighter.spawn("warrior", data, Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	hero.take_damage(9999.0)
+	hero.take_damage(9999.0)
+	await ticks(60 * 7)
+	check(hero.is_up(), "still standing near the end of it")
+	await ticks(90)
+	check(hero.state == Fighter.State.DOWNED, "then down")
+	hero.revive()
+	hero.crouched = true
+	hero.take_damage(9999.0)
+	check(not hero.crouched, "nobody lies there hooding a lantern")
+	check(hero.state == Fighter.State.DOWNED, "only once between camps")
+	hero.revive()
+	hero.stood = false
+	hero.take_damage(9999.0)
+	hero.heal(60.0)
+	await ticks(60 * 9)
+	check(hero.is_up() and hero.hp > 1.0, "healing in time saves you")
+	arena.free()
+
+
+func _test_conditions() -> void:
+	section("exhaustion and dread")
+	var arena := _arena()
+	var hero := Fighter.spawn("warrior", Characters.DATA.warrior, Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	hero.take_damage(20.0)
+	var fresh := hero.max_hp - hero.hp
+	hero.hp = hero.max_hp
+	hero.exhaustion = 4.0
+	hero.dread = 2.0
+	hero.take_damage(20.0)
+	check(is_equal_approx(hero.max_hp - hero.hp, fresh * 1.15), "six points: 15% more damage taken")
+	check(is_equal_approx(hero.vigour(), 0.85), "and 15% less given")
+	hero.begin_attack(true)
+	check(is_equal_approx(hero.attack.damage, Attack.from_weapon(hero.weapon, hero.guard, true).damage * 0.85), "in the swing itself")
+	hero.dread = 10.0
+	check(hero.strain() == Fighter.MAX_STRAIN, "the two together stop at ten")
+	arena.free()
+	Run.start("warrior", 5)
+	Run.party[0].exhaustion = 5.0
+	Run.party[0].dread = 3.0
+	Run.party[0].stood = true
+	var level := await _enter(_nodeinfo())
+	check(absf(level.heroes[0].exhaustion - 5.0) < 0.1 and absf(level.heroes[0].dread - 3.0) < 0.1, "both come with you into the next node")
+	_clear_out(level)
+	level.heroes[0].dread_meter = 0.5
+	level.leave()
+	var dread: float = Run.party[0].dread
+	check(dread >= 3.0 and Run.party[0].dread_meter > 0.3, "and both are remembered, with the meter")
+	Run.rest()
+	check(Run.party[0].exhaustion == 0.0 and not Run.party[0].stood and Run.party[0].dread == dread and Run.party[0].dread_meter == 0.0, "camping ends exhaustion and empties the meter, but dread stays")
+	level.free()
+	Run.start("warrior", 5)
+	check(Run.party[0].dread == 0.0, "leaving the dungeon does")
+
+
+func _test_carrying() -> void:
+	section("carrying the fallen out")
+	var level := await _squad_level(701)
+	_clear_out(level)
+	var me := level.player.fighter
+	var fallen: Fighter = level.squad.members()[0]
+	fallen.global_position = level.exit_point()
+	fallen.take_damage(99999.0)
+	check(fallen.state == Fighter.State.DOWNED and fallen.exhaustion >= Fighter.FALL_EXHAUSTION, "going down is exhausting")
+	# Crawling, and slowly.
+	var from := fallen.global_position
+	fallen.brain.active = false
+	for i in 60:
+		fallen.intent.move = level.exit_point().direction_to(level._ground(level.tiles[3].box.get_center()))
+		await ticks(1)
+	var crawled := from.distance_to(fallen.global_position)
+	check(crawled > 0.4 and crawled < 1.2, "the fallen crawl (%.1f m in a second)" % crawled)
+	fallen.brain.active = true
+	# The nearest companion comes, stops the bleeding, and carries them out once it's safe.
+	var helper: Fighter = level.squad.members()[0]
+	helper.global_position = level._ground(fallen.global_position.lerp(level._ground(level.tiles[3].box.get_center()), 0.5))
+	var stable_at := -1
+	var carried := false
+	for i in 60 * 60:
+		await ticks(1)
+		if fallen.stable and stable_at < 0:
+			stable_at = i
+		carried = carried or fallen.carried_by != null
+		if fallen.escaped:
+			break
+	check(stable_at >= 0 and stable_at < 60 * 12, "a companion stabilizes them")
+	check(carried and fallen.escaped, "and carries them to the porters")
+	check(level.squad.members().all(func(h: Fighter) -> bool: return h.carrying == null), "with empty hands afterwards")
+	# The player does it by hand.
+	var other: Fighter = level.squad.members()[0]
+	for hero in level.squad.members():
+		hero.brain.obey(Squad.Order.HOLD, true)
+	other.global_position = level._ground(level.tiles[2].box.get_center())
+	other.take_damage(99999.0)
+	me.global_position = other.global_position + Vector3(0.8, 0, 0)
+	await ticks(2)
+	check(level.player.prompt.contains("stabilize"), "the prompt offers to stabilize: '%s'" % level.player.prompt)
+	var gang := level._make_pack("bandit", ["bandit"] as Array[String], [me.global_position + Vector3.FORWARD.rotated(Vector3.UP, level.player.camera.yaw) * 4.0])
+	gang.leader().brain.process_mode = Node.PROCESS_MODE_DISABLED
+	await ticks(2)
+	check(level.player.prompt.contains("stabilize"), "even with someone there to talk to")
+	gang.members[0].pacified = true
+	gang.members[0].retire()
+	Input.action_press("interact")
+	await ticks(60 * 3)
+	Input.action_release("interact")
+	await ticks(2)
+	check(other.stable and me.carrying == null, "holding does it, and lifting is a separate press")
+	var bleed := other.bleed_out
+	await ticks(60)
+	check(other.bleed_out == bleed, "the stable don't bleed")
+	await _tap("interact")
+	check(me.carrying == other and other.carried_by == me, "a press picks them up")
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	await ticks(30)
+	check(Vector2(me.velocity.x, me.velocity.z).length() < Fighter.WALK_SPEED * 0.85, "slow going, and no sprinting")
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	await _tap("light")
+	check(me.carrying == null and other.carried_by == null, "attacking drops them")
+	me.pick_up(other)
+	me.stagger(0.5)
+	check(me.carrying == null, "so does being hit")
+	level.leave()
+	check(Run.party.all(func(m: Dictionary) -> bool: return m.alive), "in a secured node the porters fetch the stable")
+	check(is_equal_approx(Run.party[level.heroes.find(other)].hp, other.max_hp * NodeLevel.CARRIED_OUT), "badly hurt")
+	level.free()
+	# A fallen player crawls, and may take over someone else.
+	level = await _squad_level(701)
+	me = level.player.fighter
+	me.global_position = level.exit_point()
+	me.take_damage(99999.0)
+	await ticks(3)
+	check(level.player.fighter == me and level.player.prompt.contains("take over"), "you stay with the hero who fell")
+	level.swap_hero()
+	check(level.player.fighter != me and level.player.fighter.is_up(), "until you swap")
+	level.retreat()
+	check(not Run.party[level.heroes.find(me)].alive, "anyone left lying in a dangerous node is lost")
+	level.free()
+	Run.start("warrior", 5)
+
+
+func _test_last_crawl() -> void:
+	section("the last crawl")
+	Run.start("warrior", 5)
+	var level := await _enter(_nodeinfo())
+	_clear_out(level)
+	var lost: Array = []
+	var out: Array = []
+	level.party_lost.connect(func() -> void: lost.append(true))
+	level.retreated.connect(func(secured: bool) -> void: out.append(secured))
+	var start := level.entrance_point()
+	var inward := start.direction_to(level._ground(level.tiles[0].box.get_center()))
+	for hero in level.heroes:
+		hero.global_position = level._ground(start + inward * 5.0)
+	level.heroes[0].take_damage(9999.0)
+	level.heroes[1].take_damage(9999.0)
+	await ticks(60 * 8)
+	check(level.heroes[1].escaped and out.is_empty(), "with everyone down, one crawls to the porters, and you may still follow")
+	level.give_in()
+	check(out.size() == 1 and lost.is_empty(), "their escape saves the run")
+	check(Run.party[1].alive, "they live")
+	level.free()
+	Run.start("warrior", 5)
+	level = await _enter(_nodeinfo())
+	level.party_lost.connect(func() -> void: lost.append(true))
+	for hero in level.heroes:
+		hero.global_position = level.exit_point()
+		hero.take_damage(9999.0)
+	await ticks(60 * 42)
+	check(lost.size() == 1, "too far away, and the dark keeps you")
+	level.free()
+	Run.start("warrior", 5)
+
+
+func _test_dread() -> void:
+	section("the dread meter")
+	var arena := _arena()
+	var hero := Fighter.spawn("warrior", Characters.DATA.warrior, Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	var fill := NodeLevel.DREAD_FILL
+	var ease_off := NodeLevel.DREAD_EASE
+	check(fill[0] < fill[1] and fill[1] < fill[2] and fill[2] < fill[3], "it fills faster as Tension rises")
+	Run.light = Run.Light.DARK
+	hero.feel_the_dark(60.0, fill[0], ease_off)
+	check(is_equal_approx(hero.dread_meter, 0.4) and hero.dread == 0.0, "a minute of pitch dark while Dormant: 40%% full (%.2f)" % hero.dread_meter)
+	hero.feel_the_dark(100.0, fill[0], ease_off)
+	check(hero.dread == 1.0 and hero.dread_meter < 0.1, "full, it adds a point and starts again")
+	hero.dread_meter = 0.8
+	Run.light = Run.Light.LANTERN
+	hero.feel_the_dark(30.0, fill[3], ease_off)
+	var by_lantern := hero.dread_meter
+	check(by_lantern < 0.8 and by_lantern > 0.4, "a lantern eases it slowly (%.2f)" % by_lantern)
+	hero.crouched = true
+	hero.feel_the_dark(10.0, fill[3], ease_off)
+	check(hero.dread_meter > by_lantern, "hooding the lantern lets it grow")
+	hero.crouched = false
+	hero.dread_meter = 0.8
+	hero.holds_torch = true
+	hero.feel_the_dark(20.0, fill[3], ease_off)
+	check(is_equal_approx(hero.dread_meter, 0.8 - 20.0 / 30.0), "a torch eases it fast")
+	# Fire on the wall, and in a friend's hand.
+	hero.holds_torch = false
+	Run.light = Run.Light.TORCH
+	check(hero.brightness() == 0.0 and hero.sees_by() == Run.Light.DARK, "far from the torch you're in the dark")
+	var friend := Fighter.spawn("scout", Characters.DATA.scout, Fighter.Faction.PARTY)
+	arena.add_child(friend)
+	friend.global_position = hero.global_position + Vector3(3, 0, 0)
+	friend.holds_torch = true
+	check(hero.brightness() > 0.7 and hero.sees_by() == Run.Light.TORCH, "beside its bearer you share it")
+	friend.holds_torch = false
+	var wall := Torch.new()
+	arena.add_child(wall)
+	wall.global_position = hero.global_position + Vector3(1.5, 1.5, 0)
+	check(hero.brightness() > 0.6, "a wall torch does too")
+	wall.use(hero)
+	check(hero.brightness() == 0.0, "until someone snuffs it")
+	arena.free()
+	Run.start("warrior", 5)
+	Tension.reset()
+
+
+func _test_torch_hand() -> void:
+	section("a torch takes a hand")
+	var level := await _squad_level(701)
+	_clear_out(level)
+	Run.switch_light()
+	await ticks(2)
+	var me := level.player.fighter
+	check(me.holds_torch and level.heroes.filter(func(h: Fighter) -> bool: return h.holds_torch).size() == 1, "one hero holds it: whoever lit it")
+	level.swap_hero()
+	await ticks(2)
+	check(me.holds_torch and not level.player.fighter.holds_torch, "it stays in their hand when you swap")
+	me.take_damage(99999.0)
+	await ticks(2)
+	check(not me.holds_torch and level.player.fighter.holds_torch, "if they fall, you take it up")
+	Run.switch_light()
+	await ticks(2)
+	check(not level.heroes.any(func(h: Fighter) -> bool: return h.holds_torch), "lanterns leave everyone's hands free")
+	level.free()
+	var arena := _arena()
+	for row: Array in [["warrior", "shield_bash"], ["mage", "channel"], ["ranger", "volley"]]:
+		var hero := Fighter.spawn(row[0], Characters.DATA[row[0]], Fighter.Faction.PARTY)
+		arena.add_child(hero)
+		hero.ranged_mode = hero.can_shoot()
+		hero.holds_torch = true
+		check(not hero.ranged_mode and not hero.can_shoot(), "%s: no ranged stance with a torch" % row[0])
+		check(not hero.use_ability(row[1]) and hero.cooldown_left(row[1]) == 0.0, "%s: %s needs both hands" % row)
+		hero.holds_torch = false
+		check(hero.use_ability(row[1]), "%s: and works once they're free" % row[0])
+	var scout := Fighter.spawn("scout", Characters.DATA.scout, Fighter.Faction.PARTY)
+	arena.add_child(scout)
+	scout.begin_attack(true)
+	var both := scout.attack.damage
+	scout.holds_torch = true
+	scout.begin_attack(true)
+	check(is_equal_approx(scout.attack.damage, both * 0.8), "one dagger hits less hard than two")
+	arena.free()
+	Run.start("warrior", 5)
+
+
+func _test_who_gets_out() -> void:
+	section("who gets out")
+	# Nobody in trouble: the party goes as one, however far apart.
+	var level := await _squad_level(701)
+	var done: Array = []
+	level.finished.connect(func(_s: bool) -> void: done.append("on"))
+	level.retreated.connect(func(_s: bool) -> void: done.append("back"))
+	check(level.go_out(level.player.fighter, true) and done == ["on"], "unnoticed, everyone slips through together")
+	level.free()
+	# One down inside: you get out, then carry on as whoever is left.
+	level = await _squad_level(701)
+	_clear_out(level)
+	level._make_pack("goblin", ["goblin_cutter"] as Array[String], [level.exit_point()])
+	level.packs[-1].members[0].process_mode = Node.PROCESS_MODE_DISABLED
+	done.clear()
+	level.finished.connect(func(_s: bool) -> void: done.append("on"))
+	level.retreated.connect(func(_s: bool) -> void: done.append("back"))
+	var me := level.player.fighter
+	var others := level.squad.members()
+	var middle := level._ground(level.tiles[2].box.get_center())
+	for hero in others:
+		hero.brain.obey(Squad.Order.HOLD, true)
+		hero.global_position = middle
+	me.global_position = level.entrance_point()
+	others[0].take_damage(99999.0)
+	others[0].stable = true
+	others[1].global_position = level._ground(me.global_position + me.global_position.direction_to(middle) * 1.5)
+	var staying := level.staying_inside(me)
+	check(others[0] in staying and others[2] in staying and staying.size() == 2, "whoever is at the door comes with you, the rest stay")
+	check(not level.go_out(me, false) and me.escaped and others[1].escaped and done.is_empty(), "the level goes on without you")
+	check(level.player.fighter == others[2] and Run.lead == level.heroes.find(others[2]), "and you are the one still standing")
+	level.player.fighter.take_damage(99999.0)
+	level._hand_over(others[2])
+	check(level.player.fighter == others[0], "when they're out too, you are the one on the ground")
+	Run.light = Run.Light.TORCH
+	Run.bearer = level.heroes.find(others[2])
+	await ticks(2)
+	check(Run.light == Run.Light.LANTERN, "a torch that left with its bearer is no use to you: back to the lantern")
+	others[0].global_position = level._ground(level.entrance_point() + level.entrance_point().direction_to(middle) * 4.0)
+	Input.action_press("move_forward")
+	for i in 60 * 8:
+		var to := level.entrance_point() - others[0].global_position
+		level.player.camera.yaw = atan2(-to.x, -to.z)
+		await ticks(1)
+		if not done.is_empty():
+			break
+	Input.action_release("move_forward")
+	check(others[0].escaped, "you can crawl to the porters yourself")
+	await ticks(60 * 3)
+	check(done == ["back"] and Run.party.all(func(m: Dictionary) -> bool: return m.alive), "then it's a retreat, and everyone lives")
+	level.free()
+	# Gone on through the far door: that becomes a way out as well.
+	level = await _squad_level(701)
+	_clear_out(level)
+	level._make_pack("goblin", ["goblin_cutter"] as Array[String], [level.entrance_point()])
+	level.packs[-1].members[0].process_mode = Node.PROCESS_MODE_DISABLED
+	done.clear()
+	level.finished.connect(func(_s: bool) -> void: done.append("on"))
+	me = level.player.fighter
+	me.global_position = level.exit_point()
+	others = level.squad.members()
+	for hero in others.slice(1):
+		hero.brain.obey(Squad.Order.HOLD, true)
+		hero.global_position = me.global_position
+	others[0].global_position = level._ground(level.tiles[2].box.get_center())
+	others[0].take_damage(99999.0)
+	check(level.way_out(me.global_position) == level.entrance_point(), "the porters wait at the entrance")
+	level.go_out(me, true)
+	check(level.player.fighter == others[0] and level.way_out(me.global_position) == level.exit_point(), "once friends are through, the far door will do")
+	level.give_in()
+	check(done == ["on"] and Run.party[Run.lead].alive, "the run goes on from the far side")
+	check(not Run.party[level.heroes.find(others[0])].alive, "without the one who gave in")
+	level.free()
+	Run.start("warrior", 5)
+
+
+func _test_no_mercy() -> void:
+	section("no mercy for the fallen")
+	Run.start("warrior", 5)
+	var level := await _enter(_nodeinfo())
+	_clear_out(level)
+	var lost: Array = []
+	level.party_lost.connect(func() -> void: lost.append(true))
+	var spot := level._ground(level.tiles[1].box.get_center())
+	var pack := level._make_pack("goblin", ["goblin_cutter"] as Array[String], [spot])
+	var foe := pack.leader()
+	var down := level.heroes[1]
+	var up := level.heroes[0]
+	down.global_position = level._ground(spot + Vector3(1.5, 0, 0))
+	up.global_position = level._ground(spot + Vector3(-1.5, 0, 0))
+	up.max_hp = 99999.0
+	up.hp = up.max_hp
+	pack.turn_hostile(up)
+	down.take_damage(99999.0)
+	down.stable = true
+	await ticks(60 * 8)
+	check(down.state == Fighter.State.DOWNED, "nobody bothers with the fallen while a hero stands")
+	up.stood = true
+	up.take_damage(9999999.0)
+	check(not level.anyone_up(), "now nobody does")
+	await ticks(60)
+	check(level.heroes.all(func(h: Fighter) -> bool: return h.state == Fighter.State.DOWNED), "there's a breath before it starts")
+	var died_at := -1
+	for i in 60 * 25:
+		await ticks(1)
+		if level.heroes.all(func(h: Fighter) -> bool: return h.state == Fighter.State.DEAD):
+			died_at = i
+			break
+	check(died_at > 0, "then they are finished off, one after the other (%.1fs)" % (died_at / 60.0))
+	await ticks(60 * 3)
+	check(lost.size() == 1, "and the dark keeps you")
+	level.free()
+	# Out of sight, you still have a chance.
+	Run.start("warrior", 5)
+	level = await _enter(_nodeinfo())
+	_clear_out(level)
+	pack = level._make_pack("goblin", ["goblin_cutter"] as Array[String], [level.exit_point()])
+	pack.turn_hostile(level.heroes[0])
+	for hero in level.heroes:
+		hero.take_damage(99999.0)
+	await ticks(60 * 6)
+	check(level.heroes.any(func(h: Fighter) -> bool: return h.escaped), "near the door with nobody close, you can crawl clear")
+	level.free()
+	# Someone about to get back up isn't prey.
+	level = await _enter(_nodeinfo())
+	level._rising.append([level.heroes[0], 2.0])
+	check(level.is_rising(level.heroes[0]) and not level.is_rising(level.heroes[1]), "Mending is given its moment")
+	level.free()
+	Run.start("warrior", 5)
+
+
+func _test_light() -> void:
+	section("lantern and torch")
+	Run.start("warrior", 5)
+	check(Run.light == Run.Light.LANTERN and Run.BURN[Run.Light.LANTERN] == 1800.0 and Run.BURN[Run.Light.TORCH] == 600.0, "a lantern burns 30 minutes, a torch 10")
+	Run.burn(1000.0)
+	Run.switch_light()
+	Run.burn(100.0)
+	Run.switch_light()
+	check(Run.light_left[Run.Light.LANTERN] == 800.0 and Run.light_left[Run.Light.TORCH] == 500.0, "what you put away keeps what it had")
+	Run.burn(801.0)
+	check(Run.light == Run.Light.LANTERN and Run.spares[Run.Light.LANTERN] == 0, "an empty lantern is refilled")
+	Run.burn(1801.0)
+	check(Run.light == Run.Light.TORCH and Run.light_left[Run.Light.TORCH] == 500.0, "with no oil you fall back on the torch")
+	for i in 4:
+		Run.burn(601.0)
+	check(Run.light == Run.Light.DARK, "then darkness")
+	Run.switch_light()
+	check(Run.light == Run.Light.DARK, "with nothing to light")
+	Run.find_light(Run.Light.TORCH)
+	check(Run.light == Run.Light.TORCH and Run.spares[Run.Light.TORCH] == 0, "a torch you find is lit at once")
+	# What light does.
+	var arena := _arena()
+	var hero := Fighter.spawn("warrior", Characters.DATA.warrior, Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	var seen: Array[float] = []
+	var sight: Array[float] = []
+	for kind in 3:
+		Run.light = kind as Run.Light
+		hero.holds_torch = Run.light == Run.Light.TORCH
+		hero.crouched = true
+		seen.append(hero.visibility())
+		hero.crouched = false
+		sight.append(Trap.sight(hero))
+	check(seen[0] <= seen[1] and seen[1] < 0.3 and seen[2] == 1.0, "crouching hoods a lantern but not a torch: %s" % str(seen))
+	check(sight[0] < sight[1] and sight[1] < sight[2], "more light, more traps seen: %s" % str(sight))
+	Run.light = Run.Light.LANTERN
+	hero.holds_torch = false
+	hero.sprinting = true
+	check(Trap.sight(hero) < sight[1] * 0.5, "sprinting makes them hard to spot")
+	arena.free()
+	# The button for it.
+	var level := await _level(33, "den", Run.Approach.CASE)
+	await _tap("light_swap")
+	check(Run.light == Run.Light.TORCH, "G lights the torch")
+	Input.action_press("modifier")
+	await _tap("crouch")
+	Input.action_release("modifier")
+	check(Run.light == Run.Light.LANTERN and not level.player.crouching, "LB + R3 goes back, without crouching")
+	level.free()
+
+
+func _test_peoples() -> void:
+	section("bandits and the orcs of the Bloom")
+	var seen := {}
+	for map_seed in 60:
+		for node in DungeonMap.generate(map_seed, 2).nodes:
+			seen[node.race] = true
+	check(seen.size() == 3, "goblins, bandits and orcs all hold nodes")
+	var level := await _enter(_nodeinfo())
+	_clear_out(level)
+	var me := level.player.fighter
+	var spot := level._ground(level.tiles[1].box.get_center())
+	var orcs := level._make_pack("orc", ["orc_raider"] as Array[String], [spot])
+	check(not orcs.will_talk(), "orcs can't be talked to")
+	orcs.notice(orcs.leader().brain, me)
+	check(orcs.state == Pack.State.HOSTILE, "they attack on sight")
+	# Charge: from across the room they come at a run.
+	me.global_position = spot
+	orcs.leader().global_position = level._ground(spot + Vector3(6, 0, 0))
+	var rushed := false
+	for i in 120:
+		me.hp = me.max_hp
+		await ticks(1)
+		rushed = rushed or orcs.leader().has_effect("rushing")
+	check(rushed, "and charge")
+	orcs.leader().retire()
+	orcs.members[0].pacified = true
+	# Not paid to die.
+	var ran := 0
+	for i in 40:
+		var gang := level._make_pack("bandit", ["bandit"] as Array[String], [spot])
+		var one := gang.leader()
+		one.hp = one.max_hp * 0.4
+		one.brain._test_nerve()
+		ran += int(one.brain.mood == EnemyBrain.Mood.FLEEING)
+		one.pacified = true
+		one.retire()
+	check(ran > 10 and ran < 38, "a badly hurt bandit often runs (%d of 40)" % ran)
+	var led := level._make_pack("bandit", ["bandit_captain", "bandit"] as Array[String], [spot])
+	check(led.will_talk(), "bandits will talk")
+	led.members[1].hp = 1.0
+	led.members[1].brain._test_nerve()
+	check(led.members[1].brain.mood != EnemyBrain.Mood.FLEEING, "but not with their Captain watching")
+	level.free()
+
+
+func _test_patrols() -> void:
+	section("patrols")
+	var level := await _enter(_nodeinfo())
+	for hero in level.heroes:
+		hero.add_effect("vanish", 9999.0)
+		hero.brain.obey(Squad.Order.HOLD, true)
+	var before := level.packs.size()
+	Run.patrol_in = 0.01
+	Tension.reset(30.0)
+	await ticks(2)
+	check(is_equal_approx(Run.PATROL_EVERY, 300.0) and Run.patrol_in > 299.0, "one is due every five minutes")
+	level.send_patrol(1)
+	var patrol := level.packs[-1]
+	check(level.packs.size() > before and patrol.passing, "it arrives as a pack of its own")
+	var door := patrol.leader().global_position
+	check(door.distance_to(level.heroes[0].global_position) > 10.0, "by the door farther from you")
+	var farthest := 0.0
+	for i in 60 * 120:
+		await ticks(1)
+		if patrol.leader() == null:
+			break
+		farthest = maxf(farthest, patrol.leader().global_position.distance_to(door))
+	check(patrol.state == Pack.State.GONE and farthest > 15.0, "walks the whole node and leaves (%.0f m)" % farthest)
+	_clear_out(level)
+	for pack in level.packs:
+		pack.state = Pack.State.GONE
+	level._check_secured()
+	Run.patrol_in = 0.5
+	before = level.packs.size()
+	await ticks(60)
+	check(level.packs.size() == before and Run.patrol_in == 0.5, "secured ground gets none, and stops the clock")
+	level.free()
+	Tension.reset()
+	Run.start("warrior", 5)

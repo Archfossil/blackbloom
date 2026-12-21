@@ -6,6 +6,7 @@ extends Node
 const LOCK_RANGE := 15.0
 const PARLEY_RANGE := 8.0
 const MOUSE_GUARD_FLICK := 14.0
+const TAP_TIME := 0.25            ## let go of B sooner than this and it was a tap: next target
 
 var level: NodeLevel
 var fighter: Fighter
@@ -18,11 +19,24 @@ var sprinting := false
 ## What the interact button would do right now; the HUD reads this.
 var prompt := ""
 var hold_progress := 0.0
+## Companions you could hit from here, or are about to: {Fighter: FriendlyFire.Risk}. The HUD reads this.
+var at_risk := {}
 
 var _lock_toggled := false
 var _mouse_guard := Vector2.ZERO
 var _interactable: Interactable
 var _used_hold := false
+## Everyone locked since you last locked on afresh. Changing target skips them.
+var _indicated: Array[Fighter] = []
+## How long B has been down, and whether this hold has given an order.
+var _focus_time := 0.0
+var _focus_used := false
+var _picked := false             ## chose who, so LB no longer shows the picker until pressed again
+## Something wants the interact button, which on a pad is also dodge.
+var _claimed := false
+## The press that closed a talk or a menu must not also dodge.
+var _stale_press := false
+var _give_in := 0.0
 
 
 func _ready() -> void:
@@ -57,25 +71,64 @@ func _physics_process(delta: float) -> void:
 	prompt = ""
 	if not is_instance_valid(fighter):
 		return
+	at_risk = FriendlyFire.at_risk(fighter) if enabled else {}
+	for hero in level.party_fighters():
+		hero.rig.risk = at_risk.get(hero, FriendlyFire.Risk.NONE)
 	if not enabled:
+		_stale_press = true
+		_focus_time = 0.0
 		fighter.intent.crouch = crouching
 		locked = false
 		fighter.target = null
 		return
 	if not fighter.is_up():
 		locked = false
+		camera.look_target = null
+		hold_progress = 0.0
+		_crawl(delta)
 		return
 	_update_lock()
 	_move()
 	_guard(delta)
 	_attack()
+	if _stale_press:
+		_stale_press = ["dodge", "interact", "focus"].any(func(a: String) -> bool: return Input.is_action_pressed(a))
+		fighter.intent.dodge = false
+		return
+	_claimed = false
 	_interact(delta)
+	if _claimed and Input.is_action_just_pressed("interact"):
+		fighter.intent.dodge = false
+	_orders(delta)
+
+
+## Down, but not out: drag yourself off, or take over someone still standing.
+func _crawl(delta: float) -> void:
+	if fighter.state != Fighter.State.DOWNED:
+		return
+	var stick := Controls.move_vector()
+	fighter.intent.move = Vector3(stick.x, 0, stick.y).rotated(Vector3.UP, camera.heading())
+	_guard(delta)
+	if level.anyone_up():
+		prompt = "Crawl clear, or [%s] take over another hero" % Controls.label("swap_hero")
+		return
+	prompt = "Crawl for the door before they finish you. Hold [%s] to give in" % Controls.label("interact")
+	if not Input.is_action_pressed("interact"):
+		_stale_press = false
+		_give_in = 0.0
+	elif not _stale_press:
+		_give_in += delta / 1.5
+		hold_progress = _give_in
+		if _give_in >= 1.0:
+			level.give_in()
 
 
 func _move() -> void:
 	var stick := Controls.move_vector()
-	var move := Vector3(stick.x, 0, stick.y).rotated(Vector3.UP, camera.yaw)
-	if Input.is_action_just_pressed("crouch"):
+	var move := Vector3(stick.x, 0, stick.y).rotated(Vector3.UP, camera.heading())
+	if Input.is_action_just_pressed("light_swap") or (Input.is_action_just_pressed("crouch") and Input.is_action_pressed("modifier")):
+		Run.switch_light(level.heroes.find(fighter))
+	elif Input.is_action_just_pressed("crouch"):
 		crouching = not crouching
 		sprinting = false
 	if Input.is_action_just_pressed("sprint"):
@@ -112,7 +165,7 @@ func _attack() -> void:
 		fighter.intent.special = 0
 	elif Input.is_action_just_pressed("special_2"):
 		fighter.intent.special = 1
-	fighter.intent.ability = Controls.ability_pressed()
+	fighter.intent.ability = -1 if ordering() else Controls.ability_pressed()
 	if locked:
 		return
 	fighter.intent.aim = camera.aim_point(fighter)
@@ -120,6 +173,40 @@ func _attack() -> void:
 	if loosing or fighter.intent.light or fighter.intent.heavy or fighter.intent.special >= 0 or fighter.intent.ability >= 0:
 		# Unlocked attacks go where you're looking.
 		fighter.intent.face = Vector3.FORWARD.rotated(Vector3.UP, camera.yaw)
+
+
+# --- Changing target and giving orders: both on B ---
+
+## While B is down the D-Pad belongs to the party. The HUD reads this too.
+func ordering() -> bool:
+	return Input.is_action_pressed("focus") and not _stale_press
+
+
+## With LB held as well, it picks who the orders are for.
+func picking() -> bool:
+	return ordering() and Input.is_action_pressed("modifier") and not _picked
+
+
+func _orders(delta: float) -> void:
+	if not Input.is_action_pressed("modifier"):
+		_picked = false
+	if ordering():
+		if _focus_time == 0.0:
+			level.squad.refresh_selected()
+		_focus_time += delta
+		for i in 4:
+			if Input.is_action_just_pressed(Controls.ABILITY_ACTIONS[i]):
+				_focus_used = true
+				if picking():
+					_picked = level.squad.pick(i)
+				else:
+					level.squad.give(Squad.MENU[i])
+		return
+	if locked and not _focus_used and _focus_time > 0.0 and _focus_time <= TAP_TIME:
+		fighter.target = _next_target()
+		camera.look_target = fighter.target
+	_focus_time = 0.0
+	_focus_used = false
 
 
 # --- Lock-on ---
@@ -133,8 +220,12 @@ func _update_lock() -> void:
 		locked = false
 		camera.look_target = null
 		return
+	if not locked:
+		_indicated.clear()
 	if not _lock_is_good(fighter.target):
 		fighter.target = _best_target()
+	if fighter.target and not fighter.target in _indicated:
+		_indicated.append(fighter.target)
 	if fighter.target == null:
 		_lock_toggled = false
 	locked = fighter.target != null
@@ -167,19 +258,19 @@ func _best_target() -> Fighter:
 	return best
 
 
-## Cycle left to right across the screen, so repeated presses are predictable.
-func swap_target() -> void:
-	var list := _candidates()
-	if list.size() < 2:
-		return
-	var look := Vector3.FORWARD.rotated(Vector3.UP, camera.yaw)
-	list.sort_custom(func(a: Fighter, b: Fighter) -> bool:
-		var pa := look.signed_angle_to(a.global_position - fighter.global_position, Vector3.UP)
-		var pb := look.signed_angle_to(b.global_position - fighter.global_position, Vector3.UP)
-		return pa > pb)
-	fighter.target = list[(list.find(fighter.target) + 1) % list.size()]
-	camera.look_target = fighter.target
+## The nearest foe you haven't locked yet. Once you've been round them all, it starts again.
+func _next_target() -> Fighter:
+	var now := fighter.target
+	var others := _candidates().filter(func(f: Fighter) -> bool: return f != now)
+	if others.is_empty():
+		return now
+	var fresh := others.filter(func(f: Fighter) -> bool: return not f in _indicated)
+	if fresh.is_empty():
+		_indicated = [now]
+		fresh = others
+	fresh.sort_custom(func(a: Fighter, b: Fighter) -> bool: return fighter.flat_distance(a) < fighter.flat_distance(b))
 	Sfx.play("tick")
+	return fresh[0]
 
 
 # --- Interact ---
@@ -189,35 +280,47 @@ func _interact(delta: float) -> void:
 	var pressed := Input.is_action_just_pressed("interact")
 	if not Input.is_action_pressed("interact"):
 		_used_hold = false
-	# Talking comes first: it is the one thing on a timer.
-	var pack := _parley_candidate()
-	if pack:
-		prompt = "[%s] Parley with the %s" % [key, "goblins" if pack.race == "goblin" else "orcs"]
+	# A friend bleeding at your feet comes first, then talking: those are the things on a timer.
+	var fallen := _fallen_ally() if fighter.carrying == null else null
+	var dying := fallen != null and not fallen.stable and not locked
+	var pack := _parley_candidate() if not dying else null
+	if pack and not (locked and Tension.fighting):
+		_claimed = true
+		prompt = "[%s] Parley with the %s" % [key, Enemies.PEOPLE[pack.race]]
 		if pressed:
 			level.start_parley(pack, fighter)
 		return
 	if locked:
-		if pressed:
-			swap_target()
 		if _nearest_interactable() is DungeonDoor:
 			prompt = "Let go of lock-on to use the door"
 		return
-	var fallen := _fallen_ally()
+	if fighter.carrying and not _nearest_interactable() is DungeonDoor:
+		_claimed = true
+		hold_progress = 0.0
+		prompt = "[%s] Put %s down (porters wait at the entrance)" % [key, fighter.carrying.display_name]
+		if pressed:
+			fighter.put_down()
+		return
+	if fallen and fallen.stable:
+		_claimed = true
+		hold_progress = 0.0
+		prompt = "[%s] Carry %s" % [key, fallen.display_name]
+		if pressed:
+			fighter.pick_up(fallen)
+		return
 	if fallen:
-		prompt = "[%s] Hold to raise %s" % [key, fallen.display_name]
-		if Input.is_action_pressed("interact"):
-			fallen.revive_progress += delta / 2.5
-			hold_progress = fallen.revive_progress
-			if fallen.revive_progress >= 1.0:
-				fallen.revive()
-				hold_progress = 0.0
+		_claimed = true
+		prompt = "[%s] Hold to stabilize %s" % [key, fallen.display_name]
+		if Input.is_action_pressed("interact") and fighter.state != Fighter.State.STAGGER:
+			fallen.tend(delta)
 		else:
-			fallen.revive_progress = 0.0
-			hold_progress = 0.0
+			fallen.tended = 0.0
+		hold_progress = fallen.tended if not fallen.stable else 0.0
 		return
 	var before := _interactable
 	_interactable = _nearest_interactable()
 	if _interactable:
+		_claimed = true
 		prompt = "[%s] %s" % [key, _interactable.prompt_for(fighter)]
 		var seconds := _interactable.seconds_for(fighter)
 		if fighter.state == Fighter.State.STAGGER or _interactable != before:
@@ -235,8 +338,6 @@ func _interact(delta: float) -> void:
 			hold_progress = 0.0
 		return
 	hold_progress = 0.0
-	if pressed:
-		level.signal_partner()
 
 
 func _parley_candidate() -> Pack:
@@ -256,11 +357,13 @@ func _in_view(point: Vector3) -> bool:
 	return Vector3.FORWARD.rotated(Vector3.UP, camera.yaw).dot(to.normalized()) > 0.5
 
 
+## Whoever is still bleeding comes before whoever only needs carrying.
 func _fallen_ally() -> Fighter:
+	var best: Fighter = null
 	for hero in level.party_fighters():
-		if hero != fighter and hero.state == Fighter.State.DOWNED and fighter.flat_distance(hero) < 2.0:
-			return hero
-	return null
+		if hero != fighter and hero.needs_help() and fighter.flat_distance(hero) < 2.0 and (best == null or best.stable):
+			best = hero
+	return best
 
 
 func _nearest_interactable() -> Interactable:

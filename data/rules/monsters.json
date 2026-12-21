@@ -1,0 +1,1347 @@
+{
+	"Bandit": {
+		"level": 1,
+		"role": "Standard",
+		"type": "Person",
+		"size": "Medium",
+		"hp": 10,
+		"def": 13,
+		"atk": 14,
+		"attacks": [
+			{
+				"name": "Short Sword",
+				"ap": 1,
+				"damage": 4.5,
+				"type": "Slash"
+			},
+			{
+				"name": "Light Crossbow",
+				"ap": 1,
+				"damage": 4.5,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Boar": {
+		"level": 1,
+		"role": "Standard",
+		"type": "Beast",
+		"size": "Medium",
+		"hp": 10,
+		"def": 13,
+		"atk": 14,
+		"attacks": [
+			{
+				"name": "Tusks",
+				"ap": 1,
+				"damage": 4.5,
+				"type": "Slash"
+			}
+		]
+	},
+	"Giant Rat": {
+		"level": 1,
+		"role": "Minion",
+		"type": "Beast",
+		"size": "Small",
+		"hp": 1,
+		"def": 12,
+		"atk": 14,
+		"attacks": [
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 3.0,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Gnoll": {
+		"level": 1,
+		"role": "Standard",
+		"type": "Bloomspawn",
+		"size": "Medium",
+		"hp": 10,
+		"def": 13,
+		"atk": 14,
+		"attacks": [
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 4.5,
+				"type": "Pierce"
+			},
+			{
+				"name": "Spear",
+				"ap": 1,
+				"damage": 4.5,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Goblin Raider": {
+		"level": 1,
+		"role": "Minion",
+		"type": "Person",
+		"size": "Small",
+		"hp": 1,
+		"def": 12,
+		"atk": 14,
+		"attacks": [
+			{
+				"name": "Jagged Knife",
+				"ap": 1,
+				"damage": 4.0,
+				"type": "Slash"
+			},
+			{
+				"name": "Shortbow",
+				"ap": 1,
+				"damage": 4.0,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Horse": {
+		"level": 1,
+		"role": "Standard",
+		"type": "Beast",
+		"size": "Large",
+		"hp": 14,
+		"def": 12,
+		"atk": 13,
+		"attacks": [
+			{
+				"name": "Hooves",
+				"ap": 1,
+				"damage": 4.5,
+				"type": "Crush"
+			}
+		]
+	},
+	"Hound": {
+		"level": 1,
+		"role": "Standard",
+		"type": "Beast",
+		"size": "Medium",
+		"hp": 10,
+		"def": 13,
+		"atk": 14,
+		"attacks": [
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 4.5,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Rattler": {
+		"level": 1,
+		"role": "Minion",
+		"type": "Undead",
+		"size": "Small",
+		"hp": 1,
+		"def": 12,
+		"atk": 14,
+		"attacks": [
+			{
+				"name": "Gnaw",
+				"ap": 1,
+				"damage": 3.0,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Skeleton": {
+		"level": 1,
+		"role": "Standard",
+		"type": "Undead",
+		"size": "Medium",
+		"hp": 10,
+		"def": 13,
+		"atk": 14,
+		"attacks": [
+			{
+				"name": "Rusted Blade",
+				"ap": 1,
+				"damage": 4.5,
+				"type": "Slash"
+			},
+			{
+				"name": "Shortbow",
+				"ap": 1,
+				"damage": 4.5,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Skeleton Archer": {
+		"level": 1,
+		"role": "Standard",
+		"type": "Undead",
+		"size": "Medium",
+		"hp": 10,
+		"def": 13,
+		"atk": 14,
+		"attacks": [
+			{
+				"name": "Longbow",
+				"ap": 1,
+				"damage": 4.5,
+				"type": "Pierce"
+			},
+			{
+				"name": "Pinning Shot",
+				"ap": 2,
+				"damage": 4.5,
+				"type": "Pierce"
+			},
+			{
+				"name": "Rusted Knife",
+				"ap": 1,
+				"damage": 3.5,
+				"type": "Slash"
+			}
+		]
+	},
+	"Viper": {
+		"level": 1,
+		"role": "Standard",
+		"type": "Beast",
+		"size": "Tiny",
+		"hp": 8,
+		"def": 15,
+		"atk": 14,
+		"attacks": [
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 1.0,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Wolf": {
+		"level": 1,
+		"role": "Standard",
+		"type": "Beast",
+		"size": "Medium",
+		"hp": 10,
+		"def": 13,
+		"atk": 14,
+		"attacks": [
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 4.5,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Zombie": {
+		"level": 1,
+		"role": "Brute",
+		"type": "Undead",
+		"size": "Medium",
+		"hp": 15,
+		"def": 12,
+		"atk": 14,
+		"attacks": [
+			{
+				"name": "Slam",
+				"ap": 1,
+				"damage": 8.0,
+				"type": "Crush"
+			}
+		]
+	},
+	"Bear": {
+		"level": 2,
+		"role": "Brute",
+		"type": "Beast",
+		"size": "Large",
+		"hp": 27,
+		"def": 13,
+		"atk": 15,
+		"attacks": [
+			{
+				"name": "Claws",
+				"ap": 1,
+				"damage": 9.0,
+				"type": "Slash"
+			},
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 9.0,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Bloom Ooze": {
+		"level": 2,
+		"role": "Brute",
+		"type": "Bloomspawn",
+		"size": "Medium",
+		"hp": 27,
+		"def": 11,
+		"atk": 15,
+		"attacks": [
+			{
+				"name": "Pseudopod",
+				"ap": 1,
+				"damage": 11.0,
+				"type": "Toxic"
+			}
+		]
+	},
+	"Cockatrice": {
+		"level": 2,
+		"role": "Standard",
+		"type": "Bloomspawn",
+		"size": "Small",
+		"hp": 18,
+		"def": 14,
+		"atk": 15,
+		"attacks": [
+			{
+				"name": "Beak",
+				"ap": 1,
+				"damage": 6.5,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Constrictor": {
+		"level": 2,
+		"role": "Brute",
+		"type": "Beast",
+		"size": "Large",
+		"hp": 27,
+		"def": 13,
+		"atk": 15,
+		"attacks": [
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 6.5,
+				"type": "Pierce"
+			},
+			{
+				"name": "Coil",
+				"ap": 2,
+				"damage": 11.0,
+				"type": "Crush"
+			}
+		]
+	},
+	"Crocodile": {
+		"level": 2,
+		"role": "Standard",
+		"type": "Beast",
+		"size": "Large",
+		"hp": 18,
+		"def": 14,
+		"atk": 15,
+		"attacks": [
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 6.5,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Ghoul": {
+		"level": 2,
+		"role": "Standard",
+		"type": "Undead",
+		"size": "Medium",
+		"hp": 18,
+		"def": 14,
+		"atk": 15,
+		"attacks": [
+			{
+				"name": "Claws",
+				"ap": 1,
+				"damage": 6.5,
+				"type": "Slash"
+			},
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 6.5,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Giant Spider": {
+		"level": 2,
+		"role": "Standard",
+		"type": "Bloomspawn",
+		"size": "Large",
+		"hp": 18,
+		"def": 14,
+		"atk": 15,
+		"attacks": [
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 6.5,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Harpy": {
+		"level": 2,
+		"role": "Standard",
+		"type": "Bloomspawn",
+		"size": "Medium",
+		"hp": 18,
+		"def": 14,
+		"atk": 15,
+		"attacks": [
+			{
+				"name": "Claws",
+				"ap": 1,
+				"damage": 6.5,
+				"type": "Slash"
+			}
+		]
+	},
+	"Hobgoblin": {
+		"level": 2,
+		"role": "Standard",
+		"type": "Person",
+		"size": "Medium",
+		"hp": 18,
+		"def": 14,
+		"atk": 15,
+		"attacks": [
+			{
+				"name": "Longsword",
+				"ap": 1,
+				"damage": 6.5,
+				"type": "Slash"
+			},
+			{
+				"name": "Longbow",
+				"ap": 1,
+				"damage": 6.5,
+				"type": "Pierce"
+			}
+		]
+	},
+	"House Soldier": {
+		"level": 2,
+		"role": "Standard",
+		"type": "Person",
+		"size": "Medium",
+		"hp": 18,
+		"def": 15,
+		"atk": 15,
+		"attacks": [
+			{
+				"name": "Spear",
+				"ap": 1,
+				"damage": 6.5,
+				"type": "Pierce"
+			},
+			{
+				"name": "Javelin",
+				"ap": 1,
+				"damage": 5.5,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Lion": {
+		"level": 2,
+		"role": "Standard",
+		"type": "Beast",
+		"size": "Large",
+		"hp": 18,
+		"def": 14,
+		"atk": 15,
+		"attacks": [
+			{
+				"name": "Claws",
+				"ap": 1,
+				"damage": 6.5,
+				"type": "Slash"
+			},
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 6.5,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Orc": {
+		"level": 2,
+		"role": "Standard",
+		"type": "Bloomspawn",
+		"size": "Medium",
+		"hp": 18,
+		"def": 14,
+		"atk": 15,
+		"attacks": [
+			{
+				"name": "Greataxe",
+				"ap": 1,
+				"damage": 7.5,
+				"type": "Slash"
+			},
+			{
+				"name": "Javelin",
+				"ap": 1,
+				"damage": 5.5,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Pegasus": {
+		"level": 2,
+		"role": "Standard",
+		"type": "Beast",
+		"size": "Large",
+		"hp": 18,
+		"def": 14,
+		"atk": 15,
+		"attacks": [
+			{
+				"name": "Hooves",
+				"ap": 1,
+				"damage": 6.5,
+				"type": "Crush"
+			}
+		]
+	},
+	"Raask Raider": {
+		"level": 2,
+		"role": "Standard",
+		"type": "Person",
+		"size": "Medium",
+		"hp": 18,
+		"def": 15,
+		"atk": 15,
+		"attacks": [
+			{
+				"name": "Spear",
+				"ap": 1,
+				"damage": 6.5,
+				"type": "Pierce"
+			},
+			{
+				"name": "Tail Lash",
+				"ap": 1,
+				"damage": 4.5,
+				"type": "Crush"
+			}
+		]
+	},
+	"Centaur": {
+		"level": 3,
+		"role": "Standard",
+		"type": "Person",
+		"size": "Large",
+		"hp": 28,
+		"def": 15,
+		"atk": 16,
+		"attacks": [
+			{
+				"name": "Lance",
+				"ap": 1,
+				"damage": 9.0,
+				"type": "Pierce"
+			},
+			{
+				"name": "Hooves",
+				"ap": 1,
+				"damage": 9.0,
+				"type": "Crush"
+			},
+			{
+				"name": "Longbow",
+				"ap": 1,
+				"damage": 9.0,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Cultist Mage": {
+		"level": 3,
+		"role": "Standard",
+		"type": "Person",
+		"size": "Medium",
+		"hp": 24,
+		"def": 14,
+		"atk": 16,
+		"attacks": [
+			{
+				"name": "Ritual Dagger",
+				"ap": 1,
+				"damage": 6.0,
+				"type": "Pierce"
+			},
+			{
+				"name": "Curse Bolt",
+				"ap": 2,
+				"damage": 9.0,
+				"type": "Curse"
+			}
+		]
+	},
+	"Dire Wolf": {
+		"level": 3,
+		"role": "Brute",
+		"type": "Beast",
+		"size": "Large",
+		"hp": 42,
+		"def": 14,
+		"atk": 16,
+		"attacks": [
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 12.5,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Gargoyle": {
+		"level": 3,
+		"role": "Standard",
+		"type": "Bloomspawn",
+		"size": "Medium",
+		"hp": 28,
+		"def": 15,
+		"atk": 16,
+		"attacks": [
+			{
+				"name": "Claws",
+				"ap": 1,
+				"damage": 9.0,
+				"type": "Slash"
+			},
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 9.0,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Ghost": {
+		"level": 3,
+		"role": "Standard",
+		"type": "Undead",
+		"size": "Medium",
+		"hp": 28,
+		"def": 15,
+		"atk": 16,
+		"attacks": [
+			{
+				"name": "Withering Touch",
+				"ap": 1,
+				"damage": 9.0,
+				"type": "Curse"
+			}
+		]
+	},
+	"Hellhound": {
+		"level": 3,
+		"role": "Standard",
+		"type": "Demon",
+		"size": "Medium",
+		"hp": 28,
+		"def": 15,
+		"atk": 16,
+		"attacks": [
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 9.0,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Imp": {
+		"level": 3,
+		"role": "Standard",
+		"type": "Demon",
+		"size": "Tiny",
+		"hp": 22,
+		"def": 16,
+		"atk": 16,
+		"attacks": [
+			{
+				"name": "Sting",
+				"ap": 1,
+				"damage": 9.0,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Ogre": {
+		"level": 3,
+		"role": "Brute",
+		"type": "Bloomspawn",
+		"size": "Large",
+		"hp": 42,
+		"def": 14,
+		"atk": 16,
+		"attacks": [
+			{
+				"name": "Greatclub",
+				"ap": 1,
+				"damage": 12.5,
+				"type": "Crush"
+			},
+			{
+				"name": "Hurl Rock",
+				"ap": 1,
+				"damage": 9.0,
+				"type": "Crush"
+			}
+		]
+	},
+	"Skeleton Champion": {
+		"level": 3,
+		"role": "Standard",
+		"type": "Undead",
+		"size": "Medium",
+		"hp": 28,
+		"def": 15,
+		"atk": 16,
+		"attacks": [
+			{
+				"name": "Barrow Blade",
+				"ap": 1,
+				"damage": 9.0,
+				"type": "Slash"
+			},
+			{
+				"name": "Shield Bash",
+				"ap": 1,
+				"damage": 5.5,
+				"type": "Crush"
+			}
+		]
+	},
+	"Wight": {
+		"level": 3,
+		"role": "Standard",
+		"type": "Undead",
+		"size": "Medium",
+		"hp": 28,
+		"def": 15,
+		"atk": 16,
+		"attacks": [
+			{
+				"name": "Longsword",
+				"ap": 1,
+				"damage": 9.0,
+				"type": "Slash"
+			},
+			{
+				"name": "Life Drain",
+				"ap": 1,
+				"damage": 9.0,
+				"type": "Soul"
+			}
+		]
+	},
+	"Basilisk": {
+		"level": 4,
+		"role": "Standard",
+		"type": "Bloomspawn",
+		"size": "Medium",
+		"hp": 40,
+		"def": 17,
+		"atk": 17,
+		"attacks": [
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 11.0,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Griffon": {
+		"level": 4,
+		"role": "Standard",
+		"type": "Beast",
+		"size": "Large",
+		"hp": 40,
+		"def": 16,
+		"atk": 17,
+		"attacks": [
+			{
+				"name": "Beak",
+				"ap": 1,
+				"damage": 11.0,
+				"type": "Pierce"
+			},
+			{
+				"name": "Talons",
+				"ap": 1,
+				"damage": 11.0,
+				"type": "Slash"
+			}
+		]
+	},
+	"Minotaur": {
+		"level": 4,
+		"role": "Brute",
+		"type": "Bloomspawn",
+		"size": "Large",
+		"hp": 60,
+		"def": 15,
+		"atk": 17,
+		"attacks": [
+			{
+				"name": "Greataxe",
+				"ap": 1,
+				"damage": 15.5,
+				"type": "Slash"
+			}
+		]
+	},
+	"Mummy": {
+		"level": 4,
+		"role": "Brute",
+		"type": "Undead",
+		"size": "Medium",
+		"hp": 60,
+		"def": 15,
+		"atk": 17,
+		"attacks": [
+			{
+				"name": "Rotting Fist",
+				"ap": 1,
+				"damage": 15.5,
+				"type": "Crush"
+			}
+		]
+	},
+	"Unicorn": {
+		"level": 4,
+		"role": "Standard",
+		"type": "Spirit",
+		"size": "Large",
+		"hp": 40,
+		"def": 16,
+		"atk": 17,
+		"attacks": [
+			{
+				"name": "Horn",
+				"ap": 1,
+				"damage": 11.0,
+				"type": "Radiant"
+			},
+			{
+				"name": "Hooves",
+				"ap": 1,
+				"damage": 11.0,
+				"type": "Crush"
+			}
+		]
+	},
+	"Werewolf": {
+		"level": 4,
+		"role": "Standard",
+		"type": "Person",
+		"size": "Medium",
+		"hp": 40,
+		"def": 16,
+		"atk": 17,
+		"attacks": [
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 11.0,
+				"type": "Pierce"
+			},
+			{
+				"name": "Claws",
+				"ap": 1,
+				"damage": 11.0,
+				"type": "Slash"
+			}
+		]
+	},
+	"Air Elemental": {
+		"level": 5,
+		"role": "Standard",
+		"type": "Spirit",
+		"size": "Large",
+		"hp": 55,
+		"def": 17,
+		"atk": 18,
+		"attacks": [
+			{
+				"name": "Slam",
+				"ap": 1,
+				"damage": 14.0,
+				"type": "Crush"
+			}
+		]
+	},
+	"Bone Giant": {
+		"level": 5,
+		"role": "Brute",
+		"type": "Undead",
+		"size": "Huge",
+		"hp": 82,
+		"def": 16,
+		"atk": 18,
+		"attacks": [
+			{
+				"name": "Femur Club",
+				"ap": 1,
+				"damage": 16.0,
+				"type": "Crush"
+			}
+		]
+	},
+	"Earth Elemental": {
+		"level": 5,
+		"role": "Standard",
+		"type": "Spirit",
+		"size": "Large",
+		"hp": 55,
+		"def": 17,
+		"atk": 18,
+		"attacks": [
+			{
+				"name": "Slam",
+				"ap": 1,
+				"damage": 14.0,
+				"type": "Crush"
+			}
+		]
+	},
+	"Fire Elemental": {
+		"level": 5,
+		"role": "Standard",
+		"type": "Spirit",
+		"size": "Large",
+		"hp": 55,
+		"def": 17,
+		"atk": 18,
+		"attacks": [
+			{
+				"name": "Touch",
+				"ap": 1,
+				"damage": 14.0,
+				"type": "Heat"
+			}
+		]
+	},
+	"Giant Serpent": {
+		"level": 5,
+		"role": "Brute",
+		"type": "Beast",
+		"size": "Huge",
+		"hp": 83,
+		"def": 16,
+		"atk": 18,
+		"attacks": [
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 16.5,
+				"type": "Pierce"
+			},
+			{
+				"name": "Coil",
+				"ap": 1,
+				"damage": 16.0,
+				"type": "Crush"
+			}
+		]
+	},
+	"Gorgon": {
+		"level": 5,
+		"role": "Brute",
+		"type": "Bloomspawn",
+		"size": "Large",
+		"hp": 83,
+		"def": 16,
+		"atk": 18,
+		"attacks": [
+			{
+				"name": "Gore",
+				"ap": 1,
+				"damage": 16.0,
+				"type": "Pierce"
+			},
+			{
+				"name": "Hooves",
+				"ap": 1,
+				"damage": 16.0,
+				"type": "Crush"
+			}
+		]
+	},
+	"Manticore": {
+		"level": 5,
+		"role": "Standard",
+		"type": "Bloomspawn",
+		"size": "Large",
+		"hp": 55,
+		"def": 17,
+		"atk": 18,
+		"attacks": [
+			{
+				"name": "Claws",
+				"ap": 1,
+				"damage": 14.0,
+				"type": "Slash"
+			},
+			{
+				"name": "Tail Spike",
+				"ap": 1,
+				"damage": 14.0,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Medusa": {
+		"level": 5,
+		"role": "Standard",
+		"type": "Person",
+		"size": "Medium",
+		"hp": 55,
+		"def": 17,
+		"atk": 18,
+		"attacks": [
+			{
+				"name": "Snake Hair",
+				"ap": 1,
+				"damage": 14.0,
+				"type": "Pierce"
+			},
+			{
+				"name": "Dagger",
+				"ap": 1,
+				"damage": 14.0,
+				"type": "Slash"
+			},
+			{
+				"name": "Longbow",
+				"ap": 1,
+				"damage": 14.0,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Troll": {
+		"level": 5,
+		"role": "Brute",
+		"type": "Bloomspawn",
+		"size": "Large",
+		"hp": 83,
+		"def": 16,
+		"atk": 18,
+		"attacks": [
+			{
+				"name": "Claws",
+				"ap": 1,
+				"damage": 19.5,
+				"type": "Slash"
+			},
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 14.0,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Water Elemental": {
+		"level": 5,
+		"role": "Standard",
+		"type": "Spirit",
+		"size": "Large",
+		"hp": 55,
+		"def": 17,
+		"atk": 18,
+		"attacks": [
+			{
+				"name": "Slam",
+				"ap": 1,
+				"damage": 14.0,
+				"type": "Crush"
+			}
+		]
+	},
+	"Wraith": {
+		"level": 5,
+		"role": "Standard",
+		"type": "Undead",
+		"size": "Medium",
+		"hp": 55,
+		"def": 17,
+		"atk": 18,
+		"attacks": [
+			{
+				"name": "Life Drain",
+				"ap": 1,
+				"damage": 14.0,
+				"type": "Soul"
+			}
+		]
+	},
+	"Wyvern": {
+		"level": 5,
+		"role": "Standard",
+		"type": "Dragon",
+		"size": "Large",
+		"hp": 55,
+		"def": 17,
+		"atk": 18,
+		"attacks": [
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 14.0,
+				"type": "Pierce"
+			},
+			{
+				"name": "Claws",
+				"ap": 1,
+				"damage": 14.0,
+				"type": "Slash"
+			},
+			{
+				"name": "Stinger",
+				"ap": 2,
+				"damage": 14.0,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Chimera": {
+		"level": 6,
+		"role": "Standard",
+		"type": "Bloomspawn",
+		"size": "Large",
+		"hp": 75,
+		"def": 18,
+		"atk": 19,
+		"attacks": [
+			{
+				"name": "Claws",
+				"ap": 1,
+				"damage": 16.5,
+				"type": "Slash"
+			}
+		]
+	},
+	"Giant": {
+		"level": 6,
+		"role": "Brute",
+		"type": "Person",
+		"size": "Huge",
+		"hp": 112,
+		"def": 17,
+		"atk": 19,
+		"attacks": [
+			{
+				"name": "Greatclub",
+				"ap": 1,
+				"damage": 21.0,
+				"type": "Crush"
+			},
+			{
+				"name": "Hurl Rock",
+				"ap": 1,
+				"damage": 19.5,
+				"type": "Crush"
+			}
+		]
+	},
+	"Greater Demon": {
+		"level": 6,
+		"role": "Brute",
+		"type": "Demon",
+		"size": "Large",
+		"hp": 112,
+		"def": 17,
+		"atk": 19,
+		"attacks": [
+			{
+				"name": "Burning Blade",
+				"ap": 1,
+				"damage": 21.0,
+				"type": "Slash"
+			},
+			{
+				"name": "Lash",
+				"ap": 1,
+				"damage": 13.5,
+				"type": "Slash"
+			}
+		]
+	},
+	"Hydra": {
+		"level": 6,
+		"role": "Solo",
+		"type": "Bloomspawn",
+		"size": "Huge",
+		"hp": 300,
+		"def": 18,
+		"atk": 19,
+		"attacks": [
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 16.5,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Treant": {
+		"level": 6,
+		"role": "Brute",
+		"type": "Spirit",
+		"size": "Huge",
+		"hp": 112,
+		"def": 17,
+		"atk": 19,
+		"attacks": [
+			{
+				"name": "Slam",
+				"ap": 1,
+				"damage": 21.0,
+				"type": "Crush"
+			},
+			{
+				"name": "Hurl Rock",
+				"ap": 1,
+				"damage": 16.5,
+				"type": "Crush"
+			}
+		]
+	},
+	"Tyrant Lizard": {
+		"level": 6,
+		"role": "Brute",
+		"type": "Beast",
+		"size": "Huge",
+		"hp": 112,
+		"def": 17,
+		"atk": 19,
+		"attacks": [
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 25.0,
+				"type": "Pierce"
+			},
+			{
+				"name": "Tail",
+				"ap": 1,
+				"damage": 19.5,
+				"type": "Crush"
+			}
+		]
+	},
+	"Vampire": {
+		"level": 7,
+		"role": "Standard",
+		"type": "Undead",
+		"size": "Medium",
+		"hp": 95,
+		"def": 19,
+		"atk": 20,
+		"attacks": [
+			{
+				"name": "Claws",
+				"ap": 1,
+				"damage": 16.5,
+				"type": "Slash"
+			}
+		]
+	},
+	"Great Worm": {
+		"level": 8,
+		"role": "Brute",
+		"type": "Bloomspawn",
+		"size": "Gargantuan",
+		"hp": 180,
+		"def": 19,
+		"atk": 21,
+		"attacks": [
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 31.5,
+				"type": "Pierce"
+			},
+			{
+				"name": "Tail Sting",
+				"ap": 1,
+				"damage": 26.0,
+				"type": "Pierce"
+			}
+		]
+	},
+	"Lich": {
+		"level": 8,
+		"role": "Solo",
+		"type": "Undead",
+		"size": "Medium",
+		"hp": 480,
+		"def": 20,
+		"atk": 21,
+		"attacks": [
+			{
+				"name": "Paralysing Touch",
+				"ap": 1,
+				"damage": 22.0,
+				"type": "Cold"
+			},
+			{
+				"name": "Soul Bolt",
+				"ap": 2,
+				"damage": 22.0,
+				"type": "Soul"
+			}
+		]
+	},
+	"Dragon": {
+		"level": 10,
+		"role": "Solo",
+		"type": "Dragon",
+		"size": "Huge",
+		"hp": 680,
+		"def": 22,
+		"atk": 23,
+		"attacks": [
+			{
+				"name": "Bite",
+				"ap": 1,
+				"damage": 32.5,
+				"type": "Pierce"
+			},
+			{
+				"name": "Claws",
+				"ap": 1,
+				"damage": 27.0,
+				"type": "Slash"
+			},
+			{
+				"name": "Tail",
+				"ap": 1,
+				"damage": 23.0,
+				"type": "Crush"
+			}
+		]
+	}
+}

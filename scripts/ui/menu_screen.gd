@@ -9,7 +9,9 @@ var lines: Array[String] = []
 var buttons: Array = []
 var dim := 1.0
 var back := Callable()
-var _column := VBoxContainer.new()
+var _column: VBoxContainer
+## Long lists (your saved characters) scroll with the focus.
+var _scroll: ScrollContainer
 var _back_held := false
 ## The press that opened this screen must not also close it.
 var _stale_press := false
@@ -30,8 +32,13 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_stale_press = _back_pressed()
+	_column = VBoxContainer.new()
 	_column.add_theme_constant_override("separation", 10)
-	add_child(_column)
+	_scroll = ScrollContainer.new()
+	_scroll.follow_focus = true
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(_scroll)
+	_scroll.add_child(_column)
 	for entry: Array in buttons:
 		_column.add_child(Ui.menu_button(entry[0], entry[1]))
 	if _column.get_child_count() > 0:
@@ -39,7 +46,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	_column.position = Vector2(size.x * 0.12, size.y * 0.3 + lines.size() * 29.0)
+	_scroll.position = Vector2(size.x * 0.12, size.y * 0.3 + lines.size() * 29.0)
+	_scroll.size = Vector2(460, size.y - _scroll.position.y - 70)
 	queue_redraw()
 	_check_back()
 

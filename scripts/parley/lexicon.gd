@@ -3,27 +3,30 @@ extends RefCounted
 ## What the party knows of each tongue. Saved between runs, so fluency is long-term progress.
 ## Every word has one fixed foreign form. Learn it once and it reads as English from then on.
 
-const TONGUE := {"goblin": "Skritt", "orc": "Urghal"}
-const COLOR := {"goblin": Color("a9b665"), "orc": Color("d08a5c")}
+## Skritt is goblin street slang. A people that isn't here speaks Madaic, like you, and is always understood.
+const TONGUE := {"goblin": "Skritt"}
+## Every people's colour in the UI, whatever they speak.
+const COLOR := {"goblin": Color("a9b665"), "bandit": Color("d08a5c"), "orc": Color("a3463a")}
 
 const _HEAD := {
 	"goblin": ["sk", "kr", "gn", "zi", "ik", "ch", "sn", "pt", "gr", "ti"],
-	"orc": ["gr", "ur", "dh", "kh", "mo", "gh", "br", "th", "az", "ro"],
 }
 const _BODY := {
 	"goblin": ["ee", "i", "a", "itt", "ik", "ek", "az", "ip"],
-	"orc": ["u", "o", "a", "og", "ur", "ash", "ukk", "um"],
 }
 const _TAIL := {
 	"goblin": ["k", "t", "x", "kit", "z", "ch", ""],
-	"orc": ["gh", "k", "nar", "m", "gash", "d", ""],
 }
 ## Grammar glue everyone picks up from tone. Never needs learning.
 const GLUE := ["a", "an", "the", "of", "to", "is", "in", "and", "or", "it", "at", "no", "oh", "ha"]
 
-var known := {"goblin": {}, "orc": {}}
+var known := {"goblin": {}}
 
 static var _vocabulary := {}
+
+
+static func has_tongue(race: String) -> bool:
+	return TONGUE.has(race)
 
 
 static func vocabulary(race: String) -> Array:
@@ -58,11 +61,13 @@ static func foreign(race: String, word: String) -> String:
 
 
 func knows(race: String, word: String) -> bool:
-	return word in GLUE or known[race].has(word)
+	return not has_tongue(race) or word in GLUE or known[race].has(word)
 
 
 ## 0-1 share of the tongue you understand.
 func fluency(race: String) -> float:
+	if not has_tongue(race):
+		return 1.0
 	return float(known[race].size()) / maxf(vocabulary(race).size(), 1.0)
 
 
@@ -109,11 +114,11 @@ func learn(race: String, count: int, rng: RandomNumberGenerator, prefer := "") -
 func save_to(path: String) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file:
-		file.store_string(JSON.stringify({"goblin": known.goblin.keys(), "orc": known.orc.keys()}))
+		file.store_string(JSON.stringify({"goblin": known.goblin.keys()}))
 
 
 func load_from(path: String) -> void:
-	known = {"goblin": {}, "orc": {}}
+	known = {"goblin": {}}
 	if not FileAccess.file_exists(path):
 		return
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))

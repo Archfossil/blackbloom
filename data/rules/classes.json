@@ -1,0 +1,1861 @@
+{
+	"Artificer": {
+		"hit_die": 8,
+		"role": "Leader",
+		"saves": [
+			"CON",
+			"INT"
+		],
+		"skill_count": 2,
+		"skills": [
+			"INT (Crafting)",
+			"INT (Alchemy)",
+			"INT (Use Magic Device)",
+			"INT (Knowledge)",
+			"INT (Dungeoneering)",
+			"DEX (Sleight of Hand)",
+			"PER (Investigation)",
+			"PER (Harvesting)",
+			"WIS (Arcana)",
+			"STR (Athletics)"
+		],
+		"source": "",
+		"source_level": 0,
+		"mana_dice": 0,
+		"features": [
+			[
+				"Shard of Creation",
+				"Your Shard is about the size of a fist and weighs nothing in your pack. Spend 1 AP to reshape it into one of these, and again to change it:"
+			],
+			[
+				"Magical Tinkering",
+				"Spend 1 AP to touch a Tiny object and give it a small magical property: it sheds Dim Light, plays a recorded message when touched, gives off a smell or sound, or shows a still image. You can have up to your INT Mod Value (minimum 1) such objects at a time."
+			]
+		],
+		"pitch": "Artificers build magic. They carry a Shard of Creation: a lump of semi-solid enchanted metal that becomes whatever they need, from a crowbar to a crossbow. They infuse ordinary gear with strange properties, identify and craft magic items, and fight with whatever they've built that week.",
+		"simple_gear": {
+			"Light Hammer": {
+				"price": 2,
+				"damage": "1d4 Crush"
+			},
+			"Shortsword": {
+				"price": 10,
+				"damage": "1d6 Slash"
+			},
+			"Light Crossbow": {
+				"price": 25,
+				"damage": "1d8 Pierce"
+			},
+			"Buckler": {
+				"price": 5,
+				"shield": 1
+			},
+			"Leather Apron": {
+				"price": 5,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Leather Armour": {
+				"price": 25,
+				"armour": "Light",
+				"ar": 2
+			},
+			"Chain Shirt": {
+				"price": 50,
+				"armour": "Medium",
+				"ar": 3
+			},
+			"Tinker's Kit": {
+				"price": 25
+			},
+			"Thieves' Tools": {
+				"price": 25
+			},
+			"Alchemy Kit": {
+				"price": 25
+			}
+		}
+	},
+	"Barbarian": {
+		"hit_die": 12,
+		"role": "Striker",
+		"saves": [
+			"STR",
+			"CON"
+		],
+		"skill_count": 2,
+		"skills": [
+			"STR (Athletics)",
+			"STR (Conditioning)",
+			"DEX (Agility)",
+			"CON (Endurance)",
+			"INT (Animal Handling)",
+			"INT (Survival)",
+			"PER (Awareness)",
+			"PER (Harvesting)",
+			"CHA (Oration)",
+			"WIS (Lore)"
+		],
+		"source": "",
+		"source_level": 0,
+		"mana_dice": 0,
+		"features": [
+			[
+				"Rage",
+				"Spend 1 AP to fly into a rage. You can rage the number of times shown on the table, and regain all uses after a Long Rest, or one use after a Short Rest. While raging, as long as you aren't wearing Heavy armour:"
+			],
+			[
+				"Rage Forms",
+				"Your fury takes a shape. You know the number of forms shown on the table, chosen from the list below. When you rage, choose one form you know: you gain its benefit for that rage, as well as the normal ones. Your subclass may add more forms to choose from. You can swap one form you know for another when you gain a level."
+			],
+			[
+				"Fury",
+				"Fighters plan and rogues scheme. You just get angrier. Fury is a pool that fills as a fight goes on, and you spend it on your Savage Arts. You start every combat with 0 Fury and can hold up to 5. You gain 1 Fury:"
+			],
+			[
+				"Unarmored Defense",
+				"While you wear no armour, your Defense rolls add your CON modifier die as well as your DEX modifier die. You can still carry a shield. See Defending in Combat."
+			]
+		],
+		"pitch": "Barbarians are warriors who fight with a fury that comes from somewhere older than training. Some learned it from the wild places, some from the old totem gods, some from a loss they never got over. In battle it takes them over, and they become something that is very hard to stop.",
+		"simple_gear": {
+			"Battleaxe": {
+				"price": 10,
+				"damage": "1d8 Slash"
+			},
+			"Greatclub": {
+				"price": 2,
+				"damage": "1d8 Crush"
+			},
+			"Handaxe": {
+				"price": 5,
+				"damage": "1d6 Slash"
+			},
+			"Javelin": {
+				"price": 1,
+				"damage": "1d6 Pierce"
+			},
+			"Spear": {
+				"price": 1,
+				"damage": "1d6 Pierce"
+			},
+			"Hide Wraps": {
+				"price": 10,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Fur Mantle": {
+				"price": 20,
+				"armour": "Light",
+				"ar": 2
+			},
+			"Scale Hauberk": {
+				"price": 50,
+				"armour": "Medium",
+				"ar": 4
+			},
+			"War Paint": {
+				"price": 5
+			}
+		}
+	},
+	"Cleric": {
+		"hit_die": 8,
+		"role": "Leader",
+		"saves": [
+			"WIS",
+			"ATT"
+		],
+		"skill_count": 2,
+		"skills": [
+			"ATT (Divinity)",
+			"ATT (Occultism)",
+			"WIS (Lore)",
+			"INT (Knowledge)",
+			"INT (Medicine)",
+			"PER (Insight)",
+			"CHA (Oration)",
+			"CHA (Poise)",
+			"CON (Endurance)",
+			"CON (Concentration)"
+		],
+		"source": "Divine",
+		"source_level": 1,
+		"mana_dice": 2,
+		"features": [
+			[
+				"Spellcasting",
+				"You cast Divine Spells using ATT. Your Mana Pool gets the Class Mana Dice shown on the table, on top of your ESS Mod Value. Minimum Mana: your pool always has at least one mana die, a d4 if nothing makes it bigger. You know the listed number of cantrips; cantrips your Domain gives you don't count against it. After a Long Rest, choose your Prepared Spells from the whole Divine list, of your colours and a level you can cast. You also know the listed number of Divine Rituals."
+			],
+			[
+				"Divine Healer",
+				"When a spell of yours restores HP, add your Divine Source PB to the amount."
+			],
+			[
+				"Warpriest",
+				"Your Armory includes Heavy armour, and you can wear it and cast spells without penalty."
+			],
+			[
+				"Domain",
+				""
+			]
+		],
+		"pitch": "Clerics keep the faith alive. They tend the shrines, bless the harvests, bury the dead and heal the living, and when the Bloom spills out of the dark, they put on heavy armour, pick up a hammer, and go to meet it. Belief is what made the gods, and clerics are where that belief is strongest.",
+		"simple_gear": {
+			"Mace": {
+				"price": 5,
+				"damage": "1d6 Crush"
+			},
+			"Warhammer": {
+				"price": 15,
+				"damage": "1d8 Crush"
+			},
+			"Flail": {
+				"price": 10,
+				"damage": "1d8 Crush"
+			},
+			"Sling": {
+				"price": 1,
+				"damage": "1d4 Crush"
+			},
+			"Round Shield": {
+				"price": 10,
+				"shield": 1
+			},
+			"Vestments": {
+				"price": 10,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Chain Shirt": {
+				"price": 40,
+				"armour": "Medium",
+				"ar": 3
+			},
+			"Ringmail": {
+				"price": 40,
+				"armour": "Heavy",
+				"ar": 4
+			},
+			"Basic Holy Symbol": {
+				"price": 25
+			},
+			"Healer's Satchel": {
+				"price": 10
+			},
+			"Holy Water": {
+				"price": 25
+			}
+		}
+	},
+	"Druid": {
+		"hit_die": 8,
+		"role": "Controller",
+		"saves": [
+			"CON",
+			"WIS"
+		],
+		"skill_count": 2,
+		"skills": [
+			"CON (Endurance)",
+			"INT (Alchemy)",
+			"INT (Animal Handling)",
+			"INT (Medicine)",
+			"INT (Survival)",
+			"WIS (Ancient Customs)",
+			"WIS (Lore)",
+			"ATT (Divinity)",
+			"PER (Awareness)",
+			"PER (Harvesting)",
+			"CHA (Performance)"
+		],
+		"source": "Primordial",
+		"source_level": 1,
+		"mana_dice": 1,
+		"features": [
+			[
+				"Druid Calling",
+				"One does not become a druid by happenstance. It is a calling: an oath and a life given to protecting the natural world and its leylines. Choose how you came to it:"
+			],
+			[
+				"Druidic",
+				"You know Druidic, the secret language of druids. You can speak it and leave hidden messages in natural elements: effigies strung in trees, cairns by riverbanks, sachets of flowers in a pattern. Others who know Druidic spot these messages automatically. Anyone else may notice the signs but can't read them."
+			],
+			[
+				"Nature's Gift",
+				"You can redirect nature's ambient energy into growth and healing. Spend 3 AP and choose a creature within 5 ft of you (you can choose yourself). Roll a number of d4s equal to your Druid level; it regains that much HP. You can use this a number of times equal to your Druid level, and regain all uses after a Long Rest. It has no effect on constructs or undead."
+			],
+			[
+				"Druid Powers",
+				"Your powers call on primal spirits to change your body and hamper your enemies: roots and vines from the ground, lightning from the sky, or the howl of a predator. They are listed below. You know the number shown on the table, and can only know powers of your Druid level or lower. Some powers require a Calling, a Ring or Wild Shape. You can swap your powers for others whenever you're not in combat."
+			],
+			[
+				"Detect Magic",
+				"While exploring at Normal pace or slower, you never overlook a magical aura within 10 ft + 5 ft per Druid level, whether from a trap, a lingering spell or a hidden spellcaster. See Exploration Pace."
+			],
+			[
+				"Spellcasting",
+				"You cast Primordial Spells using WIS. Your Mana Pool gets the Class Mana Dice shown on the table, on top of your ESS Mod Value. Minimum Mana: your pool always has at least one mana die, a d4 if nothing makes it bigger. After each Long Rest, choose your prepared spells from the Primordial list, of any level you can cast, plus your WIS Mod Value (minimum 0). You know the listed number of cantrips; you can swap one when you gain a level."
+			]
+		],
+		"pitch": "Secretive and enigmatic, druids call the wilderness their home. They can run with a wolf pack, speak with the most ancient trees, and watch thunderstorms from atop the clouds. They treat challenges as tests of their fitness and of their bond with the wild places of the world. Many druids project an outward calm, but they have the cunning of the beast and the fury of the storm.",
+		"simple_gear": {
+			"Forest Pike": {
+				"price": 5,
+				"damage": "1d8 Pierce"
+			},
+			"Harvester's Sickle": {
+				"price": 4,
+				"damage": "1d6 Rend"
+			},
+			"Hatchet": {
+				"price": 5,
+				"damage": "1d6 Slash"
+			},
+			"Hunting Knife": {
+				"price": 3,
+				"damage": "1d4 Slash"
+			},
+			"Hunting Spear": {
+				"price": 3,
+				"damage": "1d6 Pierce"
+			},
+			"Shillelagh": {
+				"price": 1,
+				"damage": "1d6 Crush"
+			},
+			"Stone Thrower": {
+				"price": 1,
+				"damage": "1d4 Crush"
+			},
+			"Woodland Staff": {
+				"price": 3,
+				"damage": "1d8 / 1d8 Crush"
+			},
+			"Leather Armor": {
+				"price": 25,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Pelts Upon Pelts": {
+				"price": 30,
+				"armour": "Medium",
+				"ar": 3
+			},
+			"Basic Totem": {
+				"price": 360
+			},
+			"Arrow quiver": {
+				"price": 5
+			}
+		}
+	},
+	"Eidolon": {
+		"hit_die": 8,
+		"role": "Leader",
+		"saves": [
+			"WIS",
+			"ATT"
+		],
+		"skill_count": 2,
+		"skills": [
+			"ATT (Occultism)",
+			"ATT (Divinity)",
+			"ATT (Synchronize)",
+			"WIS (Lore)",
+			"INT (Medicine)",
+			"PER (Insight)",
+			"PER (Awareness)",
+			"CHA (Oration)",
+			"CHA (Performance)"
+		],
+		"source": "Wyrd",
+		"source_level": 1,
+		"mana_dice": 1,
+		"features": [
+			[
+				"Sealed Spirits",
+				"You hold the number of spirits shown on the table, chosen from the list below. One of them is your active spirit: you gain its Gift and can use its Archon form. You are also Trained in the skill of every spirit you hold."
+			],
+			[
+				"Vessel",
+				"After a Long Rest, you can swap one spirit you hold for another from the list, and choose your active spirit."
+			],
+			[
+				"Spellcasting",
+				"You cast Wyrd Spells using ATT. Your Mana Pool gets the Class Mana Dice shown on the table, on top of your ESS Mod Value. Minimum Mana: your pool always has at least one mana die, a d4 if nothing makes it bigger. You know the listed number of cantrips and spells. When you gain a level, you can swap one spell you know for another."
+			]
+		],
+		"pitch": "An Eidolon carries spirits. Sealed inside their soul are the ghosts of warriors, healers, sages and stranger things, bound to their service by a pact. The Eidolon calls on their skills, wears their shapes for moments of terrible power, and, as they grow, lets them out to fight alongside the party.",
+		"simple_gear": {
+			"Quarterstaff": {
+				"price": 2,
+				"damage": "1d6 Crush"
+			},
+			"Spear": {
+				"price": 1,
+				"damage": "1d6 Pierce"
+			},
+			"Handaxe": {
+				"price": 5,
+				"damage": "1d6 Slash"
+			},
+			"Shortbow": {
+				"price": 25,
+				"damage": "1d6 Pierce"
+			},
+			"Gambeson": {
+				"price": 10,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Hide Armour": {
+				"price": 10,
+				"armour": "Medium",
+				"ar": 2
+			},
+			"Scale Mail": {
+				"price": 50,
+				"armour": "Medium",
+				"ar": 3
+			},
+			"Reliquary": {
+				"price": 25
+			},
+			"Spirit Bells": {
+				"price": 5
+			},
+			"Incense Kit": {
+				"price": 10
+			}
+		}
+	},
+	"Fighter": {
+		"hit_die": 10,
+		"role": "Defender",
+		"saves": [
+			"STR",
+			"CON"
+		],
+		"skill_count": 2,
+		"skills": [
+			"STR (Athletics)",
+			"STR (Conditioning)",
+			"DEX (Agility)",
+			"CON (Endurance)",
+			"INT (Animal Handling)",
+			"INT (Crafting)",
+			"INT (Dungeoneering)",
+			"INT (Survival)",
+			"PER (Awareness)",
+			"PER (Harvesting)",
+			"PER (Insight)",
+			"PER (Investigation)",
+			"CHA (Oration)",
+			"CHA (Poise)"
+		],
+		"source": "",
+		"source_level": 0,
+		"mana_dice": 0,
+		"features": [
+			[
+				"Fighter Calling",
+				"The Fighter is the epitome of martial classes. Your calling is your basic training and your approach to a fight. Choose one:"
+			],
+			[
+				"Last Stand",
+				"Once per Long Rest, when you would enter the Dying State, ignore any damage beyond 0 HP and spend a Hit Die. Roll it and regain that much HP + your CON Mod Value."
+			],
+			[
+				"Fighter Feats",
+				"Your tactical skill shows in combat techniques called Fighter Feats, listed below. You know two at level 1 and learn two more at each Fighter level. You can only learn a feat of your Fighter level or lower. You can swap any of your feats for others whenever you're not in combat."
+			],
+			[
+				"Superiority Die",
+				"Many Fighter Feats let you add your Superiority Die. It is a d4, and becomes a d6 at level 5."
+			],
+			[
+				"Battle Stamina",
+				"Your Second Wind costs 1 less AP, and you add your Fighter level to the HP it restores. Second Wind is described in CON (Endurance)."
+			]
+		],
+		"pitch": "Fighters are determined combat adepts trained to protect the rest of their party. They hold the front line, bashing and slicing foes into submission while turning aside blows with heavy armour. Fighters take up arms for gold, for glory, for duty, or for the sheer joy of battle.",
+		"simple_gear": {
+			"Baton": {
+				"price": 5,
+				"damage": "1d6 Crush"
+			},
+			"Gladius": {
+				"price": 15,
+				"damage": "1d6 Slash or Pierce"
+			},
+			"Javelin": {
+				"price": 5,
+				"damage": "1d6 Pierce"
+			},
+			"Pugio": {
+				"price": 4,
+				"damage": "1d4 + 1 Pierce or Slash"
+			},
+			"Rapier": {
+				"price": 25,
+				"damage": "1d8 Pierce"
+			},
+			"Spatha": {
+				"price": 20,
+				"damage": "1d10 Slash or Pierce"
+			},
+			"Clipeus": {
+				"price": 10,
+				"shield": 2
+			},
+			"Gambeson": {
+				"price": 5,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Warrior's Raiment": {
+				"price": 25,
+				"armour": "Light",
+				"ar": 3
+			},
+			"Bronze Cuirass": {
+				"price": 60,
+				"armour": "Medium",
+				"ar": 6
+			},
+			"Layered Scales & Plate": {
+				"price": 80,
+				"armour": "Heavy",
+				"ar": 8
+			},
+			"Quarrel case": {
+				"price": 5
+			}
+		}
+	},
+	"Gunslinger": {
+		"hit_die": 10,
+		"role": "Controller",
+		"saves": [
+			"DEX",
+			"CON"
+		],
+		"skill_count": 2,
+		"skills": [
+			"DEX (Agility)",
+			"DEX (Sleight of Hand)",
+			"INT (Alchemy)",
+			"INT (Crafting)",
+			"PER (Awareness)",
+			"PER (Insight)",
+			"PER (Investigation)",
+			"CHA (Oration)",
+			"CHA (Poise)",
+			"INT (Survival)"
+		],
+		"source": "",
+		"source_level": 0,
+		"mana_dice": 0,
+		"features": [
+			[
+				"Black Powder",
+				"You have Powder points equal to the number on the table. You spend them on Trick Shots, and regain them all after a Short Rest. Your Trick Shot DC is your DEX score + your Arsenal PBV."
+			],
+			[
+				"Gunsmith",
+				"You can clear a misfire for 0 AP once per turn (see Misfire on Gunslinger Gear). During a Long Rest, with a Gunsmith's Kit, you can repair a broken firearm and make a fresh ammo pouch for one gun."
+			],
+			[
+				"Trick Shots",
+				"You know the number of trick shots on the table, chosen from the list below. Each one is used when you hit with a firearm, unless it says otherwise, and costs 1 Powder and no AP."
+			]
+		],
+		"pitch": "Most people fear black powder, and they're right to. It's loud, it's unstable, and it bites the hand that loads it. Gunslingers love it anyway. They mix their own powder, cast their own shot, and fire with a skill that turns a crude, unreliable weapon into the most dangerous thing on the field.",
+		"simple_gear": {
+			"Dagger": {
+				"price": 2,
+				"damage": "1d4 Pierce"
+			},
+			"Shortsword": {
+				"price": 10,
+				"damage": "1d6 Slash"
+			},
+			"Pistol": {
+				"price": 150,
+				"damage": "1d10 Pierce"
+			},
+			"Musket": {
+				"price": 250,
+				"damage": "1d12 Pierce"
+			},
+			"Powder Pouch": {
+				"price": 5,
+				"damage": "—"
+			},
+			"Bomba": {
+				"price": 25,
+				"damage": "2d6 Heat"
+			},
+			"Duster": {
+				"price": 10,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Leather Armour": {
+				"price": 25,
+				"armour": "Light",
+				"ar": 2
+			},
+			"Buff Coat": {
+				"price": 50,
+				"armour": "Medium",
+				"ar": 3
+			},
+			"Gunsmith's Kit": {
+				"price": 50
+			},
+			"Oilcloth Wrap": {
+				"price": 1
+			},
+			"Bandolier": {
+				"price": 10
+			}
+		}
+	},
+	"Invoker": {
+		"hit_die": 8,
+		"role": "Controller",
+		"saves": [
+			"ATT",
+			"CHA"
+		],
+		"skill_count": 2,
+		"skills": [
+			"ATT (Divinity)",
+			"ATT (Occultism)",
+			"WIS (Lore)",
+			"INT (Knowledge)",
+			"INT (Medicine)",
+			"PER (Insight)",
+			"CHA (Oration)",
+			"CHA (Performance)",
+			"CHA (Poise)",
+			"CON (Concentration)"
+		],
+		"source": "Divine",
+		"source_level": 1,
+		"mana_dice": 2,
+		"features": [
+			[
+				"Spellcasting",
+				"You cast Divine Spells using ATT. Your Mana Pool gets the Class Mana Dice shown on the table, on top of your ESS Mod Value. Minimum Mana: your pool always has at least one mana die, a d4 if nothing makes it bigger. You know the listed number of cantrips and spells. When you gain a level, you can swap one spell you know for another."
+			],
+			[
+				"Covenant",
+				""
+			],
+			[
+				"Chants",
+				"A chant is a prayer you keep up under your breath: a passive blessing on everyone near you. You know the number of chants shown on the table, chosen from the list below (your Covenant adds one). You can keep one chant going at a time. Starting or changing a chant costs 1 AP. A chant needs no concentration, and ends if you're Incapacitated or choose to stop."
+			]
+		],
+		"pitch": "Invokers don't pray for miracles. They speak them. An Invoker has made a covenant with an idea that people have believed in for so long it has become divine: shadow, wrath, community, luck. That belief pours through them as raw holy power, and they hurl it at their enemies.",
+		"simple_gear": {
+			"Mace": {
+				"price": 5,
+				"damage": "1d6 Crush"
+			},
+			"Quarterstaff": {
+				"price": 2,
+				"damage": "1d6 Crush"
+			},
+			"Sickle": {
+				"price": 1,
+				"damage": "1d4 Slash"
+			},
+			"Light Crossbow": {
+				"price": 25,
+				"damage": "1d8 Pierce"
+			},
+			"Buckler": {
+				"price": 5,
+				"shield": 1
+			},
+			"Vestments": {
+				"price": 10,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Quilted Cassock": {
+				"price": 25,
+				"armour": "Light",
+				"ar": 2
+			},
+			"Chain Shirt": {
+				"price": 40,
+				"armour": "Medium",
+				"ar": 3
+			},
+			"Basic Holy Symbol": {
+				"price": 25
+			},
+			"Bolt case": {
+				"price": 5
+			}
+		}
+	},
+	"Magus": {
+		"hit_die": 8,
+		"role": "Striker",
+		"saves": [
+			"DEX",
+			"ESS"
+		],
+		"skill_count": 2,
+		"skills": [
+			"STR (Athletics)",
+			"DEX (Agility)",
+			"WIS (Arcana)",
+			"WIS (Lore)",
+			"PER (Awareness)",
+			"CON (Concentration)"
+		],
+		"source": "Arcane",
+		"source_level": 1,
+		"mana_dice": 1,
+		"features": [
+			[
+				"Arcane Armory",
+				"Spend an hour bonding with one weapon you are proficient with. You can have one bonded weapon at a time. While bonded:"
+			],
+			[
+				"Spellcasting",
+				"You cast Arcane Spells using WIS. Your Mana Pool gets the Class Mana Dice shown on the table, on top of your ESS Mod Value. Minimum Mana: your pool always has at least one mana die, a d4 if nothing makes it bigger. You know the listed number of cantrips and spells. When you gain a level, you can swap one spell you know for another."
+			],
+			[
+				"Subclass",
+				""
+			]
+		],
+		"pitch": "The Magus fights with a blade in one hand and a spell in the other, and often both at once. They bond with a signature weapon and pour magic through it.",
+		"simple_gear": {
+			"Arming Sword": {
+				"price": 15,
+				"damage": "1d8 Slash"
+			},
+			"Dagger": {
+				"price": 2,
+				"damage": "1d4 Pierce"
+			},
+			"Mace": {
+				"price": 5,
+				"damage": "1d6 Crush"
+			},
+			"Spear": {
+				"price": 1,
+				"damage": "1d6 Pierce"
+			},
+			"Hand Crossbow": {
+				"price": 25,
+				"damage": "1d6 Pierce"
+			},
+			"Quilted Coat": {
+				"price": 10,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Studded Coat": {
+				"price": 25,
+				"armour": "Light",
+				"ar": 2
+			},
+			"Brigandine": {
+				"price": 50,
+				"armour": "Medium",
+				"ar": 4
+			},
+			"Binding Oil": {
+				"price": 10
+			},
+			"Bolt case": {
+				"price": 5
+			}
+		}
+	},
+	"Monk": {
+		"hit_die": 8,
+		"role": "Striker",
+		"saves": [
+			"DEX",
+			"WIS"
+		],
+		"skill_count": 2,
+		"skills": [
+			"STR (Athletics)",
+			"STR (Conditioning)",
+			"DEX (Agility)",
+			"DEX (Stealth)",
+			"PER (Insight)",
+			"WIS (Ancient Customs)"
+		],
+		"source": "",
+		"source_level": 0,
+		"mana_dice": 0,
+		"features": [
+			[
+				"Martial Arts (d4)",
+				""
+			],
+			[
+				"Unarmored Defense",
+				"While you wear no armour and carry no shield, your Defense rolls add your WIS modifier die as well as your DEX modifier die. See Defending in Combat."
+			]
+		],
+		"pitch": "Monks are disciplined martial artists who turn the body itself into a weapon. They hit fast and often, and they wear no armour.",
+		"simple_gear": {
+			"Bo Staff": {
+				"price": 3,
+				"damage": "1d6 / 1d6 Crush"
+			},
+			"Kama": {
+				"price": 3,
+				"damage": "1d6 Slash"
+			},
+			"Nunchaku": {
+				"price": 2,
+				"damage": "1d6 Crush"
+			},
+			"Sai": {
+				"price": 3,
+				"damage": "1d4 Pierce"
+			},
+			"Throwing Stars": {
+				"price": 1,
+				"damage": "1d4 Pierce"
+			},
+			"Monastery Robes": {
+				"price": 1,
+				"armour": "None",
+				"ar": 0
+			},
+			"Padded Gi": {
+				"price": 10,
+				"armour": "None",
+				"ar": 1
+			},
+			"Hand Wraps": {
+				"price": 1
+			}
+		}
+	},
+	"Oracle": {
+		"hit_die": 6,
+		"role": "Leader",
+		"saves": [
+			"INT",
+			"WIS"
+		],
+		"skill_count": 3,
+		"skills": [
+			"INT (Alchemy)",
+			"INT (Animal Handling)",
+			"INT (Knowledge)",
+			"INT (Language)",
+			"INT (Medicine)",
+			"INT (Psicraft)",
+			"INT (Recall)",
+			"INT (Survival)",
+			"WIS (Lore)",
+			"PER (Insight)",
+			"PER (Investigation)",
+			"CHA (Oration)"
+		],
+		"source": "",
+		"source_level": 0,
+		"mana_dice": 0,
+		"features": [
+			[
+				"Tactical Actions",
+				"Your signature move is turning the scene itself into an advantage for your side. Spend 1 AP to create a Set Piece within 30 ft of you: tip a table, cut a rope, kick over a lamp, or point out the ledge nobody else noticed. You can only create a Set Piece the scene could plausibly offer, and the GM has the final say."
+			],
+			[
+				"Analysis",
+				"Spend 1 AP to study a creature you can see within 60 ft. It becomes your Mark for 1 minute, or until you Analyse another creature. You learn one of these about it: its DEF, its strongest and weakest saves, its resistances, immunities and vulnerabilities, or one of its special abilities."
+			],
+			[
+				"Psionics",
+				"You use psionic powers with INT (see Psionics). You know the number of Oracle Powers shown on the table, chosen from the list below. A power's level is the Oracle level you need to learn it. When you gain a level, you can swap one power you know for another."
+			],
+			[
+				"Mind Link",
+				"You can link your mind with up to your INT Mod Value + 1 willing creatures (minimum 2) for 1 hour. Linked creatures can speak to each other mind to mind while they're within 1 mile, in any language they share. Restarting the link takes 1 minute."
+			]
+		],
+		"pitch": "Oracles see the fight a few seconds before everyone else does. Their minds run every angle at once: the table that would stop an arrow, the chandelier hanging by a fraying rope, the oil lamp next to the dry straw. Then they make it happen, and their friends win fights they had no business winning.",
+		"simple_gear": {
+			"Walking Stick": {
+				"price": 1,
+				"damage": "1d6 Crush"
+			},
+			"Dagger": {
+				"price": 2,
+				"damage": "1d4 Pierce"
+			},
+			"Sling": {
+				"price": 1,
+				"damage": "1d4 Crush"
+			},
+			"Travelling Coat": {
+				"price": 10,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Padded Jerkin": {
+				"price": 25,
+				"armour": "Light",
+				"ar": 2
+			},
+			"Quartz Pendulum": {
+				"price": 25
+			},
+			"Field Journal": {
+				"price": 5
+			},
+			"Herbalism Kit": {
+				"price": 15
+			}
+		}
+	},
+	"Paladin": {
+		"hit_die": 10,
+		"role": "Defender",
+		"saves": [
+			"CON",
+			"ATT"
+		],
+		"skill_count": 2,
+		"skills": [
+			"STR (Athletics)",
+			"STR (Conditioning)",
+			"CON (Endurance)",
+			"ATT (Divinity)",
+			"INT (Animal Handling)",
+			"INT (Medicine)",
+			"PER (Insight)",
+			"CHA (Oration)",
+			"CHA (Poise)"
+		],
+		"source": "Divine",
+		"source_level": 2,
+		"mana_dice": 0,
+		"features": [
+			[
+				"Divine Challenge",
+				"Spend 1 AP to challenge an enemy you can see within 30 ft. It is marked until you challenge another, it dies, or you fall Unconscious. While it's marked, the first time on each of its turns that it attacks someone other than you, it takes Radiant damage equal to 3 + your Paladin level, whether its attack hits or not."
+			],
+			[
+				"Lay on Hands",
+				"You have a pool of healing equal to 5 × your Paladin level, refilled by a Long Rest. Spend 2 AP and touch a creature to restore any number of HP from the pool. You can instead spend 5 points to cure one disease or poison. It has no effect on Constructs or Undead, and can't raise the dead."
+			],
+			[
+				"Oath",
+				""
+			]
+		],
+		"pitch": "A paladin has sworn an oath, and the oath gives them power. They stand in front of their friends in heavy armour, call out the worst enemy on the field, and smite it with divine light. Their faith isn't quiet. It's a promise made out loud, and kept with a sword.",
+		"simple_gear": {
+			"Arming Sword": {
+				"price": 15,
+				"damage": "1d8 Slash"
+			},
+			"Mace": {
+				"price": 5,
+				"damage": "1d6 Crush"
+			},
+			"Spear": {
+				"price": 1,
+				"damage": "1d6 Pierce"
+			},
+			"Javelin": {
+				"price": 1,
+				"damage": "1d6 Pierce"
+			},
+			"Heater Shield": {
+				"price": 10,
+				"shield": 1
+			},
+			"Gambeson": {
+				"price": 10,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Chainmail": {
+				"price": 40,
+				"armour": "Medium",
+				"ar": 3
+			},
+			"Splint": {
+				"price": 60,
+				"armour": "Heavy",
+				"ar": 5
+			},
+			"Basic Holy Symbol": {
+				"price": 25
+			},
+			"Oath Tabard": {
+				"price": 5
+			}
+		}
+	},
+	"Psion": {
+		"hit_die": 6,
+		"role": "Controller",
+		"saves": [
+			"INT",
+			"WIS"
+		],
+		"skill_count": 2,
+		"skills": [
+			"INT (Psicraft)",
+			"INT (Knowledge)",
+			"INT (Recall)",
+			"INT (Medicine)",
+			"PER (Insight)",
+			"PER (Investigation)",
+			"PER (Awareness)",
+			"CON (Concentration)",
+			"CHA (Oration)",
+			"CHA (Poise)"
+		],
+		"source": "",
+		"source_level": 0,
+		"mana_dice": 0,
+		"features": [
+			[
+				"Psionics",
+				"You use psionic powers with INT (see Psionics). You know the number of Psion Powers shown on the table, chosen from the list below. A power's level is the Psion level you need to learn it. When you gain a level, you can swap one power you know for another."
+			],
+			[
+				"Psionic Talent",
+				"You gain one option of the Psycanist talent for free (see Talents)."
+			],
+			[
+				"Mind Shield",
+				"You have ADV on saves against being Charmed, and against effects that would read your mind."
+			],
+			[
+				"Disciplined Focus",
+				"When you Focus (see Psionics), roll your INT modifier die twice and use the higher result."
+			],
+			[
+				"Mind Arts",
+				"You learn small, steady tricks of the mind that cost no Cooldown. You know the number of Mind Arts shown on the table, chosen from Mind Arts below. When you gain a level, you can swap one for another."
+			]
+		],
+		"pitch": "Psions don't use tools, spells or prayers. They think, and the world moves. A Psion's mind is a weapon, a shield and a lever, and with training it can throw a charging ogre across a room, crush a thought before it's finished, or carry its owner through a wall of enemies like a battering ram.",
+		"simple_gear": {
+			"Dagger": {
+				"price": 2,
+				"damage": "1d4 Pierce"
+			},
+			"Quarterstaff": {
+				"price": 2,
+				"damage": "1d6 Crush"
+			},
+			"Throwing Discs": {
+				"price": 3,
+				"damage": "1d4 Slash"
+			},
+			"Padded Robes": {
+				"price": 10,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Leather Armour": {
+				"price": 25,
+				"armour": "Light",
+				"ar": 2
+			},
+			"Focusing Crystal": {
+				"price": 25
+			},
+			"Meditation Mat": {
+				"price": 2
+			}
+		}
+	},
+	"Ranger": {
+		"hit_die": 10,
+		"role": "Striker",
+		"saves": [
+			"STR",
+			"DEX"
+		],
+		"skill_count": 3,
+		"skills": [
+			"STR (Athletics)",
+			"DEX (Agility)",
+			"DEX (Stealth)",
+			"INT (Animal Handling)",
+			"INT (Dungeoneering)",
+			"INT (Medicine)",
+			"INT (Survival)",
+			"PER (Awareness)",
+			"PER (Harvesting)",
+			"PER (Insight)",
+			"PER (Investigation)",
+			"WIS (Ancient Customs)"
+		],
+		"source": "Primordial",
+		"source_level": 2,
+		"mana_dice": 0,
+		"features": [
+			[
+				"Favoured Quarry",
+				"Spend 1 AP to mark a creature you can see within 90 ft as your quarry. Until it dies, you mark another, or you finish a Long Rest:"
+			],
+			[
+				"Wilderness Explorer",
+				"You belong on the road."
+			]
+		],
+		"pitch": "Rangers live at the edge of things: the treeline, the frontier, the place where the road ends and the Bloom begins. They are hunters and guides, trackers and scouts, and they learned what they know from the land itself, with a little of its old magic along the way.",
+		"simple_gear": {
+			"Hatchet": {
+				"price": 5,
+				"damage": "1d6 Slash"
+			},
+			"Hunting Knife": {
+				"price": 3,
+				"damage": "1d4 Slash"
+			},
+			"Shortsword": {
+				"price": 10,
+				"damage": "1d6 Pierce"
+			},
+			"Hunting Spear": {
+				"price": 3,
+				"damage": "1d6 Pierce"
+			},
+			"Shortbow": {
+				"price": 25,
+				"damage": "1d6 Pierce"
+			},
+			"Woodsman's Leathers": {
+				"price": 10,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Studded Jerkin": {
+				"price": 25,
+				"armour": "Light",
+				"ar": 2
+			},
+			"Ringmail Vest": {
+				"price": 40,
+				"armour": "Medium",
+				"ar": 3
+			},
+			"Arrow quiver": {
+				"price": 5
+			},
+			"Snare Kit": {
+				"price": 15
+			}
+		}
+	},
+	"Rogue": {
+		"hit_die": 8,
+		"role": "Striker",
+		"saves": [
+			"DEX",
+			"INT"
+		],
+		"skill_count": 4,
+		"skills": [
+			"STR (Athletics)",
+			"DEX (Agility)",
+			"DEX (Sleight of Hand)",
+			"DEX (Stealth)",
+			"INT (Dungeoneering)",
+			"INT (Language)",
+			"INT (Use Magic Device)",
+			"PER (Awareness)",
+			"PER (Insight)",
+			"PER (Investigation)",
+			"CHA (Oration)",
+			"CHA (Performance)",
+			"CHA (Poise)"
+		],
+		"source": "",
+		"source_level": 0,
+		"mana_dice": 0,
+		"features": [
+			[
+				"Sneak Attack",
+				"Once per turn, when you hit a creature with an attack using a Finesse, Precision or ranged weapon, you can add your Sneak Attack dice to the damage, as long as either:"
+			],
+			[
+				"Specialist",
+				"Choose two skills you're Trained in. You add +1d4 to checks with them. You choose one more at level 5."
+			],
+			[
+				"Rogue's Cant",
+				"You know the cant: a code of hand signs, chalk marks and harmless-sounding phrases used by thieves, smugglers and spies all over Madai. It isn't a language, and it can only pass simple messages: \"guards here\", \"safe house\", \"mark has money\", \"run\"."
+			]
+		],
+		"pitch": "Rogues get by on skill, nerve and timing. They find the weak spot, in a lock, a guard rotation or a ribcage, and they put a blade in it. Every party that goes into the Bloom wants one, because traps don't care how brave you are.",
+		"simple_gear": {
+			"Cosh": {
+				"price": 1,
+				"damage": "1d4 Crush"
+			},
+			"Dagger": {
+				"price": 2,
+				"damage": "1d4 Pierce"
+			},
+			"Shortsword": {
+				"price": 10,
+				"damage": "1d6 Pierce"
+			},
+			"Shortbow": {
+				"price": 25,
+				"damage": "1d6 Pierce"
+			},
+			"Hand Crossbow": {
+				"price": 25,
+				"damage": "1d6 Pierce"
+			},
+			"Padded Leathers": {
+				"price": 10,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Leather Jack": {
+				"price": 25,
+				"armour": "Light",
+				"ar": 2
+			},
+			"Thieves' Tools": {
+				"price": 25
+			},
+			"Quiver": {
+				"price": 5
+			},
+			"Bolt case": {
+				"price": 5
+			},
+			"Caltrops": {
+				"price": 2
+			},
+			"Smoke Pellet": {
+				"price": 5
+			}
+		}
+	},
+	"Sentinel": {
+		"hit_die": 10,
+		"role": "Leader",
+		"saves": [
+			"CON",
+			"INT"
+		],
+		"skill_count": 2,
+		"skills": [
+			"STR (Athletics)",
+			"STR (Conditioning)",
+			"CON (Endurance)",
+			"INT (Dungeoneering)",
+			"INT (Knowledge)",
+			"PER (Awareness)",
+			"PER (Insight)",
+			"ATT (Divinity)",
+			"CHA (Oration)",
+			"CHA (Poise)"
+		],
+		"source": "",
+		"source_level": 0,
+		"mana_dice": 0,
+		"features": [
+			[
+				"Mantles",
+				"A mantle is an aura of will that surrounds you out to 10 ft. You know the number of mantles shown on the table, chosen from the list below. You can wear one at a time. Putting one on or changing it costs 1 AP. It lasts until you change it, take it off, or fall Unconscious. Each mantle has an effect on you and an effect on allies inside it."
+			],
+			[
+				"Rallying Cry",
+				"Spend 1 AP to shout. Every ally within 30 ft who can hear you gains a Rally die (d4, d6 at level 5). Before the end of its next turn, it can add the die to one ATK roll, Defense roll or save. You can use Rallying Cry a number of times equal to your Sentinel level, and regain all uses after a Long Rest, or one use after a Short Rest."
+			],
+			[
+				"Sentinel Feats",
+				"Your tactics are Sentinel Feats, listed below. You know the number shown on the table, and can only learn a feat of your Sentinel level or lower. You can swap any of them for others whenever you're not in combat."
+			]
+		],
+		"pitch": "Sentinels are the ones others form up around. They wrap themselves in a mantle, an aura of will and faith that steadies everyone near them, and they fight at the front with their allies close. Where a Fighter is a wall, a Sentinel is a banner.",
+		"simple_gear": {
+			"Arming Sword": {
+				"price": 15,
+				"damage": "1d8 Slash"
+			},
+			"Spear": {
+				"price": 1,
+				"damage": "1d6 Pierce"
+			},
+			"Warhammer": {
+				"price": 15,
+				"damage": "1d8 Crush"
+			},
+			"Crossbow": {
+				"price": 25,
+				"damage": "1d8 Pierce"
+			},
+			"Heater Shield": {
+				"price": 10,
+				"shield": 1
+			},
+			"Gambeson": {
+				"price": 10,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Chainmail": {
+				"price": 40,
+				"armour": "Medium",
+				"ar": 3
+			},
+			"Splint": {
+				"price": 60,
+				"armour": "Heavy",
+				"ar": 5
+			},
+			"Signal Horn": {
+				"price": 5
+			}
+		}
+	},
+	"Shaman": {
+		"hit_die": 8,
+		"role": "Leader",
+		"saves": [
+			"CON",
+			"WIS"
+		],
+		"skill_count": 2,
+		"skills": [
+			"WIS (Ancient Customs)",
+			"WIS (Lore)",
+			"ATT (Occultism)",
+			"ATT (Divinity)",
+			"INT (Animal Handling)",
+			"INT (Medicine)",
+			"INT (Survival)",
+			"PER (Awareness)",
+			"PER (Insight)",
+			"CHA (Performance)"
+		],
+		"source": "Primordial",
+		"source_level": 1,
+		"mana_dice": 0,
+		"features": [
+			[
+				"Sacred Focus",
+				"Spirits can't be held by just anyone. You channel them through the strongest part of yourself. Choose one. You can't change it later."
+			],
+			[
+				"Totem Spirits",
+				"You bind spirits into totems: small, weightless objects such as a carved bone, a feather, a river stone or a knot of hair. You bind the number of Totem Spirits shown on the table, chosen from Totem Spirits below. Each one gives you its power as long as you carry its totem. When you gain a level, you can swap one Totem Spirit for another. A Totem Spirit's saves use your Spell Save DC."
+			],
+			[
+				"Totemic Assault",
+				"Spend 1 AP to send the spirits from one of your totems swarming around a creature you can see within 60 ft. It makes an ATT save. On a failure, it takes your Totemic Assault damage (shown on the table) as Soul damage."
+			]
+		],
+		"pitch": "Shamans bind spirits. Not the old totem gods, who are almost all gone, but the small ones that stayed: the spirit of a river, a storm, a bear, a fire that has burned in the same hearth for a hundred years. A shaman coaxes or bullies them into sacred totems, carries them everywhere, and lets them loose when it counts.",
+		"simple_gear": {
+			"Bone Knife": {
+				"price": 2,
+				"damage": "1d4 Slash"
+			},
+			"Spirit Staff": {
+				"price": 3,
+				"damage": "1d6 Crush"
+			},
+			"Spear": {
+				"price": 1,
+				"damage": "1d6 Pierce"
+			},
+			"Throwing Axe": {
+				"price": 5,
+				"damage": "1d6 Slash"
+			},
+			"Hide Wraps": {
+				"price": 10,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Beaded Leathers": {
+				"price": 25,
+				"armour": "Light",
+				"ar": 2
+			},
+			"Bone Mail": {
+				"price": 40,
+				"armour": "Medium",
+				"ar": 3
+			},
+			"Spirit Fetish": {
+				"price": 25
+			}
+		}
+	},
+	"Shifter": {
+		"hit_die": 10,
+		"role": "Defender",
+		"saves": [
+			"STR",
+			"CON"
+		],
+		"skill_count": 2,
+		"skills": [
+			"STR (Athletics)",
+			"STR (Conditioning)",
+			"DEX (Agility)",
+			"DEX (Stealth)",
+			"CON (Endurance)",
+			"INT (Animal Handling)",
+			"INT (Survival)",
+			"PER (Awareness)",
+			"PER (Harvesting)",
+			"CHA (Oration)"
+		],
+		"source": "",
+		"source_level": 0,
+		"mana_dice": 0,
+		"features": [
+			[
+				"Shifting",
+				"You know the number of Shifts shown on the table, chosen from Shifts below. Each Shift changes one part of your body: your Arms, Head, Hide or Legs. Some Bloodlines add more parts, such as the Back, the Eyes or the Vitals."
+			],
+			[
+				"Natural Weapons",
+				"Some Shifts give you a natural weapon. Natural weapons count as Simple weapons from your Arsenal, use STR or DEX (your choice) for ATK and damage rolls, can't be disarmed, and leave your hands free unless the Shift says otherwise."
+			],
+			[
+				"Primal Surge",
+				"You can push your body past its limits. Every Shift has a Surge: a burst of power you can use while you hold it. You can Surge the number of times shown on the table, and regain all uses after a Short Rest. Some Surges roll your Surge Die. If a Surge calls for a save, the DC is 8 + your CON Mod Value + your Arsenal PBV. You can use only one Surge each turn."
+			]
+		],
+		"pitch": "Shifters change their bodies one piece at a time. An arm splits into a knot of snakes and lashes out. Skin hardens into scale. Legs bend backwards into a hunter's spring, and eyes widen to drink the dark. They never lose themselves in a beast's whole shape (that's the Druid's art). They stay themselves, and take from the wild only what the moment needs.",
+		"simple_gear": {
+			"Handaxe": {
+				"price": 5,
+				"damage": "1d6 Slash"
+			},
+			"Javelin": {
+				"price": 1,
+				"damage": "1d6 Pierce"
+			},
+			"Spear": {
+				"price": 1,
+				"damage": "1d6 Pierce"
+			},
+			"Net": {
+				"price": 1,
+				"damage": "—"
+			},
+			"Hide Wraps": {
+				"price": 10,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Leather Armour": {
+				"price": 25,
+				"armour": "Light",
+				"ar": 2
+			},
+			"Wooden Shield": {
+				"price": 10,
+				"armour": "Shield",
+				"ar": 1
+			},
+			"Scale Hauberk": {
+				"price": 50,
+				"armour": "Medium",
+				"ar": 4
+			},
+			"Bloodline Fetish": {
+				"price": 15
+			},
+			"Shifter's Rations": {
+				"price": 2
+			},
+			"Hunter's Kit": {
+				"price": 25
+			}
+		}
+	},
+	"Slayer": {
+		"hit_die": 10,
+		"role": "Striker",
+		"saves": [
+			"STR",
+			"ATT"
+		],
+		"skill_count": 2,
+		"skills": [
+			"STR (Athletics)",
+			"DEX (Agility)",
+			"DEX (Stealth)",
+			"ATT (Occultism)",
+			"INT (Alchemy)",
+			"INT (Survival)",
+			"INT (Dungeoneering)",
+			"PER (Awareness)",
+			"PER (Harvesting)",
+			"PER (Insight)"
+		],
+		"source": "",
+		"source_level": 0,
+		"mana_dice": 0,
+		"features": [
+			[
+				"Blood Rites",
+				"Spend 1 AP and take damage equal to one roll of your Rite die (this can't be reduced) to burn a rite into a weapon you hold. For 1 minute, its hits deal an extra Rite die of the rite's damage type. You know two rites at level 1 and one more at level 5:"
+			],
+			[
+				"Blood Curses",
+				"You can curse your prey with your blood. You can use Blood Curses the number of times shown on the table, and regain all uses after a Short Rest. You know two curses at level 1, and one more at levels 3 and 5."
+			],
+			[
+				"Prey Sense",
+				"Spend 1 minute to focus. You sense whether any Bloomspawn, Demons, Undead or Spirits are within 1 mile, and which kinds. On the road, once per day, you can learn whether the next Overworld card is a Threat."
+			]
+		],
+		"pitch": "Slayers hunt monsters with the monsters' own power. They swear blood-pacts with things from the Bloom, burn rites into their weapons, and curse their prey with their own blood. They are feared nearly as much as the things they kill, and they know it.",
+		"simple_gear": {
+			"Hunting Knife": {
+				"price": 2,
+				"damage": "1d4 Slash"
+			},
+			"Arming Sword": {
+				"price": 15,
+				"damage": "1d8 Slash"
+			},
+			"Handaxe": {
+				"price": 5,
+				"damage": "1d6 Slash"
+			},
+			"Heavy Crossbow": {
+				"price": 50,
+				"damage": "1d10 Pierce"
+			},
+			"Silvered Bolt Case": {
+				"price": 20,
+				"damage": "—"
+			},
+			"Leather Coat": {
+				"price": 25,
+				"armour": "Light",
+				"ar": 2
+			},
+			"Brigandine": {
+				"price": 50,
+				"armour": "Medium",
+				"ar": 3
+			},
+			"Hunter's Tonic": {
+				"price": 25
+			},
+			"Monster Lore": {
+				"price": 15
+			},
+			"Alchemy Kit": {
+				"price": 25
+			}
+		}
+	},
+	"Sorcerer": {
+		"hit_die": 6,
+		"role": "Striker",
+		"saves": [
+			"CON",
+			"ESS"
+		],
+		"skill_count": 2,
+		"skills": [
+			"CHA (Poise)",
+			"CHA (Oration)",
+			"WIS (Arcana)",
+			"ESS (Manipulation)",
+			"PER (Awareness)",
+			"CON (Concentration)"
+		],
+		"source": "Arcane",
+		"source_level": 1,
+		"mana_dice": 2,
+		"features": [
+			[
+				"Spellcasting",
+				"You cast Arcane Spells using WIS. Your Mana Pool gets the Class Mana Dice shown on the table, on top of your ESS Mod Value. Minimum Mana: your pool always has at least one mana die, a d4 if nothing makes it bigger. You know the listed number of cantrips and spells. When you gain a level, you can swap one spell you know for another."
+			],
+			[
+				"Innate Well",
+				"Your magic is part of you. When you Refocus, add 1 to the number of dice you return to Ready."
+			],
+			[
+				"Bloodline",
+				""
+			]
+		],
+		"pitch": "Sorcerers don't study magic. They are born with it, carried in their blood from some ancestor, pact or accident. Their wells run deeper than anyone else's, and they can bend a spell's shape as it leaves them.",
+		"simple_gear": {
+			"Dagger": {
+				"price": 2,
+				"damage": "1d4 Pierce"
+			},
+			"Darts": {
+				"price": 1,
+				"damage": "1d4 Pierce"
+			},
+			"Quarterstaff": {
+				"price": 2,
+				"damage": "1d6 Crush"
+			},
+			"Light Crossbow": {
+				"price": 25,
+				"damage": "1d8 Pierce"
+			},
+			"Bloodstone Pendant": {
+				"price": 25
+			},
+			"Bolt case": {
+				"price": 5
+			}
+		}
+	},
+	"Speaker": {
+		"hit_die": 8,
+		"role": "Leader",
+		"saves": [
+			"DEX",
+			"CHA"
+		],
+		"skill_count": 3,
+		"skills": [],
+		"source": "Arcane",
+		"source_level": 1,
+		"mana_dice": 1,
+		"features": [
+			[
+				"Spellcasting",
+				"You cast Arcane Spells using WIS. Your Mana Pool gets the Class Mana Dice shown on the table, on top of your ESS Mod Value. Minimum Mana: your pool always has at least one mana die, a d4 if nothing makes it bigger. You know the listed number of cantrips and spells. When you gain a level, you can swap one spell you know for another. Your spells are spoken (or sung, if you like): you need your voice to cast them."
+			],
+			[
+				"Inspire",
+				"Spend 1 AP to inspire an ally within 60 ft who can hear you. It gains an Inspiration die. Once in the next 10 minutes, it can add the die to an ATK roll, Defense roll, save or check, after rolling but before the result is known. You can Inspire a number of times equal to your CHA Mod Value (minimum 1), and regain all uses after a Long Rest."
+			],
+			[
+				"Orations",
+				"You know a handful of speeches, sayings and stories that move people. You know the number of Orations shown on the table, chosen from Orations below. Each Oration can be used once, and you regain it after a Short Rest. You can also use an Oration again by spending one use of Inspire. Creatures that can't hear or understand you aren't affected. If an Oration calls for a save, the DC is your Spell Save DC. When you gain a level, you can swap one Oration for another."
+			],
+			[
+				"Tradition",
+				""
+			]
+		],
+		"pitch": "Speakers know that words are magic. A speech can stop a riot, a story can break a curse's hold, and the right words at the right moment can make a frightened farmer stand like a knight. Speakers carry their people's oral history in their heads, every saga, law, proverb and lament, and they draw power from it to lift up everyone around them.",
+		"simple_gear": {
+			"Dagger": {
+				"price": 2,
+				"damage": "1d4 Pierce"
+			},
+			"Rapier": {
+				"price": 25,
+				"damage": "1d8 Pierce"
+			},
+			"Shortsword": {
+				"price": 10,
+				"damage": "1d6 Slash"
+			},
+			"Hand Crossbow": {
+				"price": 75,
+				"damage": "1d6 Pierce"
+			},
+			"Fine Doublet": {
+				"price": 25,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Leather Armour": {
+				"price": 25,
+				"armour": "Light",
+				"ar": 2
+			},
+			"Signet or Staff of Office": {
+				"price": 25
+			},
+			"Lute, Fiddle or Flute": {
+				"price": 25
+			},
+			"Disguise Kit": {
+				"price": 25
+			},
+			"Commonplace Book": {
+				"price": 5
+			},
+			"Gaming Set": {
+				"price": 1
+			}
+		}
+	},
+	"Warlock": {
+		"hit_die": 8,
+		"role": "Striker",
+		"saves": [
+			"WIS",
+			"ATT"
+		],
+		"skill_count": 2,
+		"skills": [
+			"ATT (Occultism)",
+			"ATT (Divinity)",
+			"WIS (Arcana)",
+			"WIS (Lore)",
+			"INT (Knowledge)",
+			"PER (Insight)",
+			"PER (Investigation)",
+			"CHA (Oration)",
+			"CHA (Poise)"
+		],
+		"source": "Wyrd",
+		"source_level": 1,
+		"mana_dice": 1,
+		"features": [
+			[
+				"Pact Magic",
+				"You cast Wyrd Spells using ATT. Your Mana Pool gets the Class Mana Dice shown on the table, on top of your ESS Mod Value. Minimum Mana: your pool always has at least one mana die, a d4 if nothing makes it bigger. You know the listed number of cantrips and spells. When you gain a level, you can swap one spell you know for another."
+			],
+			[
+				"Hex Bolt",
+				"You know the Hex Bolt cantrip, and it doesn't count against your cantrips known. At level 5 it fires two bolts for the same AP, at the same target or different ones; make a separate attack for each."
+			],
+			[
+				"Patron",
+				""
+			]
+		],
+		"pitch": "A warlock made a deal. Something old and powerful offered them magic, and they said yes. Their patron might be a demon, a dead god's last thought, a thing in the deep sea, or a forest older than the kingdom. Whatever it is, its power runs through them, and it hasn't finished collecting on the bargain.",
+		"simple_gear": {
+			"Dagger": {
+				"price": 2,
+				"damage": "1d4 Pierce"
+			},
+			"Sickle": {
+				"price": 1,
+				"damage": "1d4 Slash"
+			},
+			"Quarterstaff": {
+				"price": 2,
+				"damage": "1d6 Crush"
+			},
+			"Light Crossbow": {
+				"price": 25,
+				"damage": "1d8 Pierce"
+			},
+			"Gambeson": {
+				"price": 10,
+				"armour": "Light",
+				"ar": 1
+			},
+			"Leather Armour": {
+				"price": 25,
+				"armour": "Light",
+				"ar": 2
+			},
+			"Pact Token": {
+				"price": 25
+			},
+			"Book of Shadows": {
+				"price": 10
+			},
+			"Occult Kit": {
+				"price": 15
+			}
+		}
+	},
+	"Wizard": {
+		"hit_die": 6,
+		"role": "Controller",
+		"saves": [
+			"INT",
+			"ESS"
+		],
+		"skill_count": 2,
+		"skills": [
+			"WIS (Arcana)",
+			"WIS (Lore)",
+			"INT (Alchemy)",
+			"INT (Knowledge)",
+			"INT (Language)",
+			"INT (Medicine)",
+			"INT (Recall)",
+			"INT (Use Magic Device)",
+			"PER (Investigation)",
+			"CON (Concentration)"
+		],
+		"source": "Arcane",
+		"source_level": 1,
+		"mana_dice": 2,
+		"features": [
+			[
+				"Spellcasting",
+				"You cast Arcane Spells using WIS. Your Mana Pool gets the Class Mana Dice shown on the table, on top of your ESS Mod Value. Minimum Mana: your pool always has at least one mana die, a d4 if nothing makes it bigger. You know the listed number of cantrips. Your spells come from your spellbook."
+			],
+			[
+				"Spellbook",
+				"Your spellbook holds the spells you've learned. It starts with six level 1 Arcane spells of your colours. Each time you gain a Wizard level, add two more spells of a level you can cast."
+			],
+			[
+				"Arcane Recovery",
+				"Once per day, when you finish a Short Rest, you can return one Burned mana die to your pool (two at level 5). See Corrupt Mana and Mana Burn on Magic."
+			]
+		],
+		"pitch": "Wizards learn magic the hard way: by reading, copying, failing and reading again. Their power isn't in their blood or granted by a god. It's in their spellbook, and in years of study that let them reach into the well of magic with precision no one else can match.",
+		"simple_gear": {
+			"Dagger": {
+				"price": 2,
+				"damage": "1d4 Pierce"
+			},
+			"Quarterstaff": {
+				"price": 2,
+				"damage": "1d6 Crush"
+			},
+			"Sling": {
+				"price": 1,
+				"damage": "1d4 Crush"
+			},
+			"Light Crossbow": {
+				"price": 25,
+				"damage": "1d8 Pierce"
+			},
+			"Yew Wand": {
+				"price": 25
+			},
+			"Spellbook": {
+				"price": 25
+			},
+			"Travelling Library": {
+				"price": 30
+			},
+			"Scroll Case": {
+				"price": 2
+			},
+			"Bolt case": {
+				"price": 5
+			},
+			"Bullet pouch": {
+				"price": 1
+			}
+		}
+	}
+}

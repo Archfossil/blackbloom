@@ -15,8 +15,10 @@ Four directions: **High** (overhead), **Left**, **Right** (side swings), **Low**
 
 - Block: guard matches. Costs stamina; heavies chip 15%. Running dry breaks your guard.
 - Parry: heavy in the last 0.24s with a matching guard. Staggers for 1.25s.
-- Feint: dodge button in the first 70% of a heavy.
-- Exhausted (stamina hit 0): slow weak lights, no dodges, until 35% is back.
+- No feints: only AI would ever face them. A swing, once started, is committed.
+- Changing target: a tap of B / F while locked on takes the nearest visible foe you haven't locked since you last locked on; when you've been round them all it starts over. Held longer than `TAP_TIME`, B is for orders.
+- Flanks: a hero locked onto one foe blocks (or parries) anything from another foe to the left with a Left guard, to the right with a Right guard, whatever the swing. "Flank" is anywhere outside the front 90 degrees (`FRONT_ARC`), behind included. Denizens can't do this, so surrounding them pays.
+- Out of stamina: slow weak lights, no dodges, until 35% is back.
 - Unaware victims take 2.5x. The Scout's Cutthroat kills them outright, elites excepted.
 
 ### Ranged stance: Mage and Ranger
@@ -34,7 +36,87 @@ Magic can't be blocked. Arrows can, by a guard that matches their direction. Tun
 
 Tune: feel in the constants at the top of `fighter.gd`, weapons in `data/weapons.gd`, specials and abilities in `data/abilities.gd`.
 
+Heroes get their numbers from a character sheet: see [SMGS.md](SMGS.md).
+
+**Reading a duel.** The foe's ring is on their body, yours on yours. The locked camera (constants in `camera_rig.gd`) turns inward so the two sit side by side at nearly the same height; `Hud.RINGS_APART` keeps them from overlapping when walls squeeze it. Stick-forward still means "towards the foe". Flank attacks show as a petal on that side of your own ring.
+
 Everything that moves a body writes to an `Intent`. Player, partner AI and denizens use the same one, so co-op means sending Intents, not rewriting combat.
+
+### Falling, crawling and being carried
+
+At 0 health a hero goes down but can still crawl (`CRAWL_SPEED`). They bleed out in 40 seconds (`BLEED_OUT`).
+
+1. **Stabilize.** Hold interact beside them for 2.5 seconds. They stop dying, but nothing in the level puts them back on their feet except the Mending boon.
+2. **Carry.** Press interact to lift them, and again to put them down. You walk at 70% pace, and being staggered or downed drops them.
+3. **Hand over.** Porters wait at the entrance. A hero carried there, or who crawls there, is safe and out of this level. They're in the next one with 25% health.
+
+- In a secured node the porters fetch anyone stable, so you can leave without carrying them.
+- You stay with a fallen hero until you swap. Holding interact with nobody standing gives in, and whoever is still inside dies.
+- AI heroes stabilize the nearest fallen friend, and carry once the fight is over or you call a retreat. On firm Hold or Retreat they leave the fallen alone.
+
+**Getting out** (`NodeLevel.go_out`). With no fight on and nobody down, the party goes through a door as one. Otherwise:
+
+- The hero using the door gets out, with whoever is standing within 6 m (`GATHERED`). The prompt names who stays.
+- You then play on as someone still inside: a standing hero if there is one, or else a fallen one. The same happens when your hero dies or is handed over.
+- Once a hero has gone on through the far door, the fallen can crawl or be carried to that one too, and the run continues from the far side.
+- In co-op, a player with nobody left inside will spectate. `_take_over_inside()` is the place for it.
+
+**No mercy.** Denizens ignore the fallen while any hero in the level stands. After that, those hunting the party wait 1.5 seconds (`MERCY`), then walk up and finish off whoever they can see. The blow takes as long as any heavy, so crawling out of reach or out of sight can save you. If the party is all down, everyone still inside dies after 40 seconds anyway (`LAST_CRAWL`).
+
+**Last stands.** Some heroes keep fighting for a few seconds after their health runs out, then go down: Fighters for 8 (Last Stand), orcs for 5 (Relentless). Once per camp. Tune `LAST_STAND` and `LINEAGE_STAND` in `hero_kits.gd`.
+
+### Exhaustion and Dread
+
+Two conditions with the same effect. Each point, up to 10 for both together, costs 2.5% (`STRAIN_COST`): less damage dealt, more damage taken, longer cooldowns, slower disarming, worse trap spotting.
+
+| | Comes from | Goes away |
+|---|---|---|
+| Exhaustion | 2 for going down, 0.1 a minute | Camping |
+| Dread | 1 each time the dread meter fills | Only by leaving the dungeon |
+
+**The dread meter** is each hero's own, the violet bar under their stamina. It fills in the dark and empties in the light, and brightens while it's filling.
+
+| Where you are | Effect |
+|---|---|
+| No light at all | Fills in 150, 110, 75 or 45 seconds, by Tension tier (`DREAD_FILL`) |
+| Crouching with a hooded lantern | Fills at half that speed |
+| Lantern out | Empties in 2 minutes |
+| Holding a torch, or right beside a wall torch | Empties in 30 seconds (`DREAD_EASE`). Less the farther you are |
+
+Tension only speeds up the filling. Camping empties the meter, but keeps the points.
+
+This Exhaustion isn't the short "out of stamina" state in the list above.
+
+### Friendly fire: `scripts/combat/friendly_fire.gd`
+
+Heroes hurt each other with swings, shots, throws and bursts, for half damage, stagger and effect time (`SHARE`). Denizens don't hit their own.
+
+- A friend squarely between you and your target takes the blow. Otherwise the target is hit first, then whoever is nearest.
+- Friends get the benefit of the doubt: a narrower arc, no extra reach, and a shot has to really touch them.
+- A friend's blow can be blocked or dodged, not parried. Your own bursts never hurt you, but your glyph does if you stand on it.
+- Lightning only jumps to foes.
+- **What you see.** Amber body and name: a swing or shot from here would hit them. Red: one is on its way. Companions between the camera and you, or you and your foe, turn see-through (`CameraRig.FADE`), less so while you could hit them. With a wall at your back, you and any companion near the camera do too.
+- **What AI heroes do.** They pick a direction that misses friends, step round if there isn't one, leave a clear lane for shots, and hold back spells that would catch someone. They step out of a friend's swing or spell after a moment to notice it, so quick blows still land.
+
+## Party orders: `scripts/control/squad.gd`
+
+Hold B / F and the D-Pad gives orders to every AI hero. The same order again is its second, firm phase. Each hero's `AllyBrain` holds and carries out their own order; `Squad` hands them out.
+
+**Who.** LB + B (Alt + F) turns the D-Pad into a picker: the other heroes in party order on left, up and right, and Down is always everyone. The choice (`Squad.selected`) sticks until you pick again, or until that hero falls, leaves or becomes the one you drive; that is only noticed when you next press B, so an order for one hero never spills onto the rest. An order counts as a repeat when everyone receiving it already has it from you.
+
+| Order | First | Again |
+|---|---|---|
+| Hold | Wait. Released by a fight that starts after the order, and once the node is secured | Wait regardless; only defends itself within 3.5 m |
+| Move forward | The best talker of those sent sneaks ahead and parleys. If they won't talk, those sent come back | The hardest to kill walks ahead and attacks each pack on sight |
+| Regroup | Walk back, fighting only what's on them | Sprint back, ignoring foes |
+| Retreat | Back off to the entrance, guard up, and make a stand there | Pauses to confirm. Sprint out and leave the level |
+
+- The front hero stops `MAX_LEAD` (11 m) ahead of the player, so you're never left behind. With every pack dealt with, they go to the exit.
+- AI speakers use the same `ParleySession` as you, but never spend coin.
+- With somebody down, AI heroes on any soft order see to them first.
+- AI heroes don't set off traps. Sent forward, they spot them for you.
+- After a rout, heroes who got out are safe (`Fighter.escaped`). If everyone still inside falls, the fallen die, the survivors take over the run, and it counts as a retreat.
+- Arriving by casing puts the party on a soft hold. Once regrouped, they follow.
 
 ## Denizens: `scripts/control/`
 
@@ -42,7 +124,13 @@ Each belongs to a `Pack` with one disposition and one decision. A pack that spot
 
 Only one denizen attacks a given hero at a time (two from Tension 50). Others circle.
 
-Sight depends on your light: standing with the lantern out, near a torch, or crouched with it hooded. Torches can be snuffed. Walls muffle noise.
+Sight depends on your light: standing with the lantern out, near a wall torch, or crouched with it hooded. Wall torches can be snuffed. Walls muffle noise.
+
+- **Goblins** talk, in Skritt.
+- **Bandits** talk, in Madaic. At half health one may give up and run (60%), unless their captain is standing.
+- **Orcs** here are the Bloom's own. They can't speak or be spoken to. They charge from a distance, and may repeat the last words of someone they killed. Orc heroes are a people, and nothing like them.
+
+Goblins hold the first layer, orcs the gate, and any of the three the nodes between.
 
 Tune: stats and AI skill in `data/enemies.gd`, senses at the top of `enemy_brain.gd`.
 
@@ -52,11 +140,11 @@ Tune: stats and AI skill in `data/enemies.gd`, senses at the top of `enemy_brain
 |---|---|
 | Casing | Scout marks foes and disarms traps from a distance; Mage dispels wards; Ranger reads tracks; Warrior can smash traps, or charge in to cover with To My Side. Useful abilities get a blue frame. |
 | Loud | The alarm is up. Everyone you marked takes +25% damage for 25s. |
-| Secured | All dead, gone or bought. Rest here from the chart. |
+| Secured | All dead, gone or bought. Camp here from the chart: health and Exhaustion recover, Dread doesn't. |
 
-Leaving without securing counts as **bypassed**: you can move on but not rest. Doing it unseen lowers Tension.
+Leaving without securing counts as **bypassed**: you can move on but not camp. Doing it unseen lowers Tension.
 
-**Doors** (`dungeon_door.gd`). The exit has a glowing bloom and cold light, and won't open mid-fight. The entrance has a lantern and works at any time. Retreating through it costs 10 Tension (`Tension.RETREAT`), free once the node is clear. Downed allies are dragged out at 15% health; the dead stay dead. The node remembers you: the dead stay dead, opened chests stay open and sprung traps stay sprung.
+**Doors** (`dungeon_door.gd`). The exit has a glowing bloom and cold light, and won't open mid-fight. The entrance has a lantern and works at any time. Retreating through it costs 10 Tension (`Tension.RETREAT`), free once the node is clear. The node remembers you: the dead stay dead, opened chests stay open and sprung traps stay sprung.
 
 **Traps** (`trap.gd`). Once spotted, anyone can hold interact to disarm one silently. Being hit resets the hold. Seconds per hero are `disarm` in `data/characters.gd`:
 
@@ -68,6 +156,31 @@ Leaving without securing counts as **bypassed**: you can move on but not rest. D
 | Warrior | 3.2 | 3.2 | 3.6 |
 
 The Scout's Deft Hands does it instantly from up to 10 m.
+
+How far off a hero notices a trap depends on PER, their light, their conditions and their pace: sprinting cuts it to 35% (`SPRINT_SIGHT`). A tripwire also gives the dungeon 1 Omen.
+
+**Light** (`run_state.gd`). Lanterns or one torch, burning in real time while you're in a level. G swaps, or LB + R3.
+
+| | Lasts | Spare at the start | Reach | Spotting traps | Stealth | Hands |
+|---|---|---|---|---|---|---|
+| Lanterns, one on every belt | 30 min | 1 filling | 6.5 m | 0.85x | Can be hooded by crouching | Free |
+| Torch, one for the party | 10 min | 3 | 16 m | 1.6x for anyone within 8 m of it | Bearer always in full view | One |
+| Nothing | | | | 0.3x | Hard to see | Free |
+
+- Whoever lights the torch holds it, and keeps it when you swap hero. If they fall or leave, someone standing takes it up.
+- With a torch lit the lanterns are out, so heroes far from it are in the dark.
+- A new one lights itself while you have spares. Chests sometimes hold more. Both will be bought in town.
+
+What a torch costs its bearer (`one_handed` in `data/weapons.gd`), besides blocking at 1.5x the stamina:
+
+| Weapon | Lost |
+|---|---|
+| Sword and shield | Shield Bash, Brace |
+| Twin daggers | One blade: 20% less damage |
+| Staff | Magic stance, 30% less damage |
+| Bow | Shooting, every arrow ability, 30% less damage |
+
+**Patrols** (`node_level.gd`). Every 5 minutes, unless the node is secured, a patrol comes in by the door farther from you, walks every room and leaves. The higher the Tension, the worse it can be. Sometimes it's only footsteps outside.
 
 ## Tension: `scripts/core/tension.gd`
 
@@ -86,11 +199,36 @@ The Scout's Deft Hands does it instantly from up to 10 m.
 
 Damage, health, trap chance and loot all scale smoothly with the value.
 
+## Shrines and Omen: `scripts/dungeon/shrine.gd`
+
+A shrine offers two boons for the next node you haven't seen; you may take one, or walk away. The first node always has one, later ones half the time, the surface and the gate never. The chart marks them with a violet diamond. A shrine left in a secured node is out of reach.
+
+Taking a boon gives the dungeon Omen. When you first enter a new node the dungeon spends up to 3, and keeps the rest. So the boon and the danger it paid for usually meet you in the same place.
+
+| Boon | Omen | Next node |
+|---|---|---|
+| Gilded Road | 1 | Two more chests |
+| Soft Tread | 1 | Steps carry a third as far |
+| Red Edge | 2 | Party attacks +25% |
+| Stone Skin | 2 | Party takes 20% less |
+| Mending | 2 | Full health on entry; each fallen hero rises once |
+
+| The dungeon buys | Omen | Effect |
+|---|---|---|
+| Gathered Host | 1 | More denizens |
+| Laid Snares | 1 | Far more traps |
+| Blood Frenzy | 1 | Seeing a friend die: +30% damage for 8s |
+| Champion | 2 | A pack has its leader with it |
+
+Tension is separate: it's how awake the dungeon is, and it moves with what you do. Omen only ever comes from a bargain. Tune in `data/boons.gd` and `data/omens.gd`.
+
 ## Language and parley: `scripts/parley/`
 
-Goblins speak **Skritt**, orcs speak **Urghal**. Every word has one permanent foreign form. Words you've learned read as English, and they persist between runs.
+Goblins speak **Skritt**, a street slang. Bandits speak Madaic: you always follow them, but good answers move them less (`STUBBORN` in `parley_lines.gd`). Orcs don't talk. Every Skritt word has one permanent foreign form. Words you've learned read as English, and they persist between runs.
 
 Each turn the spokesperson speaks from a hidden mood: proud, greedy, nervous or curious. Follow about half the line and you can see the mood. Answer it well (honour, tribute, calm, a tale) and disposition climbs; at 25 or so, asking for passage becomes a good bet. Asking about a word costs a turn but teaches you some. Word stones in the dungeon teach more.
+
+Exhaustion and Dread lower your chance of being granted passage by 1% a point.
 
 Fluency also decides how well your own words land. Wits speeds learning, Charisma helps every approach, Might helps threats.
 
@@ -98,8 +236,10 @@ Odds from 1000 simulated talks each, at low Tension:
 
 | | No words | Fluent |
 |---|---|---|
-| Scout to goblins / orcs | 56% / 46% | 99% / 99% |
-| Warrior to goblins / orcs | 24% / 14% | 96% / 96% |
+| Scout to goblins | 56% | 99% |
+| Warrior to goblins | 24% | 96% |
+
+Bandits, where words don't matter: Scout 80%, Warrior 67%.
 
 Add lines in `parley_lines.gd`; new words join the vocabulary automatically.
 

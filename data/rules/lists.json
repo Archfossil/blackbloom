@@ -1,0 +1,288 @@
+{
+	"skills": [
+		"ATT (Divinity)",
+		"ATT (Occultism)",
+		"ATT (Synchronize)",
+		"CHA (Oration)",
+		"CHA (Performance)",
+		"CHA (Poise)",
+		"CON (Concentration)",
+		"CON (Endurance)",
+		"DEX (Agility)",
+		"DEX (Sleight of Hand)",
+		"DEX (Stealth)",
+		"ESS (Manipulation)",
+		"ESS (Refresh)",
+		"INT (Alchemy)",
+		"INT (Animal Handling)",
+		"INT (Crafting)",
+		"INT (Dungeoneering)",
+		"INT (Knowledge)",
+		"INT (Language)",
+		"INT (Medicine)",
+		"INT (Psicraft)",
+		"INT (Recall)",
+		"INT (Survival)",
+		"INT (Use Magic Device)",
+		"PER (Awareness)",
+		"PER (Harvesting)",
+		"PER (Insight)",
+		"PER (Investigation)",
+		"STR (Athletics)",
+		"STR (Conditioning)",
+		"WIS (Ancient Customs)",
+		"WIS (Arcana)",
+		"WIS (Lore)"
+	],
+	"colours": [
+		"White",
+		"Gold",
+		"Jade",
+		"Silver",
+		"Teal",
+		"Black",
+		"Indigo",
+		"Violet",
+		"Crimson",
+		"Rose"
+	],
+	"languages": [
+		"Zoetic",
+		"Tiriandi",
+		"Twinspire",
+		"Redpine",
+		"Amberwood",
+		"Steppe",
+		"Labyrinthine",
+		"Wastespeak",
+		"Gladespeech",
+		"Zourlandic",
+		"Brazen",
+		"Scarwin Cant",
+		"Alorian",
+		"Sanctic",
+		"Tattaran",
+		"Tuyiman",
+		"Hamarric",
+		"Ozonic",
+		"Edenic",
+		"Asatoran",
+		"Confluent",
+		"Khemnian",
+		"Weeping",
+		"Loredani",
+		"Gulch"
+	],
+	"factions": [
+		{
+			"colour": "White",
+			"faction": "The Mint Wardens",
+			"favours": "Coins",
+			"reduced": "Heirlooms",
+			"rejects": "Luxuries"
+		},
+		{
+			"colour": "White",
+			"faction": "The Gallows Court",
+			"favours": "Memento Mori",
+			"reduced": "Enigmas",
+			"rejects": "Anomalies"
+		},
+		{
+			"colour": "White",
+			"faction": "Wardens of the Writ",
+			"favours": "Heirlooms",
+			"reduced": "Luxuries",
+			"rejects": "Memento Mori"
+		},
+		{
+			"colour": "Gold",
+			"faction": "The Honest Scriveners",
+			"favours": "Enigmas",
+			"reduced": "Heirlooms",
+			"rejects": "Anomalies"
+		},
+		{
+			"colour": "Gold",
+			"faction": "The Physic Garden",
+			"favours": "Flora",
+			"reduced": "Stones",
+			"rejects": "Memento Mori"
+		},
+		{
+			"colour": "Gold",
+			"faction": "The Lightkeepers",
+			"favours": "Vestiges",
+			"reduced": "Stones",
+			"rejects": "Flora"
+		},
+		{
+			"colour": "Jade",
+			"faction": "The Hearthroot Granges",
+			"favours": "Flora",
+			"reduced": "Coins",
+			"rejects": "Vestiges"
+		},
+		{
+			"colour": "Jade",
+			"faction": "The Ossuary Keepers",
+			"favours": "Memento Mori",
+			"reduced": "Ornaments",
+			"rejects": "Vestiges"
+		},
+		{
+			"colour": "Jade",
+			"faction": "The Shrinewrights",
+			"favours": "Ornaments",
+			"reduced": "Memento Mori",
+			"rejects": "Anomalies"
+		},
+		{
+			"colour": "Silver",
+			"faction": "The Quarrymasters' Compact",
+			"favours": "Stones",
+			"reduced": "Enigmas",
+			"rejects": "Heirlooms"
+		},
+		{
+			"colour": "Silver",
+			"faction": "The Ironbound Survey",
+			"favours": "Anomalies",
+			"reduced": "Vestiges",
+			"rejects": "Flora"
+		},
+		{
+			"colour": "Silver",
+			"faction": "The Sealwardens",
+			"favours": "Vestiges",
+			"reduced": "Memento Mori",
+			"rejects": "Luxuries"
+		},
+		{
+			"colour": "Teal",
+			"faction": "The Tidewatchers",
+			"favours": "Coins",
+			"reduced": "Ornaments",
+			"rejects": "Luxuries"
+		},
+		{
+			"colour": "Teal",
+			"faction": "The Quiet Order",
+			"favours": "Enigmas",
+			"reduced": "Anomalies",
+			"rejects": "Coins"
+		},
+		{
+			"colour": "Teal",
+			"faction": "The Anchorites",
+			"favours": "Ornaments",
+			"reduced": "Memento Mori",
+			"rejects": "Coins"
+		},
+		{
+			"colour": "Black",
+			"faction": "The Counting House",
+			"favours": "Coins",
+			"reduced": "Enigmas",
+			"rejects": "Flora"
+		},
+		{
+			"colour": "Black",
+			"faction": "The Saltway Company",
+			"favours": "Luxuries",
+			"reduced": "Flora",
+			"rejects": "Stones"
+		},
+		{
+			"colour": "Black",
+			"faction": "The Ascendancy",
+			"favours": "Anomalies",
+			"reduced": "Vestiges",
+			"rejects": "Heirlooms"
+		},
+		{
+			"colour": "Indigo",
+			"faction": "The Starward Society",
+			"favours": "Anomalies",
+			"reduced": "Vestiges",
+			"rejects": "Stones"
+		},
+		{
+			"colour": "Indigo",
+			"faction": "The Lockbreakers' Academy",
+			"favours": "Enigmas",
+			"reduced": "Heirlooms",
+			"rejects": "Ornaments"
+		},
+		{
+			"colour": "Indigo",
+			"faction": "The Grafters",
+			"favours": "Flora",
+			"reduced": "Anomalies",
+			"rejects": "Ornaments"
+		},
+		{
+			"colour": "Violet",
+			"faction": "The Danse Macabre",
+			"favours": "Memento Mori",
+			"reduced": "Luxuries",
+			"rejects": "Ornaments"
+		},
+		{
+			"colour": "Violet",
+			"faction": "The Gilded Heretics",
+			"favours": "Ornaments",
+			"reduced": "Stones",
+			"rejects": "Coins"
+		},
+		{
+			"colour": "Violet",
+			"faction": "The Shardsingers",
+			"favours": "Stones",
+			"reduced": "Ornaments",
+			"rejects": "Heirlooms"
+		},
+		{
+			"colour": "Crimson",
+			"faction": "The Red Vigil",
+			"favours": "Stones",
+			"reduced": "Coins",
+			"rejects": "Enigmas"
+		},
+		{
+			"colour": "Crimson",
+			"faction": "The Vendetta",
+			"favours": "Heirlooms",
+			"reduced": "Coins",
+			"rejects": "Enigmas"
+		},
+		{
+			"colour": "Crimson",
+			"faction": "The Scarlet Salon",
+			"favours": "Luxuries",
+			"reduced": "Flora",
+			"rejects": "Enigmas"
+		},
+		{
+			"colour": "Rose",
+			"faction": "The Almoners",
+			"favours": "Heirlooms",
+			"reduced": "Luxuries",
+			"rejects": "Memento Mori"
+		},
+		{
+			"colour": "Rose",
+			"faction": "The Open Table",
+			"favours": "Luxuries",
+			"reduced": "Flora",
+			"rejects": "Vestiges"
+		},
+		{
+			"colour": "Rose",
+			"faction": "The Mending Hands",
+			"favours": "Vestiges",
+			"reduced": "Anomalies",
+			"rejects": "Stones"
+		}
+	]
+}

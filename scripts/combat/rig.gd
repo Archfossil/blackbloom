@@ -47,10 +47,18 @@ var _paired := false
 var _bow := false
 var _arrow: MeshInstance3D
 var _crystal: StandardMaterial3D
+var _off_gear: Array[MeshInstance3D] = []   ## shield or second blade, put away while a torch is out
+var _torch: MeshInstance3D
+var _belt: MeshInstance3D
 var _flash := 0.0
 var _flash_mat := _overlay(Color(1, 0.85, 0.7, 0.75))
 var _mark_mat := _overlay(Color(0.9, 0.25, 0.18, 0.28), true)
 var _ghost_mat := _overlay(Color(0.4, 0.5, 0.6, 0.55))
+var _risk_mats: Array[Material] = [null, _overlay(Color(0.95, 0.65, 0.2, 0.4)), _overlay(Color(0.95, 0.2, 0.12, 0.7))]
+var _faded := 0.0
+
+## FriendlyFire.Risk: whether the hero this player drives could hit this one.
+var risk := 0
 
 
 func setup(look: Dictionary, weapon_id: String) -> void:
@@ -102,10 +110,24 @@ func setup(look: Dictionary, weapon_id: String) -> void:
 	_body.add_child(_hand)
 	_body.add_child(_off_hand)
 	_build_weapon(weapon_id)
+	_build_lights()
 
 
 func flash() -> void:
 	_flash = 0.12
+
+
+## 0 is solid, 1 gone. For a companion between the camera and the fight.
+func see_through(amount: float) -> void:
+	if amount == _faded:
+		return
+	_faded = amount
+	for mesh in _meshes:
+		mesh.transparency = amount
+
+
+func faded() -> float:
+	return _faded
 
 
 func pose(f: Fighter, delta: float) -> void:
@@ -144,6 +166,7 @@ func pose(f: Fighter, delta: float) -> void:
 		goal = _ranged_pose(f)
 		lean = 0.0
 	_update_ranged_props(f)
+	_update_lights(f)
 	var k := 1.0 - exp(-sharp * delta)
 	_hand_pos = _hand_pos.lerp(goal[0], k)
 	_blade = (_blade.lerp((goal[1] as Vector3).normalized(), k) + Vector3(0.0, 0.0, -0.001)).normalized()
@@ -192,7 +215,10 @@ func _update_ranged_props(f: Fighter) -> void:
 func _pose_off_hand(f: Fighter, k: float) -> void:
 	var pos := _hand_pos - _blade * 0.32  # two-handed grip
 	var dir := Vector3(0, 0, -1)
-	if _shield:
+	if f.holds_torch:
+		pos = Vector3(-0.46, 1.3, -0.34)
+		dir = Vector3(-0.2, 0.9, -0.35)
+	elif _shield:
 		pos = Vector3(-0.34, 1.1, -0.38)
 		if f.has_effect("brace") or (f.in_stance() and f.state == Fighter.State.FREE):
 			pos = Vector3(-0.22, 1.2, -0.5)
@@ -215,8 +241,14 @@ func _pose_off_hand(f: Fighter, k: float) -> void:
 func _pose_body(f: Fighter, delta: float, lean: float) -> void:
 	if not f.is_up() or f.has_effect("sleep"):
 		var down := 1.0 - exp(-7.0 * delta)
-		rotation.x = lerp_angle(rotation.x, PI * 0.47, down)
+		# Downed heroes are face down and crawling. The dead and the sleeping lie on their backs.
+		var crawling := f.state == Fighter.State.DOWNED
+		rotation.x = lerp_angle(rotation.x, PI * (-0.47 if crawling else 0.47), down)
 		position.y = lerpf(position.y, 0.16, down)
+		if crawling:
+			_walk += Vector2(f.velocity.x, f.velocity.z).length() * delta * 5.0
+			_legs[0].rotation.x = sin(_walk) * 0.35
+			_legs[1].rotation.x = -sin(_walk) * 0.35
 		return
 	var k := 1.0 - exp(-12.0 * delta)
 	rotation.x = lerp_angle(rotation.x, lean, k)
@@ -236,6 +268,8 @@ func _update_overlay(f: Fighter, delta: float) -> void:
 	var overlay: Material = null
 	if _flash > 0.0:
 		overlay = _flash_mat
+	elif risk > 0:
+		overlay = _risk_mats[risk]
 	elif f.has_effect("marked") and f.is_up():
 		overlay = _mark_mat
 	elif f.has_effect("vanish"):
@@ -250,7 +284,7 @@ func _build_weapon(id: String) -> void:
 	var rust := _mat(Color("7a5b45"), 0.6, 0.6)
 	var wood := _mat(Color("4a3524"))
 	match id:
-		"sword_shield":
+		"sword_shield", "soldier_sword":
 			_shield = true
 			_box(_hand, Vector3(0.05, 0.02, 0.85), Vector3(0, 0, -0.55), steel)
 			_box(_hand, Vector3(0.24, 0.04, 0.05), Vector3(0, 0, -0.11), wood)
@@ -258,16 +292,19 @@ func _build_weapon(id: String) -> void:
 			disc.top_radius = 0.34
 			disc.bottom_radius = 0.34
 			disc.height = 0.05
-			_mesh(_off_hand, disc, Vector3(0, 0, -0.08), wood).rotation.x = PI / 2.0
+			_off_gear.append(_mesh(_off_hand, disc, Vector3(0, 0, -0.08), wood))
+			_off_gear[0].rotation.x = PI / 2.0
 			var boss := SphereMesh.new()
 			boss.radius = 0.09
 			boss.height = 0.18
-			_mesh(_off_hand, boss, Vector3(0, 0, -0.11), steel)
+			_off_gear.append(_mesh(_off_hand, boss, Vector3(0, 0, -0.11), steel))
 		"twin_daggers":
 			_paired = true
 			for hand: Node3D in [_hand, _off_hand]:
-				_box(hand, Vector3(0.035, 0.02, 0.42), Vector3(0, 0, -0.3), steel)
-				_box(hand, Vector3(0.12, 0.03, 0.03), Vector3(0, 0, -0.08), wood)
+				var blade := _box(hand, Vector3(0.035, 0.02, 0.42), Vector3(0, 0, -0.3), steel)
+				var cross := _box(hand, Vector3(0.12, 0.03, 0.03), Vector3(0, 0, -0.08), wood)
+				if hand == _off_hand:
+					_off_gear.append_array([blade, cross])
 		"battle_staff":
 			_box(_hand, Vector3(0.045, 0.045, 1.75), Vector3(0, 0, -0.3), wood)
 			for x: float in [-0.07, 0.07]:
@@ -300,6 +337,29 @@ func _build_weapon(id: String) -> void:
 		"war_maul":
 			_box(_hand, Vector3(0.05, 0.05, 1.35), Vector3(0, 0, -0.4), wood)
 			_box(_hand, Vector3(0.2, 0.36, 0.2), Vector3(0, 0, -1.1), rust)
+
+
+func _build_lights() -> void:
+	_torch = _box(_off_hand, Vector3(0.05, 0.05, 0.55), Vector3(0, 0, -0.2), _mat(Color("4a3524")))
+	var flame := _mat(Color("ff9038"))
+	flame.emission_enabled = true
+	flame.emission = Color("ff9038")
+	flame.emission_energy_multiplier = 3.5
+	_box(_torch, Vector3(0.12, 0.12, 0.2), Vector3(0, 0, -0.34), flame)
+	var glass := _mat(Color("ffb469"))
+	glass.emission_enabled = true
+	glass.emission = Color("ffb469")
+	glass.emission_energy_multiplier = 1.6
+	_belt = _box(_body, Vector3(0.1, 0.14, 0.1), Vector3(-0.27, 0.86, -0.1), glass)
+	_torch.visible = false
+	_belt.visible = false
+
+
+func _update_lights(f: Fighter) -> void:
+	_torch.visible = f.holds_torch
+	_belt.visible = f.lantern != null and Run.light == Run.Light.LANTERN and f.state != Fighter.State.DEAD
+	for part in _off_gear:
+		part.visible = not f.holds_torch
 
 
 func _place(node: Node3D, pos: Vector3, dir: Vector3) -> void:

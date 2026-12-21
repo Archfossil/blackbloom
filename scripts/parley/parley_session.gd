@@ -59,7 +59,7 @@ func tribute_cost() -> int:
 
 
 func passage_chance() -> float:
-	return clampf(0.5 + (disposition - PASSAGE_AT) / 60.0 + (float(hero.data.charisma) - 2.0) * 0.08, 0.0, 0.97)
+	return clampf(0.5 + (disposition - PASSAGE_AT) / 60.0 + (float(hero.data.charisma) - 2.0) * 0.08 - hero.strain() * 0.01, 0.0, 0.97)
 
 
 ## Fear works on the weak and the outnumbered, not on the proud.
@@ -132,6 +132,18 @@ func choose(kind: String) -> void:
 		updated.emit()
 
 
+## What an AI speaker says. It never spends your coin, so greedy packs are its weak spot.
+func sensible_choice(rng: RandomNumberGenerator) -> String:
+	if disposition >= PASSAGE_AT or patience <= 1:
+		return "passage"
+	var best := "learn"
+	if mood_is_clear():
+		best = {"proud": "flatter", "greedy": "learn", "nervous": "reassure", "curious": "story"}[mood]
+	elif rng.randf() < 0.75:
+		best = ["flatter", "reassure", "story"][rng.randi_range(0, 2)]
+	return best if can_choose(best) else "flatter"
+
+
 func walk_away() -> void:
 	if not over:
 		_finish("walked_away")
@@ -147,6 +159,7 @@ func _react(kind: String) -> void:
 	var change := float(ParleyLines.REACTION[kind][mood])
 	if change > 0.0:
 		change = change * clarity() + (float(hero.data.charisma) - 2.0) * 2.0
+		change *= float(ParleyLines.STUBBORN.get(race, 1.0))
 	elif kind != "threaten":
 		change *= 1.3 - clarity() * 0.5  # a bad idea, badly phrased
 	disposition = clampf(disposition + change, -100.0, 100.0)

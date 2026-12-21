@@ -4,20 +4,25 @@ class_name Weapons
 ## low: "thrust" = long, narrow stab. "sweep" = wide ankle-breaker for weapons that can't stab.
 ## ranged: optional second mode, switched with a special. Each direction is a different shot.
 ##   In ranged mode you cannot block or parry. blockable = a matching guard stops the shot.
+## one_handed: what's left of it with a torch in the other hand. lost = abilities that need both hands.
+##   Anything with a ranged mode can't use it.
 ## side_space: metres of clear air a side swing needs. Less than that and it clangs off the wall.
 const DATA := {
 	"sword_shield": {
 		"name": "Arming Sword & Shield", "reach": 2.3, "side_space": 1.0, "low": "thrust", "block_cost": 0.6,
+		"one_handed": {"text": "no shield", "damage": 1.0, "block_cost": 1.5, "lost": ["shield_bash", "brace"]},
 		"light": {"damage": 15.0, "windup": 0.40, "recover": 0.36, "stamina": 10.0},
 		"heavy": {"damage": 33.0, "windup": 0.80, "recover": 0.58, "stamina": 22.0},
 	},
 	"twin_daggers": {
 		"name": "Twin Daggers", "reach": 1.9, "side_space": 0.6, "low": "thrust", "block_cost": 1.2,
+		"one_handed": {"text": "one dagger", "damage": 0.8, "block_cost": 1.5, "lost": []},
 		"light": {"damage": 11.0, "windup": 0.28, "recover": 0.28, "stamina": 8.0},
 		"heavy": {"damage": 24.0, "windup": 0.62, "recover": 0.46, "stamina": 18.0},
 	},
 	"battle_staff": {
 		"name": "Battle Staff", "reach": 2.3, "side_space": 1.1, "low": "thrust", "block_cost": 1.0,
+		"one_handed": {"text": "no magic stance, weak blows", "damage": 0.7, "block_cost": 1.5, "lost": ["channel"]},
 		"light": {"damage": 11.0, "windup": 0.40, "recover": 0.38, "stamina": 9.0},
 		"heavy": {"damage": 24.0, "windup": 0.82, "recover": 0.60, "stamina": 20.0},
 		"ranged": {
@@ -34,6 +39,8 @@ const DATA := {
 	},
 	"war_bow": {
 		"name": "War Bow", "reach": 1.9, "side_space": 0.9, "low": "sweep", "block_cost": 1.3,
+		"one_handed": {"text": "no shooting, weak blows", "damage": 0.7, "block_cost": 1.5,
+			"lost": ["draw_bow", "piercing_shot", "volley", "whistler", "barbed_arrow", "pinning_shot"]},
 		"light": {"damage": 10.0, "windup": 0.36, "recover": 0.36, "stamina": 9.0},
 		"heavy": {"damage": 20.0, "windup": 0.75, "recover": 0.55, "stamina": 18.0},
 		"ranged": {
@@ -57,6 +64,11 @@ const DATA := {
 		"name": "Gutting Spear", "reach": 2.5, "side_space": 1.3, "low": "thrust", "block_cost": 1.1,
 		"light": {"damage": 13.0, "windup": 0.62, "recover": 0.6, "stamina": 11.0},
 		"heavy": {"damage": 25.0, "windup": 1.0, "recover": 0.8, "stamina": 22.0},
+	},
+	"soldier_sword": {
+		"name": "Soldier's Sword & Shield", "reach": 2.3, "side_space": 1.0, "low": "thrust", "block_cost": 0.7,
+		"light": {"damage": 17.0, "windup": 0.60, "recover": 0.55, "stamina": 11.0},
+		"heavy": {"damage": 34.0, "windup": 1.0, "recover": 0.8, "stamina": 23.0},
 	},
 	"orc_axe": {
 		"name": "Bearded Axe", "reach": 2.4, "side_space": 1.1, "low": "thrust", "block_cost": 0.9,

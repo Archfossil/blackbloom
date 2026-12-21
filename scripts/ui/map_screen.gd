@@ -33,7 +33,7 @@ func _process(delta: float) -> void:
 		Sfx.play("learn")
 	elif Input.is_action_just_pressed("swap_hero"):
 		_swap_lead()
-	elif (Input.is_action_just_pressed("dodge") or Input.is_action_just_pressed("ui_cancel")) and can_extract():
+	elif (Input.is_action_just_pressed("back") or Input.is_action_just_pressed("ui_cancel")) and can_extract():
 		leave.emit()
 		return
 	queue_redraw()
@@ -79,8 +79,9 @@ func _confirm() -> void:
 
 
 func _swap_lead() -> void:
-	for i in Run.party.size():
-		if i != Run.lead and Run.party[i].alive:
+	for step in range(1, Run.party.size()):
+		var i := (Run.lead + step) % Run.party.size()
+		if Run.party[i].alive:
 			Run.lead = i
 			Sfx.play("tick")
 			return
@@ -148,14 +149,30 @@ func _draw() -> void:
 func _draw_status() -> void:
 	Ui.text(self, Vector2(60, size.y - 150), "Tension %d   %s" % [roundi(Tension.value), Tension.tier_name()], 22, Tension.color())
 	Ui.bar(self, Rect2(60, size.y - 138, 380, 10), Tension.value / 100.0, Tension.color())
+	var bargain := ""
+	if not Run.boons.is_empty():
+		bargain = "On the next new node: %s.  " % ", ".join(Run.boons.map(func(id: String) -> String: return Boons.DATA[id].name))
+	if Run.omen > 0:
+		bargain += "The dungeon holds %d Omen to spend against you." % Run.omen
+	Ui.text(self, Vector2(60, size.y - 182), bargain, 18, Color("b98ad9"))
 	for i in Run.party.size():
 		var member := Run.party[i]
-		var at := Vector2(60 + 230 * i, size.y - 85)
-		var name_text: String = Characters.DATA[member.id].name + (" (you)" if i == Run.lead else "")
+		var at := Vector2(60 + 260 * i, size.y - 85)
+		var name_text: String = member.data.name + (" (you)" if i == Run.lead else "")
 		Ui.text(self, at, name_text if member.alive else name_text + " - dead", 19, Color("d8b65a") if i == Run.lead else Ui.BONE)
-		Ui.bar(self, Rect2(at + Vector2(0, 9), Vector2(190, 9)), float(member.hp) / float(Characters.DATA[member.id].hp) if member.alive else 0.0, Ui.BLOOD)
-	Ui.text(self, Vector2(60, size.y - 32), "%d coin   %d relics   %s %d%%   %s %d%%" % [Run.coins, Run.relics,
-		Lexicon.TONGUE.goblin, roundi(Run.lexicon.fluency("goblin") * 100), Lexicon.TONGUE.orc, roundi(Run.lexicon.fluency("orc") * 100)], 18, Color(Ui.BONE, 0.7))
+		Ui.bar(self, Rect2(at + Vector2(0, 9), Vector2(190, 9)), float(member.hp) / float(member.data.hp) if member.alive else 0.0, Ui.BLOOD)
+		var worn := PackedStringArray()
+		for condition: String in ["exhaustion", "dread"]:
+			if member.alive and member[condition] >= 1.0:
+				worn.append("%s %d" % [condition.capitalize(), int(member[condition])])
+		Ui.text(self, at + Vector2(0, 34), "   ".join(worn), 14, Color("b98ad9"))
+	Ui.text(self, Vector2(60, size.y - 32), "%d coin   %d relics   %s %d%%" % [Run.coins, Run.relics,
+		Lexicon.TONGUE.goblin, roundi(Run.lexicon.fluency("goblin") * 100)], 18, Color(Ui.BONE, 0.7))
+
+
+## Cleared ground is only crossed, never walked again, so a shrine left there is out of reach.
+func _offers_shrine(n: Dictionary) -> bool:
+	return n.shrine and not n.has("shrine_used") and n.status != DungeonMap.Status.SECURED
 
 
 func _draw_node(n: Dictionary) -> void:
@@ -175,6 +192,11 @@ func _draw_node(n: Dictionary) -> void:
 	if n.id == _selected:
 		draw_arc(at, 48, _t, _t + PI * 1.5, 40, Ui.BONE, 3.0, true)
 	Ui.text(self, at + Vector2(0, 9), KIND_MARK[n.kind], 26, edge, Ui.CENTER)
+	if _offers_shrine(n):
+		var d := at + Vector2(27, -27)
+		draw_colored_polygon(PackedVector2Array([d + Vector2(0, -11), d + Vector2(8, 0), d + Vector2(0, 11), d + Vector2(-8, 0)]), Color(Color("b98ad9"), edge.a))
+	var wide := Ui.width(str(n.name), 17) + 12.0
+	draw_rect(Rect2(at + Vector2(-wide / 2, 51), Vector2(wide, 24)), Color("0a090c"))  # paths stop at the name
 	Ui.text(self, at + Vector2(0, 68), str(n.name), 17, edge, Ui.CENTER)
 
 
@@ -196,6 +218,9 @@ func _draw_panel() -> void:
 		for line in _wrap(DungeonMap.KIND_INFO[n.kind], 38):
 			Ui.text(self, Vector2(x, y), line, 18, Color(Ui.BONE, 0.8))
 			y += 25
+		if _offers_shrine(n):
+			Ui.text(self, Vector2(x, y), "A shrine stands here.", 18, Color("b98ad9"))
+			y += 25
 		if n.status == DungeonMap.Status.SECURED:
 			Ui.text(self, Vector2(x, y + 8), "Secured. Safe to cross and rest.", 18, Color("9fc08a"))
 		else:
@@ -206,11 +231,11 @@ func _draw_panel() -> void:
 				Ui.text(self, Vector2(x, y + 8), "You fled this one. The dead stay dead.", 18, Color("e0913a"))
 				y += 28
 			Ui.text(self, Vector2(x, y + 8), "Threat %s" % "I".repeat(n.threat), 18, Ui.BLOOD.lightened(0.25))
-			Ui.text(self, Vector2(x, y + 36), "Mostly %ss" % n.race, 18, Lexicon.COLOR[n.race])
+			Ui.text(self, Vector2(x, y + 36), "Mostly %s" % Enemies.PEOPLE[n.race], 18, Lexicon.COLOR[n.race])
 	y = size.y * 0.52
 	var casing: bool = Run.approach == Run.Approach.CASE
 	Ui.text(self, Vector2(x, y), "Approach: %s" % ("Case it" if casing else "Breach"), 23, Color("7fa8c9") if casing else Color("e0913a"))
-	var about := "You slip in alone. Your partner waits at the door until you call, or the alarm does." if casing \
+	var about := "You slip in alone. The others wait at the door until you call, or the alarm does." if casing \
 		else "Straight in together. Foes reel for %d seconds, but Tension jumps." % int(NodeLevel.SURPRISE_TIME)
 	for line in _wrap(about, 38):
 		y += 25
@@ -219,9 +244,9 @@ func _draw_panel() -> void:
 	var actions: Array = [["interact", "Descend deeper" if at_the_gate() and _selected == Run.map.last_id() else "Enter"],
 		["special_1", "Change approach"], ["swap_hero", "Change hero"]]
 	if can_rest():
-		actions.append(["special_2", "Rest here (Tension +%d)" % int(Tension.REST)])
+		actions.append(["special_2", "Camp here (Tension +%d)" % int(Tension.REST)])
 	if can_extract():
-		actions.append(["dodge", "Leave the dungeon"])
+		actions.append(["back", "Leave the dungeon"])
 	for a: Array in actions:
 		Ui.text(self, Vector2(x, y), "[%s]" % Controls.label(a[0]), 19, Color("d8b65a"))
 		Ui.text(self, Vector2(x + 78, y), a[1], 19, Ui.BONE)

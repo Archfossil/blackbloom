@@ -10,6 +10,10 @@ const FOV_DOT := 0.3
 const NOTICE_RATE := 1.5
 const FORGET_RATE := 0.18
 const LOSE_AFTER := 5.0
+const YIELD_CHANCE := 0.6         ## a badly hurt bandit gives up, unless their leader stands
+const MERCY := 1.5                ## seconds after the last hero falls before the killing starts
+const KILLING_REACH := 1.3
+const CHARGE_RANGE := Vector2(3.5, 9.0)
 
 var pack: Pack
 var mood := Mood.IDLE
@@ -27,6 +31,9 @@ var _perceive := 0.0
 var _flee_time := 0.0
 var _home := Vector3.ZERO
 var _look := Vector3.ZERO
+var _nerve_tested := false
+var _charge_wait := 0.0
+var _mercy := MERCY
 
 
 func _init(p_fighter: Fighter, p_level: NodeLevel, p_pack: Pack) -> void:
@@ -37,7 +44,6 @@ func _init(p_fighter: Fighter, p_level: NodeLevel, p_pack: Pack) -> void:
 	parry_chance = d.parry
 	react_time = d.react
 	heavy_chance = d.heavy
-	feint_chance = d.feint
 	rest_range = Vector2(d.rest[0], d.rest[1])
 	dir_weights = d.dirs
 
@@ -84,7 +90,7 @@ func _physics_process(delta: float) -> void:
 func _look_around(step: float) -> void:
 	var best := 0.0
 	for hero in level.party_fighters():
-		if not hero.is_up():
+		if not hero.is_up() and not (pack.state == Pack.State.HOSTILE and _is_prey(hero)):
 			continue
 		var gain := _sight_gain(hero)
 		if gain > best:
@@ -144,6 +150,19 @@ func _after_attack(source: Fighter) -> void:
 	if fighter.is_up() and is_instance_valid(source):
 		pack.turn_hostile(source)
 		_focus = source
+		_test_nerve()
+
+
+## Not Paid to Die: the first time they're at half health.
+func _test_nerve() -> void:
+	if _nerve_tested or not fighter.data.get("yields", false) or fighter.hp > fighter.max_hp * 0.5:
+		return
+	_nerve_tested = true
+	if pack.active_members().any(func(m: Fighter) -> bool: return m.data.get("elite", false)):
+		return
+	if rng.randf() < YIELD_CHANCE:
+		Events.say("%s has had enough, and runs" % fighter.display_name, Color("9fc08a"))
+		flee()
 
 
 func _become_suspicious(at: Vector3) -> void:
@@ -222,6 +241,9 @@ func lose_track_of(hero: Fighter) -> void:
 
 func _idle(delta: float) -> void:
 	fighter.target = null
+	if pack.passing:
+		_pass_through()
+		return
 	_wait -= delta
 	if _wait > 0.0:
 		if _look != Vector3.ZERO:
@@ -234,6 +256,19 @@ func _idle(delta: float) -> void:
 		_look = Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU)
 	else:
 		fighter.intent.move *= 0.5
+
+
+## A patrol: in by one door, through every room, out by the other.
+func _pass_through() -> void:
+	if _patrol_index >= patrol.size():
+		mood = Mood.PACIFIED
+		fighter.pacified = true
+		fighter.retire()
+		pack.member_resolved(fighter)
+	elif steer_to(patrol[_patrol_index], 1.6):
+		_patrol_index += 1
+	else:
+		fighter.intent.move *= 0.6
 
 
 func _investigate(delta: float) -> void:
@@ -260,14 +295,54 @@ func _combat(delta: float) -> void:
 	if foe:
 		_last_seen = foe.global_position
 		fight(foe, delta)
+		_charge(foe, delta)
 		return
 	fighter.target = null
+	if _finish_the_fallen(delta):
+		return
 	# Search where you were last seen, but give up if there is no way to get there.
 	if _unseen > LOSE_AFTER and (steer_to(_last_seen, 1.5, true) or _unseen > LOSE_AFTER * 2.5):
 		mood = Mood.SUSPICIOUS
 		awareness = 0.6
 		_wait = 6.0
 		_end_turn()
+
+
+## With no hero standing, those on the ground are next. Until then nobody wastes time on them.
+func _is_prey(hero: Fighter) -> bool:
+	return hero.needs_help() and not level.anyone_up() and not level.is_rising(hero)
+
+
+func _finish_the_fallen(delta: float) -> bool:
+	if level.anyone_up():
+		_mercy = MERCY
+		return false
+	var prey: Fighter = null
+	for hero in level.party_fighters():
+		if _is_prey(hero) and hero.visibility() > 0.0 and (prey == null or fighter.flat_distance(hero) < fighter.flat_distance(prey)) \
+				and (fighter.flat_distance(hero) < 3.0 or fighter.can_see(hero.global_position + Vector3.UP * 0.5)):
+			prey = hero
+	if prey == null:
+		return false
+	_unseen = 0.0
+	_last_seen = prey.global_position
+	fighter.intent.face = prey.global_position - fighter.global_position
+	_mercy -= delta
+	if _mercy <= 0.0 and fighter.state == Fighter.State.FREE and steer_to(prey.global_position, KILLING_REACH) \
+			and fighter._faces(prey, 50.0):
+		fighter.finish_off(prey)
+	return true
+
+
+## Orcs close the distance in a rush.
+func _charge(foe: Fighter, delta: float) -> void:
+	_charge_wait -= delta
+	var gap := fighter.flat_distance(foe)
+	if pack.race != "orc" or _charge_wait > 0.0 or fighter.state != Fighter.State.FREE \
+			or gap < CHARGE_RANGE.x or gap > CHARGE_RANGE.y or not fighter.can_see(foe.chest()):
+		return
+	_charge_wait = rng.randf_range(7.0, 11.0)
+	fighter.add_effect("rushing", 1.3)
 
 
 func _pick_target(delta: float) -> Fighter:

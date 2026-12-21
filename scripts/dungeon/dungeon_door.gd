@@ -41,16 +41,19 @@ func _build() -> void:
 	_back.add_child(light)
 
 
-func prompt_for(_hero: Fighter) -> String:
+func prompt_for(hero: Fighter) -> String:
 	var clear := level.enemies_left() == 0
+	if kind == Kind.EXIT and Tension.fighting:
+		return "Can't go on mid-fight. Lose them, finish it, or fall back."
+	var staying := level.staying_inside(hero)
+	if not staying.is_empty():
+		return "Hold to get out. Still inside: %s" % ", ".join(staying.map(func(h: Fighter) -> String: return h.display_name))
 	if kind == Kind.ENTRANCE:
 		return "Hold to go back the way you came" if clear else "Hold to retreat (Tension +%d)" % int(Tension.RETREAT)
-	if Tension.fighting:
-		return "Can't go on mid-fight. Lose them, finish it, or fall back."
 	return "Hold to move on" if clear else "Hold to slip through (node stays unsafe)"
 
 
-func use(_hero: Fighter) -> void:
+func use(hero: Fighter) -> void:
 	if not enabled or (kind == Kind.EXIT and Tension.fighting):
 		return
 	enabled = false
@@ -59,7 +62,17 @@ func use(_hero: Fighter) -> void:
 	var seconds := 0.8 if kind == Kind.EXIT else 0.45
 	for i in 2:
 		tween.tween_property(_leaves[i], "rotation:y", deg_to_rad(-78.0 if i == 0 else 78.0), seconds)
-	tween.chain().tween_callback(level.leave if kind == Kind.EXIT else level.retreat)
+	tween.chain().tween_callback(_step_out.bind(hero))
+
+
+## With others still in there the door shuts again, and can be used again.
+func _step_out(hero: Fighter) -> void:
+	if hero.is_up() and level.go_out(hero, kind == Kind.EXIT):
+		return
+	enabled = true
+	var tween := create_tween().set_parallel()
+	for leaf in _leaves:
+		tween.tween_property(leaf, "rotation:y", 0.0, 0.5)
 
 
 # --- Greybox carpentry. Swap this for a model by replacing everything below. ---

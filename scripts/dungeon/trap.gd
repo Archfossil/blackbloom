@@ -10,6 +10,10 @@ const LABEL: Array[String] = ["tripwire", "spike plate", "warding glyph"]
 const SIZE: Array[Vector2] = [Vector2(3.0, 0.35), Vector2(1.5, 1.5), Vector2(1.7, 1.7)]
 const COLOR: Array[Color] = [Color("a89c7c"), Color("8c8f94"), Color("9a5bd0")]
 
+const GLOW: Array[float] = [1.4, 0.12, 0.5]   ## a whole plate lit like a wire turns into a white slab
+
+const SPRINT_SIGHT := 0.35
+
 var kind := Kind.TRIPWIRE
 var armed := true
 var spotted := false
@@ -28,7 +32,7 @@ func can_use(_hero: Fighter) -> bool:
 
 ## Scouts are quick with anything, mages with wards.
 func seconds_for(hero: Fighter) -> float:
-	return hero.data.disarm[kind]
+	return hero.data.disarm[kind] / hero.vigour()
 
 
 func prompt_for(_hero: Fighter) -> String:
@@ -60,23 +64,31 @@ func _physics_process(_delta: float) -> void:
 	for fighter: Fighter in get_tree().get_nodes_in_group("fighters"):
 		if fighter.faction != Fighter.Faction.PARTY or not fighter.is_up():
 			continue
-		# The AI partner walks in your footsteps. Only a human can blunder into a trap.
-		if fighter.brain is AllyBrain and fighter.brain.active:
+		# AI heroes step over traps: only a human can blunder into one. Sent ahead, they point them out.
+		var is_ai: bool = fighter.brain is AllyBrain and fighter.brain.active
+		if is_ai and fighter.brain.order != Squad.Order.FORWARD:
 			continue
 		var at := to_local(fighter.global_position)
-		if not spotted and at.length() < float(fighter.data.spot_traps) and fighter.can_see(global_position + Vector3.UP * 0.3):
+		if not spotted and at.length() < sight(fighter) and fighter.can_see(global_position + Vector3.UP * 0.3):
 			spot()
 			Events.say("%s spots a %s" % [fighter.display_name, label()], COLOR[kind])
+		if is_ai:
+			continue
 		if fighter.state != Fighter.State.DODGE and absf(at.x) < SIZE[kind].x * 0.5 and absf(at.z) < SIZE[kind].y * 0.5 + 0.15:
 			_spring(fighter)
 			return
+
+
+## How near this hero has to be to notice a trap. Good light helps; haste, exhaustion and dread don't.
+static func sight(hero: Fighter) -> float:
+	return float(hero.data.spot_traps) * hero.vigour() * float(Run.TRAP_SIGHT[hero.sees_by()]) * (SPRINT_SIGHT if hero.sprinting else 1.0)
 
 
 func spot() -> void:
 	spotted = true
 	_mat.albedo_color = COLOR[kind]
 	_mat.emission_enabled = true
-	_mat.emission_energy_multiplier = 1.4
+	_mat.emission_energy_multiplier = GLOW[kind]
 
 
 func disable() -> void:
@@ -89,7 +101,8 @@ func _spring(victim: Fighter) -> void:
 	Tension.add(Tension.TRAP, "A trap springs")
 	match kind:
 		Kind.TRIPWIRE:
-			Events.say("Bells clatter in the dark", COLOR[kind])
+			Run.omen += 1
+			Events.say("Bells clatter in the dark. The dungeon gains Omen.", COLOR[kind])
 			Sfx.play("parry", self)
 			Events.noise.emit(global_position, 30.0, null)
 		Kind.SPIKES:

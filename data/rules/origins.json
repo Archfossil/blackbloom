@@ -1,0 +1,112 @@
+{
+	"Acolyte": {
+		"skills": [
+			"ATT (Divinity)",
+			"CHA (Oration)"
+		],
+		"treasure": "Ornaments",
+		"feature": [
+			"Temple Hospitality",
+			"Temples of your faith give you and your companions a meal and a safe bed for free."
+		]
+	},
+	"Legionnaire": {
+		"skills": [
+			"STR (Athletics)",
+			"CON (Endurance)"
+		],
+		"treasure": "Heirlooms",
+		"feature": [
+			"Old Rank",
+			"Soldiers and guards of the army you served in treat you as one of their own. They will share rumours and overlook small offences."
+		]
+	},
+	"Scholar": {
+		"skills": [
+			"INT (Knowledge)",
+			"WIS (Lore)"
+		],
+		"treasure": "Enigmas",
+		"feature": [
+			"Library Access",
+			"You can use any public library or archive for free. Its keepers will help you find a text if one exists."
+		]
+	},
+	"Artisan": {
+		"skills": [
+			"INT (Crafting)",
+			"INT (Use Magic Device)"
+		],
+		"treasure": "Vestiges",
+		"feature": [
+			"Workshop Hand",
+			"You are Trained with one Kit of your choice. See Kits."
+		]
+	},
+	"Smuggler": {
+		"skills": [
+			"DEX (Sleight of Hand)",
+			"CHA (Poise)"
+		],
+		"treasure": "Luxuries",
+		"feature": [
+			"Hidden Pockets",
+			"You can hide one item that takes a single inventory slot on your person. A pat-down won't find it."
+		]
+	},
+	"Grave-Robber": {
+		"skills": [
+			"ATT (Occultism)",
+			"PER (Investigation)"
+		],
+		"treasure": "Memento Mori",
+		"feature": [
+			"Tomb Sense",
+			"You have ADV on checks to find traps in tombs, crypts and burial sites. See Traps & Hazards."
+		]
+	},
+	"Gladiator": {
+		"skills": [
+			"CHA (Performance)",
+			"STR (Conditioning)"
+		],
+		"treasure": "Coins",
+		"feature": [
+			"Crowd Favourite",
+			"In any settlement with a fighting pit or arena, you can find a paid bout. Win it and earn Wealth equal to 10 × your character level."
+		]
+	},
+	"Reaver": {
+		"skills": [
+			"DEX (Agility)",
+			"PER (Awareness)"
+		],
+		"treasure": "Anomalies",
+		"feature": [
+			"Blood Up",
+			"The first time you become Bloodied in each combat, gain 1 Luck."
+		]
+	},
+	"Forager": {
+		"skills": [
+			"INT (Survival)",
+			"INT (Animal Handling)"
+		],
+		"treasure": "Flora",
+		"feature": [
+			"Living Off the Land",
+			"In the wilderness, you and one ally each need 1 fewer Camp Supply per Long Rest."
+		]
+	},
+	"Prospector": {
+		"skills": [
+			"INT (Dungeoneering)",
+			"PER (Harvesting)"
+		],
+		"treasure": "Stones",
+		"feature": [
+			"Stone Reader",
+			"You know the quality of any Stones Treasure by touch, and you can follow a vein of ore by smell."
+		]
+	}
+}

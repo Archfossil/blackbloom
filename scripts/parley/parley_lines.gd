@@ -1,7 +1,7 @@
 class_name ParleyLines
 ## What denizens say, sorted by the mood behind it. Reading the mood IS the mini-game:
 ## each mood has approaches that land and approaches that insult.
-## Any word you add here joins that tongue's vocabulary automatically.
+## Any word you add to the goblins' lines joins Skritt automatically.
 
 const LINES := {
 	"goblin": {
@@ -26,29 +26,38 @@ const LINES := {
 			"Why do big folk come down here to die?",
 		],
 	},
-	"orc": {
+	"bandit": {
 		"proud": [
-			"This gate has held nine winters. Name yourself.",
-			"I have buried better warriors than you.",
-			"My blood kept this road before your kings had names.",
+			"This road is ours. Name yourself.",
+			"I've put better swords than yours in the ground.",
+			"I held a wall for a lord once. Now I hold this.",
 		],
 		"greedy": [
 			"The road has a price. Steel or coin.",
-			"My warriors eat. Who pays for the meat?",
-			"You carry much. The weak should carry less.",
+			"My people have to eat. Who's paying?",
+			"You carry a lot. We could lighten it.",
 		],
 		"nervous": [
-			"The flowers took my brother. Are you clean of it?",
-			"We have wounded. Stay back from the fire.",
-			"Quiet. The dark listens when blood falls.",
+			"The flowers took two of ours. Are you clean of it?",
+			"We've got wounded back there. Not a step closer.",
+			"Quiet. It hears you when blood falls.",
 		],
 		"curious": [
-			"You did not strike first. Why?",
-			"What do your dead become, above?",
-			"Few come to talk. Speak, then.",
+			"You didn't swing first. Why?",
+			"Is there still a price on us, up top?",
+			"Nobody comes down here to talk. Go on, then.",
 		],
 	},
 }
+
+## Orcs of the Bloom can't speak, only repeat what its victims said last. Heard before you see them.
+const LAST_WORDS: Array[String] = [
+	"Tell my sister I...", "Wait. Wait, please.", "Who's there? Aldo?", "The lamp's going out.",
+	"I can still walk. Don't leave me.", "Hold the door!", "It's only a flower.",
+]
+
+## Peoples who understand you perfectly and are still hard to move: share of a good answer that counts.
+const STUBBORN := {"bandit": 0.45}
 
 ## How each approach lands on each mood, in disposition.
 const REACTION := {

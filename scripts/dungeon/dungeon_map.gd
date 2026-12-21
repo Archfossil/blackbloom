@@ -17,7 +17,7 @@ const KIND_INFO := {
 	"gate": "The way down. Something guards it.",
 }
 
-## {id, layer, lane, lanes, name, kind, seed, status, links, chain, threat, race}
+## {id, layer, lane, lanes, name, kind, seed, status, links, chain, threat, race, shrine}
 var nodes: Array[Dictionary] = []
 var depth := 1
 
@@ -50,6 +50,11 @@ static func generate(map_seed: int, p_depth: int) -> DungeonMap:
 		var middle: Array = by_layer[by_layer.size() - 2]
 		map.nodes[middle[rng.randi_range(0, middle.size() - 1)]].kind = "camp"
 	map.nodes[0].status = Status.SECURED
+	# The first node always has a shrine, so there is a bargain to weigh before the map opens up.
+	var shrine_rng := RandomNumberGenerator.new()
+	shrine_rng.seed = hash([map_seed, "shrines"])
+	for node in map.nodes:
+		node.shrine = node.kind != "surface" and node.kind != "gate" and (node.layer == 1 or shrine_rng.randf() < 0.5)
 	return map
 
 
@@ -78,8 +83,15 @@ func _make_node(rng: RandomNumberGenerator, layer: int, lane: int, lanes: int, l
 		"kind": kind, "seed": rng.randi(), "status": Status.UNKNOWN, "links": [],
 		"chain": 3 + (1 if layer > 1 else 0) + mini(depth - 1, 2),
 		"threat": 1 + layer + (depth - 1) * 2,
-		"race": "goblin" if layer == 1 or (not last and rng.randf() < 0.5) else "orc",
+		"race": _people(rng, layer, last),
 	}
+
+
+## Goblins hold the first layer, orcs guard the way down, and anyone may be in between.
+func _people(rng: RandomNumberGenerator, layer: int, last: bool) -> String:
+	if layer == 1:
+		return "goblin"
+	return "orc" if last else ["goblin", "bandit", "orc"][rng.randi_range(0, 2)]
 
 
 func _link_layers(above: Array, below: Array, rng: RandomNumberGenerator) -> void:

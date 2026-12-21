@@ -8,6 +8,7 @@ enum State { CALM, WARY, PARLEY, HOSTILE, PACIFIED, GONE }
 const CHALLENGE_FLOOR := -55.0
 const STANDOFF_TIME := 9.0
 const PERSONAL_SPACE := 2.6
+const HEARD_WITHIN := 18.0
 
 var race := "goblin"
 var members: Array[Fighter] = []
@@ -18,7 +19,10 @@ var parley_spent := false        ## one conversation per pack
 var bloodthirsty := false        ## Bloom-touched. Never talks.
 var level: NodeLevel
 
+var passing := false             ## a patrol on its way through: it walks its route once and leaves
+
 var _standoff := 0.0
+var _mimic_in := 4.0
 
 
 func leader() -> Fighter:
@@ -37,11 +41,13 @@ func active_members() -> Array[Fighter]:
 
 
 func will_talk() -> bool:
-	return not bloodthirsty and not parley_spent and Tension.parley_possible() \
+	return not bloodthirsty and not race in Enemies.SPEECHLESS and not parley_spent and Tension.parley_possible() \
 		and (state == State.CALM or state == State.WARY) and leader() != null
 
 
 func tick(delta: float) -> void:
+	if state == State.CALM and race in Enemies.SPEECHLESS:
+		_mimic(delta)
 	if state != State.WARY:
 		return
 	_standoff -= delta
@@ -66,6 +72,17 @@ func tick(delta: float) -> void:
 			state = State.CALM
 			for member in active_members():
 				member.brain.calm()
+
+
+## Voices of the dead, from somewhere ahead: the warning that orcs are near.
+func _mimic(delta: float) -> void:
+	_mimic_in -= delta
+	if _mimic_in > 0.0 or leader() == null:
+		return
+	var hero := level.nearest_hero(leader().global_position)
+	if hero and hero.flat_distance(leader()) < HEARD_WITHIN:
+		_mimic_in = randf_range(25.0, 45.0)
+		Events.say("A voice in the dark: \"%s\"" % ParleyLines.LAST_WORDS.pick_random(), Lexicon.COLOR[race])
 
 
 ## 1 = plenty of time left to talk, 0 = they attack.

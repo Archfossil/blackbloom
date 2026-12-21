@@ -2,12 +2,21 @@ class_name AllyBrain
 extends Brain
 ## The partner, until a second human takes the seat. Switched off while the player drives this hero.
 
+const MAX_LEAD := 11.0            ## metres ahead of the player before the front stops to wait
+const ACT_RANGE := 6.5            ## how near the front gets before it talks, or charges
+
 var active := true
-var holding := false             ## wait where you are until called or the alarm goes up
 var leader: Fighter
+var order := Squad.Order.FOLLOW
+var firm := false
+var helping := false              ## busy with someone who fell
+var by_hand := false              ## the player gave this order, so giving it again firms it up
 
 var _hold_at := Vector3.ZERO
 var _ability_wait := 2.0
+var _heeding: Object            ## the friend or falling volley being avoided
+var _heed_in := 0.0              ## seconds before noticing it
+var _heed_roll := false          ## whether to dive clear at the last moment
 
 
 func _init(p_fighter: Fighter, p_level: NodeLevel) -> void:
@@ -19,43 +28,258 @@ func _init(p_fighter: Fighter, p_level: NodeLevel) -> void:
 	rest_range = Vector2(0.5, 1.3)
 
 
-func hold_here() -> void:
-	holding = true
+func obey(p_order: Squad.Order, p_firm := false, p_by_hand := false) -> void:
+	order = p_order
+	firm = p_firm
+	by_hand = p_by_hand
 	_hold_at = fighter.global_position
+	_end_turn()
 
 
 func _physics_process(delta: float) -> void:
-	if not active or not fighter.is_up():
+	helping = false
+	if not active:
+		return
+	if fighter.state == Fighter.State.DOWNED:
+		_crawl()
+		return
+	if not fighter.is_up():
 		return
 	_ability_wait -= delta
+	helping = _help_the_fallen(delta)
+	if helping:
+		_heed_friends(delta)
+		return
+	match order:
+		Squad.Order.HOLD: _hold(delta)
+		Squad.Order.FORWARD: _go_ahead(delta)
+		Squad.Order.REGROUP: _regroup(delta)
+		Squad.Order.RETREAT: _fall_back(delta)
+		_: _follow(delta)
+	_heed_friends(delta)
+
+
+## Away from whoever is close. With nobody left to help, for the nearest way out.
+func _crawl() -> void:
+	if fighter.carried_by:
+		return
+	if not level.anyone_up():
+		steer_to(level.way_out(fighter.global_position), 0.5)
+		return
+	var near: Fighter = null
+	for foe in AbilityRunner.foes_within(fighter, 6.0):
+		if near == null or fighter.flat_distance(foe) < fighter.flat_distance(near):
+			near = foe
+	if near:
+		var away := fighter.global_position - near.global_position
+		away.y = 0.0
+		fighter.intent.move = away.normalized()
+
+
+## Stop the bleeding first. The carrying waits until the fight is over or you call a retreat.
+func _help_the_fallen(delta: float) -> bool:
+	if (firm and order in [Squad.Order.HOLD, Squad.Order.RETREAT]) or _threat(3.5):
+		return false
+	if fighter.carrying:
+		fighter.target = null
+		fighter.intent.crouch = false
+		steer_to(level.way_out(fighter.global_position), 1.0)
+		return true
+	var fallen := level.casualty_for(fighter)
+	if fallen == null:
+		return false
+	if fallen.stable and Tension.fighting and order != Squad.Order.RETREAT:
+		return false
+	fighter.target = null
+	fighter.intent.crouch = false
+	if steer_to(fallen.global_position, 1.2, not fallen.stable):
+		if fallen.stable:
+			fighter.pick_up(fallen)
+		else:
+			fallen.tend(delta)
+	return true
+
+
+## Heroes can hit each other, so step out of a friend's swing or spell. It takes a moment to
+## notice, and nobody can step away from their own swing, so quick blows still catch them.
+func _heed_friends(delta: float) -> void:
+	var from := Vector3.INF
+	var danger: Object = null
+	var along := false            # a shot: get off the line. Otherwise get away from the middle.
+	var left := INF
+	for strike: AreaStrike in get_tree().get_nodes_in_group("area_strikes"):
+		if strike.global_position.distance_to(fighter.global_position) < AreaStrike.RADIUS + 0.6:
+			danger = strike
+			from = strike.global_position
+	for friend in AbilityRunner.friends_within(fighter, 30.0):
+		if friend == fighter or not friend.state in [Fighter.State.WINDUP, Fighter.State.CAST]:
+			continue
+		if not FriendlyFire.at_risk(friend).has(fighter):
+			continue
+		danger = friend
+		from = friend.global_position
+		if friend.state == Fighter.State.WINDUP:
+			along = friend.attack.ranged
+			left = friend.time_to_impact()
+		else:
+			var id := friend.casting()
+			along = FriendlyFire.THROWN.get(id, -1.0) == 0.0
+			if FriendlyFire.THROWN.get(id, 0.0) > 0.0 or id == "volley":
+				from = friend.target.global_position if is_instance_valid(friend.target) else from
+	if danger == null:
+		_heeding = null
+		return
+	if danger != _heeding:
+		_heeding = danger
+		_heed_in = react_time * rng.randf_range(0.8, 1.3)
+		_heed_roll = rng.randf() < block_chance
+	_heed_in -= delta
+	if _heed_in > 0.0:
+		return
+	var away := fighter.global_position - from
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.05 else fighter.global_basis.x
+	if danger is Fighter and (along or danger.state == Fighter.State.WINDUP):
+		var side: Vector3 = danger.global_basis.x
+		side *= 1.0 if side.dot(away) >= 0.0 else -1.0
+		away = side if along else (away + side).normalized()
+	fighter.intent.move = away
+	fighter.intent.sprint = false
+	if left < 0.25 and _heed_roll:
+		_heed_roll = false
+		fighter.intent.dodge = true
+
+
+# --- Orders. "firm" is the second phase of each. ---
+
+func _follow(delta: float) -> void:
 	var foe := _pick_foe()
 	if foe:
-		holding = false
-		fighter.intent.crouch = false
-		_use_abilities(foe)
-		if fighter.can_shoot():
-			var gap_to_foe := fighter.flat_distance(foe)
-			var want_ranged := gap_to_foe > (2.4 if fighter.ranged_mode else 4.5)
-			if want_ranged != fighter.ranged_mode:
-				_try(fighter.specials[0])
-		if fighter.ranged_mode:
-			fight_at_range(foe, delta)
-		else:
-			fight(foe, delta)
+		_engage(foe, delta)
 		return
 	fighter.target = null
-	if holding:
-		fighter.intent.crouch = true
-		steer_to(_hold_at, 0.8)
-		return
 	if not is_instance_valid(leader) or leader == fighter:
 		return
-	fighter.intent.crouch = leader.crouched
-	var gap := fighter.flat_distance(leader)
 	var in_trouble := level.phase == NodeLevel.Phase.LOUD and leader.is_up() and leader.in_stance()
-	if not steer_to(leader.global_position, 2.2, gap > 7.0 or (in_trouble and gap > 4.0)):
-		if gap < 3.2:
+	_walk_with(leader, 2.2, leader.crouched, in_trouble)
+
+
+## Waiting. Squad turns the soft kind into FOLLOW as soon as a fight starts, so all that is left
+## here is minding yourself.
+func _hold(delta: float) -> void:
+	var foe := _threat(3.5)
+	if foe and fighter.global_position.distance_to(_hold_at) < 3.0:
+		_engage(foe, delta)
+		return
+	fighter.target = null
+	fighter.intent.crouch = true
+	steer_to(_hold_at, 0.8)
+
+
+func _go_ahead(delta: float) -> void:
+	if level.squad.is_talking(fighter):
+		fighter.target = null
+		return
+	var foe := _pick_foe()
+	if foe:
+		_engage(foe, delta)
+		return
+	fighter.target = null
+	fighter.intent.crouch = not firm
+	var front := level.squad.front(firm)
+	if front != fighter:
+		_walk_with(front, 3.0, not firm, false)
+		return
+	# Never out of the player's reach.
+	if is_instance_valid(leader) and fighter.flat_distance(leader) > MAX_LEAD:
+		return
+	var pack := level.squad.mark(fighter)
+	if pack == null:
+		steer_to(level.exit_point(), 3.0)
+		return
+	var head := pack.leader()
+	var close := fighter.flat_distance(head) < ACT_RANGE and fighter.can_see(head.chest())
+	if firm:
+		if close:
+			pack.turn_hostile(fighter)
+			return
+	elif pack.state == Pack.State.PARLEY:
+		return  # someone else has the floor
+	elif not pack.will_talk():
+		level.squad.give_up_on(pack)
+		return
+	elif close:
+		level.squad.begin_talk(pack, fighter)
+		return
+	steer_to(head.global_position, 2.0)
+
+
+func _regroup(delta: float) -> void:
+	if not is_instance_valid(leader) or leader == fighter or fighter.flat_distance(leader) < 3.0:
+		obey(Squad.Order.FOLLOW)
+		return
+	# At a walk they'll deal with whoever is on them. At a run they don't look back.
+	var foe: Fighter = null if firm else _threat(4.0)
+	if foe:
+		_engage(foe, delta)
+		return
+	fighter.target = null
+	fighter.intent.crouch = false
+	steer_to(leader.global_position, 2.2, firm)
+
+
+func _fall_back(delta: float) -> void:
+	var door := level.entrance_point()
+	var there := fighter.global_position.distance_to(door) < 2.4
+	fighter.intent.crouch = false
+	if firm:
+		fighter.target = null
+		if there:
+			level.escape(fighter)
+		else:
+			steer_to(door, 1.0, true)
+		return
+	var foe := _threat(3.5)
+	if there and foe:
+		_engage(foe, delta)
+		return
+	fighter.target = foe
+	if foe:
+		_defend(foe, delta)  # backing off, guard up
+	if not there:
+		steer_to(door, 1.5, foe == null and Tension.fighting)
+
+
+func _walk_with(who: Fighter, stop: float, crouch: bool, hurry: bool) -> void:
+	fighter.intent.crouch = crouch
+	var gap := fighter.flat_distance(who)
+	if not steer_to(who.global_position, stop, gap > 7.0 or (hurry and gap > 4.0)):
+		if gap < stop + 1.0:
 			fighter.intent.move *= 0.6
+
+
+func _engage(foe: Fighter, delta: float) -> void:
+	fighter.intent.crouch = false
+	_use_abilities(foe)
+	if fighter.can_shoot():
+		var gap_to_foe := fighter.flat_distance(foe)
+		var want_ranged := gap_to_foe > (2.4 if fighter.ranged_mode else 4.5)
+		if want_ranged != fighter.ranged_mode:
+			_try(fighter.specials[0])
+	if fighter.ranged_mode:
+		fight_at_range(foe, delta)
+	else:
+		fight(foe, delta)
+
+
+## The nearest foe who is after this hero in particular.
+func _threat(radius: float) -> Fighter:
+	var best: Fighter = null
+	for foe in AbilityRunner.foes_within(fighter, radius):
+		if foe.brain and foe.brain.mood == EnemyBrain.Mood.COMBAT and foe.target == fighter \
+				and (best == null or fighter.flat_distance(foe) < fighter.flat_distance(best)):
+			best = foe
+	return best
 
 
 ## Only ever joins fights that have already started: a partner must not blow your cover.
@@ -100,6 +324,15 @@ func _use_abilities(foe: Fighter) -> void:
 				_try("shield_bash")
 			elif distance > 5.0:
 				_try("hand_axe")
+		"cleric":
+			if hurt:
+				_try("mend")
+			elif is_instance_valid(leader) and leader.hp < leader.max_hp * 0.4 and leader != fighter:
+				_try("war_cry")
+			elif crowd >= 3:
+				_try("force_wave")
+			elif distance < 2.4 and rng.randf() < 0.4:
+				_try("shield_bash")
 		"scout":
 			if fighter.hp < fighter.max_hp * 0.35 and crowd >= 2:
 				_try("smoke")
@@ -127,7 +360,7 @@ func _use_abilities(foe: Fighter) -> void:
 
 
 func _try(id: String) -> void:
-	if fighter.cooldown_left(id) > 0.0:
+	if fighter.cooldown_left(id) > 0.0 or not fighter.hands_free_for(id) or not FriendlyFire.caught_by_ability(fighter, id, CLEAR_LANE).is_empty():
 		return
 	if id in fighter.specials:
 		fighter.intent.special = fighter.specials.find(id)
