@@ -484,6 +484,7 @@ func _pack_up() -> void:
 		member.dread = hero.dread
 		member.dread_meter = hero.dread_meter
 		member.stood = hero.stood
+		member.spent = hero.spent
 		if member.alive:
 			member.hp = hero.max_hp * CARRIED_OUT if hero.state == Fighter.State.DOWNED else hero.hp
 	if not Run.party[Run.lead].alive and Run.anyone_alive():
@@ -820,6 +821,7 @@ func _spawn_heroes() -> void:
 		hero.dread = member.dread
 		hero.dread_meter = member.dread_meter
 		hero.stood = member.stood
+		hero.spent = member.spent.duplicate()
 		if member.alive:
 			_bless(hero)
 		hero.brain = AllyBrain.new(hero, self)

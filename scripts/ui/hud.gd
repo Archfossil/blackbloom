@@ -30,6 +30,7 @@ func _ready() -> void:
 	_tension_shown = Tension.value
 	Events.toast.connect(_on_toast)
 	Events.words_learned.connect(_on_words)
+	Events.feature_used.connect(_on_feature)
 	Events.hit_resolved.connect(_on_hit)
 	Tension.changed.connect(_on_tension)
 	level.phase_changed.connect(_on_phase)
@@ -109,7 +110,7 @@ func _draw_crosshair(me: Fighter) -> void:
 
 func _draw_foe(cam: Camera3D, me: Fighter, foe: Fighter, pack: Pack) -> void:
 	var distance := me.flat_distance(foe)
-	var marked := foe.has_effect("marked")
+	var marked := foe.has_effect("marked") or foe.has_effect("quarry")
 	var seen := distance < 22.0 and me.can_see(foe.chest())
 	if not seen and not marked:
 		return
@@ -391,7 +392,8 @@ func _draw_orders(centre: Vector2) -> void:
 func _slot(at: Vector2, me: Fighter, id: String, key: String) -> void:
 	var spec: Dictionary = Abilities.DATA[id]
 	var left := me.cooldown_left(id)
-	var ready_now := left <= 0.0 and me.hands_free_for(id)
+	var remains := ClassFeatures.has_left(me, id)
+	var ready_now := left <= 0.0 and me.hands_free_for(id) and remains
 	var rect := Rect2(at - Vector2(68, 19), Vector2(136, 38))
 	draw_rect(rect, Color(0, 0, 0, 0.55))
 	if left > 0.0:
@@ -402,6 +404,10 @@ func _slot(at: Vector2, me: Fighter, id: String, key: String) -> void:
 	if spec.get("stance", false):
 		title = str(me.weapon.ranged.label) + " ready" if me.ranged_mode else "Melee"
 		draw_rect(rect, Color("d8b65a"), false, 2.0)
+	if id == "lay_on_hands" and remains:
+		title = "Lay Hands %d" % ceili(ClassFeatures.pool(me))
+	elif not remains:
+		title += " (camp)"
 	if not me.hands_free_for(id):
 		title = "Hands full"
 	Ui.text(self, at + Vector2(0, 5), title, 15, Ui.BONE if ready_now else Color(Ui.BONE, 0.4), Ui.CENTER)
@@ -453,6 +459,16 @@ func _on_tension(_value: float, delta: float, reason: String) -> void:
 func _on_phase(phase: int) -> void:
 	_banner = ["Case the node", "It goes loud", "Node secured"][phase]
 	_banner_time = 2.6
+
+
+func _on_feature(user: Node3D, victim: Node3D, text: String, color: Color) -> void:
+	var me := level.player.fighter if level.player else null
+	if user != me and victim != me:
+		return
+	_result = text
+	_result_color = color
+	_result_at = (victim as Fighter).chest()
+	_result_time = 1.0
 
 
 func _on_hit(attacker: Node3D, victim: Node3D, result: int, at: Vector3) -> void:

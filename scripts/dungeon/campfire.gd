@@ -39,5 +39,6 @@ func use(_hero: Fighter) -> void:
 		hero.exhaustion = 0.0
 		hero.dread_meter = 0.0
 		hero.stood = false
+		hero.spent = {}
 	Tension.add(Tension.REST, "Hours pass")
 	Events.say("The party rests a while", Color("e0913a"))

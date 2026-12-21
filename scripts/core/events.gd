@@ -6,6 +6,8 @@ signal toast(text: String, color: Color)
 ## Anything audible. Denizens listen to this.
 signal noise(position: Vector3, radius: float, source: Node3D)
 signal hit_resolved(attacker: Node3D, victim: Node3D, result: int, position: Vector3)
+## A class feature did something worth a word over the victim's head.
+signal feature_used(user: Node3D, victim: Node3D, text: String, color: Color)
 signal fighter_downed(fighter: Node3D)
 signal fighter_died(fighter: Node3D)
 signal pack_challenged(pack: RefCounted)

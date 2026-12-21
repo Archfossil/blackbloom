@@ -78,6 +78,11 @@ var stable := false              ## downed, but no longer dying. Needs carrying 
 var carrying: Fighter            ## a stable friend over your shoulder
 var carried_by: Fighter
 var stood := false               ## has used their last stand. Camping gives it back.
+var spent := {}                  ## {class ability: how much of it is used}. Camping gives it back.
+var singled_out: Fighter         ## this hero's quarry, or the foe they challenged
+var challenger: Fighter          ## the paladin who called this one out
+var challenge_wait := 0.0        ## seconds before breaking the challenge burns again
+var sneak_wait := 0.0
 var exhaustion := 0.0            ## conditions, 0-10. Camping ends exhaustion.
 var dread := 0.0                 ## only leaving the dungeon ends this
 var dread_meter := 0.0           ## 0-1. Fills in the dark, empties in the light; full, it adds a point of dread.
@@ -163,7 +168,7 @@ func _physics_process(delta: float) -> void:
 			if state_time >= 0.34:
 				_enter(State.FREE)
 		State.CAST:
-			if state_time >= float(Abilities.DATA[_casting].get("cast", 0.3)):
+			if state_time >= _cast_time():
 				_enter(State.FREE)
 				AbilityRunner.fire(self, _casting)
 		State.DODGE:
@@ -233,6 +238,11 @@ func chest() -> Vector3:
 func body_line() -> Array[Vector3]:
 	return [global_position + Vector3.UP * 0.3,
 		global_position + Vector3.UP * (1.1 if crouched else 1.7) * float(data.look.scale)]
+
+
+func _cast_time() -> float:
+	var quick := _casting == "second_wind" and feature("battle_stamina") > 0.0
+	return float(Abilities.DATA[_casting].get("cast", 0.3)) * (ClassFeatures.QUICK_WIND if quick else 1.0)
 
 
 func casting() -> String:
@@ -316,6 +326,15 @@ func feel_the_dark(delta: float, fill: float, ease_off: float) -> void:
 
 func can_shoot() -> bool:
 	return weapon.has("ranged") and not holds_torch
+
+
+## How strong this class feature is, 0 without it.
+func feature(id: String) -> float:
+	return float(data.get("features", {}).get(id, 0.0))
+
+
+func use_up(id: String, amount: float) -> void:
+	spent[id] = float(spent.get(id, 0.0)) + amount
 
 
 ## Some things take two hands, and a torch fills one.
@@ -426,6 +445,10 @@ func use_ability(ability: String) -> bool:
 	var spec: Dictionary = Abilities.DATA[ability]
 	if cooldown_left(ability) > 0.0:
 		return false
+	if not ClassFeatures.has_left(self, ability):
+		if brain is AllyBrain and not brain.active:
+			Events.say("%s is spent until you camp" % spec.name)
+		return false
 	if spec.stamina > 0.0 and (exhausted or stamina < spec.stamina * 0.5):
 		return false
 	_spend(spec.stamina)
@@ -475,6 +498,12 @@ func _try_parry() -> bool:
 # --- Hitting and being hit ---
 
 func _resolve_attack() -> void:
+	var aimed_at: Fighter = target if is_instance_valid(target) else null
+	_land_attack()
+	ClassFeatures.answer_for(self, aimed_at)
+
+
+func _land_attack() -> void:
 	var swing := attack
 	_enter(State.RECOVER)
 	if swing.ranged:
@@ -581,6 +610,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 			damage *= 4.0 if swing.ambush else AMBUSH_MULT
 	elif swing.ambush and state == State.STAGGER:
 		damage *= 2.5
+	damage += ClassFeatures.extra_damage(source, self, swing.heavy, caught_unaware) * source.vigour()
 	effects.erase("sleep")
 	take_damage(damage, source)
 	Sfx.play("hit", self)
@@ -652,6 +682,8 @@ func _fall() -> void:
 	tended = 0.0
 	stable = false
 	crouched = false
+	if feature("challenge") > 0.0:
+		ClassFeatures.forget(self)
 	exhaustion = minf(exhaustion + FALL_EXHAUSTION, MAX_STRAIN)
 	target = null
 	_buffer = ""
@@ -665,9 +697,13 @@ func tend(delta: float) -> bool:
 	if not stable:
 		tended += delta / TEND_TIME
 		if tended >= 1.0:
-			stable = true
-			Events.say("%s is stable. Carry them to the entrance." % display_name, Color("9fc08a"))
+			stabilize()
 	return stable
+
+
+func stabilize() -> void:
+	stable = true
+	Events.say("%s is stable. Carry them to the entrance." % display_name, Color("9fc08a"))
 
 
 func pick_up(friend: Fighter) -> void:
@@ -732,6 +768,8 @@ func _die() -> void:
 ## Leave play without dying. Never freed mid-level, so nobody is left holding a dead reference.
 func retire() -> void:
 	put_down()
+	if feature("challenge") > 0.0:
+		ClassFeatures.forget(self)
 	visible = false
 	remove_from_group("fighters")
 	set_deferred("process_mode", Node.PROCESS_MODE_DISABLED)
@@ -772,6 +810,8 @@ func _tick_timers(delta: float) -> void:
 				bag.erase(key)
 	if standing and not has_effect("last_stand") and is_up() and hp <= 1.0:
 		_fall()
+	sneak_wait -= delta
+	challenge_wait -= delta
 	_buffer_time -= delta
 	if _buffer_time <= 0.0:
 		_buffer = ""

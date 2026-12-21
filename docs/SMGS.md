@@ -43,7 +43,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
-2. **Combat on SM&GS numbers.** Monster stats, shrines, Omen, falling and carrying, Exhaustion, Dread, light, patrols, bandits: *done*, see [DESIGN.md](DESIGN.md). Left: the rest of the level 1 class features (Divine Challenge, Lay on Hands, Battle Stamina, Divine Healer, Sneak Attack, Favoured Quarry, Arcane Recovery).
+2. **Combat on SM&GS numbers.** Monster stats, shrines, Omen, falling and carrying, Exhaustion, Dread, light, patrols, bandits: *done*, see [DESIGN.md](DESIGN.md). The level 1 class features that act in a fight are in too. Left at level 1: Oath, Domain and Fighter Calling, Fighter Feats, Specialist, Wilderness Explorer, and choosing spells.
 3. **The Harrow Barrow.** Fixed rooms, a checkpoint, the face puzzle, the Bloom's heart, a duel that ends when the Wight yields. Damage types and vulnerabilities. New denizens: Giant Rat, Skeleton, Zombie, Ghoul, Bloom Ooze, Wight. Monsters spending Omen on their own moves.
 4. **Nemesis.** A shrine ritual pours Tension into one hunter that stalks the party between rooms. Start with the Hound Below.
 5. **Treasure and Factions.** Ten types and five qualities replace coin and relics, with prices by Faction.
@@ -94,6 +94,6 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin, Bandit, Bandit Cap
 
 - Most monster traits, second attacks and the wiki's Omen moves. Leaders don't yet raise their followers' ATK.
 - The church that raises the dead: a hero who dies is out of the run, but their saved character isn't touched.
-- Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Abilities are still Black Bloom's, not the class features.
+- Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Apart from the class features, their abilities are still Black Bloom's.
 - Creation doesn't yet offer: hybrids, buying your own gear, spells and subclasses, Specialist, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).
 - Balance (2026-12-21): an AI party of four wins 9 runs in 12, and 9 in 12 with a boon from every shrine. Every loss is in the last node, and in half of them nobody gets out. Small samples, the same seed can end differently, and an AI party isn't a player.

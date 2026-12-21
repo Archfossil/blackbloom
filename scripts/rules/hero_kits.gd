@@ -80,6 +80,39 @@ const LAST_STAND := {"Fighter": 8.0}          ## Last Stand, by class
 const LINEAGE_STAND := {"Orc": 5.0}           ## Relentless, by lineage
 
 
+const LEVEL := 1                  ## the only one there is so far
+const TRAINED := 2                ## a Trained proficiency's flat value
+
+## Level 1 class features, in duel numbers. Fighter.feature() reads them; what they do is in class_features.gd.
+## Dice become their average, and tabletop points become health like everything else.
+const FEATURES := {
+	"Paladin": {"challenge": (3 + LEVEL) * HP_SCALE, "lay_on_hands": 5 * LEVEL * HP_SCALE},
+	"Fighter": {"battle_stamina": LEVEL * HP_SCALE},
+	"Cleric": {"divine_healer": TRAINED * HP_SCALE},
+	"Rogue": {"sneak_attack": 3.5 * HP_SCALE},
+	"Ranger": {"quarry": 2.5 * HP_SCALE},
+	"Wizard": {"arcane_recovery": 1.0},
+}
+## Class abilities that take the place of the body's own.
+const SWAPS := {
+	"Paladin": {"war_cry": "challenge", "second_wind": "lay_on_hands"},
+	"Ranger": {"barbed_arrow": "quarry"},
+	"Wizard": {"mend": "arcane_recovery"},
+}
+## The same in words, for the creation screen.
+const FEATURE_TEXT := {
+	"Paladin": [["Divine Challenge", "Call out one foe. While you stand, it's burned by holy light whenever it attacks someone else."],
+		["Lay on Hands", "Healing by touch, from a pool that camping refills. It can also stop a fallen friend's bleeding."]],
+	"Fighter": [["Last Stand", "Once between camps, fight on for 8 seconds after your health runs out."],
+		["Battle Stamina", "Your Second Wind comes quicker and heals more."]],
+	"Cleric": [["Divine Healer", "Your Mend restores more health than anyone else's."],
+		["Warpriest", "Heavy armour never gets in the way of your prayers."]],
+	"Rogue": [["Sneak Attack", "Every few seconds, a hit on a foe who hasn't noticed you, or who has one of your friends beside them, cuts far deeper."]],
+	"Ranger": [["Favoured Quarry", "Name one foe. Your weapons hurt it more, and you can see where it is through walls, until it dies or you name another."]],
+	"Wizard": [["Arcane Recovery", "Once between camps, every spell you've used is ready again."]],
+}
+
+
 ## The dictionary Fighter.spawn() takes.
 static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	var kit: Dictionary = KITS[sheet.job]
@@ -102,6 +135,9 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	out.look.merge(LOOKS[sheet.people().lineage], true)
 	if sheet.people().size == "Small":
 		out.look.scale = minf(out.look.scale, SMALL)
+	out.features = FEATURES[sheet.job]
+	var swaps: Dictionary = SWAPS.get(sheet.job, {})
+	out.abilities = out.abilities.map(func(id: String) -> String: return swaps.get(id, id))
 	out.last_stand = maxf(LAST_STAND.get(sheet.job, 0.0), LINEAGE_STAND.get(sheet.people().lineage, 0.0))
 	return out
 

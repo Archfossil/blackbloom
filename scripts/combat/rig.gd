@@ -53,6 +53,8 @@ var _belt: MeshInstance3D
 var _flash := 0.0
 var _flash_mat := _overlay(Color(1, 0.85, 0.7, 0.75))
 var _mark_mat := _overlay(Color(0.9, 0.25, 0.18, 0.28), true)
+var _quarry_mat := _overlay(Color(0.45, 0.85, 0.35, 0.3), true)
+var _challenge_mat := _overlay(Color(1.0, 0.85, 0.4, 0.22))
 var _ghost_mat := _overlay(Color(0.4, 0.5, 0.6, 0.55))
 var _risk_mats: Array[Material] = [null, _overlay(Color(0.95, 0.65, 0.2, 0.4)), _overlay(Color(0.95, 0.2, 0.12, 0.7))]
 var _faded := 0.0
@@ -270,6 +272,10 @@ func _update_overlay(f: Fighter, delta: float) -> void:
 		overlay = _flash_mat
 	elif risk > 0:
 		overlay = _risk_mats[risk]
+	elif f.has_effect("quarry") and f.is_up():
+		overlay = _quarry_mat
+	elif f.has_effect("challenged") and f.is_up():
+		overlay = _challenge_mat
 	elif f.has_effect("marked") and f.is_up():
 		overlay = _mark_mat
 	elif f.has_effect("vanish"):

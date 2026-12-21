@@ -282,7 +282,7 @@ func _about_origin() -> String:
 
 
 func _about_class() -> String:
-	return "[color=#d8b65a]%s[/color]\n%s\n\n%s" % [sheet.job, sheet.calling().pitch, _entries("At level 1", sheet.calling().features)]
+	return "[color=#d8b65a]%s[/color]\n%s\n\n%s" % [sheet.job, sheet.calling().pitch, _entries("At level 1", HeroKits.FEATURE_TEXT[sheet.job])]
 
 
 func _about_faction() -> String:

@@ -23,7 +23,8 @@ var current_id := 0
 var coins := 0
 var relics := 0
 var approach := Approach.CASE
-## [{id, data, hp, alive, exhaustion, dread, dread_meter, stood}] in party order. stood: has used their last stand since camping.
+## [{id, data, hp, alive, exhaustion, dread, dread_meter, stood, spent}] in party order.
+## stood, spent: the last stand and class abilities used since camping.
 ## id = the body in Characters, data = this hero's numbers.
 var party: Array[Dictionary] = []
 ## Index of the hero the player drives.
@@ -68,7 +69,7 @@ func _begin(heroes: Array, forced_seed: int) -> void:
 	party.clear()
 	for hero: Array in heroes:
 		party.append({"id": hero[0], "data": hero[1], "hp": float(hero[1].hp), "alive": true,
-			"exhaustion": 0.0, "dread": 0.0, "dread_meter": 0.0, "stood": false})
+			"exhaustion": 0.0, "dread": 0.0, "dread_meter": 0.0, "stood": false, "spent": {}})
 	lead = 0
 	lexicon.load_from(LEXICON_PATH)
 	boons.clear()
@@ -184,6 +185,7 @@ func rest() -> void:
 			member.exhaustion = 0.0
 			member.dread_meter = 0.0
 			member.stood = false
+			member.spent = {}
 	Tension.add(Tension.REST, "Hours pass")
 
 

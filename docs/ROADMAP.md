@@ -6,6 +6,7 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 
 - Four-direction combat: light, heavy, block, parry, dodge, two specials and eight abilities per hero
 - Created characters in a party of four: one driven by you, the rest by AI, swappable at any time
+- Level 1 class features for the six playable classes
 - Orders for the AI party: hold, move forward, regroup, retreat, two phases each
 - Melee / ranged stances for Mage and Ranger
 - Goblin Raiders and their Boss, Hobgoblins, Bandits and their Captain, Orcs and their Warchief

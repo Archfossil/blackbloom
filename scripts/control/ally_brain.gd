@@ -312,6 +312,9 @@ func _use_abilities(foe: Fighter) -> void:
 	var hurt := false
 	for friend in AbilityRunner.friends_within(fighter, 6.0):
 		hurt = hurt or friend.hp < friend.max_hp * 0.5
+	if _use_class_ability(foe):
+		_ability_wait = rng.randf_range(0.8, 1.6)
+		return
 	match fighter.id:
 		"warrior":
 			if fighter.hp < fighter.max_hp * 0.45:
@@ -357,6 +360,28 @@ func _use_abilities(foe: Fighter) -> void:
 			elif fighter.can_see(foe.chest()):
 				_try(["volley", "barbed_arrow", "piercing_shot"][rng.randi_range(0, 2)])
 	_ability_wait = rng.randf_range(0.8, 1.6)
+
+
+func _use_class_ability(foe: Fighter) -> bool:
+	if fighter.feature("lay_on_hands") > 0.0 and ClassFeatures.pool(fighter) >= 8.0:
+		for friend in AbilityRunner.friends_within(fighter, ClassFeatures.TOUCH):
+			if friend.hp < friend.max_hp * 0.45:
+				_try("lay_on_hands")
+				return true
+	# Lesser foes die too fast to be worth naming.
+	var worthy: bool = not ClassFeatures.has_mark(fighter) and not foe.data.get("minion", false)
+	if worthy and fighter.feature("challenge") > 0.0 and foe.challenger == null and fighter.flat_distance(foe) < ClassFeatures.CHALLENGE_REACH:
+		_try("challenge")
+		return true
+	if worthy and fighter.feature("quarry") > 0.0 and fighter.can_see(foe.chest()):
+		_try("quarry")
+		return true
+	if fighter.feature("arcane_recovery") > 0.0 and ClassFeatures.has_left(fighter, "arcane_recovery"):
+		var used := fighter.abilities.filter(func(id: String) -> bool: return fighter.cooldown_left(id) > 4.0)
+		if used.size() >= 2:
+			_try("arcane_recovery")
+			return true
+	return false
 
 
 func _try(id: String) -> void:

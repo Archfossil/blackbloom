@@ -40,7 +40,7 @@ pids=()
 start() { labels+=("$1"); run "$@" & pids+=($!); }
 
 if [ "$scene" = "test_suite" ] && [ $# -eq 0 ]; then
-	for part in rules combat friends levels orders marches places shrines screens creator fallen ends dangers; do start "$part" "$part"; done
+	for part in rules combat friends levels orders marches places shrines screens creator fallen ends features dangers; do start "$part" "$part"; done
 elif [ "$scene" = "playthrough" ]; then
 	total="${1:-8}"
 	shift

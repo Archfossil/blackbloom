@@ -63,6 +63,22 @@ At 0 health a hero goes down but can still crawl (`CRAWL_SPEED`). They bleed out
 
 **No mercy.** Denizens ignore the fallen while any hero in the level stands. After that, those hunting the party wait 1.5 seconds (`MERCY`), then walk up and finish off whoever they can see. The blow takes as long as any heavy, so crawling out of reach or out of sight can save you. If the party is all down, everyone still inside dies after 40 seconds anyway (`LAST_CRAWL`).
 
+### Class features: `scripts/combat/class_features.gd`
+
+Strength is in `HeroKits.FEATURES`: dice become their average, and a tabletop point becomes 8 health, like everything else. `SWAPS` puts a class's own abilities in place of the body's.
+
+| Class | Feature | In a duel |
+|---|---|---|
+| Paladin | Divine Challenge (for War Cry) | One foe within 10 m. It goes for the paladin for 3 s and prefers them after. Attacking anyone else, hit or miss, costs it 32 health, at most every 6 s |
+| Paladin | Lay on Hands (for Second Wind) | A pool of 40 health, by touch, for the worst hurt or yourself. Stopping a fallen friend's bleeding takes 8. It doesn't get them up |
+| Fighter | Battle Stamina | Second Wind in two thirds of the time, for 48 instead of 40 |
+| Cleric | Divine Healer | Mend restores 44 instead of 28 |
+| Rogue | Sneak Attack | +28 on a clean hit, at most every 6 s, if the foe hasn't noticed them or a friend stands within 2.5 m of it |
+| Ranger | Favoured Quarry (for Barbed Arrow) | One foe, seen through walls: +20 from heavies, +10 from light blows, arrows and thrown weapons |
+| Wizard | Arcane Recovery (for Mend) | Once per camp, clears every cooldown and refills stamina |
+
+What's been used is in `Fighter.spent`, carried between nodes and cleared by camping. AI heroes use all of them, and don't waste a challenge or quarry on minions.
+
 **Last stands.** Some heroes keep fighting for a few seconds after their health runs out, then go down: Fighters for 8 (Last Stand), orcs for 5 (Relentless). Once per camp. Tune `LAST_STAND` and `LINEAGE_STAND` in `hero_kits.gd`.
 
 ### Exhaustion and Dread

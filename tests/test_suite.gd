@@ -17,6 +17,7 @@ const PARTS := {
 	"creator": ["_test_creator"],
 	"fallen": ["_test_last_stand", "_test_conditions", "_test_carrying", "_test_last_crawl"],
 	"ends": ["_test_who_gets_out", "_test_no_mercy"],
+	"features": ["_test_class_features", "_test_features_in_play"],
 	"dangers": ["_test_dread", "_test_light", "_test_torch_hand", "_test_peoples", "_test_patrols"],
 }
 
@@ -1556,6 +1557,184 @@ func _clear_out(level: NodeLevel) -> void:
 		for foe in pack.members:
 			foe.pacified = true
 			foe.retire()
+
+
+## One hero of this class in the arena, on their own sheet's numbers.
+func _of_class(arena: Node3D, job: String, at := Vector3.ZERO) -> Fighter:
+	var sheet: CharacterSheet = HeroKits.companions()[1]
+	sheet.job = job
+	sheet.tidy()
+	var hero := Fighter.spawn(HeroKits.KITS[job].body, HeroKits.fighter_data(sheet), Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	hero.global_position = at + Vector3(0, 0.02, 0)
+	return hero
+
+
+func _dummy(arena: Node3D, at: Vector3) -> Fighter:
+	var foe := Fighter.spawn("orc_raider", Enemies.data("orc_raider"), Fighter.Faction.DENIZEN)
+	arena.add_child(foe)
+	foe.global_position = at + Vector3(0, 0.02, 0)
+	foe.max_hp = 1000.0
+	foe.hp = 1000.0
+	return foe
+
+
+func _test_class_features() -> void:
+	section("class features")
+	for job: String in HeroKits.KITS:
+		check(HeroKits.FEATURES.has(job) and HeroKits.FEATURE_TEXT.has(job), "%s has features, in numbers and words" % job)
+	var arena := _arena()
+	# Paladin: the foe burns for attacking anyone else, hit or miss, once in a while.
+	var paladin := _of_class(arena, "Paladin")
+	var friend := _of_class(arena, "Cleric", Vector3(4, 0, 0))
+	var orc := _dummy(arena, Vector3(0, 0, -3))
+	check("challenge" in paladin.abilities and "lay_on_hands" in paladin.abilities and paladin.abilities.size() == 8, "a paladin's abilities replace the body's")
+	paladin.target = orc
+	check(paladin.use_ability("challenge"), "a paladin can challenge")
+	await ticks(30)
+	check(orc.challenger == paladin and orc.has_effect("challenged"), "the foe is called out")
+	orc.target = paladin
+	orc.begin_attack(false)
+	await ticks(60)
+	check(orc.hp == 1000.0, "attacking the paladin is fine")
+	orc.target = friend
+	orc.begin_attack(false)
+	await ticks(90)
+	var burned := 1000.0 - orc.hp
+	check(burned > 20.0 and burned < 33.0, "attacking a friend burns, even out of reach (%.0f)" % burned)
+	orc.target = friend
+	orc.begin_attack(false)
+	await ticks(90)
+	check(is_equal_approx(1000.0 - orc.hp, burned), "not twice in one breath")
+	var other := _dummy(arena, Vector3(0, 0, 3))
+	ClassFeatures.single_out(paladin, other, "challenged")
+	check(orc.challenger == null and not orc.has_effect("challenged") and other.challenger == paladin, "one challenge at a time")
+	paladin.stood = true
+	paladin.take_damage(99999.0)
+	check(other.challenger == null, "it ends when the paladin falls")
+	paladin.revive(1.0)
+	# Lay on Hands: a pool.
+	friend.global_position = paladin.global_position + Vector3(1.2, 0, 0)
+	friend.hp = friend.max_hp - 25.0
+	paladin.cooldowns.clear()
+	paladin.use_ability("lay_on_hands")
+	await ticks(45)
+	check(is_equal_approx(friend.hp, friend.max_hp) and is_equal_approx(ClassFeatures.pool(paladin), 15.0), "a touch gives what's needed, no more (%.0f left)" % ClassFeatures.pool(paladin))
+	friend.take_damage(99999.0)
+	paladin.cooldowns.clear()
+	paladin.use_ability("lay_on_hands")
+	await ticks(45)
+	check(friend.stable and friend.state == Fighter.State.DOWNED, "it stops bleeding, but doesn't raise the fallen")
+	paladin.hp = 10.0
+	paladin.cooldowns.clear()
+	paladin.use_ability("lay_on_hands")
+	await ticks(45)
+	check(is_equal_approx(paladin.hp, 17.0), "it works on yourself, down to the last drop")
+	paladin.cooldowns.clear()
+	check(not paladin.use_ability("lay_on_hands"), "then it's empty")
+	arena.free()
+
+	# Rogue
+	arena = _arena()
+	var rogue := _of_class(arena, "Rogue")
+	orc = _dummy(arena, Vector3(0, 0, -1.4))
+	check(ClassFeatures.extra_damage(rogue, orc, false, false) == 0.0, "no sneak attack in a fair fight")
+	friend = _of_class(arena, "Fighter", Vector3(1.0, 0, -2.0))
+	check(ClassFeatures.extra_damage(rogue, orc, false, false) == 28.0, "with a friend beside the foe, there is")
+	check(ClassFeatures.extra_damage(rogue, orc, false, false) == 0.0, "but not on every blow")
+	rogue.sneak_wait = 0.0
+	friend.global_position = Vector3(20, 0, 0)
+	check(ClassFeatures.extra_damage(rogue, orc, false, true) == 28.0, "nor do you need a friend if they haven't seen you")
+	rogue.sneak_wait = 0.0
+	check(ClassFeatures.extra_damage(rogue, friend, true, true) == 0.0, "never against a friend")
+	arena.free()
+
+	# Ranger
+	arena = _arena()
+	var ranger := _of_class(arena, "Ranger")
+	orc = _dummy(arena, Vector3(0, 0, -1.4))
+	ranger.target = orc
+	ranger.use_ability("quarry")
+	await ticks(20)
+	check(ranger.singled_out == orc and orc.has_effect("quarry"), "a ranger names their quarry")
+	var dealt: Array[float] = []
+	for hunted: bool in [true, false]:
+		if not hunted:
+			ClassFeatures.forget(ranger)
+		orc.hp = 1000.0
+		orc.receive_attack(ranger, Attack.from_weapon(ranger.weapon, Dir.TOP, true))
+		dealt.append(1000.0 - orc.hp)
+	check(dealt[0] > dealt[1] + 12.0 and not orc.has_effect("quarry"), "and hurts it more until they let it go (%.0f against %.0f)" % dealt)
+	ClassFeatures.single_out(ranger, orc, "quarry")
+	check(ClassFeatures.extra_damage(ranger, orc, false, false) == 10.0, "light blows add half")
+	arena.free()
+
+	# Cleric, Fighter, Wizard
+	arena = _arena()
+	var healed: Array[float] = []
+	for features: Dictionary in [{}, HeroKits.FEATURES.Cleric]:
+		var cleric := _of_class(arena, "Cleric")
+		cleric.data.features = features
+		cleric.hp = 1.0
+		AbilityRunner.fire(cleric, "mend")
+		healed.append(cleric.hp - 1.0)
+		cleric.free()
+	check(is_equal_approx(healed[1] - healed[0], 16.0), "a cleric's Mend is stronger")
+	var soldier := _of_class(arena, "Fighter")
+	soldier.hp = 1.0
+	soldier.use_ability("second_wind")
+	await ticks(27)
+	check(is_equal_approx(soldier.hp, 49.0), "a fighter's Second Wind is quicker and deeper (%.0f)" % soldier.hp)
+	var wizard := _of_class(arena, "Wizard", Vector3(6, 0, 0))
+	check("arcane_recovery" in wizard.abilities, "wizards recover, they don't mend")
+	wizard.use_ability("arcane_recovery")
+	await ticks(60)
+	check(not wizard.spent.has("arcane_recovery"), "it isn't wasted on a full book")
+	wizard.cooldowns = {"fireball": 15.0, "blink": 9.0}
+	wizard.use_ability("arcane_recovery")
+	await ticks(60)
+	check(wizard.cooldown_left("fireball") == 0.0 and wizard.cooldown_left("blink") == 0.0, "every spell is ready again")
+	wizard.cooldowns = {"fireball": 15.0}
+	check(not wizard.use_ability("arcane_recovery"), "once between camps")
+	arena.free()
+
+
+func _test_features_in_play() -> void:
+	section("class features in a level")
+	var level := await _squad_level(701)
+	var paladin: Fighter = level.heroes.filter(func(h: Fighter) -> bool: return h.feature("challenge") > 0.0)[0]
+	paladin.use_up("lay_on_hands", 30.0)
+	_clear_out(level)
+	# An AI paladin calls out the first worthy foe; the foe goes for them.
+	var spot := level._ground(level.tiles[1].box.get_center())
+	var pack := level._make_pack("orc", ["orc_raider"] as Array[String], [spot])
+	var orc := pack.leader()
+	orc.max_hp = 5000.0
+	orc.hp = 5000.0
+	if level.player.fighter == paladin:
+		level.swap_hero()
+	for hero in level.heroes:
+		hero.global_position = level._ground(spot + Vector3(2.0 + 0.6 * level.heroes.find(hero), 0, 1.5))
+	pack.turn_hostile(level.heroes[0])
+	level.squad.command(Squad.Order.FOLLOW)
+	var called := false
+	for i in 60 * 12:
+		await ticks(1)
+		called = called or orc.challenger == paladin
+		if called:
+			break
+	check(called, "an AI paladin challenges on their own")
+	await ticks(30)
+	check(orc.target == paladin, "and it turns on them")
+	level.escape(paladin)
+	check(orc.challenger == null, "it lapses when they leave")
+	level.retreat()
+	var member: Dictionary = Run.party[level.heroes.find(paladin)]
+	check(member.spent.get("lay_on_hands", 0.0) >= 30.0, "what's spent stays spent")
+	Run.rest()
+	check(member.spent.is_empty(), "until you camp")
+	level.free()
+	Run.start("warrior", 5)
 
 
 func _test_last_stand() -> void:

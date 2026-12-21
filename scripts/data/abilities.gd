@@ -27,6 +27,15 @@ const DATA := {
 		"desc": "Charge to your partner and shield you both for 6s. For when the scout gets caught."},
 	"smash_trap": {"name": "Smash Trap", "cooldown": 6.0, "stamina": 10.0, "cast": 0.4, "noise": 13.0, "casing": true,
 		"desc": "Wreck the nearest trap within 4m. Safe, but loud."},
+	# --- Class features: see HeroKits.FEATURES ---
+	"challenge": {"name": "Challenge", "cooldown": 3.0, "stamina": 0.0, "cast": 0.3, "noise": 12.0,
+		"desc": "Call out one foe within 10m. It pays in holy light for attacking anyone but you."},
+	"lay_on_hands": {"name": "Lay on Hands", "cooldown": 1.5, "stamina": 0.0, "cast": 0.5,
+		"desc": "Heal whoever beside you needs it most, or yourself. Stops a fallen friend's bleeding. Camping refills it."},
+	"quarry": {"name": "Quarry", "cooldown": 2.0, "stamina": 0.0, "cast": 0.2, "casing": true,
+		"desc": "Name a foe within 27m. Your weapons hurt it more, and you see it through walls."},
+	"arcane_recovery": {"name": "Arcane Recovery", "cooldown": 1.0, "stamina": 0.0, "cast": 0.8,
+		"desc": "Every spell you've used is ready again, and your stamina with them. Once between camps."},
 	# --- Scout ---
 	"viper_lunge": {"name": "Viper Lunge", "cooldown": 5.0, "stamina": 16.0,
 		"desc": "Long, fast low thrust.",

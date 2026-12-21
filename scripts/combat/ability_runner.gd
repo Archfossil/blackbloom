@@ -12,8 +12,16 @@ static func fire(f: Fighter, id: String) -> void:
 			for foe in foes_within(f, 14.0):
 				if foe.brain:
 					foe.brain.taunt(f, 8.0)
+		"challenge":
+			_or_refund(f, id, ClassFeatures.challenge(f))
+		"lay_on_hands":
+			_or_refund(f, id, ClassFeatures.lay_on_hands(f))
+		"quarry":
+			_or_refund(f, id, ClassFeatures.quarry(f))
+		"arcane_recovery":
+			_or_refund(f, id, ClassFeatures.arcane_recovery(f))
 		"second_wind":
-			f.heal(40.0)
+			f.heal(40.0 + f.feature("battle_stamina"))
 			f.stamina = f.max_stamina
 			f.exhausted = false
 		"brace":
@@ -73,7 +81,7 @@ static func fire(f: Fighter, id: String) -> void:
 			ward.global_position = f.global_position + f.forward() * 0.8
 		"mend":
 			for friend in friends_within(f, 12.0):
-				friend.heal(28.0)
+				friend.heal(28.0 + f.feature("divine_healer"))
 		"hush":
 			for friend in friends_within(f, 30.0):
 				friend.add_effect("hushed", 15.0)
@@ -143,6 +151,11 @@ static func nearest_trap(f: Fighter, radius: float, spotted_only: bool) -> Trap:
 			best = trap
 			best_d = d
 	return best
+
+
+static func _or_refund(f: Fighter, id: String, problem: String) -> void:
+	if not problem.is_empty():
+		_refund(f, id, problem)
 
 
 static func _refund(f: Fighter, id: String, why: String) -> void:
