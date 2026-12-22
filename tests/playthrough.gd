@@ -3,6 +3,7 @@ extends Node
 ## crashes and lopsided numbers.
 ##   bash tools/test.sh playthrough -- 20      (20 runs)
 ##   bash tools/test.sh playthrough -- 12 four hound   (with the Hound Below hunting them)
+##   add "fighter" to any of these and Tamsin is a Fighter instead of a Paladin
 ##   bash tools/test.sh playthrough -- 12 four barrow [duel] [late]   (the Harrow Barrow instead)
 ##   bash tools/test.sh playthrough -- 12 four cellar [late]   (Fernhollow's cellar instead)
 
@@ -35,7 +36,7 @@ func _ready() -> void:
 	for i in range(first, first + runs):
 		var pair: Array = PAIRS[i % PAIRS.size()]
 		if four:
-			Run.start_party(HeroKits.companions(), 1000 + i)
+			Run.start_party(_party(), 1000 + i)
 		else:
 			Run.start(pair[0], 1000 + i, pair[1])
 		if hound:
@@ -71,7 +72,7 @@ func _barrows(first: int, runs: int) -> void:
 	var wins := 0
 	var stuck := 0
 	for i in range(first, first + runs):
-		Run.start_party(HeroKits.companions(), 2000 + i, "barrow")
+		Run.start_party(_party(), 2000 + i, "barrow")
 		if "late" in OS.get_cmdline_user_args():  # a slow, careful party: the barrow is awake, and a patrol is due
 			Tension.reset(60.0)
 			Run.patrol_in = 20.0
@@ -89,7 +90,7 @@ func _cellars(first: int, runs: int) -> void:
 	var wins := 0
 	var stuck := 0
 	for i in range(first, first + runs):
-		Run.start_party(HeroKits.companions(), 3000 + i, "fernhollow")
+		Run.start_party(_party(), 3000 + i, "fernhollow")
 		if "late" in OS.get_cmdline_user_args():
 			Tension.reset(60.0)
 			Run.patrol_in = 20.0
@@ -228,3 +229,12 @@ func _play(info: Dictionary) -> Array:
 	var took := level.clock
 	level.free()
 	return [result[0], took]
+
+
+## The companions, with Tamsin a Fighter if the run asks for one.
+func _party() -> Array[CharacterSheet]:
+	var party := HeroKits.companions()
+	if "fighter" in OS.get_cmdline_user_args():
+		party[1].job = "Fighter"
+		party[1].tidy()
+	return party

@@ -498,3 +498,10 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - **Theft** (`main._steal`): the party's best at DEX (Stealth) against `Towns.theft_dc`. Torches and gear at the outfitter, a purse at the market.
 - **Crimes** (`main._crime`) make the party wanted (`CharacterSheet.wanted`, by town) for `Towns.fine`, and bring `_the_watch`: pay, the cells (`_cells`), a favour, or resist. While wanted, every counter sends you back to the watch (`_counters_open`).
 - **The watch in the street** (`TownLevel.call_the_watch`): watchmen (`Enemies.DATA.watchman`, a House Soldier) with `spares` (they never finish off the fallen) and `surrenders` (kneel at `Towns.SURRENDERS_AT` health). With them out, downed heroes are bound (stable), and everyone down is `jailed` instead of lost. A watchman's death is `killed_watch`: `Run.ban`.
+
+## The Fighter: `scripts/combat/feats.gd`, `HeroKits.fighter_features`, `HeroKits.fighter_moves`
+
+- **On the sheet:** `calling_choice` and `feats` (best first). `tidy_feats` keeps a Fighter's count at their level + 1, filling from `Feats.PREFERRED`, which is also what AI Fighters and new characters start with.
+- **Buttons:** `fighter_moves` puts the first two strike feats on X and Y (`specials`), and Second Wind, Action Surge and the other active feats on the bar. `Fighter.special_list()` puts a Bash shield's `shield_bash` in front.
+- **Feats in hand:** `HeroKits.worn_numbers` gives `tags` (damage types, Defensive, Finesse, shield, polearm, DEX); `Feats.ready` checks a feat's `needs` against them, and `Fighter.has_feat` is known-and-ready.
+- **Hooks in `Fighter`:** strikes carry `Attack.feat` and `Feats.on_hit` does the rest (taunt, hobble, root, bleed, menace, armour lost); `sure` blows can't be parried; `_reaped` for Reaping Strike on any block; a parry opens `riposte`; `_longest_chain` for Multi-Attack and Rain of Blows; `temp_hp` for Unstoppable; `feature("dr")` for Ironclad; `rally` and `rally_uses` for Last Stand; `surging`, `crushing` and `rain_of_steel` effects.

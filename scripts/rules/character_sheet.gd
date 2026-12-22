@@ -30,6 +30,9 @@ var advances: Array[String] = []
 var deaths := 0
 ## Their backpack as the last run left it (var_to_str of Backpack.to_net), or empty for a fresh kit.
 var kit := ""
+## Fighters: their Calling (Feats.CALLINGS) and the Feats they know (Feats.FIGHTER), best first.
+var calling_choice := ""
+var feats: Array[String] = []
 ## {town: Influence there}: what that settlement owes this hero. Towns.LEAST to the town's limit.
 var influence := {}
 ## Fame from the last job, fading by the town's drain whenever the party leaves.
@@ -127,6 +130,28 @@ func tidy() -> void:
 	for i in picks.size():
 		var options := options_for(i)
 		picks[i] = wanted[i] if i < wanted.size() and wanted[i] in options else options[0]
+	tidy_feats()
+
+
+## A Fighter has a Calling and as many Feats as their level allows; nobody else has either.
+func tidy_feats() -> void:
+	if job != "Fighter":
+		calling_choice = ""
+		feats.clear()
+		return
+	if not calling_choice in Feats.CALLINGS:
+		calling_choice = Feats.CALLINGS.keys()[0]
+	var open := Feats.open_at(level)
+	var kept: Array[String] = []
+	for id in feats:
+		if id in open and not id in kept:
+			kept.append(id)
+	for id in open:
+		if kept.size() >= Feats.count(level):
+			break
+		if not id in kept:
+			kept.append(id)
+	feats = kept.slice(0, Feats.count(level))
 
 
 func problems() -> Array[String]:
@@ -207,12 +232,15 @@ func gain_level(roll: int) -> int:
 func at_level(p_level: int) -> void:
 	while level < mini(p_level, MAX_LEVEL):
 		gain_level(int(calling().hit_die) / 2 + 1)
+	tidy_feats()
 
 
 ## 1 Simple, 2 Advanced, 3 Elite: what this hero can use from the class's Arsenal (weapons and shields)
 ## or Armory (armour).
 func gear_tier(catalog: String) -> int:
 	var tier := 1
+	if catalog == "armory" and calling_choice == "Ironclad Protector":
+		return 2  # starts Adept in the Fighter Armory
 	var adept: Dictionary = HeroKits.ADEPT_AT.get(job, {})
 	if adept.has(catalog) and level >= int(adept[catalog]):
 		tier += 1
@@ -344,7 +372,7 @@ func defense_bonus(worn: Variant = null) -> float:
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
-		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned}
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -370,6 +398,10 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	for town: String in from.get("wanted", {}):
 		sheet.wanted[town] = int(from.wanted[town])
 	sheet.banned.assign(from.get("banned", []))
+	sheet.calling_choice = str(from.get("calling", ""))
+	sheet.feats.assign(from.get("feats", []))
+	if sheet.job == "Fighter" and sheet.feats.is_empty():
+		sheet.tidy_feats()  # saved before Fighters had Feats
 	return sheet
 
 

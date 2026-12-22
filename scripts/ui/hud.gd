@@ -393,7 +393,7 @@ func _draw_party(me: Fighter) -> void:
 			if level.phase == NodeLevel.Phase.CASING:
 				var seen := me.visibility()
 				Ui.text(self, at + Vector2(w + 18, 12), "hidden" if seen < 0.3 else ("dim" if seen < 0.6 else "lit"), 17, Color("7fa8c9").lerp(Color("e0913a"), seen))
-			var status := me.effects.keys().filter(func(e: String) -> bool: return e in ["stalwart", "brace", "vanish", "smoked", "exposed", "camouflage", "hushed", "tongues"])
+			var status := me.effects.keys().filter(func(e: String) -> bool: return e in ["stalwart", "brace", "vanish", "smoked", "exposed", "camouflage", "hushed", "tongues", "surging", "crushing", "rain_of_steel", "riposte", "hobbled", "rooted"])
 			if not status.is_empty():
 				Ui.text(self, at + Vector2(0, 52), ", ".join(status), 16, Color("9ec3dd"))
 		y -= 78.0 if mine else 56.0
@@ -410,9 +410,12 @@ func _draw_abilities(me: Fighter) -> void:
 		return
 	for i in 4:
 		var v := Dir.to_screen([Dir.TOP, Dir.RIGHT, Dir.LOW, Dir.LEFT][i])
-		_slot(centre + Vector2(v.x * 125.0, v.y * 58.0), me, me.abilities[i + (4 if held else 0)], _p().seat.label(Controls.ABILITY_ACTIONS[i]) if not _p().seat.is_pad() else "")
-	for i in me.specials.size():
-		_slot(centre + Vector2(-340, -32 + 64 * i), me, me.specials[i], _p().seat.label("special_%d" % (i + 1)))
+		var slot := i + (4 if held else 0)
+		if slot < me.abilities.size():  # a hero may have fewer than eight
+			_slot(centre + Vector2(v.x * 125.0, v.y * 58.0), me, me.abilities[slot], _p().seat.label(Controls.ABILITY_ACTIONS[i]) if not _p().seat.is_pad() else "")
+	var specials := me.special_list()
+	for i in specials.size():
+		_slot(centre + Vector2(-340, -32 + 64 * i), me, specials[i], _p().seat.label("special_%d" % mini(i + 1, 2)))
 
 
 ## The D-Pad while B is held: who, with LB held too, otherwise what.

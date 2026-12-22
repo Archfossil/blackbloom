@@ -92,6 +92,17 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Resisting** costs 3 Influence each and brings the watch into the street, 2 to 5 of them by the town's size. Until the fine's paid you're wanted there, and it's saved on the heroes: no counter will serve you. The watch doesn't kill: downed heroes are bound, and if everyone's down the fine comes out of your purse and you wake in the cells. Beaten down, a watchman kneels.
 - **Killing a watchman** costs everything: Influence -5, and that town's counters are shut to those heroes for good.
 
+## Rulings (2026-12-22, the Fighter)
+
+- Every class's old Black Bloom powers are being replaced by its own features, one class at a time. A hero may have only one or two powers; the bar holds 8 at most, and needn't be full.
+- **Fighter Calling,** chosen at creation. Professional Soldier: in Fighter arms and armour, the Superiority Die on blows and armour (about 12% harder and 4% more turned; 18% and 5% at level 5). Ironclad Protector: Advanced armour from level 1, and 8 less from every hit (24 at level 5), never below a quarter of it.
+- **The Superiority Die** is a flat 20 health of damage, 28 at level 5.
+- **Last Stand:** when you'd go down, you stay up with your Hit Die's average and CON back, once between camps; at level 5, once for every Hit Die.
+- **Second Wind** stays, quicker and stronger with Battle Stamina. **Action Surge** (level 2): once between camps, stamina back and swings a third quicker for 6 seconds. **Multi-Attack** (level 5): light chains go one swing longer.
+- **Feats:** 2 at level 1 and one more a level (6 at level 5), chosen at creation and in training, swapped in the inn's yard. Passive feats take no button; the first two strikes go on X and Y, the rest on the bar. Shield Bash leaves the Fighter, except on a shield with Bash.
+- The feats, as duel moves: Reaping Strike, Riposte, Sure Strike, Tide of Iron, Covering Attack; Brute Strike, Steel Serpent Strike, Unstoppable, Villain's Menace; Get Over Here, Rain of Blows (No Openings is cut); Armor-Piercing Thrust, Crushing Blow, Dance of Steel, Sweeping Blow; Crack the Shell, Dizzying Blow, Rain of Steel.
+- Dropped for good: War Cry, Brace, Hand Axe, To My Side, Earthshaker, Loom and Smash Trap. Subclasses and the level 4 Talent wait for the subclasses stage.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -105,6 +116,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 9. **Co-op.** *Split screen is in*, for up to four on one PC: a seat per controller or the keyboard, a pane each, everyone choosing their own hero, joining or leaving mid-run from the pause menu, the AI covering for a controller that drops out, and watching another hero once yours is gone. *Online play is in*: by IP address, the host running the game and guests mirroring every place, dungeons, road and towns, with each guest choosing their hero, speaking in parleys and packing their backpack on their own screen, and watching the host's menus and chart. Next: playing it on two real machines. See [DESIGN.md](DESIGN.md).
 10. **Levelling and gear.** Heroes carry over and die for good, Experience capped per node, training at the inn up to level 5, a dice tray for rolls outside combat, every class catalogue at the outfitter, worn gear setting a hero's defence and blows, the shield guard, and gear sold back at the market: *in, tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
 11. **A name in town.** Limelight and Influence per hero and town, ill repute, prices and the stall's offers that follow your name, favours, and shut doors: *in, tested headless*. Then dice in the back room, theft and the watch: *in, tested headless*.
+12. **Class features, one class at a time.** *The Fighter is in*: Calling, Last Stand, Feats, Superiority Die, Battle Stamina, Action Surge and Multi-Attack, replacing the Warrior's old powers. Next: the Paladin.
 
 ## How characters work
 

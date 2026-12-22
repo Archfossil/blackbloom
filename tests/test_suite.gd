@@ -31,6 +31,7 @@ const PARTS := {
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
 	"gear": ["_test_gear", "_test_shield", "_test_gear_trade"],
 	"repute": ["_test_repute", "_test_law"],
+	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens"],
 }
 
 var fails := 0
@@ -1755,32 +1756,34 @@ func _test_last_stand() -> void:
 	var sheet: CharacterSheet = HeroKits.companions()[1]
 	check(HeroKits.fighter_data(sheet).last_stand == 0.0, "not every hero has one")
 	sheet.heritage = "Blackjack"
-	check(HeroKits.fighter_data(sheet).last_stand == HeroKits.LINEAGE_STAND.Orc, "orcs are Relentless")
-	sheet.job = "Fighter"
-	sheet.tidy()
-	var data := HeroKits.fighter_data(sheet)
-	check(data.last_stand == HeroKits.LAST_STAND.Fighter, "fighters hold out longer")
+	var orc := HeroKits.fighter_data(sheet)
+	check(orc.last_stand == HeroKits.LINEAGE_STAND.Orc, "orcs are Relentless")
 	var arena := _arena()
-	var hero := Fighter.spawn("warrior", data, Fighter.Faction.PARTY)
+	var hero := Fighter.spawn("warrior", orc, Fighter.Faction.PARTY)
 	arena.add_child(hero)
 	hero.take_damage(9999.0)
+	hero.heal(60.0)
+	await ticks(60 * 6)
+	check(hero.is_up() and hero.hp > 1.0, "healing in time saves you")
+	arena.free()
+	# The Fighter's Last Stand: a Hit Die's worth back, once a camp; at level 5, once a Hit Die.
+	var fighter: CharacterSheet = HeroKits.companions()[1]
+	fighter.job = "Fighter"
+	fighter.tidy()
+	var data := HeroKits.fighter_data(fighter)
+	check(data.last_stand == 0.0 and data.features.rally == (5.5 + fighter.value("CON")) * HeroKits.HP_SCALE, "a d10's average and CON, in health")
+	arena = _arena()
+	hero = Fighter.spawn("warrior", data, Fighter.Faction.PARTY)
+	arena.add_child(hero)
 	hero.take_damage(9999.0)
-	await ticks(60 * 7)
-	check(hero.is_up(), "still standing near the end of it")
-	await ticks(90)
-	check(hero.state == Fighter.State.DOWNED, "then down")
-	hero.revive()
+	check(hero.is_up() and is_equal_approx(hero.hp, minf(data.features.rally, hero.max_hp)), "on your feet, with it back")
 	hero.crouched = true
 	hero.take_damage(9999.0)
 	check(not hero.crouched, "nobody lies there hooding a lantern")
 	check(hero.state == Fighter.State.DOWNED, "only once between camps")
-	hero.revive()
-	hero.stood = false
-	hero.take_damage(9999.0)
-	hero.heal(60.0)
-	await ticks(60 * 9)
-	check(hero.is_up() and hero.hp > 1.0, "healing in time saves you")
 	arena.free()
+	fighter.at_level(5)
+	check(HeroKits.fighter_data(fighter).features.rally_uses == 5.0, "Last Stand II: as long as the Hit Dice last")
 
 
 func _test_conditions() -> void:
@@ -4358,6 +4361,203 @@ func _test_law() -> void:
 	check(sheet.banned.has("Harrow's Ford") and CharacterSheet.from_dict(sheet.to_dict()).banned == sheet.banned, "and the hero remembers it")
 	Run.set_wanted(15)
 	check(CharacterSheet.from_dict(Run.party[0].data.sheet).wanted.get("Harrow's Ford") == 15, "so does being wanted")
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	main.free()
+
+
+func _fighter(level := 1, calling := "Professional Soldier") -> CharacterSheet:
+	var sheet: CharacterSheet = HeroKits.companions()[1]
+	sheet.job = "Fighter"
+	sheet.calling_choice = calling
+	sheet.tidy()
+	sheet.at_level(level)
+	return sheet
+
+
+func _test_fighter_sheet() -> void:
+	section("the Fighter on paper")
+	var f1 := _fighter()
+	check(f1.feats == (["sure_strike", "tide_of_iron"] as Array[String]) and f1.calling_choice == "Professional Soldier", "two Feats and a Calling to start")
+	check(_fighter(3).feats.size() == 4 and _fighter(5).feats.size() == 6, "one more Feat a level: 6 at level 5")
+	check(_fighter(5).feats.all(func(id: String) -> bool: return int(Feats.FIGHTER[id].level) <= 5), "none above their level")
+	var back := CharacterSheet.from_dict(f1.to_dict())
+	check(back.feats == f1.feats and back.calling_choice == f1.calling_choice, "kept on the sheet")
+	var paladin: CharacterSheet = HeroKits.companions()[1]
+	check(paladin.feats.is_empty() and paladin.calling_choice == "", "only Fighters have them")
+	var iron := _fighter(1, "Ironclad Protector")
+	check(iron.gear_tier("armory") == 2 and iron.can_use("Nemesis Cuirass") and not f1.can_use("Nemesis Cuirass"), "an Ironclad Protector wears Advanced armour from level 1")
+	var d1 := HeroKits.fighter_data(f1)
+	check(d1.specials == ["sure_strike"] and d1.abilities == ["second_wind"], "level 1: Sure Strike on X, Second Wind on the bar, Tide of Iron needs no button")
+	check(not "war_cry" in d1.abilities and not "shield_bash" in d1.specials and not "earthshaker" in d1.abilities, "the Warrior's old powers are gone")
+	var d5 := HeroKits.fighter_data(_fighter(5))
+	check(d5.specials.size() == 2 and "action_surge" in d5.abilities and d5.abilities.size() <= 8, "level 5: two strikes on X and Y, the rest on the bar (%s / %s)" % [d5.specials, d5.abilities])
+	check(d1.features.superiority == 20.0 and d5.features.superiority == 28.0, "the Superiority Die: a d4, a d6 at level 5")
+	check(d5.features.multi_attack == 1.0 and not d1.features.has("multi_attack") and d5.features.has("action_surge") and not d1.features.has("action_surge"), "Action Surge at 2, Multi-Attack at 5")
+	check(HeroKits.fighter_data(iron).features.dr == 8.0 and HeroKits.fighter_data(_fighter(5, "Ironclad Protector")).features.dr == 24.0 and not d1.features.has("dr"), "Ironclad's DR: 8, then 24")
+	var soldier := HeroKits.dressed({"data": d1, "case": Backpack.for_hero(d1)})
+	var plain_sheet := _fighter()
+	plain_sheet.calling_choice = "Ironclad Protector"
+	var plain := HeroKits.worn_numbers(plain_sheet, HeroKits.kit_hands(plain_sheet))
+	check(is_equal_approx(soldier.hand.damage, 1.125) and is_equal_approx(soldier.armor - plain.armor, 2.5 * HeroKits.ARMOUR_PER_DEFENSE), "a Professional Soldier hits and turns blows better in Fighter gear")
+	check("Slash" in soldier.tags.types and "Pierce" in soldier.tags.types and soldier.tags.shield and not soldier.bash, "a spatha slashes and stabs; a clipeus is a shield, with no bash")
+	check(Feats.ready("sweeping_blow", soldier.tags) and not Feats.ready("crushing_blow", soldier.tags) and not Feats.ready("riposte", soldier.tags), "feats follow the weapon in hand")
+	check(Catalog.has_quality(Catalog.entry("Scutum", "Fighter"), "Bash"), "a scutum bashes")
+
+
+func _test_fighter_duel() -> void:
+	section("the Fighter's Feats in a duel")
+	var arena := _arena()
+	var sheet := _fighter(5)
+	sheet.feats.assign(["sure_strike", "reaping_strike", "riposte", "tide_of_iron", "villains_menace", "steel_serpent"])
+	var data := HeroKits.fighter_data(sheet)
+	var hero := Fighter.spawn("fighter", data, Fighter.Faction.PARTY)
+	var orc := Fighter.spawn("orc_raider", Enemies.data("orc_raider"), Fighter.Faction.DENIZEN)
+	arena.add_child(hero)
+	arena.add_child(orc)
+	hero.global_position = Vector3(0, 0.02, 0)
+	orc.global_position = Vector3(0, 0.02, -1.8)
+	orc.rotation.y = PI
+	hero.target = orc
+	orc.target = hero
+	await ticks(2)
+	# Sure Strike can't be parried.
+	orc._enter(Fighter.State.PARRY)
+	orc.guard = Dir.TOP
+	var sure := Attack.from_special(Abilities.DATA.sure_strike.attack, Dir.TOP)
+	sure.dir = Dir.TOP
+	check(orc.receive_attack(hero, sure) != Fighter.Result.PARRIED, "Sure Strike: no parrying it")
+	orc._enter(Fighter.State.FREE)
+	# Reaping Strike: a blocked blow still cuts.
+	var wall := Fighter.spawn("cleric", HeroKits.fighter_data(HeroKits.companions()[0]), Fighter.Faction.PARTY)
+	arena.add_child(wall)
+	wall.global_position = Vector3(3, 0.02, -1.8)
+	var reaper := Enemies.data("orc_raider").duplicate()
+	reaper.feats = ["reaping_strike"]
+	var brute := Fighter.spawn("orc_raider", reaper, Fighter.Faction.DENIZEN)
+	arena.add_child(brute)
+	brute.global_position = Vector3(3, 0.02, -3.6)
+	brute.rotation.y = PI
+	wall.target = brute
+	wall.guard = Dir.TOP
+	await ticks(2)
+	var hp := wall.hp
+	check(wall.receive_attack(brute, Attack.from_weapon(brute.weapon, Dir.TOP, false)) == Fighter.Result.BLOCKED and wall.hp < hp, "Reaping Strike: blocked, and it still cuts")
+	# Riposte, with a Defensive weapon.
+	hero.put_on({"tags": {"defensive": true, "types": ["Pierce"], "shield": true}})
+	hero.guard = Dir.TOP
+	hero._enter(Fighter.State.PARRY)
+	check(hero.receive_attack(orc, Attack.from_weapon(orc.weapon, Dir.TOP, false)) == Fighter.Result.PARRIED and hero.has_effect("riposte"), "a parry opens a Riposte")
+	hero._enter(Fighter.State.FREE)
+	hero._chain = 0
+	var plain := Attack.from_weapon(hero.weapon, hero.guard, false)
+	hero.begin_attack(false)
+	check(hero.attack.damage > plain.damage * hero.damage_mult and not hero.has_effect("riposte"), "and the counter hits harder")
+	# Tide of Iron, with a shield.
+	hero._enter(Fighter.State.FREE)
+	hero._chain = 0
+	hero.begin_attack(true)
+	check(hero.attack.knockback == Feats.TIDE_PUSH, "Tide of Iron: heavies drive them back")
+	hero._enter(Fighter.State.FREE)
+	check(hero._longest_chain() == Fighter.MAX_CHAIN + 1, "Multi-Attack: one more in the chain")
+	hero.put_on({"tags": {"finesse": true, "dex": 16, "types": ["Pierce"]}})
+	hero.data.feats = hero.data.feats + ["rain_of_blows"]
+	hero._landed = true
+	check(hero._longest_chain() == Feats.RAIN_LONGEST, "Rain of Blows: on while they land")
+	hero._landed = false
+	check(not hero.use_ability("crushing_blow"), "a feat refuses the wrong weapon")
+	# On a hit.
+	var menace := Attack.from_special(Abilities.DATA.villains_menace.attack, Dir.TOP)
+	menace.feat = "villains_menace"
+	Feats.on_hit(hero, orc, menace)
+	check(hero.menaced == orc and ClassFeatures.extra_damage(hero, orc, false, false) >= hero.feature("superiority"), "Villain's Menace: more to that foe from now on")
+	menace.feat = "steel_serpent"
+	Feats.on_hit(hero, orc, menace)
+	orc.intent.dodge = true
+	orc._begin_dodge()
+	check(orc.has_effect("hobbled") and orc.state != Fighter.State.DODGE, "Steel Serpent: slowed, and no dodging")
+	menace.feat = "armor_piercing"
+	Feats.on_hit(hero, orc, menace)
+	check(orc.armor_lost == Feats.PIERCED, "Armor-Piercing Thrust: its armour turns less")
+	# Abilities.
+	hero.cooldowns.clear()
+	hero.stamina = 10.0
+	AbilityRunner.fire(hero, "action_surge")
+	check(hero.stamina == hero.max_stamina and hero.has_effect("surging") and not ClassFeatures.has_left(hero, "action_surge"), "Action Surge: stamina back, quicker swings, once a camp")
+	AbilityRunner.fire(hero, "unstoppable")
+	var buffer := hero.temp_hp
+	hp = hero.hp
+	hero.take_damage(10.0)
+	check(buffer > 0.0 and hero.hp == hp and hero.temp_hp < buffer, "Unstoppable soaks the blows first")
+	hero._spend(20.0)
+	check(hero.temp_hp < buffer - 10.0, "and wears down as you spend stamina")
+	orc.hp = orc.max_hp
+	AbilityRunner.fire(hero, "rain_of_steel")
+	await ticks(2)
+	check(orc.hp < orc.max_hp, "Rain of Steel strikes whoever's close")
+	# Ironclad: less from every hit.
+	var iron := Fighter.spawn("fighter", HeroKits.fighter_data(_fighter(1, "Ironclad Protector")), Fighter.Faction.PARTY)
+	var soft := Fighter.spawn("fighter", HeroKits.fighter_data(_fighter(1)), Fighter.Faction.PARTY)
+	arena.add_child(iron)
+	arena.add_child(soft)
+	iron.data.armor = 0.0
+	soft.data.armor = 0.0
+	iron.take_damage(40.0, orc)
+	soft.take_damage(40.0, orc)
+	check(is_equal_approx(iron.max_hp - iron.hp, soft.max_hp - soft.hp - 8.0), "Ironclad Protector: 8 less from each hit")
+	iron.hp = iron.max_hp
+	iron.take_damage(8.0, orc)
+	check(is_equal_approx(iron.max_hp - iron.hp, 2.0), "never below a quarter")
+	# A shield with Bash.
+	hero.put_on({"bash": true})
+	check(hero.special_list()[0] == "shield_bash" and hero.special_list().size() == 3, "a scutum's bash goes on X, ahead of the strikes")
+	arena.free()
+
+
+func _test_fighter_screens() -> void:
+	section("choosing and training Feats")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	main.create_character()
+	await ticks(3)
+	var screen: CreatorScreen = main._ui.get_child(0)
+	screen.sheet.job = "Fighter"
+	screen.sheet.tidy()
+	screen._refresh()
+	await ticks(1)
+	var labels: Array = screen._skills.get_children().map(func(r: Control) -> String: return r.label)
+	check("Calling" in labels and "Feat 1" in labels and "Feat 2" in labels, "creation asks a Fighter for a Calling and two Feats")
+	var row: Control = screen._skills.get_children().filter(func(r: Control) -> bool: return r.label == "Feat 1")[0]
+	row.stepped.emit(1)
+	check(screen.sheet.feats[0] != "sure_strike" and screen.sheet.feats[0] != screen.sheet.feats[1], "and the Feats can be changed, never to the same one twice")
+	main.free()
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	var party := HeroKits.fill_party(_fighter())
+	Run.start_party(party, 35, "barrow", true)
+	Run.coins = 500
+	main.enter_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	Run.party[0].exp = CharacterSheet.exp_for(2)
+	Journey.pending.clear()
+	main._do_training([0])
+	await ticks(2)
+	check(main._pause_menu.heading.ends_with("a new Feat"), "levelling up, a Fighter learns a Feat")
+	main._pause_menu.buttons[0][1].call()
+	await ticks(2)
+	check(main._sheet_of(0).feats.size() == 3 and "action_surge" in Run.party[0].data.abilities, "a third Feat, and Action Surge at level 2")
+	main._pause_menu.queue_free()
+	main._swap_feats(0, "")
+	await ticks(1)
+	main._pause_menu.buttons[0][1].call()
+	await ticks(1)
+	var was: String = main._sheet_of(0).feats[0]
+	main._pause_menu.buttons[0][1].call()
+	await ticks(1)
+	check(main._sheet_of(0).feats[0] != was and main._pause_menu.heading.begins_with("Feats"), "Feats can be swapped in the yard")
 	for c in main._ui.get_children():
 		if c is DiceTray:
 			c.free()

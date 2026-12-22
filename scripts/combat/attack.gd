@@ -18,6 +18,8 @@ var drive := 2.6         ## how fast the attacker steps in
 var ambush := false      ## extra damage to unaware or staggered victims
 var knockback := 0.0
 var special_name := ""
+var sure := false        ## can't be parried (Sure Strike)
+var feat := ""           ## the Fighter Feat this blow is, for what it does on a hit
 var type := ""            ## damage type, from the tabletop's fourteen. "" is nothing in particular.
 ## Ranged attacks release a projectile instead of swinging. See Projectile for the keys.
 var ranged := false
@@ -69,7 +71,7 @@ static func from_special(spec: Dictionary, dir_now: int) -> Attack:
 	a.heavy = true
 	a.dir = spec.get("dir", dir_now)
 	a.special_name = spec.get("name", "")
-	for key: String in ["damage", "windup", "recover", "reach", "arc", "max_targets", "unblockable", "stagger", "armored", "drive", "ambush", "knockback", "ranged", "shot", "type"]:
+	for key: String in ["damage", "windup", "recover", "reach", "arc", "max_targets", "unblockable", "stagger", "armored", "drive", "ambush", "knockback", "ranged", "shot", "type", "sure"]:
 		if spec.has(key):
 			a.set(key, spec[key])
 	return a

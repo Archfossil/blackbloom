@@ -200,6 +200,46 @@ func _build_skills() -> void:
 			Sfx.play("tick")
 			_refresh())
 		_skills.add_child(row)
+	_build_feats()
+
+
+## A Fighter's Calling and Feats, after the skills.
+func _build_feats() -> void:
+	if sheet.job != "Fighter":
+		return
+	var callings: Array = Feats.CALLINGS.keys()
+	var calling_row := _row("Calling", func() -> String: return sheet.calling_choice)
+	calling_row.stepped.connect(func(by: int) -> void:
+		sheet.calling_choice = callings[wrapi(callings.find(sheet.calling_choice) + by, 0, callings.size())]
+		_about = _about_calling()
+		Sfx.play("tick")
+		_refresh())
+	calling_row.focus_entered.connect(func() -> void:
+		_about = _about_calling()
+		_write_summary())
+	_skills.add_child(calling_row)
+	for i in sheet.feats.size():
+		var row := _row("Feat %d" % (i + 1), func() -> String: return Feats.feat_name(sheet.feats[i]))
+		row.stepped.connect(func(by: int) -> void:
+			var options: Array = Feats.open_at(sheet.level).filter(func(id: String) -> bool: return id == sheet.feats[i] or not id in sheet.feats)
+			sheet.feats[i] = options[wrapi(options.find(sheet.feats[i]) + by, 0, options.size())]
+			_about = _about_feat(sheet.feats[i])
+			Sfx.play("tick")
+			_refresh())
+		row.focus_entered.connect(func() -> void:
+			_about = _about_feat(sheet.feats[i])
+			_write_summary())
+		_skills.add_child(row)
+
+
+func _about_calling() -> String:
+	return "[color=#d8b65a]%s[/color]\n%s" % [sheet.calling_choice, Feats.CALLINGS[sheet.calling_choice]]
+
+
+func _about_feat(id: String) -> String:
+	var feat: Dictionary = Feats.FIGHTER[id]
+	var kind: String = {"passive": "Passive: always on", "strike": "A strike, on X or Y", "ability": "On the ability bar"}[feat.kind]
+	return "[color=#d8b65a]%s[/color]  (%s)\n%s" % [feat.name, kind, feat.text]
 
 
 ## Left and right change values, so up and down must reach everything in one loop.
@@ -239,6 +279,10 @@ func finish() -> void:
 
 func _refresh() -> void:
 	var wanted: Array = sheet.skill_slots().map(func(s: Dictionary) -> String: return "Skill (%s)" % s.from)
+	if sheet.job == "Fighter":
+		wanted.append("Calling")
+		for i in sheet.feats.size():
+			wanted.append("Feat %d" % (i + 1))
 	var shown: Array = _skills.get_children().map(func(r: OptionRow) -> String: return r.label)
 	if wanted != shown:
 		_build_skills()

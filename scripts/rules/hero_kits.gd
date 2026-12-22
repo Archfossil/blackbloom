@@ -5,6 +5,7 @@ class_name HeroKits
 const HP_SCALE := 8.0             ## one tabletop hit point is this much health in a duel
 const ARMOUR_PER_DEFENSE := 0.015 ## each point of average Defense bonus turns this share of a hit
 const DAMAGE_PER_VALUE := 0.05    ## each point of the attacking attribute's Mod Value
+const SOLDIER_PER_POINT := 0.05   ## Professional Soldier: each point of the Superiority Die on a blow
 const PARTY_SIZE := 4
 
 ## body: the entry in Characters that supplies the weapon, abilities and AI.
@@ -76,7 +77,7 @@ const LOOKS := {
 const SMALL := 0.8                ## the tallest a Small heritage gets, whatever its lineage
 
 ## Seconds on your feet after your health runs out: see Fighter.take_damage(). The longest you have counts.
-const LAST_STAND := {"Fighter": 8.0}          ## Last Stand, by class
+const LAST_STAND := {}                        ## by class: none now. The Fighter's Last Stand heals instead.
 const LINEAGE_STAND := {"Orc": 5.0}           ## Relentless, by lineage
 
 
@@ -113,7 +114,7 @@ static func features(sheet: CharacterSheet) -> Dictionary:
 			out.challenge = (3 + level) * HP_SCALE
 			out.lay_on_hands = 5 * level * HP_SCALE
 		"Fighter":
-			out.battle_stamina = level * HP_SCALE
+			out.merge(fighter_features(sheet), true)
 		"Cleric":
 			out.divine_healer = (TRAINED if level < 5 else 3.5) * HP_SCALE  # Source Adept at 5
 		"Rogue":
@@ -121,6 +122,48 @@ static func features(sheet: CharacterSheet) -> Dictionary:
 		"Ranger":
 			out.quarry = (2.5 if level < 5 else 3.5) * HP_SCALE  # the Quarry Die: d4, then d6
 	return out
+
+
+## The Fighter's numbers in a duel. The Superiority Die is its average: a d4, a d6 at level 5.
+static func fighter_features(sheet: CharacterSheet) -> Dictionary:
+	var level := sheet.level
+	var superiority := (2.5 if level < 5 else 3.5) * HP_SCALE
+	var con := sheet.value("CON")
+	var con_die := (absi(con) * 2 + 1) / 2.0 * signf(con) if con != 0 else 0.0
+	var out := {
+		"battle_stamina": level * HP_SCALE,
+		"superiority": superiority,
+		# Last Stand: a Hit Die's average and CON, once a camp; at level 5, once for every Hit Die.
+		"rally": (int(sheet.calling().hit_die) / 2.0 + 0.5 + con) * HP_SCALE,
+		"rally_uses": 1.0 if level < 5 else float(level),
+		"crushing": superiority + con_die * HP_SCALE,
+		"unstoppable": (2.0 * level + superiority / HP_SCALE + con) * HP_SCALE,
+	}
+	if level >= 2:
+		out.action_surge = 1.0
+	if level >= 5:
+		out.multi_attack = 1.0
+	if sheet.calling_choice == "Ironclad Protector":
+		out.dr = (1.0 if level < 5 else 3.0) * HP_SCALE
+	return out
+
+
+## A Fighter's buttons: the first two strike feats on X and Y; Second Wind, Action Surge and the
+## other active feats on the bar. Passive feats need none.
+static func fighter_moves(sheet: CharacterSheet) -> Dictionary:
+	var strikes: Array[String] = []
+	var others: Array[String] = ["second_wind"]
+	if sheet.level >= 2:
+		others.append("action_surge")
+	for id in sheet.feats:
+		match String(Feats.FIGHTER[id].kind):
+			"strike":
+				strikes.append(id)
+			"ability":
+				others.append(id)
+	var specials: Array[String] = strikes.slice(0, 2)
+	others.append_array(strikes.slice(2))
+	return {"specials": specials, "abilities": others.slice(0, 8)}
 
 
 ## Class abilities that take the place of the body's own.
@@ -133,7 +176,9 @@ const SWAPS := {
 const FEATURE_TEXT := {
 	"Paladin": [["Divine Challenge", "Call out one foe. While you stand, it's burned by holy light whenever it attacks someone else."],
 		["Lay on Hands", "Healing by touch, from a pool that camping refills. It gets a fallen friend back on their feet."]],
-	"Fighter": [["Last Stand", "Once between camps, fight on for 8 seconds after your health runs out."],
+	"Fighter": [["Fighter Calling", "Professional Soldier or Ironclad Protector: see Calling."],
+		["Fighter Feats", "Two combat techniques, and one more each level. Strikes go on X and Y, the rest on the ability bar."],
+		["Last Stand", "Once between camps, when you'd go down, you stay up and get back your Hit Die's worth of health. Every time at level 5, while your Hit Dice last."],
 		["Battle Stamina", "Your Second Wind comes quicker and heals more."]],
 	"Cleric": [["Divine Healer", "Your Mend restores more health than anyone else's."],
 		["Warpriest", "Heavy armour never gets in the way of your prayers."]],
@@ -148,6 +193,7 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	var kit: Dictionary = KITS[sheet.job]
 	var out: Dictionary = Characters.DATA[kit.body].duplicate(true)
 	out.name = sheet.name
+	out.job = sheet.job
 	out.hp = sheet.max_hp() * HP_SCALE
 	out.stamina = 100.0 + sheet.value("CON") * 5.0
 	out.speed = 1.0 + sheet.value("DEX") * 0.02 + (int(sheet.people().speed) - 15) * 0.02
@@ -172,6 +218,10 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 		out.small = true
 	out.features = features(sheet)
 	out.level = sheet.level
+	out.feats = sheet.feats.duplicate()
+	out.dex = sheet.score("DEX")
+	if sheet.job == "Fighter":
+		out.merge(fighter_moves(sheet), true)
 	var swaps: Dictionary = SWAPS.get(sheet.job, {})
 	out.abilities = out.abilities.map(func(id: String) -> String: return swaps.get(id, id))
 	out.last_stand = maxf(LAST_STAND.get(sheet.job, 0.0), LINEAGE_STAND.get(sheet.people().lineage, 0.0))
@@ -193,10 +243,27 @@ static func kit_hands(sheet: CharacterSheet) -> Dictionary:
 static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary:
 	var kit_main := Catalog.entry(kit_hands(sheet).main, sheet.job)
 	var main := Catalog.entry(hands.main, sheet.job)
+	var off := Catalog.entry(hands.off, sheet.job)
+	var hand := Catalog.hand(main, kit_main)
+	var defense := sheet.defense_bonus(hands.worn)
+	# Professional Soldier: the Superiority Die on ATK and Defense, in Fighter arms and armour.
+	if sheet.calling_choice == "Professional Soldier" and Catalog.is_weapon(main) and Catalog.is_armour(sheet.armour(hands.worn)):
+		var die := 2.5 if sheet.level < 5 else 3.5
+		hand.damage *= 1.0 + die * SOLDIER_PER_POINT
+		defense += die
+	var types: Array[String] = []
+	for type: String in ["Slash", "Pierce", "Crush", "Rend"]:
+		if String(main.get("damage", "")).contains(type):
+			types.append(type)
+	var group := String(main.get("group", ""))
 	return {
-		"armor": clampf(sheet.defense_bonus(hands.worn) * ARMOUR_PER_DEFENSE, 0.0, 0.4),
-		"hand": Catalog.hand(main, kit_main),
-		"shield": Catalog.shield_guard(Catalog.entry(hands.off, sheet.job)),
+		"armor": clampf(defense * ARMOUR_PER_DEFENSE, 0.0, 0.4),
+		"hand": hand,
+		"shield": Catalog.shield_guard(off),
+		"bash": Catalog.is_shield(off) and Catalog.has_quality(off, "Bash"),
+		"tags": {"types": types, "defensive": Catalog.has_quality(main, "Defensive"), "shield": Catalog.is_shield(off),
+			"finesse": Catalog.has_quality(main, "Finesse") or group in ["Spear", "Flail"],
+			"polearm": group in ["Polearm", "Spear"] or Catalog.has_quality(main, "Reach"), "dex": sheet.score("DEX")},
 	}
 
 

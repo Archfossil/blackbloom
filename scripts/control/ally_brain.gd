@@ -267,7 +267,7 @@ func _engage(foe: Fighter, delta: float) -> void:
 		var gap_to_foe := fighter.flat_distance(foe)
 		var want_ranged := gap_to_foe > (2.4 if fighter.ranged_mode else 4.5)
 		if want_ranged != fighter.ranged_mode:
-			_try(fighter.specials[0])
+			_try(fighter.special_list()[0])
 	if fighter.ranged_mode:
 		fight_at_range(foe, delta)
 	else:
@@ -317,6 +317,10 @@ func _use_abilities(foe: Fighter) -> void:
 	if _use_class_ability(foe):
 		_ability_wait = rng.randf_range(0.8, 1.6)
 		return
+	if fighter.data.get("job", "") == "Fighter":
+		_fight_like_a_fighter(foe, distance, crowd)
+		_ability_wait = rng.randf_range(0.8, 1.6)
+		return
 	match fighter.id:
 		"warrior":
 			if fighter.hp < fighter.max_hp * 0.45:
@@ -364,6 +368,29 @@ func _use_abilities(foe: Fighter) -> void:
 	_ability_wait = rng.randf_range(0.8, 1.6)
 
 
+## A Fighter's Feats: breath when hurt, the big moves in a crowd, otherwise a strike now and then.
+func _fight_like_a_fighter(foe: Fighter, distance: float, crowd: int) -> void:
+	var has := func(id: String) -> bool: return id in fighter.abilities or id in fighter.special_list()
+	if fighter.hp < fighter.max_hp * 0.45 and has.call("second_wind") and fighter.cooldown_left("second_wind") <= 0.0:
+		_try("second_wind")
+	elif fighter.hp < fighter.max_hp * 0.6 and has.call("unstoppable") and fighter.temp_hp <= 0.0:
+		_try("unstoppable")
+	elif crowd >= 2 and has.call("action_surge") and ClassFeatures.has_left(fighter, "action_surge") and fighter.stamina < fighter.max_stamina * 0.4:
+		_try("action_surge")
+	elif crowd >= 3 and has.call("rain_of_steel"):
+		_try("rain_of_steel")
+	elif crowd >= 2 and has.call("sweeping_blow") and fighter.has_feat("sweeping_blow"):
+		_try("sweeping_blow")
+	elif distance < 2.4 and rng.randf() < 0.45:
+		var strikes: Array = (fighter.special_list() + fighter.abilities).filter(func(id: String) -> bool:
+			return Abilities.DATA[id].has("attack") and fighter.cooldown_left(id) <= 0.0 and (not Feats.known(id) or fighter.has_feat(id)) \
+				and not (id == "villains_menace" and fighter.menaced == foe))
+		if not strikes.is_empty():
+			_try(strikes[rng.randi_range(0, strikes.size() - 1)])
+	elif has.call("crushing_blow") and fighter.has_feat("crushing_blow") and distance < 3.0:
+		_try("crushing_blow")
+
+
 func _use_class_ability(foe: Fighter) -> bool:
 	if fighter.feature("lay_on_hands") > 0.0 and ClassFeatures.pool(fighter) >= 8.0:
 		for friend in AbilityRunner.to_heal(fighter, ClassFeatures.TOUCH):
@@ -389,7 +416,7 @@ func _use_class_ability(foe: Fighter) -> bool:
 func _try(id: String) -> void:
 	if fighter.cooldown_left(id) > 0.0 or not fighter.hands_free_for(id) or not FriendlyFire.caught_by_ability(fighter, id, CLEAR_LANE).is_empty():
 		return
-	if id in fighter.specials:
-		fighter.intent.special = fighter.specials.find(id)
+	if id in fighter.special_list():
+		fighter.intent.special = fighter.special_list().find(id)
 	elif id in fighter.abilities:
 		fighter.intent.ability = fighter.abilities.find(id)

@@ -2389,8 +2389,60 @@ func _train(chosen: Array = [], note := "") -> void:
 			entries.push_front(["Train for %d days (%d coin)" % [TRAINING_DAYS, cost], _do_training.bind(chosen)])
 		else:
 			lines.append("That's %d coin. You have %d." % [cost, Run.coins])
+	for i in Run.party.size():
+		if Run.party[i].alive and Run.party[i].data.get("job", "") == "Fighter":
+			entries.append(["Practise other Feats: %s" % Run.party[i].data.name, _swap_feats.bind(i, "")])
 	entries.append(["Not now", func() -> void: pass])
 	_ask("Training", lines, entries)
+
+
+## A Fighter's new Feat, one for each level gained.
+func _learn_feat(i: int) -> void:
+	var sheet := _sheet_of(i)
+	if sheet.feats.size() >= Feats.count(sheet.level):
+		_next_level_step()
+		return
+	var entries: Array = []
+	for id in Feats.open_at(sheet.level):
+		if id in sheet.feats:
+			continue
+		var feat: Dictionary = Feats.FIGHTER[id]
+		entries.append(["%s (level %d, %s): %s" % [feat.name, feat.level, feat.kind, feat.text], func() -> void:
+			sheet.feats.append(id)
+			_set_sheet(i, sheet)
+			_trained_lines.append("%s learns %s." % [sheet.name, feat.name])
+			_next_level_step.call_deferred()])
+	_ask("%s: a new Feat" % sheet.name, ["Known: %s." % ", ".join(sheet.feats.map(Feats.feat_name))] as Array[String], entries)
+
+
+## Out of a fight, a Fighter can swap any Feat for another of their level.
+func _swap_feats(i: int, note: String) -> void:
+	var sheet := _sheet_of(i)
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("Swap a Feat %s knows for another of level %d or lower." % [sheet.name, sheet.level])
+	var entries: Array = []
+	for k in sheet.feats.size():
+		entries.append(["Put aside %s" % Feats.feat_name(sheet.feats[k]), _swap_feat.bind(i, k)])
+	entries.append(["Done", func() -> void: enter_town.call_deferred()])
+	_ask("Feats: %s" % sheet.name, lines, entries, func() -> void: enter_town())
+
+
+func _swap_feat(i: int, k: int) -> void:
+	var sheet := _sheet_of(i)
+	var entries: Array = []
+	for id in Feats.open_at(sheet.level):
+		if id in sheet.feats:
+			continue
+		var feat: Dictionary = Feats.FIGHTER[id]
+		entries.append(["%s (%s): %s" % [feat.name, feat.kind, feat.text], func() -> void:
+			var old := Feats.feat_name(sheet.feats[k])
+			sheet.feats[k] = id
+			_set_sheet(i, sheet)
+			_swap_feats.call_deferred(i, "%s for %s." % [feat.name, old])])
+	entries.append(["Back", _swap_feats.bind(i, "")])
+	_ask("Instead of %s" % Feats.feat_name(sheet.feats[k]), [] as Array[String], entries)
 
 
 func _sheet_of(i: int) -> CharacterSheet:
@@ -2429,6 +2481,8 @@ func _do_training(chosen: Array) -> void:
 			hp += gained
 			Journey.pending.append({"label": "%s, level %d: Hit Die" % [sheet.name, sheet.level], "dice": [[die, roll, true]],
 				"flat": sheet.value("CON"), "total": gained, "dc": 0})
+			if sheet.job == "Fighter":
+				_level_steps.append(_learn_feat.bind(i))
 			if sheet.level == 4:
 				_level_steps.append(_improve.bind(i))
 			if sheet.level == 5:

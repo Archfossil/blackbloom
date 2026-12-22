@@ -110,6 +110,15 @@ var hand := {"damage": 1.0, "windup": 1.0, "block": 1.0}
 ## The shield on the arm: {size, capacity, recovery}, or empty. Catalog.shield_guard().
 var shield := {}
 var shield_guard := 0.0            ## what the raised shield can still soak
+## A shield with the Bash quality puts a bash on X for those whose specials don't have one.
+var bash := false
+## What's in hand, for the Fighter's Feats: HeroKits.worn_numbers().tags.
+var gear_tags := {}
+var menaced: Fighter               ## Villain's Menace: the foe whose weakness this fighter found
+var armor_lost := 0.0              ## Armor-Piercing Thrusts taken
+var temp_hp := 0.0                 ## Unstoppable: health over your own
+var _landed := false               ## the last swing hit someone
+var _rain_struck := {}             ## Rain of Steel: foe -> seconds until it can be struck again
 var _shield_rest := 0.0
 
 var rig: Rig
@@ -154,7 +163,8 @@ static func spawn(p_id: String, p_data: Dictionary, p_faction: Faction) -> Fight
 	f.max_stamina = p_data.stamina
 	f.stamina = f.max_stamina
 	f.damage_mult = p_data.get("damage", 1.0)
-	f.put_on({"hand": p_data.get("hand", f.hand), "shield": p_data.get("shield", {})})  # armor is read from data
+	f.put_on({"hand": p_data.get("hand", f.hand), "shield": p_data.get("shield", {}), "bash": p_data.get("bash", false),
+		"tags": p_data.get("tags", {})})  # armor is read from data
 	f.specials = p_data.get("specials", [])
 	f.abilities = p_data.get("abilities", [])
 	return f
@@ -462,7 +472,7 @@ func _consume_buffer() -> void:
 	if state != State.FREE and not chaining:
 		return
 	var action := _buffer
-	if chaining and _chain >= MAX_CHAIN and action in ["light", "heavy"]:
+	if chaining and _chain >= _longest_chain() and action in ["light", "heavy"]:
 		return
 	_buffer = ""
 	if has_effect("shield_up"):
@@ -473,8 +483,9 @@ func _consume_buffer() -> void:
 		"dodge":
 			_begin_dodge()
 		"special":
-			if _buffer_index < specials.size():
-				use_ability(specials[_buffer_index])
+			var list := special_list()
+			if _buffer_index < list.size():
+				use_ability(list[_buffer_index])
 		"ability":
 			if _buffer_index < abilities.size():
 				use_ability(abilities[_buffer_index])
@@ -500,7 +511,37 @@ func begin_attack(heavy: bool) -> void:
 	_chain += 1
 	if _chain > 1 and not really_heavy:
 		next.windup *= 0.88
+	if _chain > MAX_CHAIN:
+		next.windup *= 0.9  # Multi-Attack, Rain of Blows: the extra swings come quicker...
+		if _chain > MAX_CHAIN + int(feature("multi_attack")):
+			next.damage *= pow(Feats.RAIN_FALLS, _chain - MAX_CHAIN - int(feature("multi_attack")))  # ...and Rain of Blows tires
+	if really_heavy and has_feat("tide_of_iron"):
+		next.knockback = maxf(next.knockback, Feats.TIDE_PUSH)
+	if has_effect("riposte") and not ranged_mode:
+		effects.erase("riposte")
+		next.damage += feature("superiority")
+		next.windup *= Feats.RIPOSTE_QUICK
 	_start(next)
+
+
+## Light chains: three swings, one more with Multi-Attack, and on while they land with Rain of Blows.
+func _longest_chain() -> int:
+	var longest := MAX_CHAIN + int(feature("multi_attack"))
+	if _landed and has_feat("rain_of_blows"):
+		longest = Feats.RAIN_LONGEST
+	return longest
+
+
+## Knows this Feat, and has the gear in hand for it.
+func has_feat(id: String) -> bool:
+	return id in data.get("feats", []) and Feats.ready(id, gear_tags)
+
+
+## What X and Y do: the specials, after a shield's bash if it has one and they don't.
+func special_list() -> Array:
+	if bash and not "shield_bash" in specials:
+		return ["shield_bash"] + specials
+	return specials
 
 
 ## An overhead blow at someone lying down. It takes a moment, so they may yet crawl out of reach.
@@ -518,6 +559,10 @@ func use_ability(ability: String) -> bool:
 	var spec: Dictionary = Abilities.DATA[ability]
 	if cooldown_left(ability) > 0.0:
 		return false
+	if Feats.known(ability) and not Feats.ready(ability, gear_tags):
+		if brain is AllyBrain and not brain.active:
+			Events.say(Feats.refusal(ability))
+		return false
 	if not ClassFeatures.has_left(self, ability):
 		if brain is AllyBrain and not brain.active:
 			Events.say("%s is spent until you camp" % spec.name)
@@ -526,10 +571,14 @@ func use_ability(ability: String) -> bool:
 		return false
 	_spend(spec.stamina)
 	cooldowns[ability] = spec.cooldown / vigour()
+	if ability == "second_wind" and feature("battle_stamina") > 0.0:
+		cooldowns[ability] *= 0.75  # Battle Stamina
 	if spec.has("attack"):
 		var block: Dictionary = spec.attack.duplicate()
 		block["name"] = spec.name
 		var move := Attack.from_special(block, guard)
+		move.feat = ability if Feats.known(ability) else ""
+		move.damage += feature("superiority") * float(block.get("sup", 0.0))
 		if move.type.is_empty():
 			move.type = Weapons.type_for(weapon, move.dir)
 		_start(move)
@@ -547,13 +596,15 @@ func _start(next: Attack) -> void:
 	if not attack.ranged:
 		attack.damage *= float(hand.damage)
 		attack.windup *= float(hand.windup)
+	if has_effect("surging"):
+		attack.windup *= Feats.SURGE_QUICK
 	effects.erase("vanish")
 	_enter(State.WINDUP)
 	Sfx.play("swing", self, -16.0)
 
 
 func _begin_dodge() -> void:
-	if exhausted:
+	if exhausted or has_effect("hobbled") or has_effect("rooted"):
 		return
 	_spend(DODGE_COST)
 	_dodge_dir = intent.move.normalized() if intent.move.length() > 0.2 else -forward()
@@ -602,9 +653,14 @@ func _land_attack() -> void:
 		swing.recover += 0.45
 		swing.max_targets = 1
 		Sfx.play("block", self)
+	_landed = false
 	for victim in victims_of(swing):
 		var result := victim.receive_attack(self, swing)
 		Events.hit_resolved.emit(self, victim, result, victim.chest())
+		if result == Result.HIT:
+			_landed = true
+			if swing.feat:
+				Feats.on_hit(self, victim, swing)
 		if result == Result.PARRIED:
 			stagger(PARRY_STAGGER)
 			return
@@ -665,12 +721,15 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	attacked_by.emit(source)
 	var part := FriendlyFire.share(source, self)
 	var matches := guards_against(source, swing.dir)
-	if state == State.PARRY and matches and not swing.unblockable and is_hostile_to(source):
+	if state == State.PARRY and matches and not swing.unblockable and not swing.sure and is_hostile_to(source):
 		stamina = minf(stamina + 20.0, max_stamina)
+		if has_feat("riposte"):
+			add_effect("riposte", Feats.RIPOSTE_FOR)
 		Sfx.play("parry", self, -4.0)
 		make_noise(13.0)
 		return Result.PARRIED
 	if not caught_unaware and shield_covers(source, swing):
+		_reaped(source, swing, part)
 		return _shield_takes(source, swing, part)
 	if not caught_unaware and _can_block(source, swing, matches):
 		_spend(swing.damage * part * 0.8 * float(weapon.block_cost) * float(hand.block) * (float(weapon.one_handed.block_cost) if holds_torch else 1.0))
@@ -682,6 +741,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 			return Result.GUARD_BROKEN
 		if swing.heavy:
 			take_damage(swing.damage * part * HEAVY_CHIP, source, swing.type)
+		_reaped(source, swing, part)
 		return Result.BLOCKED
 	var damage := swing.damage * part
 	if caught_unaware:
@@ -707,6 +767,19 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	return Result.HIT
 
 
+## Anyone who comes within reach is struck: half a light blow and the Superiority Die.
+func _rain_of_steel(delta: float) -> void:
+	for foe: Fighter in _rain_struck.keys():
+		_rain_struck[foe] -= delta
+		if _rain_struck[foe] <= 0.0 or not is_instance_valid(foe):
+			_rain_struck.erase(foe)
+	for foe in AbilityRunner.foes_within(self, Feats.STEEL_REACH):
+		if not _rain_struck.has(foe) and not foe.pacified:
+			_rain_struck[foe] = Feats.STEEL_EVERY
+			foe.take_damage((float(weapon.light.damage) * damage_mult * 0.5 + feature("superiority")) * vigour(), self, Weapons.type_for(weapon, Dir.RIGHT))
+			Sfx.play("hit", foe)
+
+
 # --- Gear and the shield ---
 
 ## What's worn: numbers from HeroKits.worn_numbers() (armor, hand, shield). Missing ones stay as they are.
@@ -715,6 +788,10 @@ func put_on(numbers: Dictionary) -> void:
 		data.armor = numbers.armor
 	if numbers.has("hand"):
 		hand = numbers.hand
+	if numbers.has("bash"):
+		bash = numbers.bash
+	if numbers.has("tags"):
+		gear_tags = numbers.tags
 	if numbers.has("shield"):
 		var had := shield.duplicate()
 		shield = numbers.shield
@@ -782,6 +859,12 @@ func _shield_takes(source: Fighter, swing: Attack, part: float) -> Result:
 	return Result.GUARD_BROKEN
 
 
+## Reaping Strike: the attacker's blocked blow still cuts through for half, with the Superiority Die.
+func _reaped(source: Fighter, swing: Attack, part: float) -> void:
+	if is_instance_valid(source) and not swing.ranged and source.has_feat("reaping_strike"):
+		take_damage((swing.damage + source.feature("superiority")) * Feats.REAPED * part, source, swing.type)
+
+
 ## Is the guard in the right place for this blow? In front, it has to match the direction.
 func guards_against(source: Fighter, dir: int) -> bool:
 	var side := flank_side(source)
@@ -814,7 +897,9 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 	last_type = type
 	if source and amount >= MINION_HURT and data.get("minion", false):
 		amount = max_hp * 5.0
-	amount *= hurt_mult * (1.0 - float(data.get("armor", 0.0))) * (1.0 + strain() * STRAIN_COST)
+	amount *= hurt_mult * (1.0 - maxf(float(data.get("armor", 0.0)) - armor_lost, 0.0)) * (1.0 + strain() * STRAIN_COST)
+	if source and feature("dr") > 0.0:
+		amount = maxf(amount - feature("dr"), amount * 0.25)  # Ironclad Protector
 	if has_effect("stalwart"):
 		amount *= 0.67
 	if has_effect("exposed"):
@@ -822,6 +907,10 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 	amount *= _taken_from(type, source)
 	if source and source.data.get("pack_leader", false) and state == State.STAGGER:
 		amount *= Nemeses.PACK_LEADER  # the Hound goes for whoever is off their feet
+	if temp_hp > 0.0:
+		var soaked := minf(temp_hp, amount)
+		temp_hp -= soaked
+		amount -= soaked
 	hp -= amount
 	rig.flash()
 	if hp > 0.0:
@@ -840,6 +929,11 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 		_die()
 	elif has_effect("last_stand"):
 		hp = 1.0
+	elif feature("rally") > 0.0 and ClassFeatures.has_left(self, "rally"):
+		# The Fighter's Last Stand: a Hit Die's worth back, and on your feet.
+		use_up("rally", 1.0)
+		hp = minf(feature("rally"), max_hp)
+		Events.feature_used.emit(self, self, "LAST STAND", Color("e0913a"))
 	elif float(data.get("last_stand", 0.0)) > 0.0 and not stood:
 		# A few last seconds on your feet. Healing in that time saves you; otherwise you go down.
 		stood = true
@@ -1021,6 +1115,7 @@ func _spend(amount: float) -> void:
 		return
 	stamina -= amount
 	_regen_wait = REGEN_DELAY
+	temp_hp = maxf(temp_hp - amount * 0.5, 0.0)  # Unstoppable wears down as you spend yourself
 	if stamina <= 0.0:
 		stamina = 0.0
 		exhausted = true
@@ -1056,6 +1151,8 @@ func _tick_timers(delta: float) -> void:
 	if _buffer_time <= 0.0:
 		_buffer = ""
 	_shield_rest -= delta
+	if has_effect("rain_of_steel") and is_up():
+		_rain_of_steel(delta)
 	if not shield.is_empty() and not has_effect("shield_up") and _shield_rest <= 0.0:
 		shield_guard = minf(shield_guard + float(shield.recovery) * delta, float(shield.capacity))
 	_regen_wait -= delta
@@ -1099,6 +1196,10 @@ func _move(delta: float) -> void:
 			if carrying:
 				speed *= CARRY_SPEED
 			wish = intent.move.limit_length() * speed * float(data.speed)
+			if has_effect("hobbled"):
+				wish *= Feats.HOBBLED
+			if has_effect("rooted"):
+				wish = Vector3.ZERO
 		State.WINDUP:
 			wish = intent.move.limit_length() * 0.9
 			if attack.ranged:

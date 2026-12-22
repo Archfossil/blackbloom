@@ -23,6 +23,10 @@ static func extra_damage(f: Fighter, victim: Fighter, heavy: bool, unaware: bool
 	if not f.is_hostile_to(victim):
 		return 0.0
 	var extra := 0.0
+	if victim == f.menaced:
+		extra += f.feature("superiority")  # Villain's Menace
+	if f.has_effect("crushing"):
+		extra += f.feature("crushing")  # Crushing Blow: the CON die and the Superiority Die
 	if f.feature("quarry") > 0.0 and f.singled_out == victim:
 		extra += f.feature("quarry") * (1.0 if heavy else LIGHT_SHARE)
 	if f.feature("sneak_attack") > 0.0 and f.sneak_wait <= 0.0 and (unaware or _beset(f, victim)):
@@ -117,6 +121,42 @@ static func pool(f: Fighter) -> float:
 	return f.feature("lay_on_hands") - float(f.spent.get("lay_on_hands", 0.0))
 
 
+# --- The Fighter ---
+
+static func action_surge(f: Fighter) -> String:
+	if not has_left(f, "action_surge"):
+		return "Action Surge is spent until you camp"
+	f.use_up("action_surge", 1.0)
+	f.stamina = f.max_stamina
+	f.exhausted = false
+	f.add_effect("surging", Feats.SURGE_FOR)
+	Events.feature_used.emit(f, f, "ACTION SURGE", Color("e0913a"))
+	return ""
+
+
+static func unstoppable(f: Fighter) -> String:
+	f.temp_hp = maxf(f.temp_hp, f.feature("unstoppable"))
+	Events.feature_used.emit(f, f, "UNSTOPPABLE", Color("e0913a"))
+	return ""
+
+
+## The friend in most trouble, pulled to your side.
+static func get_over_here(f: Fighter) -> String:
+	var friend: Fighter = null
+	for other in AbilityRunner.friends_within(f, Feats.PULL_REACH):
+		if other == f or other.carried_by:
+			continue
+		if friend == null or other.hp / other.max_hp < friend.hp / friend.max_hp:
+			friend = other
+	if friend == null:
+		return "Nobody near enough to pull over"
+	var spot := f.global_position + f.global_basis.x * 1.2
+	spot.y = friend.global_position.y
+	friend.create_tween().tween_property(friend, "global_position", spot, 0.25)
+	Events.say("%s hauls %s over" % [f.display_name, friend.display_name], Color("e0913a"))
+	return ""
+
+
 static func arcane_recovery(f: Fighter) -> String:
 	if f.cooldowns.keys().all(func(id: String) -> bool: return id == "arcane_recovery"):
 		return "You haven't spent anything yet"
@@ -132,7 +172,8 @@ static func arcane_recovery(f: Fighter) -> String:
 static func has_left(f: Fighter, id: String) -> bool:
 	match id:
 		"lay_on_hands": return pool(f) >= 1.0
-		"arcane_recovery": return not f.spent.has(id)
+		"arcane_recovery", "action_surge": return not f.spent.has(id)
+		"rally": return float(f.spent.get(id, 0.0)) < f.feature("rally_uses")
 	return true
 
 

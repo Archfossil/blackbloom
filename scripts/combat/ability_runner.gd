@@ -20,6 +20,16 @@ static func fire(f: Fighter, id: String) -> void:
 			_or_refund(f, id, ClassFeatures.quarry(f))
 		"arcane_recovery":
 			_or_refund(f, id, ClassFeatures.arcane_recovery(f))
+		"action_surge":
+			_or_refund(f, id, ClassFeatures.action_surge(f))
+		"unstoppable":
+			_or_refund(f, id, ClassFeatures.unstoppable(f))
+		"get_over_here":
+			_or_refund(f, id, ClassFeatures.get_over_here(f))
+		"crushing_blow":
+			f.add_effect("crushing", 6.0)
+		"rain_of_steel":
+			f.add_effect("rain_of_steel", 4.0)
 		"second_wind":
 			f.heal(40.0 + f.feature("battle_stamina"))
 			f.stamina = f.max_stamina
