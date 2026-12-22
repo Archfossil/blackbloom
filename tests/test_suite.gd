@@ -22,6 +22,7 @@ const PARTS := {
 	"dead": ["_test_barrow_plan", "_test_damage_types", "_test_barrow_dead"],
 	"barrow": ["_test_barrow_rooms", "_test_barrow_puzzle", "_test_barrow_door"],
 	"king": ["_test_barrow_king", "_test_banishing", "_test_barrow_contract"],
+	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine"],
 }
 
 var fails := 0
@@ -2645,4 +2646,141 @@ func _test_barrow_contract() -> void:
 	check(Run.coins == coins + 100, "the steward pays 100")
 	main.free()
 	Run.start("warrior", 5)
+	Tension.reset()
+
+
+# --- The Nemesis ---
+
+func _test_nemesis_rules() -> void:
+	section("the Nemesis, on paper")
+	check(Nemeses.level_for(1) == 2 and Nemeses.level_for(2) == 2 and Nemeses.level_for(4) == 3 and Nemeses.level_for(6) == 4, "level is the party's plus half the Charge, rounded up")
+	var hound := Nemeses.data("hound", 2)
+	check(is_equal_approx(hound.hp, (18.0 * 4.0 + 20.0) * Enemies.HP_SCALE), "health is four times the baseline plus 10 a Charge (%d)" % hound.hp)
+	check(Nemeses.data("hound", 6).hp > hound.hp and Nemeses.data("hound", 6).damage > hound.damage, "more Charge, more of everything")
+	check(Nemeses.relief(4, 1) == 20.0 and Nemeses.relief(4, 2) == 10.0 and Nemeses.relief(4, 3) == 5.0 and Nemeses.relief(4, 4) == 0.0, "put down, it takes its Charge, then half, then 1, then nothing")
+	check(Nemeses.spoils("hound", 4, 1).size() == 4 and Nemeses.spoils("hound", 4, 2).size() == 1 and Nemeses.spoils("hound", 4, 4).is_empty(), "and leaves a piece a Charge, then one, then none")
+	check(Nemeses.quality(2) == "Good" and Nemeses.quality(4) == "High" and Nemeses.quality(6) == "Amazing", "of a quality set by the Charge")
+	check(Nemeses.spoils("hound", 2, 1)[0][1] == "Flora", "the Hound leaves Flora")
+
+	Run.start("warrior", 5)
+	Tension.reset(12.0)
+	check(Run.nemesis_charges() == [], "a dungeon at 12 has too little to pour")
+	Tension.reset(40.0)
+	check(Run.nemesis_charges() == [2], "with 30 coin, only Charge 2 is paid for")
+	Run.coins = 100
+	check(Run.nemesis_charges() == [2, 4, 6], "at 40, with coin, every Charge is on offer")
+	var torch: float = Run.light_left[Run.light]
+	Run.call_nemesis("hound", 4)
+	check(is_equal_approx(Tension.value, 20.0) and Run.nemesis.charge == 4, "the ritual pours 20 of it into the Hound")
+	check(Run.coins == 60, "for 40 coin")
+	check(Run.light_left[Run.light] < torch or Run.light != Run.Light.LANTERN, "and ten minutes of light")
+	Run.light = Run.Light.TORCH
+	Run.light_left[Run.Light.TORCH] = 100.0
+	var spares: int = Run.spares[Run.Light.TORCH]
+	Run.pass_time(Nemeses.RITUAL_TIME)
+	check(Run.spares[Run.Light.TORCH] == spares - 1 and is_equal_approx(Run.light_left[Run.Light.TORCH], Run.BURN[Run.Light.TORCH] - 500.0), "torch after torch, if it takes that")
+	Run.call_nemesis("hound", 2)
+	check(is_equal_approx(Tension.value, 10.0) and Run.nemesis.charge == 6, "a second ritual feeds the one that walks")
+	Run.descend()
+	check(Run.nemesis.is_empty(), "a new dungeon leaves it behind")
+	Tension.reset()
+
+
+func _test_nemesis_hunt() -> void:
+	section("the Hound hunts")
+	Run.start("warrior", 5)
+	Tension.reset(40.0)
+	Run.coins = 100
+	Run.call_nemesis("hound", 4)
+	var level := await _enter(_nodeinfo())
+	_clear_out(level)
+	for pack in level.packs:
+		pack.state = Pack.State.GONE
+	level._check_secured()
+	check(level.phase == NodeLevel.Phase.SECURED, "the node is secured")
+	var before := level.packs.size()
+	Run.nemesis.checks = 3   # by the fourth check it always finds you
+	Run.hunt_in = 0.05
+	await ticks(10)
+	check(level.packs.size() == before + 1 and level.packs[-1].race == "nemesis", "it finds you even on secured ground")
+	var hound := level.packs[-1].members[0]
+	check(hound.data.nemesis == "hound" and not level.packs[-1].will_talk(), "and won't be talked to")
+	check(level.enemies_left() == 0, "it doesn't unsecure the node")
+	for hero in level.heroes:
+		hero.add_effect("vanish", 60.0)
+		hero.max_hp = 9999.0
+		hero.hp = 9999.0
+	hound.global_position = level._ground(level.heroes[0].global_position + Vector3(4, 0, 0))
+	var tension := Tension.value
+	await ticks(90)
+	check(hound.target != null and hound.target.faction == Fighter.Faction.PARTY, "hiding doesn't help: it always knows where you are")
+	check(Tension.fighting and Tension.only_the_nemesis, "a fight with it alone")
+	check(Tension.value - tension < 0.06, "doesn't add to the Tension (%.2f)" % (Tension.value - tension))
+	check(level.heroes.any(func(h: Fighter) -> bool: return h.dread_meter > 0.15), "its howl fills the dread meters (%s, howled %s)" % [level.heroes.map(func(h: Fighter) -> float: return snappedf(h.dread_meter, 0.01)), hound.brain._howled])
+	var door: DungeonDoor
+	for thing in get_tree().get_nodes_in_group("interactables"):
+		if thing is DungeonDoor and thing.kind == DungeonDoor.Kind.EXIT:
+			door = thing
+	check(door.can_use(level.heroes[0]), "and the far door still opens: you can run")
+
+	# Pack Leader: harder on someone off their feet.
+	var hero := level.heroes[1]
+	hero.hp = 9999.0
+	hero.take_damage(100.0, hound)
+	var plain := 9999.0 - hero.hp
+	hero.hp = 9999.0
+	hero.stagger(2.0)
+	hero.take_damage(100.0, hound)
+	check(is_equal_approx(9999.0 - hero.hp, plain * Nemeses.PACK_LEADER), "it bites harder at someone staggered")
+
+	# Leaving doesn't heal it.
+	hound.hp = hound.max_hp * 0.5
+	level._remember_the_nemesis()
+	check(is_equal_approx(Run.nemesis.health, 0.5), "it remembers its wounds")
+
+	# Put down.
+	Tension.reset(60.0)
+	tension = Tension.value
+	var finds := Run.finds.size()
+	hound.take_damage(99999.0, level.heroes[0], "Slash")
+	await ticks(5)
+	check(Run.nemesis.downs == 1 and Run.nemesis.checks == 0 and Run.nemesis.health == 1.0, "put down, it isn't gone: the hunt starts over")
+	check(Tension.value < tension - 15.0, "the Tension drops by its Charge")
+	check(Run.finds.size() == finds + 4 and Run.finds[-1].quality == "High", "and it leaves four pieces of High Flora")
+	check(level.packs[-1].state == Pack.State.GONE and not Tension.fighting, "the fight is over")
+	Run.hunt_in = 0.05
+	Run.nemesis.checks = 3
+	await ticks(10)
+	check(level.packs[-1].race == "nemesis" and level.packs[-1].active_members().size() == 1, "and it comes back")
+	level.free()
+	Tension.reset()
+	Run.start("warrior", 5)
+
+
+func _test_nemesis_shrine() -> void:
+	section("the ritual at a shrine")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	main.begin("warrior", 4)
+	main.enter_node(1)
+	while main._level == null or not main._level.ready_to_play:
+		await ticks(1)
+	var level: NodeLevel = main._level
+	_clear_out(level)
+	var shrine: Shrine = level._props.filter(func(p: Interactable) -> bool: return p is Shrine)[0]
+	Tension.reset(15.0)
+	level.visit_shrine(shrine, level.player.fighter)
+	check(main._shrine_menu.buttons.size() == 4, "two boons, the ritual at Charge 2 alone, or leave it (%d)" % main._shrine_menu.buttons.size())
+	main._leave_shrine()
+	Tension.reset(45.0)
+	Run.coins = 100
+	level.visit_shrine(shrine, level.player.fighter)
+	check(main._shrine_menu.buttons.size() == 6, "at 45, all three Charges")
+	check("Call the Hound Below" in main._shrine_menu.buttons[2][0], "it names the ritual: '%s'" % main._shrine_menu.buttons[2][0])
+	main._shrine_menu.buttons[3][1].call()
+	await ticks(2)
+	check(Run.nemesis.shape == "hound" and Run.nemesis.charge == 4 and is_equal_approx(Tension.value, 25.0), "Charge 4 takes 20 Tension")
+	check(not shrine.enabled and Run.boons.is_empty() and Run.omen == 0 and Run.coins == 60, "instead of a boon, for coin, not Omen")
+	main.queue_free()
+	await ticks(2)
 	Tension.reset()

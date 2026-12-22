@@ -98,6 +98,11 @@ const DATA := {
 		"light": {"damage": 14.0, "windup": 0.5, "recover": 0.5, "stamina": 8.0},
 		"heavy": {"damage": 20.0, "windup": 0.8, "recover": 0.7, "stamina": 14.0},
 	},
+	"hound_jaws": {
+		"name": "Jaws", "reach": 2.3, "side_space": 0.6, "low": "thrust", "block_cost": 1.2, "type": "Pierce",
+		"light": {"damage": 16.0, "windup": 0.45, "recover": 0.45, "stamina": 8.0},
+		"heavy": {"damage": 26.0, "windup": 0.75, "recover": 0.7, "stamina": 14.0},
+	},
 	"grave_blade": {
 		"name": "Rusted Blade", "reach": 2.2, "side_space": 1.0, "low": "thrust", "block_cost": 1.1,
 		"light": {"damage": 15.0, "windup": 0.62, "recover": 0.6, "stamina": 10.0},

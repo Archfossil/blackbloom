@@ -261,6 +261,9 @@ func _draw_tension() -> void:
 		var a := _t * 0.4 + TAU * i / petals
 		draw_circle(tip + Vector2.from_angle(a) * (4.0 + share * 8.0), 3.0 + share * 5.0, Color(color.darkened(0.35), 0.8))
 	draw_circle(tip, 3.5 + share * 3.0, color.lightened(0.3))
+	if not Run.nemesis.is_empty():
+		var hunter: Dictionary = Run.nemesis
+		Ui.text(self, Vector2(size.x / 2, 104), "%s hunts you   Charge %d" % [Nemeses.SHAPES[hunter.shape].name, hunter.charge], 15, Color(Lexicon.COLOR.nemesis, 0.85), Ui.CENTER)
 	if _tension_note_time > 0.0:
 		Ui.text(self, Vector2(size.x / 2, 80), _tension_note, 17, Color(Ui.BONE, clampf(_tension_note_time, 0, 1)), Ui.CENTER)
 

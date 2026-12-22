@@ -127,10 +127,10 @@ const BY_RACE := {"goblin": ["goblin_cutter", "goblin_spear", "hobgoblin"], "ban
 const LEADER := {"goblin": "goblin_boss", "bandit": "bandit_captain", "orc": "orc_captain"}
 ## What a group of them is called.
 const PEOPLE := {"goblin": "goblins", "bandit": "bandits", "orc": "orcs",
-	"rat": "rats", "undead": "dead", "ooze": "Bloom ooze", "wight": "barrow-king"}
+	"rat": "rats", "undead": "dead", "ooze": "Bloom ooze", "wight": "barrow-king", "nemesis": "Nemesis"}
 ## The Bloom made these orcs. They can't speak, so they can't be talked to. (Free orcs are a playable people.)
 ## Nor can beasts, slime or most of the dead. A wight keeps his wits.
-const SPEECHLESS := ["orc", "rat", "undead", "ooze"]
+const SPEECHLESS := ["orc", "rat", "undead", "ooze", "nemesis"]
 
 static var _built := {}
 

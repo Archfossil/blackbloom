@@ -6,13 +6,13 @@ Godot 4.7, GDScript with static types. Co-op dungeon crawler, currently a single
 
 - Test everything: `bash tools/test.sh`
 - One part: `bash tools/test.sh test_suite -- combat` (parts: `PARTS` in tests/test_suite.gd)
-- Balance and stall check: `bash tools/test.sh playthrough -- 20`, `-- 20 four` for a full party, `-- 20 four shrines` with a boon from every shrine, `-- 12 four barrow [duel] [late]` for the Harrow Barrow
+- Balance and stall check: `bash tools/test.sh playthrough -- 20`, `-- 20 four` for a full party, `-- 20 four shrines` with a boon from every shrine, `-- 12 four barrow [duel] [late]` for the Harrow Barrow, `-- 12 four hound` with the Nemesis hunting
 - Refresh the rules from a wiki export: `python tools/import_rules.py <smgs-tiddlers.json>`
 - After adding a `class_name`, run Godot once with `--headless --path . --import` so other scripts can see it.
 
 Run the suite after any gameplay change. Tests are headless and draw nothing, so they can't judge how anything looks.
 
-Screenshots: `godot --path . res://tests/shots.tscn -- <existing folder>` plays chart, parley and a fight in a real window; `tests/shots_new.tscn` does doors, heroes, traps and ranged poses; `tests/shots_party.tscn` does character creation, shrines, the duel rings and party orders; `tests/shots_fallen.tscn` does light, falling, carrying and executions. Set `APPDATA` to a scratch folder so they don't use the real save. They're heavy on the user's PC: ask first.
+Screenshots: `godot --path . res://tests/shots.tscn -- <existing folder>` plays chart, parley and a fight in a real window; `tests/shots_new.tscn` does doors, heroes, traps and ranged poses; `tests/shots_party.tscn` does character creation, shrines, the duel rings and party orders; `tests/shots_fallen.tscn` does light, falling, carrying and executions. `tests/shots_barrow.tscn` does the Harrow Barrow. Set `APPDATA` to a scratch folder so they don't use the real save. They're heavy on the user's PC: ask first.
 
 ## Structure
 

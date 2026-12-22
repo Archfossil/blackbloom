@@ -14,6 +14,7 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 - Torches, lantern oil and patrols on real clocks; a dread meter that follows the light
 - Heroes leave one by one when it goes wrong, and denizens finish off the fallen
 - Shrines, boons and Omen
+- The Hound Below, a Nemesis called up at a shrine
 - Friendly fire between heroes
 - The Harrow Barrow: a hand-made dungeon with a contract, a boss who will duel you, and damage types
 - Three stitched tiles, a camp room, four nodes per map, deeper maps after the gate

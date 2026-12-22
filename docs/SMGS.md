@@ -45,7 +45,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
 2. **Combat on SM&GS numbers.** Monster stats, shrines, Omen, falling and carrying, Exhaustion, Dread, light, patrols, bandits: *done*, see [DESIGN.md](DESIGN.md). The level 1 class features that act in a fight are in too. Left at level 1: Oath, Domain and Fighter Calling, Fighter Feats, Specialist, Wilderness Explorer, and choosing spells.
 3. **The Harrow Barrow.** Eight rooms, damage types, six new denizens, Omen moves and the duel with the king: *built and tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
-4. **Nemesis.** A shrine ritual pours Tension into one hunter that stalks the party between rooms. Start with the Hound Below.
+4. **Nemesis.** A shrine ritual pours Tension into one hunter that stalks the party between nodes: *the Hound Below is in*. See [DESIGN.md](DESIGN.md).
 5. **Treasure and Factions.** Ten types and five qualities replace coin and relics, with prices by Faction.
 6. **Journey.** Deck, Caravan and a 3D area per landmark.
 7. **Town and Quarters.** Walkable: contracts, Factions, supplies (torches and lanterns among them), crew, and a church that raises the dead.
@@ -96,5 +96,6 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin, Bandit, Bandit Cap
 - The church that raises the dead: a hero who dies is out of the run, but their saved character isn't touched.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Apart from the class features, their abilities are still Black Bloom's.
 - Creation doesn't yet offer: hybrids, buying your own gear, spells and subclasses, Specialist, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).
+- The other four Nemeses (Hollow King, Stone Warden, Fallen Saint, Lantern-Eater). Rituals from scrolls or class lists, and outrunning it at a Fast Pace. The barrow has no shrine, so no Nemesis.
 - In the barrow: the journey there, the steward's half of the Treasure, selling it, and rumours in town.
 - Balance (2026-12-21): an AI party of four wins 10 runs of the endless dungeon in 12. The barrow (2026-12-22, starting at Tension 40) is easier: 12 in 12, and 11 in 12 if they arrive late (Tension 60, a patrol due). Every loss in the endless dungeon is in the last node. Small samples, the same seed can end differently, and an AI party isn't a player.

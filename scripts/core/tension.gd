@@ -30,17 +30,20 @@ var value := 0.0
 ## The level turns this on while a node is being played.
 var ticking := false
 var fighting := false
+## Fighting only the Nemesis: it is the dungeon's anger already, so the fight doesn't add to it.
+var only_the_nemesis := false
 
 
 func _process(delta: float) -> void:
 	if ticking and not get_tree().paused:
-		add((PER_MINUTE_FIGHTING if fighting else PER_MINUTE) * delta / 60.0)
+		add((PER_MINUTE_FIGHTING if fighting and not only_the_nemesis else PER_MINUTE) * delta / 60.0)
 
 
 func reset(start := 8.0) -> void:
 	value = start
 	ticking = false
 	fighting = false
+	only_the_nemesis = false
 	changed.emit(value, 0.0, "")
 
 

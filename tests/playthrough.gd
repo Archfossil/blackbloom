@@ -2,6 +2,7 @@ extends Node
 ## Two AI heroes play whole maps with no human. Not a measure of fun: it catches stalls,
 ## crashes and lopsided numbers.
 ##   bash tools/test.sh playthrough -- 20      (20 runs)
+##   bash tools/test.sh playthrough -- 12 four hound   (with the Hound Below hunting them)
 ##   bash tools/test.sh playthrough -- 12 four barrow [duel] [late]   (the Harrow Barrow instead)
 
 const PAIRS := [["warrior", "scout"], ["warrior", "mage"], ["warrior", "ranger"], ["scout", "mage"], ["scout", "ranger"], ["mage", "ranger"]]
@@ -18,6 +19,7 @@ func _ready() -> void:
 	var first := int(args[1]) if args.size() > 1 else 0
 	var four := "four" in args
 	var shrines := "shrines" in args  # take the first boon on offer in every node that has a shrine
+	var hound := "hound" in args      # call the Hound Below at Charge 4 on the way in; it finds them early
 	_duel = "duel" in args
 	if "barrow" in args:
 		await _barrows(first, runs)
@@ -32,6 +34,11 @@ func _ready() -> void:
 			Run.start_party(HeroKits.companions(), 1000 + i)
 		else:
 			Run.start(pair[0], 1000 + i, pair[1])
+		if hound:
+			Tension.add(20.0)
+			Run.coins += 40
+			Run.call_nemesis("hound", 4)
+			Run.hunt_in = 20.0
 		var log_line: String = "four:" if four else "%s+%s:" % pair
 		var route := [1, 2 + i % 2, 4]
 		for id: int in route:
@@ -50,7 +57,7 @@ func _ready() -> void:
 			Run.rest()
 			if id == route[-1]:
 				wins += 1
-		print(log_line, "  coin ", Run.coins)
+		print(log_line, "  coin ", Run.coins, ("  hound put down %d" % Run.nemesis.downs) if hound else "")
 	print("%d/%d runs won, %d nodes cleared, %d stuck" % [wins, runs, cleared_total, stuck])
 	get_tree().quit(stuck)
 

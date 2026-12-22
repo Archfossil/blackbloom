@@ -1,6 +1,6 @@
 class_name CreatureRig
 extends Rig
-## Placeholder bodies for things that aren't people. look.form picks one: "rat" or "ooze".
+## Placeholder bodies for things that aren't people. look.form picks one: "rat", "ooze" or "hound".
 ## Same calls as Rig, so a Fighter doesn't know the difference.
 
 var _form := "rat"
@@ -15,6 +15,8 @@ func setup(look: Dictionary, _weapon_id: String) -> void:
 	_body.add_child(_off_hand)
 	if _form == "ooze":
 		_build_ooze(look)
+	elif _form == "hound":
+		_build_hound(look)
 	else:
 		_build_rat(look)
 
@@ -41,6 +43,37 @@ func _build_rat(look: Dictionary) -> void:
 	_box(_tail, Vector3(0.05, 0.05, 0.7), Vector3(0, 0, 0.35), bare)
 	if look.get("crown", false):
 		_box(_body, Vector3(0.2, 0.1, 0.2), Vector3(0, 0.72, -0.42), _mat(Color("c9a03a"), 0.8, 0.4))
+
+
+## A hound the size of a cart, of black roots and smoke. Moves like the rat: legs and a tail.
+func _build_hound(look: Dictionary) -> void:
+	var hide := _mat(look.body, 0.0, 0.95)
+	var root := _mat(look.trim)
+	var smoke := _mat(Color(look.skin, 0.55))
+	smoke.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ball(Vector3(0.95, 0.95, 1.9), Vector3(0, 1.25, 0.1), hide)
+	_ball(Vector3(1.05, 1.05, 0.9), Vector3(0, 1.45, -0.55), hide)        # the shoulders
+	_ball(Vector3(0.6, 0.6, 0.75), Vector3(0, 1.75, -1.15), hide)         # the head, low and forward
+	_ball(Vector3(0.38, 0.3, 0.55), Vector3(0, 1.58, -1.55), hide)        # the muzzle
+	for x: float in [-0.17, 0.17]:
+		_glow_box(Vector3(x, 1.85, -1.45), look.eyes)
+		_box(_body, Vector3(0.12, 0.3, 0.1), Vector3(x * 1.3, 2.1, -1.05), hide)   # ears
+		for z: float in [-0.55, 0.65]:
+			var hip := Node3D.new()
+			hip.position = Vector3(x * 2.4, 1.0, z)
+			_body.add_child(hip)
+			_box(hip, Vector3(0.22, 1.0, 0.26), Vector3(0, -0.5, 0), hide)
+			_box(hip, Vector3(0.28, 0.12, 0.38), Vector3(0, -0.96, -0.08), root)
+			_legs.append(hip)
+	for i in 7:  # roots twisting through the hide
+		var strand := _box(_body, Vector3(0.07, 0.07, 1.4), Vector3(0.36 * sin(i * 1.7), 1.1 + 0.12 * (i % 4), 0.1 - 0.12 * i), root)
+		strand.rotation = Vector3(0.4 * cos(i * 2.3), 0.6 * sin(i * 1.3), 0.0)
+	for i in 5:  # smoke coming off its back
+		_ball(Vector3(0.5, 0.4, 0.5) * (1.0 - 0.1 * i), Vector3(0.2 * sin(i * 2.0), 1.85 + 0.12 * i, 0.5 - 0.3 * i), smoke)
+	_tail = Node3D.new()
+	_tail.position = Vector3(0, 1.4, 0.95)
+	_body.add_child(_tail)
+	_box(_tail, Vector3(0.12, 0.12, 0.9), Vector3(0, 0.15, 0.45), root).rotation.x = -0.4
 
 
 func _build_ooze(look: Dictionary) -> void:

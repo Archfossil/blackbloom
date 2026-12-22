@@ -258,7 +258,7 @@ func taunt(hero: Fighter, seconds: float) -> void:
 
 
 func lose_track_of(hero: Fighter) -> void:
-	if _focus != hero:
+	if _focus != hero or fighter.data.has("nemesis"):
 		return
 	fighter.target = null
 	_focus = null
@@ -366,15 +366,31 @@ func _finish_the_fallen(delta: float) -> bool:
 	return true
 
 
-## Orcs close the distance in a rush.
+## Orcs close the distance in a rush, and the Hound pounces.
 func _charge(foe: Fighter, delta: float) -> void:
 	_charge_wait -= delta
 	var gap := fighter.flat_distance(foe)
-	if pack.race != "orc" or _charge_wait > 0.0 or fighter.state != Fighter.State.FREE \
+	_howl(gap)
+	if not (pack.race == "orc" or fighter.data.get("pounces", false)) or _charge_wait > 0.0 or fighter.state != Fighter.State.FREE \
 			or gap < CHARGE_RANGE.x or gap > CHARGE_RANGE.y or not fighter.can_see(foe.chest()):
 		return
 	_charge_wait = rng.randf_range(7.0, 11.0)
 	fighter.add_effect("rushing", 1.3)
+
+
+## Once a fight: every hero who hears it feels the dark close in. Sharp wits shrug off some of it.
+var _howled := false
+
+
+func _howl(gap: float) -> void:
+	if _howled or gap > Nemeses.HOWL_REACH * 0.5 or not fighter.data.get("howls", false):
+		return
+	_howled = true
+	Events.say("%s howls" % fighter.display_name, Lexicon.COLOR.nemesis)
+	Sfx.play("alarm", fighter, -4.0)
+	for hero in level.party_fighters():
+		if hero.is_up() and hero.flat_distance(fighter) < Nemeses.HOWL_REACH:
+			hero.add_dread_meter(maxf(Nemeses.HOWL - 0.1 * float(hero.data.get("wits", 0)), 0.2))
 
 
 func _pick_target(delta: float) -> Fighter:
@@ -385,10 +401,11 @@ func _pick_target(delta: float) -> Fighter:
 	var best: Fighter = null
 	var best_score := INF
 	for hero in level.party_fighters():
-		if not hero.is_up() or hero.visibility() <= 0.0 or fighter.rival and fighter.rival != hero:
+		var knows := fighter.data.has("nemesis")  # light, pace and stealth don't hide you from it
+		if not hero.is_up() or (hero.visibility() <= 0.0 and not knows) or fighter.rival and fighter.rival != hero:
 			continue
 		var distance := fighter.flat_distance(hero)
-		if distance > 3.0 and not fighter.can_see(hero.chest()):
+		if distance > 3.0 and not knows and not fighter.can_see(hero.chest()):
 			continue
 		var score := distance - (2.0 if hero == _focus else 0.0) - (3.0 if hero == fighter.challenger else 0.0)
 		if score < best_score:

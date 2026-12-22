@@ -236,7 +236,7 @@ Damage, health, trap chance and loot all scale smoothly with the value.
 
 ## Shrines and Omen: `scripts/dungeon/shrine.gd`
 
-A shrine offers two boons for the next node you haven't seen; you may take one, or walk away. The first node always has one, later ones half the time, the surface and the gate never. The chart marks them with a violet diamond. A shrine left in a secured node is out of reach.
+A shrine offers two boons for the next node you haven't seen, or the Nemesis ritual below; you may take one, or walk away. The first node always has one, later ones half the time, the surface and the gate never. The chart marks them with a violet diamond. A shrine left in a secured node is out of reach.
 
 Taking a boon gives the dungeon Omen. When you first enter a new node the dungeon spends up to 3, and keeps the rest. So the boon and the danger it paid for usually meet you in the same place.
 
@@ -256,6 +256,38 @@ Taking a boon gives the dungeon Omen. When you first enter a new node the dungeo
 | Champion | 2 | A pack has its leader with it |
 
 Tension is separate: it's how awake the dungeon is, and it moves with what you do. Omen only ever comes from a bargain. Tune in `data/boons.gd` and `data/omens.gd`.
+
+## The Nemesis: `scripts/data/nemeses.gd`
+
+The dungeon's Tension given a body: one hunter that always knows where the party is and can't be killed for good. Only the Hound Below so far.
+
+**Calling it.** A shrine offers *Call the Hound Below* instead of a boon, at Charge 2, 4 or 6. A point of Charge is 5 Tension (`PER_CHARGE`: the tabletop's d20 is this meter's 100), and the dungeon must keep at least 5. The Tension drops at once. It costs 10 coin a point of Charge, and ten minutes of light, torch after torch if need be (`Run.pass_time`). A second ritual feeds the one that walks: more Charge, same shape. It stays with the run until you descend.
+
+**How strong.** Level 1 plus half the Charge, rounded up. Health is four times that level's baseline plus 10 a point of Charge, times 8, so Charge 4 is a level 3 monster with 1216 health. Damage, armour and accuracy are the level's baseline numbers.
+
+**The hunt.** Every 5 minutes in a level, secured or not (`Run.hunt_in`), it may find you: a d4 against the number of checks since it woke, plus 1 for the Hound's Scent of Fear. By the fourth check it always comes, in by whichever door is farther from you. Light, sneaking and Vanish don't hide you from it.
+
+| | In a duel |
+|---|---|
+| Bite | Pierce. A heavy bite staggers for 1.2 s, for being knocked down |
+| Pack Leader | 25% more damage to a hero who is staggered |
+| Pounce | It rushes in from 3.5 to 9 m, like an orc's charge |
+| Howl | Once a fight, within 25 m: a dread meter fills by 0.7, less 0.1 per point of Wits, at least 0.2 |
+
+- Fighting only the Nemesis doesn't raise Tension, it doesn't stop a node counting as secured, and the far door still opens: running for it is a choice.
+- It never parleys, and it leaves the fallen alone while anyone stands.
+- Leaving a node doesn't heal it.
+
+**Putting it down.** At 0 health it falls apart and sinks into the floor, and the hunt starts over. Each time, the Tension drops and it leaves Flora, worth less each time:
+
+| Time | Tension | Treasure |
+|---|---|---|
+| First | Its whole Charge | A piece per point of Charge |
+| Second | Half | One piece |
+| Third | 5 | One piece |
+| After | Nothing | Nothing |
+
+The quality is Good up to Charge 2, High to 5, Amazing from 6.
 
 ## Language and parley: `scripts/parley/`
 

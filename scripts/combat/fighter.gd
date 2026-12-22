@@ -325,16 +325,20 @@ func sees_by() -> Run.Light:
 
 
 ## fill: what a second of pitch darkness adds to the meter. ease: what a second of full light takes off.
+func add_dread_meter(amount: float) -> void:
+	dread_meter += amount
+	while dread_meter >= 1.0:
+		dread_meter -= 1.0
+		dread = minf(dread + 1.0, MAX_STRAIN)
+		Events.say("The dark gets to %s. Dread %d" % [display_name, int(dread)], Color("b98ad9"))
+
+
 func feel_the_dark(delta: float, fill: float, ease_off: float) -> void:
 	var light := brightness()
 	if light >= HALF_LIGHT:
 		dread_meter = maxf(dread_meter - ease_off * delta * (light - HALF_LIGHT) / (1.0 - HALF_LIGHT), 0.0)
 		return
-	dread_meter += fill * delta * (HALF_LIGHT - light) / HALF_LIGHT
-	while dread_meter >= 1.0:
-		dread_meter -= 1.0
-		dread = minf(dread + 1.0, MAX_STRAIN)
-		Events.say("The dark gets to %s. Dread %d" % [display_name, int(dread)], Color("b98ad9"))
+	add_dread_meter(fill * delta * (HALF_LIGHT - light) / HALF_LIGHT)
 
 
 func can_shoot() -> bool:
@@ -682,6 +686,8 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 	if has_effect("exposed"):
 		amount *= 1.25
 	amount *= _taken_from(type, source)
+	if source and source.data.get("pack_leader", false) and state == State.STAGGER:
+		amount *= Nemeses.PACK_LEADER  # the Hound goes for whoever is off their feet
 	hp -= amount
 	rig.flash()
 	if hp > 0.0:

@@ -148,6 +148,7 @@ func _physics_process(delta: float) -> void:
 	_mind_the_torch()
 	_wear_down(delta)
 	_watch_the_fallen()
+	_hunt(delta)
 	if phase != Phase.SECURED:
 		Run.patrol_in -= delta
 		if Run.patrol_in <= 0.0:
@@ -157,8 +158,10 @@ func _physics_process(delta: float) -> void:
 		pack.tick(delta)
 		_spend_omen(pack)
 	# Being hunted counts; having shaken them off does not.
-	Tension.fighting = packs.any(func(p: Pack) -> bool:
+	var on_you := packs.filter(func(p: Pack) -> bool:
 		return p.active_members().any(func(m: Fighter) -> bool: return m.brain.mood == EnemyBrain.Mood.COMBAT))
+	Tension.fighting = not on_you.is_empty()
+	Tension.only_the_nemesis = Tension.fighting and on_you.all(func(p: Pack) -> bool: return p.race == "nemesis")
 	squad.tick(delta)
 	# The Bloom thickens the air.
 	_environment.fog_light_color = Color("0b0c0f").lerp(Color("2a1238"), Tension.value / 100.0)
@@ -271,6 +274,76 @@ func anyone_up() -> bool:
 	return heroes.any(func(h: Fighter) -> bool: return h.is_up())
 
 
+# --- The Nemesis ---
+
+## It always knows where you are. At each of its checks it may find you: a d4 against the checks since
+## it woke, so by the fourth it always does. Its clock runs on secured ground too.
+func _hunt(delta: float) -> void:
+	if Run.nemesis.is_empty() or packs.any(func(p: Pack) -> bool: return p.race == "nemesis" and not p.active_members().is_empty()):
+		return
+	Run.hunt_in -= delta
+	if Run.hunt_in > 0.0:
+		return
+	Run.hunt_in = Run.PATROL_EVERY
+	Run.nemesis.checks += 1
+	var scent: int = Nemeses.SHAPES[Run.nemesis.shape].get("scent", 0)
+	if _rng.randi_range(1, Nemeses.HUNT_DIE) <= Run.nemesis.checks + scent:
+		wake_nemesis()
+
+
+## It comes in by whichever way in is farther from you, and straight for you.
+func wake_nemesis() -> Fighter:
+	var route := _patrol_route()
+	var hero := nearest_hero(route[0])
+	var at := route[0]
+	if hero and hero.global_position.distance_to(route[0]) < hero.global_position.distance_to(route[-1]):
+		at = route[-1]
+	var pack := Pack.new()
+	pack.level = self
+	pack.race = "nemesis"
+	pack.disposition = -100.0
+	packs.append(pack)
+	var stats := Nemeses.data(Run.nemesis.shape, Run.nemesis.charge)
+	var beast := Fighter.spawn(Run.nemesis.shape, stats, Fighter.Faction.DENIZEN)
+	add_child(beast)
+	beast.global_position = _ground(at) + Vector3.UP * 0.05
+	beast.hp = beast.max_hp * float(Run.nemesis.health)
+	beast.brain = EnemyBrain.new(beast, self, pack)
+	beast.add_child(beast.brain)
+	pack.members.append(beast)
+	pack.turn_hostile(nearest_hero(at))
+	Events.say("%s has found you" % stats.name, Lexicon.COLOR.nemesis)
+	Sfx.play("alarm", null, -6.0)
+	return beast
+
+
+## Not destroyed: it falls apart and sinks into the floor, and the hunt starts over.
+func _put_down(beast: Fighter) -> void:
+	var hunter := Run.nemesis
+	hunter.downs += 1
+	hunter.checks = 0
+	hunter.health = 1.0
+	Run.hunt_in = Run.PATROL_EVERY
+	Events.say("%s falls apart and sinks into the floor. It will be back." % beast.display_name, Lexicon.COLOR.nemesis)
+	var relief := Nemeses.relief(hunter.charge, hunter.downs)
+	if relief > 0.0:
+		Tension.add(-minf(relief, Tension.value - Nemeses.PER_CHARGE), "It's put down")
+	for treasure: Array in Nemeses.spoils(hunter.shape, hunter.charge, hunter.downs):
+		Run.take_find(treasure)
+	create_tween().tween_property(beast, "position:y", -2.5, 2.0).set_delay(1.0)
+	for pack in packs:
+		if beast in pack.members:
+			pack.member_resolved(beast)
+
+
+## Leaving doesn't heal it. It waits for you.
+func _remember_the_nemesis() -> void:
+	for pack in packs:
+		if pack.race == "nemesis":
+			for beast in pack.active_members():
+				Run.nemesis.health = beast.hp / beast.max_hp
+
+
 # --- Patrols ---
 
 func _patrols() -> Array:
@@ -353,10 +426,12 @@ func exit_point() -> Vector3:
 	return _ground(Stitcher.door(last, last.exit) * Vector3(0, 0, DungeonDoor.SET_BACK))
 
 
+## Not counting the Nemesis: it walks secured ground as easily as the Bloom.
 func enemies_left() -> int:
 	var count := 0
 	for pack in packs:
-		count += pack.active_members().size()
+		if pack.race != "nemesis":
+			count += pack.active_members().size()
 	return count
 
 
@@ -512,6 +587,7 @@ func retreat() -> void:
 
 
 func _pack_up() -> void:
+	_remember_the_nemesis()
 	var abandoned := left_behind()
 	for i in heroes.size():
 		var hero := heroes[i]
@@ -681,6 +757,9 @@ func _check_secured() -> void:
 
 
 func _on_pack_alerted(pack: Pack) -> void:
+	if pack.race == "nemesis":
+		_go_loud()
+		return
 	if phase == Phase.CASING:
 		Events.say("They've seen you!", Color("c2452d"))
 		Tension.add(Tension.ALARM, "Alarm raised")
@@ -706,6 +785,9 @@ func _on_pack_resolved(_pack: Pack, _how: String) -> void:
 
 
 func _on_fighter_died(fighter: Fighter) -> void:
+	if fighter.data.has("nemesis"):
+		_put_down(fighter)
+		return
 	if fighter.faction == Fighter.Faction.PARTY:
 		Events.say("%s is dead" % fighter.display_name, Color("c2452d"))
 		if player and player.fighter == fighter:

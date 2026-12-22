@@ -224,6 +224,17 @@ func _on_shrine(shrine: Shrine, hero: Fighter) -> void:
 		entries.append(["%s (Omen +%d)" % [boon.name, boon.omen], func() -> void:
 			shrine.accept(id)
 			_leave_shrine()])
+	var hunter: String = Run.nemesis.get("shape", "hound")
+	var feeding := not Run.nemesis.is_empty()
+	if not Run.nemesis_charges().is_empty():
+		lines.append("")
+		lines.append(("Or feed %s more of the dungeon's Tension. It grows, and the dungeon calms." if feeding else
+			"Or pour the dungeon's Tension into one hunter: %s. The dungeon calms, but it will find you, and it can't be killed for good.") % Nemeses.SHAPES[hunter].name)
+		lines.append("The ritual takes ten minutes of your light, and 10 coin a point of Charge.")
+	for charge in Run.nemesis_charges():
+		entries.append(["%s, Charge %d (Tension -%d, %d coin)" % ["Feed it" if feeding else Nemeses.SHAPES[hunter].ritual, charge, roundi(charge * Nemeses.PER_CHARGE), charge * Nemeses.COIN_PER_CHARGE], func() -> void:
+			shrine.call_nemesis(hunter, charge)
+			_leave_shrine()])
 	entries.append(["Leave it", _leave_shrine])
 	_shrine_menu = MenuScreen.create("The shrine", lines, entries, _leave_shrine, 0.8)
 	_ui.add_child(_shrine_menu)

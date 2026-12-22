@@ -43,7 +43,7 @@ func _build() -> void:
 
 func prompt_for(hero: Fighter) -> String:
 	var clear := level.enemies_left() == 0
-	if kind == Kind.EXIT and Tension.fighting:
+	if kind == Kind.EXIT and Tension.fighting and not Tension.only_the_nemesis:
 		return "Can't go on mid-fight. Lose them, finish it, or fall back."
 	var staying := level.staying_inside(hero)
 	if not staying.is_empty():
@@ -54,7 +54,7 @@ func prompt_for(hero: Fighter) -> String:
 
 
 func use(hero: Fighter) -> void:
-	if not enabled or (kind == Kind.EXIT and Tension.fighting):
+	if not enabled or (kind == Kind.EXIT and Tension.fighting and not Tension.only_the_nemesis):
 		return
 	enabled = false
 	Sfx.play("block", self, -14.0)

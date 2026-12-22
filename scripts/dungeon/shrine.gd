@@ -56,6 +56,17 @@ func accept(id: String) -> void:
 	Events.say("%s. The dungeon gains %d Omen." % [Boons.DATA[id].name, Boons.DATA[id].omen], Color("b98ad9"))
 
 
+## The ritual instead of a boon: Tension poured into the Nemesis.
+func call_nemesis(shape: String, charge: int) -> void:
+	restore_used()
+	level.info.shrine_used = true
+	var feeding := not Run.nemesis.is_empty()
+	Run.call_nemesis(shape, charge)
+	Sfx.play("alarm", self, -8.0)
+	var hunter: String = Nemeses.SHAPES[Run.nemesis.shape].name
+	Events.say(("%s grows stronger. Charge %d." if feeding else "Somewhere below, %s wakes. Charge %d.") % [hunter, Run.nemesis.charge], Lexicon.COLOR.nemesis)
+
+
 func restore_used() -> void:
 	enabled = false
 	_flame.visible = false

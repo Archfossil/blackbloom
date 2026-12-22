@@ -17,7 +17,7 @@ const STARTING_SPARES: Array[int] = [0, 1, 3]
 const PATROL_EVERY := 300.0
 
 ## What each quality of Treasure is worth at Base Price.
-const PRICE := {"Low": 25, "Good": 50, "High": 100}
+const PRICE := {"Low": 25, "Good": 50, "High": 100, "Amazing": 250}
 ## Jobs with a dungeon of their own. tension: how awake it is when you arrive.
 const CONTRACTS := {
 	"barrow": {"name": "The Harrow Barrow", "pay": 100, "tension": 40.0},
@@ -33,6 +33,9 @@ var relics := 0
 var finds: Array[Dictionary] = []
 ## A key of CONTRACTS, or "" for the endless dungeon.
 var contract := ""
+## The dungeon's Nemesis, if one walks: {shape, charge, downs, checks, health (share of full)}. Empty if none.
+var nemesis := {}
+var hunt_in := PATROL_EVERY      ## seconds to its next chance to find you
 var approach := Approach.CASE
 ## [{id, data, hp, alive, exhaustion, dread, dread_meter, stood, spent, drained}] in party order.
 ## stood, spent: the last stand and class abilities used since camping.
@@ -92,6 +95,8 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "") -> void:
 	light_left = BURN.duplicate()
 	spares = STARTING_SPARES.duplicate()
 	patrol_in = PATROL_EVERY
+	hunt_in = PATROL_EVERY
+	nemesis = {}
 	if contract.is_empty():
 		Tension.reset()
 	else:
@@ -101,6 +106,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "") -> void:
 
 func descend() -> void:
 	depth += 1
+	nemesis = {}  # a new dungeon: it can't follow you
 	_new_map()
 
 
@@ -151,6 +157,14 @@ func burn(delta: float) -> void:
 	if light != Light.DARK and light_left[light] <= 0.0:
 		_refill(light)
 	Events.say("Your last light goes out" if light == Light.DARK else "It burns out. You switch to the %s." % LIGHT_NAME[light].to_lower(), Color("e0913a"))
+
+
+## A long while in one place: the light burns through torch after torch if it has to.
+func pass_time(seconds: float) -> void:
+	while seconds > 0.0 and light != Light.DARK:
+		var step := minf(seconds, maxf(light_left[light], 0.01))
+		burn(step)
+		seconds -= step
 
 
 func has_light(kind: Light) -> bool:
@@ -226,6 +240,27 @@ func take_find(treasure: Array) -> void:
 	finds.append({"name": treasure[0], "type": treasure[1], "quality": treasure[2]})
 	Sfx.play("coin")
 	Events.say("Found: %s (%s %s, %d)" % [treasure[0], treasure[2], treasure[1], PRICE[treasure[2]]], Color("d8b65a"))
+
+
+## A Nemesis ritual: Tension poured into one hunter. A second ritual feeds the one that walks.
+func call_nemesis(shape: String, charge: int) -> void:
+	coins -= charge * Nemeses.COIN_PER_CHARGE
+	pass_time(Nemeses.RITUAL_TIME)
+	Tension.add(-charge * Nemeses.PER_CHARGE, Nemeses.SHAPES[nemesis.get("shape", shape)].ritual)
+	if nemesis.is_empty():
+		nemesis = {"shape": shape, "charge": charge, "downs": 0, "checks": 0, "health": 1.0}
+		hunt_in = PATROL_EVERY
+	else:
+		nemesis.charge += charge
+
+
+## The Charges a ritual could pour in now: it must leave the dungeon at least one point, and you must pay for it.
+func nemesis_charges() -> Array[int]:
+	var out: Array[int] = []
+	for charge in Nemeses.CHARGES:
+		if Tension.value - charge * Nemeses.PER_CHARGE >= Nemeses.PER_CHARGE and coins >= charge * Nemeses.COIN_PER_CHARGE:
+			out.append(charge)
+	return out
 
 
 func save_lexicon() -> void:
