@@ -7,6 +7,8 @@ const ANY := -2         ## alone: whatever was touched
 const KEYBOARD := -1    ## the keyboard and mouse
 
 var device := ANY
+## A controller that has dropped out. The AI has its hero until it's back.
+var connected := true
 var _was := {}
 var _now := {}
 

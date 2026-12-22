@@ -15,6 +15,8 @@ var seat: Seat = Controls.seats[0]
 var fighter: Fighter
 ## Nobody left in here for you to drive: the camera follows someone else's hero.
 var watching: Fighter
+## Your controller dropped out: the AI has your hero until it's back.
+var away := false
 var camera := CameraRig.new()
 var enabled := true              ## off while a menu or a conversation has the player's attention
 var locked := false
@@ -84,9 +86,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		camera.turn(-event.relative.x * Controls.mouse_sensitivity, -event.relative.y * Controls.mouse_sensitivity)
 
 
+## Your controller has gone: hand your hero to the AI.
+func step_away() -> void:
+	away = true
+	locked = false
+	at_risk = {}
+	camera.look_target = null
+	if is_instance_valid(fighter) and watching == null and fighter.brain is AllyBrain:
+		fighter.brain.active = true
+
+
 func _physics_process(delta: float) -> void:
 	seat.poll()
 	prompt = ""
+	if away:
+		prompt = "%s is disconnected. The AI has your hero until it's back" % PlayersScreen.device_name(seat.device)
+		return
 	if not is_instance_valid(fighter):
 		return
 	if watching:

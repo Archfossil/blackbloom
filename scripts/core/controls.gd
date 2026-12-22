@@ -8,6 +8,9 @@ extends Node
 ##   D-Pad 4 abilities, LB + D-Pad 4 more | L3 sprint | R3 crouch, LB + R3 torch or lantern | View swap hero | Menu pause
 
 signal device_changed(using_pad: bool)
+## A seat's controller was unplugged, or ran flat; and came back.
+signal seat_dropped(seat: Seat)
+signal seat_returned(seat: Seat)
 
 ## action: [keyboard/mouse events, pad button or -1, pad axis as [axis, sign] or [], kb label, pad label]
 const BINDINGS := {
@@ -69,6 +72,7 @@ var seats: Array[Seat] = [Seat.new()]
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Input.joy_connection_changed.connect(_on_joy_connection)
 	_bind(-1)
 	# Menus must always answer to A and B, whatever the engine defaults are.
 	InputMap.action_add_event("ui_accept", _button(JOY_BUTTON_A))
@@ -100,6 +104,16 @@ func hand_menus_to(device: int) -> void:
 
 func sharing() -> bool:
 	return seats.size() > 1
+
+
+func _on_joy_connection(device: int, connected: bool) -> void:
+	for seat in seats:
+		if seat.device == device and seat.connected != connected:
+			seat.connected = connected
+			if connected:
+				seat_returned.emit(seat)
+			else:
+				seat_dropped.emit(seat)
 
 
 ## The input map's controller events answer to this device: -1 is any.

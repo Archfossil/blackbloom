@@ -445,4 +445,7 @@ Up to four play on one PC, joined on the title screen under **Players** (`Player
 - **Each player's own.** Backpacks open for whoever asked, on their controller. A parley is driven by the speaking hero's player, and the whole party waits while it lasts, as at a shrine.
 - **Watching.** With nobody free to take, a player watches another hero, and swap moves on to the next.
 
-Not yet: joining mid-level (a change of seats applies from the next area), online play, and a controller dropping out.
+- **Joining and leaving mid-run.** **Players** in the pause menu opens the same screen (`NodeLevel.reseat`). Whoever stays keeps their hero; those who leave hand theirs to the AI first, so a newcomer can take it. Otherwise a newcomer takes any free hero, or watches. The first seat hosts. Going from one player to several and back, the one who was playing stays the host, and the panes come and go (`SplitScreen.rebuild`, `dissolve`).
+- **A controller dropping out.** Its player is away (`PlayerController.away`): the AI has their hero, and it takes orders, until the controller is back. Then the player has their own hero back, or a free one, or watches.
+
+Not yet: online play.

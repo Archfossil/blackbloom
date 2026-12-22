@@ -133,6 +133,8 @@ func _ready() -> void:
 	Events.fighter_died.connect(_on_fighter_died)
 	Events.item_found.connect(func(item: Dictionary, finder: Node3D, at: Vector3) -> void: stow(item, finder as Fighter, at))
 	Events.fighter_downed.connect(_on_fighter_downed)
+	Controls.seat_dropped.connect(_on_seat_dropped)
+	Controls.seat_returned.connect(_on_seat_returned)
 	Tension.tier_changed.connect(_on_tension_tier)
 	Tension.ticking = true
 	ready_to_play = true
@@ -584,12 +586,7 @@ func objective() -> String:
 ## anyone left over watches until a hero comes free.
 func _seat_players() -> void:
 	for seat in Controls.seats:
-		var p := PlayerController.new()
-		p.level = self
-		p.seat = seat
-		p.case_requested.connect(func(who: PlayerController) -> void: case_requested.emit(who))
-		add_child(p)
-		players.append(p)
+		players.append(_new_player(seat))
 	player = players[0]
 	player.take(heroes[Run.lead] if heroes[Run.lead].is_up() else _other_hero(heroes[Run.lead], player))
 	# Everyone chose a hero in seat order, so the party is in seat order too.
@@ -603,12 +600,116 @@ func _seat_players() -> void:
 			p.watch(player.fighter)
 
 
+func _new_player(seat: Seat) -> PlayerController:
+	var p := PlayerController.new()
+	p.level = self
+	p.seat = seat
+	p.case_requested.connect(func(who: PlayerController) -> void: case_requested.emit(who))
+	add_child(p)
+	return p
+
+
 ## The player driving this hero, if anyone is.
 func driver(hero: Fighter) -> PlayerController:
 	for p in players:
-		if p.fighter == hero and p.watching == null:
+		if p.fighter == hero and p.watching == null and not p.away:
 			return p
 	return null
+
+
+## The seats changed mid-run. Whoever is still playing keeps their hero, newcomers take a free one or
+## watch, and the heroes of those who left go back to the AI. Seats are matched by device; going
+## from one player to several or back, the one who was playing stays the host.
+func reseat() -> void:
+	var left := players.duplicate()
+	var next: Array[PlayerController] = []
+	var fresh: Array[Seat] = []
+	for seat in Controls.seats:
+		var found: PlayerController = null
+		for p: PlayerController in left:
+			if p.seat.device == seat.device and seat.device != Seat.ANY:
+				found = p
+				break
+		if found == null:
+			for p: PlayerController in left:
+				if p.seat.device == Seat.ANY or seat.device == Seat.ANY:
+					found = p
+					break
+		if found:
+			left.erase(found)
+			found.seat = seat
+			found.camera.seat = seat
+			next.append(found)
+			if found.away:
+				_return_player(found)
+		else:
+			fresh.append(seat)
+			next.append(null)
+	# Those who left let go first, so newcomers can take their heroes.
+	for p: PlayerController in left:
+		_release(p)
+		p.camera.queue_free()
+		p.queue_free()
+	# Newcomers count as soon as they sit, so two never take the same hero.
+	players.assign(next.filter(func(p: PlayerController) -> bool: return p != null))
+	for i in next.size():
+		if next[i] == null:
+			var p := _new_player(fresh.pop_front())
+			next[i] = p
+			players.append(p)
+			var free := _other_hero(null, p)
+			if free:
+				p.take(free)
+			else:
+				var someone := heroes.filter(func(h: Fighter) -> bool: return not h.escaped and h.state != Fighter.State.DEAD)
+				if not someone.is_empty():
+					p.watch(someone[0])
+	players = next
+	player = players[0]
+	if player.watching == null and is_instance_valid(player.fighter):
+		Run.lead = heroes.find(player.fighter)
+	_update_leaders()
+
+
+## This player's hero goes back to the AI.
+func _release(p: PlayerController) -> void:
+	var hero := p.fighter if p.watching == null and not p.away else null
+	p.step_away()
+	if hero and hero.is_up():
+		squad.enlist(hero)
+
+
+func _on_seat_dropped(seat: Seat) -> void:
+	for p in players:
+		if p.seat == seat and not p.away:
+			var hero := p.fighter if p.watching == null else null
+			_release(p)
+			Events.say("Player %d's controller is gone.%s" % [players.find(p) + 1, " The AI has %s" % hero.display_name if hero else ""], Color("e0913a"))
+			_update_leaders()
+
+
+func _on_seat_returned(seat: Seat) -> void:
+	for p in players:
+		if p.seat == seat and p.away:
+			_return_player(p)
+			Events.say("Player %d is back" % (players.find(p) + 1), Color("d8b65a"))
+			_update_leaders()
+
+
+## Back from away: your own hero if nobody else has taken them, else a free one, else watch.
+func _return_player(p: PlayerController) -> void:
+	p.away = false
+	var own := p.fighter
+	if p.watching == null and is_instance_valid(own) and own.is_up() and not own.escaped and driver(own) in [null, p]:
+		p.take(own)
+		return
+	var free := _other_hero(own, p)
+	if free:
+		p.take(free)
+	elif p.watching == null:
+		var someone := heroes.filter(func(h: Fighter) -> bool: return h != own and not h.escaped and h.state != Fighter.State.DEAD)
+		if not someone.is_empty():
+			p.watch(someone[0])
 
 
 func swap_hero(who: PlayerController = null) -> void:
@@ -629,7 +730,7 @@ func swap_hero(who: PlayerController = null) -> void:
 func _take_over_inside(who: PlayerController = null) -> void:
 	if who == null:
 		who = player
-	if _giving_up:
+	if _giving_up or who.away:
 		return
 	var before := who.fighter
 	var next := _other_hero(before, who)
@@ -656,7 +757,7 @@ func take_over(next: Fighter, who: PlayerController = null) -> void:
 	Events.say("%s %s now" % ["You are" if players.size() == 1 else "Player %d is" % (players.find(who) + 1), next.display_name], Color("d8b65a"))
 	# Whoever was watching for want of a hero may have one now.
 	for p in players:
-		if p.watching and p != who:
+		if p.watching and p != who and not p.away:
 			var free := _other_hero(null, p)
 			if free:
 				p.take(free)
@@ -698,7 +799,7 @@ func go_out(hero: Fighter, onward: bool) -> bool:
 	for friend in heroes.duplicate():
 		if friend == hero or friend.is_up() and _is_coming(friend, hero):
 			escape(friend)
-	var out := players.filter(func(p: PlayerController) -> bool: return p.watching == null and p.fighter.escaped)
+	var out := players.filter(func(p: PlayerController) -> bool: return p.watching == null and not p.away and p.fighter.escaped)
 	if out.is_empty():
 		return false
 	var standing := heroes.filter(func(h: Fighter) -> bool: return h.is_up())
@@ -706,7 +807,7 @@ func go_out(hero: Fighter, onward: bool) -> bool:
 		_end()  # only the fallen and the dead are left in here: nobody gets them out now
 		return true
 	# While any player is still on their feet in here, the rest watch them, or take a free hero.
-	var playing := players.any(func(p: PlayerController) -> bool: return p.watching == null and not p.fighter.escaped and p.fighter.is_up())
+	var playing := players.any(func(p: PlayerController) -> bool: return p.watching == null and not p.away and not p.fighter.escaped and p.fighter.is_up())
 	if playing or stranded.get_connections().is_empty():
 		for p in out:
 			_take_over_inside(p)
@@ -1353,9 +1454,9 @@ func _other_hero(than: Fighter, who: PlayerController = null) -> Fighter:
 ## The AI follows the host, or whichever player is still on their feet.
 func _update_leaders() -> void:
 	var lead := player.fighter
-	if lead == null or player.watching or not lead.is_up():
+	if lead == null or player.watching or player.away or not lead.is_up():
 		for p in players:
-			if p.watching == null and is_instance_valid(p.fighter) and p.fighter.is_up():
+			if p.watching == null and not p.away and is_instance_valid(p.fighter) and p.fighter.is_up():
 				lead = p.fighter
 				break
 	for hero in heroes:

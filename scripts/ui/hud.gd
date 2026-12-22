@@ -59,10 +59,10 @@ func _draw() -> void:
 		return
 	if player == null and level.players.size() > 1:
 		return  # each pane has its own
-	if _p().watching:
+	if _p().watching or _p().away:
 		_draw_tension()
 		_draw_phase()
-		_draw_party(_p().watching)
+		_draw_party(_p().watching if _p().watching else _p().fighter)
 		_draw_prompt()
 		_draw_toasts()
 		return

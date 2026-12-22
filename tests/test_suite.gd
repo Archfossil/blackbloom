@@ -27,7 +27,7 @@ const PARTS := {
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine"],
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_cellar"],
-	"coop": ["_test_seats", "_test_coop_level"],
+	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes"],
 }
 
 var fails := 0
@@ -3808,4 +3808,52 @@ func _test_coop_level() -> void:
 	level.free()
 	Controls.set_seats([])
 	check(Controls.seats.size() == 1, "back to one player")
+
+
+func _test_coop_changes() -> void:
+	section("joining, leaving and dropping out")
+	var level := await _coop_level([Seat.KEYBOARD, 0, 1])
+	var split := SplitScreen.new()
+	split.level = level
+	add_child(split)
+	await ticks(3)
+	var p := level.players.duplicate()
+	var second: Fighter = p[1].fighter
+	# A controller drops out: the AI has its hero until it's back.
+	Controls._on_joy_connection(0, false)
+	await ticks(2)
+	check(p[1].away and second.brain.active and level.driver(second) == null, "a dropped controller's hero goes to the AI")
+	check(second in level.squad.members() and p[1].prompt.contains("disconnected"), "takes orders, and the pane says why")
+	second.global_position = p[0].fighter.global_position + Vector3(1, 0, 0)
+	level.heroes[3]._die()
+	await ticks(2)
+	check(p[1].away and p[1].fighter == second, "nobody's death drags an absent player back in")
+	Controls._on_joy_connection(0, true)
+	await ticks(2)
+	check(not p[1].away and p[1].fighter == second and not second.brain.active, "back again, they have their own hero back")
+	# Mid-run: the keyboard leaves, controller 2 stays, controller 3 joins.
+	Controls.set_seats([1, 0, 2])
+	level.reseat()
+	split.rebuild()
+	await ticks(3)
+	var q := level.players
+	check(q.size() == 3 and q[0] == p[2] and q[1] == p[1] and level.player == p[2], "whoever stays keeps their place, and the first seat hosts")
+	check(not is_instance_valid(p[0]) or p[0].is_queued_for_deletion(), "the one who left is gone")
+	check(q[2].fighter == level.heroes[0] and q[2].seat.device == 2, "the newcomer takes the hero they left")
+	await ticks(2)
+	check(split.huds.size() == 3 and q.all(func(c: PlayerController) -> bool: return c.camera.camera.get_viewport() is SubViewport and c.camera.camera.is_current()),
+		"the panes are rebuilt, a camera in each")
+	Controls.set_seats([1, 0])
+	level.reseat()
+	split.rebuild()
+	await ticks(2)
+	check(level.players.size() == 2 and level.heroes[0].brain.active and level.heroes[0] in level.squad.members(), "someone leaves, and their hero fights on under the AI")
+	# Down to one: back to the whole screen.
+	Controls.set_seats([])
+	level.reseat()
+	split.dissolve()
+	await ticks(2)
+	check(level.players.size() == 1 and level.player.seat.device == Seat.ANY and level.player.fighter == p[2].fighter, "alone again, the host plays on with their hero")
+	check(level.player.camera.camera.get_viewport() == get_viewport() and level.player.camera.camera.is_current(), "on the whole screen")
+	level.free()
 

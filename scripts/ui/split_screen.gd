@@ -27,7 +27,24 @@ func _process(_delta: float) -> void:
 		pane.visible = hud == null or hud.visible
 
 
+## The players changed: a fresh pane each. Cameras move across before the old panes go.
+func rebuild() -> void:
+	_build()
+
+
+## Down to one player: the camera goes back to the main screen, and the panes go.
+func dissolve() -> void:
+	for p in level.players:
+		if is_instance_valid(p.camera) and p.camera.get_parent() != p:
+			p.camera.reparent(p)
+			p.camera.camera.make_current()
+	queue_free()
+
+
 func _build() -> void:
+	var old := _boxes.duplicate()
+	_boxes.clear()
+	huds.clear()
 	var root := get_viewport()
 	for p in level.players:
 		var box := SubViewportContainer.new()
@@ -50,6 +67,8 @@ func _build() -> void:
 		view.add_child(pane)
 		huds.append(pane)
 		_boxes.append(box)
+	for box in old:
+		box.queue_free()
 	_lay_out()
 
 

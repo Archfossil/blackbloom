@@ -29,6 +29,8 @@ var _case: CaseScreen
 ## The frame the backpack closed on: its Esc mustn't also pause.
 var _case_shut := -1
 var _hud: Hud
+## Changing who plays, mid-run.
+var _seating: PlayersScreen
 var _shrine_menu: MenuScreen
 var _kneeling: Fighter
 var _contract := ""
@@ -45,7 +47,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _case or Engine.get_process_frames() == _case_shut:
+	if _case or _seating or Engine.get_process_frames() == _case_shut:
 		return
 	if _shrine_menu:
 		# Trouble gets you off your knees. Esc is both pause and back, so no pausing here.
@@ -221,6 +223,7 @@ func pause() -> void:
 			resume()
 			open_case(_level.player)],
 		["Lock-on: %s" % ("toggle" if Controls.lock_is_toggle else "hold"), _toggle_lock_mode],
+		["Players: %d" % Controls.seats.size(), _change_players],
 		["Abandon the run", _abandon],
 	], resume, 0.88))
 
@@ -304,6 +307,41 @@ func resume() -> void:
 		_pause_menu = null
 		_hud.visible = _shrine_menu == null
 	_mouse(_level != null and _level.player != null and _level.player.enabled)
+
+
+## Join or leave mid-run. Newcomers take a hero nobody holds; those who leave hand theirs to the AI.
+func _change_players() -> void:
+	if _pause_menu:
+		_pause_menu.queue_free()
+		_pause_menu = null
+	_seating = PlayersScreen.new()
+	_ui.add_child(_seating)
+	_seating.done.connect(func() -> void:
+		_seating.queue_free()
+		_seating = null
+		_case_shut = Engine.get_process_frames()  # its Start mustn't also unpause
+		_level.reseat()
+		_fit_split()
+		pause())
+
+
+## A pane for each player, or none for one.
+func _fit_split() -> void:
+	var split: SplitScreen = null
+	for child in _ui.get_children():
+		if child is SplitScreen and not child.is_queued_for_deletion():
+			split = child
+	if Controls.sharing() and split:
+		split.rebuild()
+	elif Controls.sharing():
+		split = SplitScreen.new()
+		split.level = _level
+		split.hud = _hud
+		split.process_mode = Node.PROCESS_MODE_ALWAYS
+		_ui.add_child(split)
+		_ui.move_child(split, _hud.get_index())
+	elif split:
+		split.dissolve()
 
 
 func _toggle_lock_mode() -> void:
