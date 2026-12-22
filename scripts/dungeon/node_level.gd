@@ -417,7 +417,25 @@ func drop_pile(pieces: Array, at: Vector3) -> TreasurePile:
 	add_child(pile)
 	pile.global_position = spot
 	_piles.append(pile)
+	Net.pile_dropped(pile)
 	return pile
+
+
+## Online, on a guest's screen: the host's pile, to see. What's in it stays with the host.
+func show_pile(id: int, at: Vector3) -> void:
+	var pile := TreasurePile.new()
+	pile.net_id = id
+	add_child(pile)
+	pile.global_position = at
+	pile.process_mode = Node.PROCESS_MODE_DISABLED
+	_piles.append(pile)
+
+
+## Piles still on the floor.
+func piles() -> Array[TreasurePile]:
+	var out: Array[TreasurePile] = []
+	out.assign(_piles.filter(func(p: TreasurePile) -> bool: return is_instance_valid(p) and p.enabled))
+	return out
 
 
 ## Piles within reach of a spot, nearest first.

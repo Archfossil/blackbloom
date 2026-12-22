@@ -13,6 +13,9 @@ extends Node3D
 var source: Fighter
 var spec := {}
 var direction := Vector3.FORWARD
+## Online, on a guest's screen: the host's shot, drawn. It flies and stops at walls, and hurts nobody.
+var ghost := false
+var net_id := -1
 
 var _life := 1.6
 var _struck: Array[Fighter] = []
@@ -33,13 +36,29 @@ static func launch(from: Fighter, p_spec: Dictionary) -> Projectile:
 	from.get_parent().add_child(p)
 	p.global_position = from.chest() + p.direction * 0.5
 	p.look_at(p.global_position + p.direction, Vector3.BACK if absf(p.direction.y) > 0.95 else Vector3.UP)
+	Net.shot(p)
 	return p
+
+
+## What a guest needs to draw it.
+func look() -> Dictionary:
+	var out := {"color": spec.color, "speed": spec.speed, "magic": _magic()}
+	for key: String in ["range", "blast", "effects"]:
+		if spec.has(key):
+			out[key] = {} if key == "effects" else spec[key]
+	return out
+
+
+func _magic() -> bool:
+	if spec.has("magic"):
+		return spec.magic
+	return spec.has("blast") or (spec.has("attack") and spec.attack.unblockable and not spec.get("pierce", false))
 
 
 func _ready() -> void:
 	if spec.has("range"):
 		_life = float(spec.range) / float(spec.speed)
-	var magic: bool = spec.has("blast") or (spec.has("attack") and spec.attack.unblockable and not spec.get("pierce", false))
+	var magic := _magic()
 	var mesh := MeshInstance3D.new()
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = spec.color
@@ -66,6 +85,9 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if ghost:
+		_fly(delta)
+		return
 	if not is_instance_valid(source):
 		queue_free()
 		return
@@ -89,6 +111,17 @@ func _physics_process(delta: float) -> void:
 				return
 
 
+func _fly(delta: float) -> void:
+	_life -= delta
+	var step := direction * float(spec.speed) * delta
+	var hit := get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(global_position, global_position + step, 1))
+	if hit or _life <= 0.0:
+		queue_free()
+		return
+	global_position += step
+
+
 ## Distance to the victim's whole body, so leg shots and short goblins both connect.
 func _body_distance(victim: Fighter) -> float:
 	var body := victim.body_line()
@@ -102,6 +135,7 @@ func _finish() -> void:
 			if not other in _struck and other.is_up() and FriendlyFire.can_hurt(source, other) \
 					and other.global_position.distance_to(global_position) < float(spec.blast) + 0.6:
 				_wound(other)
+	Net.shot_done(self)
 	queue_free()
 
 

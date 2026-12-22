@@ -26,7 +26,7 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 - Parley wheel, Skritt, disposition and standing
 - Full controller support
 - Split screen for up to four, a controller each
-- Online play in the dungeons, by IP address, with guests' own hero choice, parleys and backpacks, and the host's screens between places shown to them
+- Online play in the dungeons, by IP address, with guests' own hero choice, parleys and backpacks, the host's screens between places shown to them, and shots and dropped piles drawn for them
 
 ## Placeholder or missing
 

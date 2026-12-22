@@ -6,7 +6,7 @@ extends Node
 const PORT := 24599
 const LIMIT := 90.0
 ## Everything the guest reports, in the order it does.
-const REPORTS := 18
+const REPORTS := 21
 const GUEST_LOG := "user://online_guest.log"
 
 var fails := 0
@@ -115,6 +115,13 @@ func _host() -> void:
 	check(Run.party[1].case.items().size() == had + 1 and guest.enabled, "with the gem in it, and the hero free to move")
 	check(level.piles_near(guest.fighter.global_position, 3.0).is_empty(), "and no pile left behind")
 	await until(func() -> bool: return _reports.size() >= 14, 5.0)
+	# A shot in the air and a pile on the floor show over there; a pile picked up goes.
+	Projectile.launch(level.heroes[0], {"speed": 3.0, "color": Color.RED, "damage": 0.0, "stagger": 0.0, "range": 9.0})
+	var pile := level.drop_pile([Items.treasure(["silk", "Luxuries", "Good"])], level.heroes[0].global_position + Vector3(0.5, 0, 0))
+	await until(func() -> bool: return _reports.size() >= 16, 8.0)
+	pile.enabled = false
+	pile.visible = false
+	await until(func() -> bool: return _reports.size() >= 17, 8.0)
 	# Out of the level, the host's screens go to the guests to watch: a menu, then the chart.
 	Net.end_level()
 	await wait(0.5)
@@ -124,12 +131,12 @@ func _host() -> void:
 	Net.share_screen(menu)
 	await wait(0.5)
 	menu.show_focus(2)
-	await until(func() -> bool: return _reports.size() >= 16, 8.0)
+	await until(func() -> bool: return _reports.size() >= 19, 8.0)
 	var chart := MapScreen.new()
 	add_child(chart)
 	Net.share_screen(chart)
 	menu.queue_free()
-	await until(func() -> bool: return _reports.size() >= 17, 8.0)
+	await until(func() -> bool: return _reports.size() >= 20, 8.0)
 	chart.queue_free()
 	await until(func() -> bool: return _reports.size() >= REPORTS, 5.0)
 	for report: Array in _reports:
@@ -250,6 +257,11 @@ func _guest() -> void:
 	else:
 		_say("no backpack to fill", false)
 		_say("no backpack to shut", false)
+	# The host's shots and piles.
+	_say("a shot from the host flies here, drawn and harmless", await until(func() -> bool: return Net._shots.values().any(func(s: Projectile) -> bool: return is_instance_valid(s) and s.ghost), 8.0))
+	var piles := func() -> Array: return Net.props.values().filter(func(p: Interactable) -> bool: return is_instance_valid(p) and p is TreasurePile and p.visible)
+	_say("a pile the host dropped shows here", await until(func() -> bool: return piles.call().size() == 1, 8.0))
+	_say("and goes when it's picked up there", await until(func() -> bool: return piles.call().is_empty(), 8.0))
 	# Between places: watching the host choose.
 	var watched := func(kind: String) -> bool: return is_instance_valid(main._watched) and main._watched.is_inside_tree() and \
 		((kind == "menu" and main._watched is MenuScreen) or (kind == "map" and main._watched is MapScreen))

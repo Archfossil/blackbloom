@@ -42,6 +42,11 @@ var fighters := {}
 var props := {}
 ## Guest: the host's fighters to build puppets from, once the level is up.
 var roster: Array = []
+## Guest: piles already on the floor, to lay out once the level is up.
+var _piles_waiting: Array = []
+## Shots in the air: the host numbers them, guests draw them.
+var _next_shot := 0
+var _shots := {}
 
 var _next_fighter := 0
 var _next_prop := 0
@@ -223,6 +228,9 @@ func register_fighter(f: Fighter) -> void:
 func register_prop(p: Interactable) -> void:
 	if not online() or level == null or not level.is_ancestor_of(p):
 		return
+	if p.net_id >= 0:
+		props[p.net_id] = p  # a guest's copy of something the host made: the host's number
+		return
 	p.net_id = _next_prop
 	props[p.net_id] = p
 	_next_prop += 1
@@ -249,7 +257,8 @@ func _send_enter(peer := 0) -> void:
 			entries.append(_roster_entry(f))
 	_shown = null
 	_view = {}
-	var message := {"info": level.info, "run": Run.net_snapshot(), "tension": Tension.value, "phase": level.phase, "roster": entries}
+	var piles: Array = level.piles().map(func(p: TreasurePile) -> Array: return [p.net_id, p.global_position])
+	var message := {"info": level.info, "run": Run.net_snapshot(), "tension": Tension.value, "phase": level.phase, "roster": entries, "piles": piles}
 	if peer:
 		_enter.rpc_id(peer, message)
 	else:
@@ -259,6 +268,7 @@ func _send_enter(peer := 0) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _enter(message: Dictionary) -> void:
 	roster = message.roster
+	_piles_waiting = message.get("piles", [])
 	enter_requested.emit(message)
 
 
@@ -288,6 +298,9 @@ func mirror(l: NodeLevel) -> void:
 	for i: int in order:
 		l.heroes.append(heroes[i])
 	roster = []
+	for pile: Array in _piles_waiting:
+		l.show_pile(pile[0], pile[1])
+	_piles_waiting = []
 
 
 func _puppet(entry: Array) -> Fighter:
@@ -573,6 +586,58 @@ func _props(rows: Array) -> void:
 		p.visible = row[1]
 		if not row[3].is_empty():
 			p.net_apply_extra(row[3])
+
+
+# --- Shots and piles ---
+
+## Host: something was loosed or thrown. Guests draw it flying.
+func shot(p: Projectile) -> void:
+	if not _relaying() or not _mirrored(level) or not level.is_ancestor_of(p):
+		return
+	p.net_id = _next_shot
+	_next_shot += 1
+	_shot.rpc(p.net_id, p.global_position, p.direction, p.look())
+
+
+func shot_done(p: Projectile) -> void:
+	if p.net_id >= 0 and _relaying():
+		_shot_done.rpc(p.net_id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _shot(id: int, at: Vector3, direction: Vector3, look: Dictionary) -> void:
+	if level == null or not is_instance_valid(level) or not level.ready_to_play:
+		return
+	var p := Projectile.new()
+	p.ghost = true
+	p.spec = look
+	p.direction = direction
+	p.net_id = id
+	level.add_child(p)
+	p.global_position = at
+	p.look_at(at + direction, Vector3.BACK if absf(direction.y) > 0.95 else Vector3.UP)
+	_shots[id] = p
+	p.tree_exited.connect(func() -> void: _shots.erase(id))
+
+
+## It struck something, or burst.
+@rpc("authority", "call_remote", "reliable")
+func _shot_done(id: int) -> void:
+	var p: Projectile = _shots.get(id)
+	if is_instance_valid(p):
+		p.queue_free()
+
+
+## Host: a new pile on the floor. Guests get one in the same spot, under the same number.
+func pile_dropped(pile: TreasurePile) -> void:
+	if _relaying() and _mirrored(level) and _sent_enter and level.is_ancestor_of(pile):
+		_pile.rpc(pile.net_id, pile.global_position)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _pile(id: int, at: Vector3) -> void:
+	if level and is_instance_valid(level) and level.ready_to_play and not props.has(id):
+		level.show_pile(id, at)
 
 
 # --- A guest's own screens ---
