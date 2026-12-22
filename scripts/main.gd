@@ -43,6 +43,7 @@ var _in_run := false
 ## Guest: the host's screen we're watching, to go back to after a "leave?".
 var _watched: Control
 var _watched_view := {}
+var _watched_note: Control
 
 
 func _ready() -> void:
@@ -53,7 +54,7 @@ func _ready() -> void:
 	Net.enter_requested.connect(_net_enter)
 	Net.wait_requested.connect(_net_wait)
 	Net.left_game.connect(_net_left)
-	Net.joined_game.connect(func() -> void: _net_wait("Connected. You'll join the host in their next dungeon."))
+	Net.joined_game.connect(func() -> void: _net_wait("Connected. You'll join the host in the next place they go."))
 	Net.guests_changed.connect(_on_guests_changed)
 	Net.parley_opened.connect(_on_parley)
 	Net.case_opened.connect(_remote_case)
@@ -61,6 +62,7 @@ func _ready() -> void:
 	Net.hero_chosen.connect(_on_hero_chosen)
 	Net.screen_shared.connect(_watch_screen)
 	Net.screen_focus.connect(_watch_focus)
+	Net.screen_unshared.connect(_unwatch)
 	_ui.child_entered_tree.connect(func(node: Node) -> void:
 		if _in_run and _asking < 0 and node is Control:
 			Net.share_screen(node))
@@ -159,7 +161,10 @@ func _net_wait(text: String) -> void:
 
 ## A guest: the host is choosing, between places. The same screen here, to watch.
 func _watch_screen(view: Dictionary) -> void:
-	if not Net.is_guest() or _level:
+	if not Net.is_guest():
+		return
+	if _level and _level.mirror:
+		_watch_over(view)
 		return
 	_clear()
 	_mouse(false)
@@ -185,9 +190,36 @@ func _watch_screen(view: Dictionary) -> void:
 	_ui.add_child(_watching_note())
 
 
-func _watching_note() -> Control:
+## In a level with the host: their menu goes over it, to watch, until they shut it.
+func _watch_over(view: Dictionary) -> void:
+	_unwatch()
+	if view.kind != "menu":
+		return
+	var lines: Array[String] = []
+	lines.assign(view.lines)
+	var entries: Array = view.labels.map(func(label: String) -> Array: return [label, func() -> void: pass])
+	var menu := MenuScreen.create(view.heading, lines, entries, Callable(), view.dim)
+	menu.focus = maxi(view.focus, 0)
+	_watched = menu
+	_watched_note = _watching_note("The host chooses.")
+	_ui.add_child(menu)
+	_ui.add_child(_watched_note)
+	_mouse(false)
+
+
+func _unwatch() -> void:
+	for node: Node in [_watched, _watched_note]:
+		if is_instance_valid(node):
+			node.queue_free()
+	_watched = null
+	_watched_note = null
+	if _level and _level.mirror and _case == null:
+		_mouse(true)
+
+
+func _watching_note(text := "The host chooses.   [Esc / B] Leave the game") -> Control:
 	var note := Label.new()
-	note.text = "The host chooses.   [Esc / B] Leave the game"
+	note.text = text
 	note.add_theme_font_override("font", Ui.font())
 	note.add_theme_font_size_override("font_size", 18)
 	note.add_theme_color_override("font_color", Color(Ui.BONE, 0.6))
@@ -228,8 +260,9 @@ func _leave_online() -> void:
 func _net_enter(message: Dictionary) -> void:
 	_clear()
 	Run.load_net_snapshot(message.run)
+	Run.journey = Journey.from_net(message.journey) if not message.get("journey", {}).is_empty() else null
 	Tension.value = message.tension
-	_level = NodeLevel.open(message.info)
+	_level = NodeLevel.open(message.info) if message.get("place", "node") == "node" else JourneyLevel.open_mirror(message)
 	_level.mirror = true
 	_level.phase = message.phase
 	_add_hud(_level)

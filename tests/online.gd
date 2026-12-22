@@ -6,7 +6,7 @@ extends Node
 const PORT := 24599
 const LIMIT := 90.0
 ## Everything the guest reports, in the order it does.
-const REPORTS := 21
+const REPORTS := 26
 const GUEST_LOG := "user://online_guest.log"
 
 var fails := 0
@@ -122,21 +122,47 @@ func _host() -> void:
 	pile.enabled = false
 	pile.visible = false
 	await until(func() -> bool: return _reports.size() >= 17, 8.0)
+	# On the road, and in town: the guest plays there too.
+	Net.end_level()
+	level.queue_free()
+	Run.contract = "barrow"
+	Run.journey = Journey.out_to("barrow", Run.seed_value)
+	var road := JourneyLevel.open_leg("waystone")
+	Net.begin_level(road)
+	add_child(road)
+	check(await until(func() -> bool: return road.ready_to_play), "a leg of the road is up")
+	check(road.players.size() == 2 and road.players[1].seat.is_remote() and road.players[1].fighter == road.heroes[1], "and the guest's player has their hero on it")
+	await until(func() -> bool: return _reports.size() >= 19, 15.0)
+	Net.end_level()
+	road.queue_free()
+	var town := TownLevel.open_town(Run.CONTRACTS.barrow.town)
+	Net.begin_level(town)
+	add_child(town)
+	check(await until(func() -> bool: return town.ready_to_play), "the town is up")
+	check(town.players.size() == 2 and town.players[1].seat.is_remote(), "and the guest's player walks it too")
+	await until(func() -> bool: return _reports.size() >= 20, 15.0)
+	var nothing := func() -> void: pass
+	var stall := MenuScreen.create("The outfitter", ["Light and supplies."] as Array[String], [["Torch", nothing], ["Leave", nothing]])
+	add_child(stall)
+	Net.share_screen(stall)
+	await until(func() -> bool: return _reports.size() >= 21, 8.0)
+	stall.queue_free()
+	await until(func() -> bool: return _reports.size() >= 22, 8.0)
+	level = town
 	# Out of the level, the host's screens go to the guests to watch: a menu, then the chart.
 	Net.end_level()
 	await wait(0.5)
-	var nothing := func() -> void: pass
 	var menu := MenuScreen.create("The way on", ["Choose."] as Array[String], [["North", nothing], ["East", nothing], ["West", nothing]])
 	add_child(menu)
 	Net.share_screen(menu)
 	await wait(0.5)
 	menu.show_focus(2)
-	await until(func() -> bool: return _reports.size() >= 19, 8.0)
+	await until(func() -> bool: return _reports.size() >= 24, 8.0)
 	var chart := MapScreen.new()
 	add_child(chart)
 	Net.share_screen(chart)
 	menu.queue_free()
-	await until(func() -> bool: return _reports.size() >= 20, 8.0)
+	await until(func() -> bool: return _reports.size() >= 25, 8.0)
 	chart.queue_free()
 	await until(func() -> bool: return _reports.size() >= REPORTS, 5.0)
 	for report: Array in _reports:
@@ -262,6 +288,14 @@ func _guest() -> void:
 	var piles := func() -> Array: return Net.props.values().filter(func(p: Interactable) -> bool: return is_instance_valid(p) and p is TreasurePile and p.visible)
 	_say("a pile the host dropped shows here", await until(func() -> bool: return piles.call().size() == 1, 8.0))
 	_say("and goes when it's picked up there", await until(func() -> bool: return piles.call().is_empty(), 8.0))
+	# The road, then the town.
+	var on_road := await until(func() -> bool: return main._level is JourneyLevel and not main._level is TownLevel and main._level.ready_to_play, 15.0)
+	_say("the road leg is built here from the host's card", on_road and main._level.mirror and main._level.card == "waystone" and Run.journey != null)
+	_say("and this player has the same hero on it", on_road and main._level.players.size() == 1 and main._level.players[0].fighter == main._level.heroes[1])
+	var in_town := await until(func() -> bool: return main._level is TownLevel and main._level.ready_to_play, 15.0)
+	_say("the town is built here too", in_town and main._level.town == "Harrow's Ford" and main._level.players.size() == 1)
+	_say("the host's menu shows over the town, to watch", await until(func() -> bool: return in_town and is_instance_valid(main._watched) and main._watched is MenuScreen and main._watched.heading == "The outfitter" and main._level != null, 8.0))
+	_say("and goes when the host shuts it", await until(func() -> bool: return main._watched == null and main._level is TownLevel, 8.0))
 	# Between places: watching the host choose.
 	var watched := func(kind: String) -> bool: return is_instance_valid(main._watched) and main._watched.is_inside_tree() and \
 		((kind == "menu" and main._watched is MenuScreen) or (kind == "map" and main._watched is MapScreen))

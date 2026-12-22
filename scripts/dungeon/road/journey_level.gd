@@ -30,6 +30,20 @@ static func open_leg(id: String) -> JourneyLevel:
 	return level
 
 
+## Online, on a guest's screen: the host's leg or town, built from what the host sent.
+static func open_mirror(message: Dictionary) -> JourneyLevel:
+	var level: JourneyLevel
+	if message.place == "town":
+		var town := TownLevel.new()
+		town.town = message.town
+		level = town
+	else:
+		level = JourneyLevel.new()
+		level.card = message.card
+	level.setup(message.info)
+	return level
+
+
 func setup(node_info: Dictionary) -> void:
 	info = node_info
 	_rng.seed = info.seed
@@ -212,7 +226,8 @@ func set_on(ids: Array[String], at_wagon: bool) -> void:
 
 
 func _arrive() -> void:
-	squad.command(Squad.Order.FOLLOW)
+	if not mirror:
+		squad.command(Squad.Order.FOLLOW)
 
 
 func _announce() -> void:

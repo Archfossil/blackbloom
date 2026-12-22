@@ -170,8 +170,9 @@ func _physics_process(delta: float) -> void:
 	if not ready_to_play:
 		return
 	if mirror:
-		_environment.fog_light_color = Color("0b0c0f").lerp(Color("2a1238"), Tension.value / 100.0)
-		_environment.fog_density = 0.035 + Tension.value * 0.0004
+		if not outdoors():
+			_environment.fog_light_color = Color("0b0c0f").lerp(Color("2a1238"), Tension.value / 100.0)
+			_environment.fog_density = 0.035 + Tension.value * 0.0004
 		return
 	clock += delta
 	if burns_light():
@@ -614,8 +615,8 @@ func objective() -> String:
 ## anyone left over watches until a hero comes free.
 func _seat_players() -> void:
 	for seat in Controls.seats:
-		# Online players play in the dungeons. The road and towns are the host's, for now.
-		if seat.is_remote() and (mirror or self is JourneyLevel):
+		# Online players are played on the host's copy. A guest's own copy seats only its own.
+		if seat.is_remote() and mirror:
 			continue
 		players.append(_new_player(seat))
 	player = players[0]
@@ -664,7 +665,7 @@ func reseat() -> void:
 	var next: Array[PlayerController] = []
 	var fresh: Array[Seat] = []
 	for seat in Controls.seats:
-		if seat.is_remote() and (mirror or self is JourneyLevel):
+		if seat.is_remote() and mirror:
 			continue
 		var found: PlayerController = null
 		for p: PlayerController in left:

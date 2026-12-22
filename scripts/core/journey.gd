@@ -57,6 +57,26 @@ var share_road := false
 var rng := RandomNumberGenerator.new()
 
 
+## Online: everything but the dice, to send to guests, and back.
+func to_net() -> Dictionary:
+	var out := {}
+	for prop in get_property_list():
+		if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and prop.name != "rng":
+			out[prop.name] = get(prop.name)
+	return out
+
+
+static func from_net(d: Dictionary) -> Journey:
+	var j := Journey.new()
+	for key: String in d:
+		var here: Variant = j.get(key)
+		if here is Array:
+			(here as Array).assign(d[key])
+		else:
+			j.set(key, d[key])
+	return j
+
+
 ## The way out to a contract's dungeon, as the steward loads it.
 static func out_to(p_contract: String, seed_value: int) -> Journey:
 	var j := Journey.new()

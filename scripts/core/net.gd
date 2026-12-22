@@ -23,6 +23,7 @@ signal hero_chosen(peer: int, slot: int, sheet: Dictionary)
 ## Guest: the host's screen between places, to watch. Then where its focus moves.
 signal screen_shared(view: Dictionary)
 signal screen_focus(index: int)
+signal screen_unshared
 
 enum Role { OFFLINE, HOST, GUEST }
 
@@ -63,6 +64,8 @@ var _case_closed := {}
 var _shown: Control
 var _shown_focus := -2
 var _view := {}
+## Host: the journey as guests last had it.
+var _road_sent := {}
 
 
 func _ready() -> void:
@@ -180,7 +183,7 @@ func _hello(seats: int) -> void:
 	if level and level.ready_to_play and _mirrored(level):
 		_send_enter(id)
 	else:
-		_wait.rpc_id(id, "The host is on their way. You'll join them in the next dungeon.")
+		_wait.rpc_id(id, "The host is on their way. You'll join them in the next place they go.")
 		if is_instance_valid(_shown):
 			_view.focus = _shown_focus
 			_screen.rpc_id(id, _view)
@@ -188,9 +191,9 @@ func _hello(seats: int) -> void:
 
 # --- Levels ---
 
-## Only dungeons are played online, for now: the road and the towns are the host's.
+## Every place is played online: dungeons, the road's legs and camps, and towns.
 static func _mirrored(l: NodeLevel) -> bool:
-	return not l is JourneyLevel
+	return l != null
 
 
 ## Call before the level enters the tree, so everything in it is counted in the same order.
@@ -203,6 +206,7 @@ func begin_level(l: NodeLevel) -> void:
 	_next_fighter = 0
 	_next_prop = 0
 	_sent_enter = false
+	_road_sent = {}
 
 
 ## Host: the level is over. Guests wait for the next.
@@ -258,7 +262,14 @@ func _send_enter(peer := 0) -> void:
 	_shown = null
 	_view = {}
 	var piles: Array = level.piles().map(func(p: TreasurePile) -> Array: return [p.net_id, p.global_position])
-	var message := {"info": level.info, "run": Run.net_snapshot(), "tension": Tension.value, "phase": level.phase, "roster": entries, "piles": piles}
+	var message := {"info": level.info, "run": Run.net_snapshot(), "tension": Tension.value, "phase": level.phase, "roster": entries, "piles": piles,
+		"place": "node", "journey": Run.journey.to_net() if Run.journey else {}}
+	if level is TownLevel:
+		message.place = "town"
+		message.town = (level as TownLevel).town
+	elif level is JourneyLevel:
+		message.place = "leg"
+		message.card = (level as JourneyLevel).card
 	if peer:
 		_enter.rpc_id(peer, message)
 	else:
@@ -325,9 +336,10 @@ func _spawned(entry: Array) -> void:
 
 # --- Every frame ---
 
-## Host: a menu or the chart just went up. Guests out of the game watch it while the host chooses.
+## Host: a menu or the chart just went up. Guests watch it while the host chooses: on its own between
+## places, or over the level they're in.
 func share_screen(screen: Control) -> void:
-	if not is_host() or not _guests_out():
+	if not is_host():
 		return
 	var view := {}
 	if screen is MenuScreen:
@@ -358,8 +370,11 @@ func _process(_delta: float) -> void:
 		# Gone, and nothing new in its place: back to waiting, unless they're in the level now.
 		_shown = null
 		_view = {}
-		if _guests_out() and not guests.is_empty():
-			_wait.rpc("The host is on their way.")
+		if not guests.is_empty():
+			if _guests_out():
+				_wait.rpc("The host is on their way.")
+			else:
+				_unshare.rpc()
 		return
 	var at := (_shown as MenuScreen).focused() if _shown is MenuScreen else (_shown as MapScreen).selected()
 	if at != _shown_focus and Engine.get_process_frames() % 6 == 0:
@@ -371,6 +386,12 @@ func _process(_delta: float) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _screen(view: Dictionary) -> void:
 	screen_shared.emit(view)
+
+
+## The host's screen over the level has gone.
+@rpc("authority", "call_remote", "reliable")
+func _unshare() -> void:
+	screen_unshared.emit()
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -401,6 +422,10 @@ func _physics_process(_delta: float) -> void:
 				_rows.rpc(rows.slice(i, i + ROWS_PER_PACKET))
 		if _frame % PROPS_EVERY == 0:
 			_props.rpc(_prop_rows())
+			var road: Dictionary = Run.journey.to_net() if Run.journey else {}
+			if road != _road_sent:
+				_road_sent = road
+				_road.rpc(road)
 	else:
 		for i in level.players.size():
 			var p := level.players[i]
@@ -570,6 +595,12 @@ func _apply_row(f: Fighter, row: Array) -> void:
 	f.bleed_out = row[18]
 	f.carrying = fighter(row[19])
 	f.carried_by = fighter(row[20])
+
+
+## The caravan's state changed: supplies, the hour, what's been done here.
+@rpc("authority", "call_remote", "reliable")
+func _road(road: Dictionary) -> void:
+	Run.journey = Journey.from_net(road) if not road.is_empty() else null
 
 
 @rpc("authority", "call_remote", "reliable")
