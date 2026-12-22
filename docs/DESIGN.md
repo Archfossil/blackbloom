@@ -317,24 +317,33 @@ The quality is Good up to Charge 2, High to 5, Amazing from 6.
 
 ## The Journey: `scripts/core/journey.gd`, `scripts/dungeon/road/`
 
-The road between town and a contract's dungeon: a deck of Overworld cards (`JourneyCards`), each one an 8-hour leg and a small open-air area to walk through (`JourneyLevel`, tiles in `scenes/tiles/road`). Only the barrow's River Road so far: Waystone, Fellow Travellers, Rutted Road, and the camp. Rolls on the road are hidden but real (no dice in a fight, and this isn't one): a hero's test is d20 + their attribute's modifier die + a d4 if trained (`Journey.hero_test`); the wagon's is d20 + Mobility, + the Guide.
+The road between town and a contract's dungeon: a deck of Overworld cards (`JourneyCards`), each one an 8-hour leg and a small open-air area to walk through (`JourneyLevel`, tiles in `scenes/tiles/road`). Two roads so far: the barrow's River Road (Waystone, Fellow Travellers, Rutted Road) and Fernhollow's Wolfswood (Crossroads Shrine, Deadfall, Woodcutters' Camp, Wolf Pack, and three side paths), each with its own camp. Forest tiles come from `tools/build_forest_tiles.gd`. Rolls on the road are hidden but real (no dice in a fight, and this isn't one): a hero's test is d20 + their attribute's modifier die + a d4 if trained (`Journey.hero_test`); the wagon's is d20 + Mobility, + the Guide.
 
-- **The wagon.** Before setting out, each hero can take one post: Guide (+1 Mobility), Warden (the camp is harder to find) or Wainwright (+1 Armor, mends the wagon each night). Steward Venn's wagon: Armor 5, Mobility 5, 3 crew, 50 Camp Supplies a hero.
+- **The wagon.** Before setting out, each hero can take one post: Guide (+1 Mobility, and you can't get Lost), Warden (the camp is harder to find), Wainwright (+1 Armor, mends the wagon each night) or Quartermaster (everyone eats 5 Camp Supplies a camp instead of 10, and their foraging finds 1d6 x 10). The client lends the wagon: Armor 5, Mobility 5, 3 crew, 50 Camp Supplies a hero. Buying your own waits for Holdings.
 - **Between legs** a screen shows the time of day, the Profile, supplies and any cards you know of. Take the road (the card is turned over, then you walk it) or make camp. The second leg since camp costs everyone 1 Exhaustion, the third 2 more, and so on; each leg moves the clock Day, Twilight, Night.
 - **Profile** is the tabletop die's face, shown as pips on the HUD in place of the Tension bar: d4 for the barrow, starting at the Caravan's Profile (1, +1 for every 3 people, +1 carrying 250 of Treasure). It meets Tension at the dungeon's door: arriving at Profile *f* starts Tension at 10 + 10*f*, so the dungeon wakes as loud as the road was: there is no set starting Tension any more (`Journey.tension_for`). Leaving, the way home starts at the face for the Tension you left at.
 - **Out here** there is no Bloom: Tension doesn't tick, nothing patrols, dread doesn't grow, and the lamp burns only at night. Daylight lights the road by day and twilight. Nobody is left behind: the wagon takes the fallen.
 - **Waystone.** One hero reads the marks (INT Knowledge, DC 12): you see the next two cards and can swap them.
 - **Fellow Travellers.** Talk to them: d6 + Profile. Friendly, they share the road (the next card's tests have advantage) and sell torches and oil at 5 coin; wary, nothing; worse, word travels ahead (Profile +1).
 - **Rutted Road.** The wagon can't go on until you choose: go slow (eight hours, a leg's Exhaustion) or push on (Mobility against 12; failing breaks an axle, Armor -1, and loses the eight hours anyway). A Wainwright, or a hero who checks the axle first (INT Crafting), gives advantage. Crossed on the way out, it's passed with no test on the way home.
-- **Camp (Abeyance).** At the fire: everyone eats 10 Camp Supplies (crew too; the horses graze), the Profile drops by 1 (never below the Caravan's), and each hero picks a task: keep watch, forage (INT Survival: 10 supplies for every full 10 rolled), scout ahead (INT Survival, DC 15: see the next card) or repair (INT Crafting, DC 15: Armor +1). Then the Profile Die is rolled: under the Profile less the Warden, something finds the camp. On the River Road it's four giant rats, fought for real; without a watch they're at the fire before anyone is up. Then everyone who ate is rested: wounds and Exhaustion gone, the fallen back up.
-- **The way home** is the same deck backwards, after the barrow is banished or you walk out. The pay and the sale wait at the end of it, in town.
+- **Camp (Abeyance).** At the fire: everyone eats 10 Camp Supplies (5 with a Quartermaster) (crew too; the horses graze), the Profile drops by 1 (never below the Caravan's), and each hero picks a task: keep watch, forage (INT Survival: 10 supplies for every full 10 rolled), scout ahead (INT Survival, DC 15: see the next card) or repair (INT Crafting, DC 15: Armor +1). Then the Profile Die is rolled: under the Profile less the Warden, something finds the camp. On the River Road it's four giant rats, in the Wolfswood three wolves, fought for real; without a watch they're at the fire before anyone is up. Then everyone who ate is rested: wounds and Exhaustion gone, the fallen back up.
+- **The way home** is the same deck backwards, after the dungeon is banished or you walk out. The pay and the sale wait at the end of it, in town.
+- **Stuck** is eight hours lost on the spot: a leg for the clock and for Exhaustion. **Lost** spends the leg and shuffles the card back into the deck somewhere ahead, and you forget what you knew of the cards to come (`Journey.lose_way`).
+- **Side paths** (`JourneyCards.SIDES`). Between legs, instead of drawing, you can leave the road: the next card is set aside for good, you choose one of two side cards, and another card from the same biome follows it face down. Two legs where there was one. The way home passes the side cards instead of the one skipped.
+- **Crossroads Shrine.** Offer any piece of Treasure, once: everyone heals a quarter of their health and sheds a point of Exhaustion. One hero can pray, ATT (Divinity) against 11: the god answers with the next card. (Adapted: on the tabletop only the offerer heals, and only a Voidkissed sees the card.)
+- **Deadfall.** The crew saw through (Stuck), unless a hero swings the wagon's axe and passes STR (Athletics) against 13. Or drive round: Mobility against 13, failing costs Armor 1 and you're Stuck anyway.
+- **Woodcutters' Camp.** d4 + Profile. Friendly, they tell you the next card and sell 50 Camp Supplies for 20; wary, nothing; worse, Profile +1.
+- **Wolf Pack** (Threat, 3 wolves, 5 at night). Fight them for real on the road: once half the pack is down the rest scatter. Defend: d20 + Armor against 13, failing loses a crewman and a horse (Mobility -1 for the trip). Run: Mobility against 13, through but loud (Profile +1), or failing, they're on you at the wagon. Feed them: 10 Camp Supplies a wolf. **Killing or feeding settles them** for the whole trip, so the card is passed with no test on the way home; defending or running doesn't (`Journey.settled`).
+- **Webbed Hollow** (side, Threat 4). Two giant spiders. Fight, or Defend (failing, a crewman is cocooned and dragged off). One hero can look for the webs, PER (Awareness) against 14: spotted, the wagon can go round, Stuck instead. Killed, they're settled too.
+- **Tangled Trails** (side, Hazard 4). Blaze a trail (Stuck, never Lost), or pick a path: INT (Survival) against 14, with disadvantage at night. Failing, you're Lost, or only Stuck with a Guide.
+- **The Grove** (side, Wonder 3). Resting at its fire is a night's camp where nothing finds you, and the Profile drops by 3, past the Caravan's floor.
 
 ## Town: `scripts/dungeon/road/town_level.gd`, the town section of `scripts/main.gd`
 
-A contract with a town (`Run.CONTRACTS[...].town`) starts there and comes back there. Only Harrow's Ford so far: one open-air tile (`scenes/tiles/town`, written once by `tools/build_town_tiles.gd`) where every place is something to walk up to. Its choices pause the game, like the road's. The endless dungeon has no town.
+A contract with a town (`Run.CONTRACTS[...].town`) starts there and comes back there. Harrow's Ford for the barrow, Thornwick for Fernhollow: one open-air tile each (`scenes/tiles/town`, written by `tools/build_town_tiles.gd`) where every place is something to walk up to. Every town has the Common (inn, outfitter, healer, tavern) and its own districts: Harrow's Ford the Market and Tavern Row, Thornwick the Market and the Workshops, where nothing is for sale until Holdings. What the client and the town say about the job comes from the contract's entry in `Run.CONTRACTS` (`job_text`, `place`, `way`, `done` and the rest), and the client's pronouns with it. Its choices pause the game, like the road's. The endless dungeon has no town.
 
 - **Starting out.** The party's purse is what the kits left of everyone's 100 gold (`CharacterSheet.wealth`, added up). Nobody has a light: lanterns are items now (one hangs under each pack, and oil goes in nothing without one), and torches and oil are bought too. A hero without a lantern carries no light of their own.
-- **The inn: the steward.** He offers the job with one term, Supplies (50 Camp Supplies a hero on the wagon). One hero can haggle once: CHA (Oration) against 10 + the job's die face / 2 (12 for the barrow). A success adds a term of your choice, and every 5 over adds another; failing by 5 ends the talk (`Run.terms_won`). The terms in so far:
+- **The inn: the client.** Steward Venn for the barrow (the Hearthroot Granges), Reeve Odile Marsh for Fernhollow (the town itself, so First Refusal takes anything). The client offers the job with one term, Supplies (50 Camp Supplies a hero on the wagon). One hero can haggle once: CHA (Oration) against 10 + the job's die face / 2 (12 for the barrow). A success adds a term of your choice, and every 5 over adds another; failing by 5 ends the talk (`Run.terms_won`). The terms in so far:
 
   | Term | |
   |---|---|
@@ -350,8 +359,8 @@ A contract with a town (`Run.CONTRACTS[...].town`) starts there and comes back t
 - **The halls and the market.** Each buyer is a counter: the Granges, the Saltway Company, the market stall (Base Price for anything) and, with First Refusal, the steward. You sell one piece at a time to whoever you're standing in front of.
 - **The healer.** The dead lie in her back room and don't walk about town. Raising a hero costs 50 coin for every time they've died, and brings them back with that many points of Exhaustion (`Run.raise_dead`). Rest clears it as usual: it's there to show the count. At 10 deaths they can't be raised, and the healer's list says how many raisings each has left. The lost can't be raised at all: there's no body.
 - **The calendar** (`Calendar`, `Run.day`). The clock runs in eight-hour watches, Day, Twilight and Night: each road card and each night's camp is one, and in a dungeon a real minute is six on the clock (80 real minutes is a watch). A run starts on Estrao 1st, day 1; months are three ten-day weeks. The town's HUD shows the date, and the road's shows the day with the Profile.
-- **The deadline.** Taking the job sets one: 8 days for the barrow (the wiki's usual: twice the shortest, which is three days of road and a day for the d4), and the Time term doubles it, up to 30. Home early with the barrow awake, the job is still yours and you can set out again; the steward asks for nothing. Once the deadline has passed, reporting gets no pay and no cut, and the Advance goes back. Giving the job up and leaving town also hands the Advance back.
-- **The road north.** With the job taken, the wagon and the gap in the hedge lead out to the caravan screen (or you can give the job up and leave). With it reported, they end the run.
+- **The deadline.** Taking the job sets one: 15 days for Fernhollow, before the sowing; 8 days for the barrow (the wiki's usual: twice the shortest, which is three days of road and a day for the d4), and the Time term doubles it, up to 30. Home early with the barrow awake, the job is still yours and you can set out again; the steward asks for nothing. Once the deadline has passed, reporting gets no pay and no cut, and the Advance goes back. Giving the job up and leaving town also hands the Advance back.
+- **The road out.** With the job taken, the wagon and the gap in the hedge lead out to the caravan screen (or you can give the job up and leave). With it reported, they end the run.
 
 ## Language and parley: `scripts/parley/`
 
@@ -378,11 +387,15 @@ Add lines in `parley_lines.gd`; new words join the vocabulary automatically.
 
 `DungeonMap` makes the node chart from a seed. `Stitcher` chains tiles door to door inside a node: all three appear in random order before any repeats, leftover doorways become dead ends with loot or get rubbled over. Same seed, same dungeon.
 
+## Hand-made dungeons: `scripts/dungeon/fixed_level.gd`
+
+A contract's dungeon is a `FixedLevel`: fixed rooms laid with `Stitcher.fixed()`, room names the first time you walk in, LOUD easing back to CASING after 10 quiet seconds, a little less Tension for every resident pack cleared, and the Bloom's heart (`BloomHeart`) whose cutting banishes the lot: beasts run, everything else the Bloom held up falls down, Tension drops 40. Each dungeon fills in its rooms, titles, heart room, what's inside its ooze, and what else happens when the heart falls. `NodeLevel.open()` picks the class by the node's kind.
+
 ## The Harrow Barrow: `scripts/dungeon/barrow/`
 
 A contract: one hand-made dungeon with its own chart (the wagon and the barrow), its own patrols and one goal. Steward Venn pays 100 to have it banished. Its starting Tension comes from the Profile you arrive with (see The Journey); runs that skip the road, such as tests and AI playthroughs, start at 40 (`Run.CONTRACTS`).
 
-`BarrowLevel` is a `NodeLevel` that lays eight fixed rooms with `Stitcher.fixed()` and overrides the hooks for arrival, patrols, camping and leaving. `NodeLevel.open()` picks the class.
+`BarrowLevel` is a `FixedLevel` of eight rooms, with its own hooks for arrival, patrols, camping and leaving.
 
 | Room | What's in it |
 |---|---|
@@ -400,3 +413,22 @@ A contract: one hand-made dungeon with its own chart (the wagon and the barrow),
 **The duel** (`Pack.begin_duel`). Talk to the king and offer to fight him alone; it's harder than getting passage out of a goblin. Studying his painting tells you his name, worth 30 disposition. While it lasts nobody else can hit or be hit by him. At half health he kneels, and he and his court stand aside. If the champion falls or goes more than 14 m away, or anyone else strikes his court, everyone fights.
 
 **Treasure.** Steward Venn takes half the barrow's Treasure at Base Price, and you choose which pieces go. Give him what sells worst in Harrow's Ford: the Hearthroot Granges pay double for Flora and half for Coins, the Saltway Company double for Luxuries and half for Flora. See below.
+
+## Fernhollow: `scripts/dungeon/cellar/`
+
+The second contract. Reeve Odile Marsh of Thornwick pays 100 to have the valley's seed chest brought home from Fernhollow, a grange two days into the Wolfswood that has gone silent. 15 days. `CellarLevel` is a `FixedLevel` of six rooms (`tools/build_cellar_tiles.gd`, `scenes/tiles/cellar`).
+
+| Room | What's in it |
+|---|---|
+| Fernhollow | The grange yard, open to the sky. The way in and out |
+| The Root Stair | A root snare: rooted and hurt if you blunder into it, cut it to pass safely |
+| The Cold Cellar | Three giant rats in the bins. While they're only wary, food thrown in the corner sends them off (`RatFeed`). The grange's copper and a cask of old cider |
+| The Farmhands' Bunkroom | Off to the side. Two zombies facing the wall, still until disturbed (from Tension 50 they don't wait). Two Low Heirlooms |
+| The Old Roots | A cave. Spore pods that open from Tension 50, the ooze in a black pool (a Good Stone inside it), blackcap mushrooms, and the vault's door hidden behind the roots |
+| The Seed Vault | Old Wenna the seed-keeper, a ghoul, with up to two farmhands (one for three heroes, two for four), and the Bloom's heart grown through the seed chest. A silver sickle and the grange's silver |
+
+**The hidden door** (`RootDoor`). Nobody sees it at a run: someone with a light has to spend 4 unhurried seconds near it, 1 second if the tavern told you it's "behind the old roots". Then the roots can be torn away. Hunters and fleeing beasts never come out of the vault while it's shut.
+
+**Wenna** talks whatever the Tension, like the barrow-king (`ParleyLines.ALWAYS_TALK`). Calling her by name (the tavern's first rumour) is worth 30 disposition. Asking for passage is striking a bargain: she steps aside and her farmhands stand still. Cut the heart and she falls with the rest; her ring is yours either way.
+
+**The heart** ends the job. The crew carry the chest out to the wagon: it's the client's, not Treasure, and isn't counted for a heavy wagon. The reeve takes half the Treasure at Base Price unless you have Salvage. Patrols: nothing, three rats, a zombie, or a giant spider, by the Tension.

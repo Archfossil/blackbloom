@@ -41,6 +41,16 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - Noise traps give the dungeon Omen, and monsters may spend Omen on their own moves.
 - Shrines may offer Nemesis rituals.
 
+## Rulings (2026-12-22, Fernhollow)
+
+- Fernhollow is its own choice on the title screen, starting in Thornwick. A campaign linking the towns comes later.
+- The reeve lends the town's wagon. Buying wagons waits for Holdings and the Workshops.
+- The deadline is 15 days.
+- **The Wolf Pack** can be fought, defended against, run from, or fed (10 Camp Supplies a wolf). Killing or feeding them settles them for the whole trip: on the way home they're passed with no test. Defending or running doesn't.
+- Side paths are in: The Grove, Webbed Hollow, Tangled Trails.
+- The Quartermaster post: everyone eats 5 Camp Supplies instead of 10, and the Quartermaster forages 1d6 x 10 as their camp task.
+- Every town has the Common (inn, outfitter, healer, tavern) and its own districts. Thornwick has the Market and the Workshops; the Workshops sell nothing yet.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -50,7 +60,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 5. **Treasure and Factions.** Ten types and five qualities replace relics, Factions buy them at the end of a run, and heroes carry them in backpack grids sized by STR: *in*. See [DESIGN.md](DESIGN.md).
 6. **Journey.** Deck, Caravan and a 3D area per landmark: *the barrow's River Road is in*, there and back. See [DESIGN.md](DESIGN.md).
 7. **Town and Quarters.** Walkable: contracts, Factions, supplies (torches and lanterns among them), crew, and a healer who raises the dead: *Harrow's Ford is in*, for the first visit. See [DESIGN.md](DESIGN.md).
-8. **Fernhollow.**
+8. **Fernhollow.** Thornwick, the Wolfswood (four cards, three side paths, Threat cards) and the root cellar with Wenna and the seed chest: *built and tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
 9. **Online co-op.** Players with nobody left to drive spectate.
 
 ## How characters work
@@ -97,8 +107,8 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin, Bandit, Bandit Cap
 - A death in a run doesn't touch the saved character.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Apart from the class features, their abilities are still Black Bloom's.
 - Creation doesn't yet offer: hybrids, buying your own gear, spells and subclasses, Specialist, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).
-- The other four Nemeses (Hollow King, Stone Warden, Fallen Saint, Lantern-Eater). Rituals from scrolls or class lists, and outrunning it at a Fast Pace. The barrow has no shrine, so no Nemesis.
+- The other four Nemeses (Hollow King, Stone Warden, Fallen Saint, Lantern-Eater). Rituals from scrolls or class lists, and outrunning it at a Fast Pace. Neither contract dungeon has a shrine, so no Nemesis there.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
-- Town: Lifestyles and Quarters between Terms, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, debts when an Advance can't be paid back, the lent wagon's return, and a second visit. Rumours 2 to 6 are only words for now. Raising the dead has no wiki rule: the price is a ruling.
-- The Journey: Side Paths, Lost, Threat cards (Fight, Defend, Run), Wayfarers turning hostile, Officers who are Followers, upgrades, Convoys, crew loss, Partial Rests, lingering in camp, and the biome decks beyond the River Road's three cards. Tend isn't a camp task yet: a night's rest heals everyone anyway.
-- Balance (2026-12-21): an AI party of four wins 10 runs of the endless dungeon in 12. The barrow (2026-12-22, starting at Tension 40) is easier: 12 in 12, and 11 in 12 if they arrive late (Tension 60, a patrol due). Every loss in the endless dungeon is in the last node. Small samples, the same seed can end differently, and an AI party isn't a player.
+- Town: Lifestyles and Quarters between Terms, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, debts when an Advance can't be paid back, the lent wagon's return, and a second visit. Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.
+- The Journey: the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf, The Thing in the Wolfswood and the Unicorn, the Grove's mana for druids, a Negotiator recruiting travellers as crew, Wayfarers turning hostile, Officers who are Followers, upgrades, Convoys, crew loss, Partial Rests, lingering in camp, and the biome decks beyond the River Road's three cards. Tend isn't a camp task yet: a night's rest heals everyone anyway.
+- Balance (2026-12-21): an AI party of four wins 10 runs of the endless dungeon in 12. The barrow (2026-12-22, starting at Tension 40) is easier: 12 in 12, and 11 in 12 if they arrive late (Tension 60, a patrol due). Fernhollow's cellar too: 8 in 8, and 4 in 4 late. Every loss in the endless dungeon is in the last node. Small samples, the same seed can end differently, and an AI party isn't a player.

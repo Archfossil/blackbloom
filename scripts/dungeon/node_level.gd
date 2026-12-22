@@ -72,7 +72,14 @@ var _residents := 0              ## packs that belong here, as opposed to hunter
 
 ## The right kind of level for a place on the chart.
 static func open(node_info: Dictionary) -> NodeLevel:
-	var level := BarrowLevel.new() if node_info.kind == "barrow" else NodeLevel.new()
+	var level: NodeLevel
+	match node_info.kind:
+		"barrow":
+			level = BarrowLevel.new()
+		"cellar":
+			level = CellarLevel.new()
+		_:
+			level = NodeLevel.new()
 	level.setup(node_info)
 	return level
 
@@ -93,6 +100,8 @@ func setup(node_info: Dictionary) -> void:
 
 
 func _ready() -> void:
+	if not self is JourneyLevel:
+		Tension.held = false
 	Brain.tokens.clear()
 	_build_environment()
 	tiles = _lay_out()

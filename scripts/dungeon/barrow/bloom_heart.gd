@@ -1,9 +1,11 @@
 class_name BloomHeart
 extends Interactable
-## The black flower. Cut it down and the barrow is banished, whoever is still fighting.
-## You stand at the origin; it grows out of the sarcophagus behind.
+## The black flower: the Bloom's heart. Cut it down and the dungeon is banished, whoever is still
+## fighting. You stand at the origin; it grows out of whatever is behind (a sarcophagus, a seed chest).
 
-var level: BarrowLevel
+var level: FixedLevel
+## What it's called in the prompt.
+var what := "the black flower"
 
 var _flower := Node3D.new()
 var _light := OmniLight3D.new()
@@ -44,7 +46,7 @@ func _process(delta: float) -> void:
 
 
 func prompt_for(_hero: Fighter) -> String:
-	return "Hold to walk out into the day" if level.banished else "Hold to cut down the black flower"
+	return "Hold to walk out into the day" if level.banished else "Hold to cut down %s" % what
 
 
 func seconds_for(_hero: Fighter) -> float:

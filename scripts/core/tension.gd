@@ -29,6 +29,8 @@ const TRAVEL := 1.5
 var value := 0.0
 ## The level turns this on while a node is being played.
 var ticking := false
+## Out of the Bloom's reach (the road, the towns): nothing moves the meter until the next reset.
+var held := false
 var fighting := false
 ## Fighting only the Nemesis: it is the dungeon's anger already, so the fight doesn't add to it.
 var only_the_nemesis := false
@@ -42,12 +44,15 @@ func _process(delta: float) -> void:
 func reset(start := 8.0) -> void:
 	value = start
 	ticking = false
+	held = false
 	fighting = false
 	only_the_nemesis = false
 	changed.emit(value, 0.0, "")
 
 
 func add(amount: float, reason := "") -> void:
+	if held:
+		return
 	var before := tier()
 	var old := value
 	value = clampf(value + amount, 0.0, 100.0)

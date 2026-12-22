@@ -7,7 +7,8 @@ extends RefCounted
 const TONGUE := {"goblin": "Skritt"}
 ## Every people's colour in the UI, whatever they speak.
 const COLOR := {"goblin": Color("a9b665"), "bandit": Color("d08a5c"), "orc": Color("a3463a"),
-	"rat": Color("a08a78"), "undead": Color("9fb0b8"), "ooze": Color("9a6cc0"), "wight": Color("9fe3ff"), "nemesis": Color("d9472b")}
+	"rat": Color("a08a78"), "undead": Color("9fb0b8"), "ooze": Color("9a6cc0"), "wight": Color("9fe3ff"), "nemesis": Color("d9472b"),
+	"wolf": Color("8a8478"), "spider": Color("8a8478"), "keeper": Color("e9d25a")}
 
 const _HEAD := {
 	"goblin": ["sk", "kr", "gn", "zi", "ik", "ch", "sn", "pt", "gr", "ti"],

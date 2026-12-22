@@ -16,6 +16,7 @@ const KIND_INFO := {
 	"camp": "An old camp room lies somewhere inside.",
 	"gate": "The way down. Something guards it.",
 	"barrow": "Eight rooms under a hill, and a king who won't lie still. Find the black flower and cut it down.",
+	"cellar": "A silent grange and the root cellar under it. The seed chest is somewhere below.",
 }
 
 ## {id, layer, lane, lanes, name, kind, seed, status, links, chain, threat, race, shrine}
@@ -61,12 +62,21 @@ static func generate(map_seed: int, p_depth: int) -> DungeonMap:
 
 ## Two places: the wagon at the foot of the hill, and the barrow.
 static func barrow(map_seed: int) -> DungeonMap:
+	return _one_place(map_seed, "The Harrow Barrow", "barrow", 7)
+
+
+## Two places: the wagon at the grange gate, and Fernhollow's yard and cellar.
+static func cellar(map_seed: int) -> DungeonMap:
+	return _one_place(map_seed, "Fernhollow", "cellar", 6)
+
+
+static func _one_place(map_seed: int, title: String, kind: String, chain: int) -> DungeonMap:
 	var map := DungeonMap.new()
-	var place := {"lane": 0, "lanes": 1, "seed": map_seed, "links": [], "threat": 3, "race": "undead", "shrine": false, "chain": 7}
+	var place := {"lane": 0, "lanes": 1, "seed": map_seed, "links": [], "threat": 3, "race": "undead", "shrine": false, "chain": chain}
 	for i in 2:
 		var node := place.duplicate(true)
 		node.merge({"id": i, "layer": i, "status": Status.UNKNOWN if i else Status.SECURED,
-			"name": "The Harrow Barrow" if i else "The Wagon", "kind": "barrow" if i else "surface"})
+			"name": title if i else "The Wagon", "kind": kind if i else "surface"})
 		map.nodes.append(node)
 	map.link(0, 1)
 	return map

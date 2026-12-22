@@ -83,6 +83,19 @@ const DATA := {
 		"dirs": [1.0, 1.0, 1.6, 1.0], "courage": 0.6, "swarm": true, "elite": true,
 		"look": {"form": "rat", "body": Color("2f2a2c"), "skin": Color("a07a70"), "scale": 1.25, "crown": true, "eyes": Color("ffb02a")},
 	},
+	# --- The Wolfswood ---
+	"wolf": {
+		"monster": "Wolf", "attack": "Bite", "race": "wolf", "stamina": 75.0, "speed": 1.25, "weapon": "wolf_teeth",
+		"block": 0.0, "parry": 0.0, "react": 0.28, "heavy": 0.3, "rest": [0.7, 1.5], "cost": 1, "noise": 0.5,
+		"dirs": [1.0, 1.3, 1.3, 1.3], "courage": 0.5, "swarm": true,
+		"look": {"form": "wolf", "body": Color("5a5650"), "skin": Color("3a3632"), "scale": 0.85, "eyes": Color("e8c040")},
+	},
+	"giant_spider": {
+		"monster": "Giant Spider", "attack": "Bite", "race": "spider", "stamina": 100.0, "speed": 1.0, "weapon": "spider_fangs",
+		"block": 0.0, "parry": 0.0, "react": 0.3, "heavy": 0.4, "rest": [0.9, 1.8], "cost": 2, "noise": 0.3,
+		"dirs": [1.2, 1.0, 1.0, 1.0], "courage": 9.0,
+		"look": {"form": "spider", "body": Color("2e2a2c"), "skin": Color("8a8478"), "scale": 1.0, "eyes": Color("c84a4a")},
+	},
 	"skeleton": {
 		"monster": "Skeleton", "attack": "Rusted Blade", "race": "undead", "stamina": 100.0, "speed": 0.95, "weapon": "grave_blade",
 		"block": 0.35, "parry": 0.05, "react": 0.28, "heavy": 0.35, "rest": [1.0, 2.0], "cost": 1, "noise": 1.0,
@@ -112,6 +125,15 @@ const DATA := {
 		"omen_move": {"text": "A second ooze drips from the ceiling", "brings": ["bloom_ooze"]},
 		"look": {"form": "ooze", "body": Color("3a2850"), "trim": Color("a35ad8"), "skin": Color("3a2850"), "scale": 1.05},
 	},
+	# --- Fernhollow ---
+	"wenna": {
+		"name": "Old Wenna, the seed-keeper",
+		"monster": "Ghoul", "attack": "Claws", "race": "keeper", "stamina": 130.0, "speed": 1.08, "weapon": "ghoul_claws",
+		"block": 0.2, "parry": 0.0, "react": 0.24, "heavy": 0.35, "rest": [0.6, 1.3], "cost": 3, "noise": 0.5,
+		"dirs": [1.0, 1.3, 0.8, 1.3], "courage": 9.0, "heavy_stagger": 1.4, "elite": true,
+		"omen_move": {"text": "Wenna calls, and another farmhand shambles in", "brings": ["zombie"]},
+		"look": {"body": Color("5a4a3a"), "trim": Color("a89a7a"), "skin": Color("a7a596"), "scale": 0.94, "bulk": 0.85, "helm": false, "eyes": Color("e9d25a")},
+	},
 	"barrow_king": {
 		"name": "Harrowmund, the barrow-king",
 		"monster": "Wight", "attack": "Longsword", "race": "wight", "stamina": 150.0, "speed": 0.98, "weapon": "barrow_sword",
@@ -127,10 +149,11 @@ const BY_RACE := {"goblin": ["goblin_cutter", "goblin_spear", "hobgoblin"], "ban
 const LEADER := {"goblin": "goblin_boss", "bandit": "bandit_captain", "orc": "orc_captain"}
 ## What a group of them is called.
 const PEOPLE := {"goblin": "goblins", "bandit": "bandits", "orc": "orcs",
-	"rat": "rats", "undead": "dead", "ooze": "Bloom ooze", "wight": "barrow-king", "nemesis": "Nemesis"}
+	"rat": "rats", "undead": "dead", "ooze": "Bloom ooze", "wight": "barrow-king", "nemesis": "Nemesis",
+	"wolf": "wolves", "spider": "giant spiders", "keeper": "seed-keeper's household"}
 ## The Bloom made these orcs. They can't speak, so they can't be talked to. (Free orcs are a playable people.)
 ## Nor can beasts, slime or most of the dead. A wight keeps his wits.
-const SPEECHLESS := ["orc", "rat", "undead", "ooze", "nemesis"]
+const SPEECHLESS := ["orc", "rat", "undead", "ooze", "nemesis", "wolf", "spider"]
 
 static var _built := {}
 

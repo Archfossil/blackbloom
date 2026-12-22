@@ -67,7 +67,28 @@ const LINES := {
 			"You carry fire. I had forgotten the colour of it.",
 		],
 	},
+	"keeper": {
+		"proud": [
+			"Forty sowings I kept this chest. Forty. Who are you to lift the lid?",
+			"Every seed in here, I counted. Every one.",
+		],
+		"greedy": [
+			"You want the silver. They all want the silver. The seed is worth more.",
+			"What will you give the grange, for what you take out of it?",
+		],
+		"nervous": [
+			"It grew up through the seed. I couldn't stop it. I tried.",
+			"The dogs ran. Good dogs. Did they get home?",
+		],
+		"curious": [
+			"Is it spring yet? I can't tell, down here.",
+			"Who sent you? Odile? Odile Marsh's girl?",
+		],
+	},
 }
+
+## Talk whatever the Tension: they keep their wits, Bloom or no Bloom.
+const ALWAYS_TALK := ["wight", "keeper"]
 
 ## Orcs of the Bloom can't speak, only repeat what its victims said last. Heard before you see them.
 const LAST_WORDS: Array[String] = [
@@ -76,7 +97,7 @@ const LAST_WORDS: Array[String] = [
 ]
 
 ## Peoples who understand you perfectly and are still hard to move: share of a good answer that counts.
-const STUBBORN := {"bandit": 0.45, "wight": 0.7}
+const STUBBORN := {"bandit": 0.45, "wight": 0.7, "keeper": 0.6}
 
 ## How each approach lands on each mood, in disposition.
 const REACTION := {
@@ -89,6 +110,13 @@ const REACTION := {
 
 ## What a people hears instead of the usual. A king can't be talked out of his barrow, but he can be challenged.
 const APPROACH_TO := {
+	"keeper": {
+		"passage": ["Strike a bargain", "\"The seed goes home and gets sown. You kept it. Let us finish it.\""],
+		"reassure": ["Calm her", "\"The dogs got home, Wenna. Thornwick sent us.\""],
+		"flatter": ["Honour her", "\"Forty sowings, and not a seed lost.\""],
+		"story": ["Share a tale", "\"Let me tell you how the valley's waiting on you.\""],
+		"threaten": ["Threaten", "\"Stand aside, or be put down.\""],
+	},
 	"wight": {
 		"passage": ["Offer a duel", "\"One of us, against you alone.\""],
 		"reassure": ["Calm him", "\"We came for the flower, not for you.\""],
@@ -97,7 +125,7 @@ const APPROACH_TO := {
 		"threaten": ["Threaten", "\"Lie down, dead man, or be laid down.\""],
 	},
 }
-const KNOWS_HIS_NAME := 30.0      ## what it's worth with the barrow-king to have read his walls
+const KNOWS_HIS_NAME := 30.0      ## what it's worth with the barrow-king to have read his walls, or Wenna to be called by hers
 
 ## What your hero says, shown before you commit.
 const APPROACH := {

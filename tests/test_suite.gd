@@ -26,6 +26,7 @@ const PARTS := {
 	"journey": ["_test_journey_rules", "_test_journey_road"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine"],
+	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_cellar"],
 }
 
 var fails := 0
@@ -3013,7 +3014,7 @@ func _test_journey_road() -> void:
 	main.begin_with(HeroKits.companions()[0], 9, false)
 	await ticks(2)
 	var screen: MenuScreen = main._ui.get_child(-1)
-	check(screen.heading == "The steward's wagon" and Run.journey != null, "the contract starts at the wagon")
+	check(screen.heading == "The wagon" and Run.journey != null, "the contract starts at the wagon")
 	screen.buttons[1][1].call()
 	await ticks(2)
 	check(Run.journey.posts.get("guide") == 0, "a hero takes the Guide's post")
@@ -3030,6 +3031,9 @@ func _test_journey_road() -> void:
 		await get_tree().process_frame
 	var level: JourneyLevel = main._level
 	check(level.outdoors() and level.packs.is_empty() and level.marks.has("read"), "the waystone is a place to walk up to")
+	var gap := Stitcher.door(level.tiles[0], level.tiles[0].exit)
+	var ray := PhysicsRayQueryParameters3D.create(gap * Vector3(0, 1.0, 1.5), gap * Vector3(0, 1.0, -2.0), 1)
+	check(not level.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(), "you can't walk off the end of the road")
 	check(not Tension.ticking and not level.burns_light(), "no Tension and no lamp oil burned by day")
 	main._read_stone(1)
 	check(Run.journey.done.has("read"), "one try at the marks")
@@ -3239,7 +3243,7 @@ func _test_town_walk() -> void:
 	check(not level.burns_light() and not Tension.ticking, "daylight, and no Tension")
 	level.travel_on()
 	await ticks(2)
-	check(main._pause_menu != null and main._pause_menu.heading == "The road north" and Run.journey == null, "nobody's paying you to go yet")
+	check(main._pause_menu != null and main._pause_menu.heading == "The road out" and Run.journey == null, "nobody's paying you to go yet")
 	main.resume()
 	main._steward()
 	await ticks(1)
@@ -3282,7 +3286,7 @@ func _test_town_walk() -> void:
 	main._set_out()
 	await ticks(3)
 	var screen: MenuScreen = main._ui.get_child(-1)
-	check(screen.heading == "The steward's wagon" and Run.journey.supplies == 50 + Journey.SUPPLIES_PER_HERO * Run.party.size(), "then out to the wagon, loaded")
+	check(screen.heading == "The wagon" and Run.journey.supplies == 50 + Journey.SUPPLIES_PER_HERO * Run.party.size(), "then out to the wagon, loaded")
 
 	# Home, with the barrow banished and a find on the wagon.
 	Run.journey = null
@@ -3338,3 +3342,304 @@ func _test_town_walk() -> void:
 	main.free()
 	Run.start("warrior", 5)
 	Tension.reset()
+
+
+# --- Fernhollow ---
+
+func _test_forest_rules() -> void:
+	section("the Wolfswood, on paper")
+	Run.start_party(HeroKits.companions(), 12, "fernhollow")
+	check(Run.map.nodes.size() == 2 and Run.map.nodes[1].kind == "cellar" and Run.map.nodes[1].name == "Fernhollow", "the chart has the wagon and Fernhollow")
+	var j := Journey.out_to("fernhollow", 12)
+	check(j.deck == JourneyCards.DECKS.fernhollow and j.deck.size() == 4, "four cards of forest to Fernhollow")
+	for id: String in JourneyCards.DATA:
+		check(ResourceLoader.exists(JourneyLevel.TILES + JourneyCards.DATA[id].tile + ".tscn"), "%s has a place to walk" % id)
+	check(ResourceLoader.exists(JourneyLevel.TILES + JourneyCards.camp_tile("fernhollow") + ".tscn"), "and so does a camp in the woods")
+	check(j.eats() == Journey.SUPPLIES_EACH, "everyone eats 10 a camp")
+	j.posts.quartermaster = 0
+	check(j.eats() == Journey.QUARTERMASTER_EATS, "5 with a Quartermaster")
+	j.supplies = 100
+	j.camp()
+	check(j.supplies == 100 - j.mouths() * 5, "and the camp eats that much")
+	j.now = Journey.Hour.DAY
+	check(j.wolves() == 3, "three wolves by day")
+	j.now = Journey.Hour.NIGHT
+	check(j.wolves() == 5, "five at night")
+
+	j = Journey.out_to("fernhollow", 12)
+	var offer := j.offer_side_path()
+	check(offer.size() == 2 and offer.all(func(id: String) -> bool: return id in JourneyCards.SIDES.fernhollow), "a side path offers two of the side cards")
+	var skipped: String = j.deck[0]
+	var hidden := j.take_side_path(offer[0])
+	check(j.deck.size() == 5 and j.deck[0] == offer[0] and j.deck[1] == hidden and hidden != offer[0], "the one chosen, then one face down: two legs for one")
+	check(JourneyCards.DATA[hidden].biome == "Forest" and j.known == 1, "the face-down card is from the woods, and unknown")
+	check(not skipped in j.deck.slice(2), "the card set aside is gone")
+	var watch := Run.watch
+	var drawn := j.draw()
+	j.lose_way()
+	check(j.behind.is_empty() and drawn in j.deck and j.known == 0, "Lost: the card goes back into the deck")
+	check(Run.watch == watch + 1, "and the leg was spent")
+
+	j.settled.append("wolf_pack")
+	check(j.passed_free("wolf_pack"), "wolves killed or fed leave you be")
+	j.cleared.append("deadfall")
+	check(not j.passed_free("deadfall"), "a cleared Hazard still stands in the way out")
+	j.home = true
+	check(j.passed_free("deadfall"), "but not on the way home")
+	j.profile = 4
+	j.low = 3
+	var night := j.camp(true)
+	check(j.profile == 1 and not night.found, "the Grove drops the Profile by 3, past the floor, and nothing finds you")
+
+	Run.terms.assign(["first_refusal"])
+	var stones := Items.treasure(["A geode", "Stones", "Good"])
+	check(Factions.price("saltway_company", stones) < 0 and Run.price(Run.CLIENT, stones) == int(Treasure.PRICES["Good"][2]), "the town itself takes anything at the Favoured Price")
+	check(Rumours.knows("fernhollow", [0], "name") and Rumours.knows("fernhollow", [2], "door"), "the tavern can tell you Wenna's name and where the door is")
+	check(TownLevel.TILE.has("Thornwick") and ResourceLoader.exists(TownLevel.TOWN_TILES + "thornwick.tscn"), "Thornwick has a square to walk")
+	Run.start("warrior", 5)
+
+
+## A card put on top of the deck, drawn, and walked into.
+func _road_card(main: Node, id: String) -> JourneyLevel:
+	main.resume()
+	Run.journey.deck.push_front(id)
+	main._enter_road(Run.journey.draw())
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	return main._level
+
+
+func _test_wolfswood() -> void:
+	section("walking the Wolfswood")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 21, false)
+	await ticks(2)
+	var screen: MenuScreen = main._ui.get_child(-1)
+	check(screen.heading == "The wagon" and screen.buttons.size() == 5, "the reeve's wagon, with a Quartermaster's post")
+	var j := Run.journey
+	j.supplies = 100
+	j.now = Journey.Hour.DAY
+
+	var level := await _road_card(main, "wolf_pack")
+	check(level.marks.has("wolves") and level.blocked(), "the wolves are in the way")
+	level.travel_on()
+	await ticks(2)
+	check(main._level == level, "the wagon can't go on until you deal with them")
+	main._feed_wolves()
+	check(j.supplies == 100 - 10 * j.wolves() and j.settled.has("wolf_pack") and not level.blocked(), "fed: 10 Camp Supplies a wolf, and the pack is settled")
+	level = await _road_card(main, "wolf_pack")
+	check(not level.blocked() and j.done.has("crossed"), "and they don't stop you again")
+
+	j.settled.clear()
+	level = await _road_card(main, "wolf_pack")
+	var calm := Tension.value
+	main._fight_threat(false)
+	var pack_size := j.wolves()
+	check(level.threat.members.size() == pack_size and level.threat.state == Pack.State.HOSTILE and level.threat.race == "wolf", "fight: %d wolves come down the road" % pack_size)
+	check(level.blocked(), "and you can't drive on through them")
+	for wolf in level.threat.members.slice(0, ceili(pack_size / 2.0)):
+		wolf.take_damage(9999.0, level.heroes[0], "Slash")
+	await ticks(4)
+	check(level.threat.active_members().is_empty() and j.done.has("fought"), "with half the pack down, the rest run")
+	check(j.settled.has("wolf_pack") and not level.blocked(), "beaten, they're settled for the trip")
+	check(Tension.value == calm and level.packs.size() == 1, "blood on the road doesn't wake the Bloom, and nothing comes hunting")
+
+	j.settled.clear()
+	level = await _road_card(main, "wolf_pack")
+	var crew := j.crew
+	var mobility := j.mobility
+	j.armor = -100
+	main._defend_wagon()
+	check(j.crew == crew - 1 and j.mobility == mobility - 1 and not j.settled.has("wolf_pack"), "defending and failing costs a crewman and a horse, and settles nothing")
+	j.armor = 5
+	j.mobility = 100
+	level = await _road_card(main, "wolf_pack")
+	var profile := j.profile
+	main._run_wolves()
+	check(j.profile == mini(profile + 1, j.die) and not j.settled.has("wolf_pack") and not level.blocked(), "running works, but loudly")
+	j.mobility = -100
+	level = await _road_card(main, "wolf_pack")
+	main._run_wolves()
+	var wagon := level.tiles[0].node.spot("Wagon").origin
+	check(level.threat != null and level.threat.members[0].global_position.distance_to(wagon) < 6.0, "running and failing: they're on you at the wagon")
+	j.mobility = 5
+
+	level = await _road_card(main, "deadfall")
+	check(level.blocked(), "trees down across the road")
+	var watch := Run.watch
+	j.done.append("crossed")
+	j.cleared.append("deadfall")
+	main._stuck("The deadfall", "Eight hours of sawing.")
+	check(Run.watch == watch + 1 and not level.blocked(), "the crew saw through it: Stuck")
+
+	level = await _road_card(main, "webbed_hollow")
+	main._fight_threat(false)
+	check(level.threat.members.size() == 2 and level.threat.race == "spider", "two giant spiders drop out of the canopy")
+	for spider in level.threat.members:
+		spider.take_damage(9999.0, level.heroes[0], "Slash")
+	await ticks(4)
+	check(j.settled.has("webbed_hollow"), "dead, they stay dead")
+
+	level = await _road_card(main, "tangled_trails")
+	j.posts.guide = 1
+	main._pick_path(0)
+	check(j.done.has("crossed") and not level.blocked() and j.current() == "tangled_trails", "with a Guide you can't get lost")
+
+	level = await _road_card(main, "crossroads_shrine")
+	Run.take_find(["A copper bangle", "Ornaments", "Low"])
+	var find: Dictionary = Run.finds[-1]
+	level.heroes[0].hp = level.heroes[0].max_hp * 0.5
+	level.heroes[0].exhaustion = 2.0
+	main._offer_at_shrine(find)
+	check(not Run.finds.has(find) and level.heroes[0].hp > level.heroes[0].max_hp * 0.7 and level.heroes[0].exhaustion == 1.0, "an offering heals and rests")
+	main.resume()
+	main._pray_at_shrine(0)
+	check(j.done.has("prayed"), "one prayer a visit")
+
+	level = await _road_card(main, "woodcutters_camp")
+	main._woodcutters()
+	check(j.done.has("talked"), "the woodcutters talk to you once")
+
+	level = await _road_card(main, "the_grove")
+	j.profile = 4
+	main.resume()
+	main._on_landmark("grove", null)
+	main.resume()
+	main._sleep()
+	check(j.profile == 1 and j.done.has("camped"), "resting in the grove: Profile down by 3")
+
+	main.resume()
+	main._enter_road("camp")
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	level = main._level
+	level.raid(true)
+	check(level.raiders.race == "wolf" and level.raiders.members.size() == 3, "in the woods, wolves find the camp")
+
+	main.resume()
+	j.side_offer.clear()
+	main._side_path()
+	await ticks(1)
+	screen = main._ui.get_child(-1)
+	check(screen.heading == "A side path" and screen.buttons.size() == 3, "off the road: two paths, or stay on it")
+	screen.buttons[0][1].call()
+	await ticks(1)
+	check(JourneyCards.DATA[j.deck[0]].get("side", false), "the side path is next")
+	main.free()
+	Run.start("warrior", 5)
+
+
+func _cellar(tension := 0.0, heard: Array[int] = []) -> CellarLevel:
+	Run.start_party(HeroKits.companions(), 71, "fernhollow")
+	Run.rumours.assign(heard)
+	Tension.reset(tension)
+	return await _enter(Run.map.nodes[1]) as CellarLevel
+
+
+func _put_in(level: FixedLevel, room: int, spot: String, ahead := 0.0) -> void:
+	for i in level.heroes.size():
+		var hero := level.heroes[i]
+		hero.brain.obey(Squad.Order.HOLD, true)
+		hero.global_position = level._ground(level._spot(room, spot) * Vector3(0.8 * i, 0, ahead)) + Vector3.UP * 0.05
+
+
+func _test_cellar() -> void:
+	section("Fernhollow's cellar")
+	var rooms := Stitcher.fixed(CellarLevel.ROOMS)
+	check(rooms.size() == CellarLevel.Room.size() and rooms.size() == CellarLevel.TITLE.size(), "six rooms, each with a name")
+	for i in rooms.size():
+		for k in range(i + 1, rooms.size()):
+			check(not rooms[i].box.grow(-0.2).intersects(rooms[k].box.grow(-0.2)), "%s and %s don't overlap" % [CellarLevel.TITLE[i], CellarLevel.TITLE[k]])
+	var level := await _cellar()
+	check(level is CellarLevel and level.packs.size() == 4, "rats, farmhands, the ooze and the seed-keeper")
+	var nav := level.get_world_3d().navigation_map
+	for i in level.tiles.size():
+		var goal := level._ground(level.tiles[i].box.get_center() + Vector3(1.5, 0, 1.0))
+		var path := NavigationServer3D.map_get_path(nav, level.entrance_point(), goal, true)
+		check(not path.is_empty() and path[-1].distance_to(goal) < 0.6, "you can walk to %s" % CellarLevel.TITLE[i])
+	var household := level.packs[3]
+	check(household.members.size() == 3 and household.leader().id == "wenna" and household.will_talk(), "Wenna and two farmhands, and she'll talk")
+	Tension.reset(100.0)
+	check(household.will_talk(), "even In Bloom")
+	Tension.reset(0.0)
+	var kinds := level._traps.map(func(t: Trap) -> Trap.Kind: return t.kind)
+	check(Trap.Kind.SNARE in kinds and Trap.Kind.SPORES in kinds, "a root snare on the stair, spore pods in the roots")
+	var pods: Trap = level._traps[kinds.find(Trap.Kind.SPORES)]
+	check(pods.asleep(), "the pods are shut while the Tension is low")
+
+	_put_in(level, CellarLevel.Room.CELLAR, "Bins", 0.5)
+	var rats := level.packs[0]
+	check(level.feed.can_use(level.heroes[0]), "the rats would take food")
+	level.feed.use(level.heroes[0])
+	await ticks(2)
+	check(rats.state == Pack.State.GONE and rats.active_members().is_empty(), "fed, they go about their business")
+
+	check(not level.door.found and not level.door.can_use(level.heroes[0]), "the vault door is hidden")
+	_put_in(level, CellarLevel.Room.ROOTS, "Hidden", 1.4)
+	for i in 400:
+		await get_tree().physics_frame
+		if level.door.found:
+			break
+	check(level.door.found, "someone unhurried with a light finds it")
+	level.door.use(level.heroes[0])
+	check(level.door.open and level.info.door_open, "the roots come away")
+
+	_put_in(level, CellarLevel.Room.VAULT, "Heart", 1.0)
+	var finds := Run.finds.size()
+	Tension.reset(60.0)
+	var tension := Tension.value
+	level._heart.use(level.heroes[0])
+	await ticks(2)
+	check(level.banished and level.enemies_left() == 0, "the heart is cut: everything dead lies down, Wenna too")
+	check(Run.finds.size() == finds + 1 and Run.finds[-1].type == "Memento Mori", "her ring is yours")
+	check(Tension.value < tension - 30.0, "and the air clears")
+	level.free()
+
+	var plain := await _cellar()
+	var temper: float = plain.packs[3].disposition
+	plain.free()
+	level = await _cellar(0.0, [0, 2] as Array[int])
+	check(level.info.knows_name and level.info.knows_door, "what the tavern said comes with you")
+	check(is_equal_approx(level.packs[3].disposition, minf(temper + ParleyLines.KNOWS_HIS_NAME, 100.0)), "called by her name, Wenna listens")
+	_put_in(level, CellarLevel.Room.ROOTS, "Hidden", 1.4)
+	for i in 120:
+		await get_tree().physics_frame
+		if level.door.found:
+			break
+	check(level.door.found, "and knowing where to look, the door is quick to find")
+	household = level.packs[3]
+	_put_in(level, CellarLevel.Room.VAULT, "Heart", 4.0)
+	level.start_parley(household, level.heroes[0])
+	household.end_parley("passage")
+	check(household.state == Pack.State.PACIFIED and household.active_members().is_empty(), "a bargain: she steps aside")
+	var ooze: Fighter = level.packs[2].members[0]
+	ooze.take_damage(99999.0, level.heroes[0], "Crush")
+	await ticks(2)
+	check(Run.finds.any(func(f: Dictionary) -> bool: return f.type == "Stones"), "something glints inside the ooze")
+	level.free()
+	Tension.reset()
+
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 9)
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var town: TownLevel = main._level
+	check(town.town == "Thornwick" and town.marks.has("workshops"), "Fernhollow starts in Thornwick, which has Workshops")
+	main._on_town_place("workshops", null)
+	await ticks(1)
+	check(main._pause_menu.heading == "The Workshops", "where nothing is for sale yet")
+	main.resume()
+	main._steward()
+	await ticks(1)
+	check(main._pause_menu.heading == "Reeve Odile Marsh" and main._pause_menu.lines.any(func(l: String) -> bool: return "seed chest" in l), "the reeve offers the job")
+	main.resume()
+	main._take_job()
+	check(Run.job == "taken" and Run.deadline == 15, "15 days to bring the chest home")
+	main.free()
+	Run.start("warrior", 5)

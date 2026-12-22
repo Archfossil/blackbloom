@@ -1,6 +1,6 @@
 class_name CreatureRig
 extends Rig
-## Placeholder bodies for things that aren't people. look.form picks one: "rat", "ooze" or "hound".
+## Placeholder bodies for things that aren't people. look.form picks one: "rat", "ooze", "hound", "wolf" or "spider".
 ## Same calls as Rig, so a Fighter doesn't know the difference.
 
 var _form := "rat"
@@ -17,6 +17,10 @@ func setup(look: Dictionary, _weapon_id: String) -> void:
 		_build_ooze(look)
 	elif _form == "hound":
 		_build_hound(look)
+	elif _form == "wolf":
+		_build_wolf(look)
+	elif _form == "spider":
+		_build_spider(look)
 	else:
 		_build_rat(look)
 
@@ -74,6 +78,55 @@ func _build_hound(look: Dictionary) -> void:
 	_tail.position = Vector3(0, 1.4, 0.95)
 	_body.add_child(_tail)
 	_box(_tail, Vector3(0.12, 0.12, 0.9), Vector3(0, 0.15, 0.45), root).rotation.x = -0.4
+
+
+## Lean and long-legged, head low, tail out behind.
+func _build_wolf(look: Dictionary) -> void:
+	var fur := _mat(look.body, 0.0, 0.95)
+	var dark := _mat(look.skin, 0.0, 0.95)
+	_ball(Vector3(0.48, 0.5, 1.05), Vector3(0, 0.78, 0.1), fur)
+	_ball(Vector3(0.52, 0.56, 0.5), Vector3(0, 0.86, -0.32), fur)        # the ruff
+	_ball(Vector3(0.32, 0.32, 0.4), Vector3(0, 0.98, -0.62), fur)        # the head
+	_ball(Vector3(0.16, 0.14, 0.3), Vector3(0, 0.9, -0.86), dark)        # the muzzle
+	for x: float in [-0.09, 0.09]:
+		_glow_box(Vector3(x, 1.03, -0.78), look.eyes)
+		_box(_body, Vector3(0.07, 0.16, 0.05), Vector3(x * 1.2, 1.2, -0.56), dark)   # ears
+		for z: float in [-0.3, 0.42]:
+			var hip := Node3D.new()
+			hip.position = Vector3(x * 1.6, 0.62, z)
+			_body.add_child(hip)
+			_box(hip, Vector3(0.1, 0.62, 0.12), Vector3(0, -0.31, 0), fur)
+			_box(hip, Vector3(0.12, 0.06, 0.16), Vector3(0, -0.6, -0.03), dark)
+			_legs.append(hip)
+	_tail = Node3D.new()
+	_tail.position = Vector3(0, 0.85, 0.6)
+	_body.add_child(_tail)
+	_box(_tail, Vector3(0.12, 0.12, 0.55), Vector3(0, -0.1, 0.25), dark).rotation.x = 0.5
+
+
+## A body the size of a pony's, slung low between eight bent legs.
+func _build_spider(look: Dictionary) -> void:
+	var shell := _mat(look.body, 0.2, 0.6)
+	var hair := _mat(look.skin)
+	_ball(Vector3(0.9, 0.7, 1.1), Vector3(0, 0.75, 0.55), shell)          # the abdomen
+	_ball(Vector3(0.6, 0.45, 0.6), Vector3(0, 0.65, -0.2), shell)         # the head and thorax
+	for i in 4:
+		_glow_box(Vector3(-0.12 + 0.08 * i, 0.78, -0.48), look.eyes)
+	for x: float in [-1.0, 1.0]:
+		for i in 4:
+			var hip := Node3D.new()
+			hip.position = Vector3(x * 0.25, 0.7, -0.4 + 0.22 * i)
+			hip.rotation.z = x * 0.9
+			_body.add_child(hip)
+			_box(hip, Vector3(0.07, 0.07, 0.07), Vector3.ZERO, hair)
+			_box(hip, Vector3(0.6, 0.06, 0.06), Vector3(x * 0.3, 0, 0), hair)
+			_box(hip, Vector3(0.06, 0.75, 0.06), Vector3(x * 0.6, -0.35, 0), hair).rotation.z = -x * 0.9
+			_legs.append(hip)
+	_tail = Node3D.new()        # the fangs
+	_tail.position = Vector3(0, 0.55, -0.5)
+	_body.add_child(_tail)
+	for x: float in [-0.08, 0.08]:
+		_box(_tail, Vector3(0.05, 0.18, 0.05), Vector3(x, -0.08, -0.02), hair)
 
 
 func _build_ooze(look: Dictionary) -> void:

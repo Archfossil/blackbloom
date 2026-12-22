@@ -2,20 +2,24 @@ class_name Trap
 extends Interactable
 ## Hidden until someone with a good eye gets close, or the room is cased.
 ## Once spotted, anyone can hold interact to disarm it safely; how long depends on the hero.
-## TRIPWIRE rings bells, SPIKES hurt, WARD explodes. The rest belong to the Harrow Barrow:
-## LINTEL falls on you, PIT opens under you, FROST sleeps until the Tension is high.
+## TRIPWIRE rings bells, SPIKES hurt, WARD explodes. LINTEL, PIT and FROST belong to the Harrow Barrow:
+## the lintel falls on you, the floor opens under you, the frost sleeps until the Tension is high.
+## SNARE and SPORES belong to Fernhollow: a loop of root grabs your ankle and drags you down, and spore
+## pods burst on whoever brushes them, once the Tension is high enough to open them.
 
-enum Kind { TRIPWIRE, SPIKES, WARD, LINTEL, PIT, FROST }
+enum Kind { TRIPWIRE, SPIKES, WARD, LINTEL, PIT, FROST, SNARE, SPORES }
 
-const LABEL: Array[String] = ["tripwire", "spike plate", "warding glyph", "rotten lintel", "false floor", "frost glyph"]
+const LABEL: Array[String] = ["tripwire", "spike plate", "warding glyph", "rotten lintel", "false floor", "frost glyph", "root snare", "spore pods"]
 ## Which of a hero's three disarm times applies.
-const SKILL: Array[int] = [0, 1, 2, 1, 1, 2]
-const VERB: Array[String] = ["disarm", "disarm", "disarm", "prop up", "plank over", "scrape out"]
-const DONE: Array[String] = ["disarmed", "disarmed", "disarmed", "propped up", "planked over", "scraped out"]
-const SIZE: Array[Vector2] = [Vector2(3.0, 0.35), Vector2(1.5, 1.5), Vector2(1.7, 1.7), Vector2(3.0, 0.8), Vector2(1.9, 1.9), Vector2(2.6, 1.2)]
-const COLOR: Array[Color] = [Color("a89c7c"), Color("8c8f94"), Color("9a5bd0"), Color("b0a48c"), Color("8a6a44"), Color("8fd6f0")]
+const SKILL: Array[int] = [0, 1, 2, 1, 1, 2, 0, 1]
+const VERB: Array[String] = ["disarm", "disarm", "disarm", "prop up", "plank over", "scrape out", "cut", "burst"]
+const DONE: Array[String] = ["disarmed", "disarmed", "disarmed", "propped up", "planked over", "scraped out", "cut", "burst, out of reach"]
+const SIZE: Array[Vector2] = [Vector2(3.0, 0.35), Vector2(1.5, 1.5), Vector2(1.7, 1.7), Vector2(3.0, 0.8), Vector2(1.9, 1.9), Vector2(2.6, 1.2),
+	Vector2(2.8, 0.6), Vector2(2.4, 1.6)]
+const COLOR: Array[Color] = [Color("a89c7c"), Color("8c8f94"), Color("9a5bd0"), Color("b0a48c"), Color("8a6a44"), Color("8fd6f0"),
+	Color("6a5232"), Color("a3c45a")]
 
-const GLOW: Array[float] = [1.4, 0.12, 0.5, 0.1, 0.1, 0.6]   ## a whole plate lit like a wire turns into a white slab
+const GLOW: Array[float] = [1.4, 0.12, 0.5, 0.1, 0.1, 0.6, 0.15, 0.5]   ## a whole plate lit like a wire turns into a white slab
 
 const SPRINT_SIGHT := 0.35
 
@@ -35,9 +39,9 @@ func is_ward() -> bool:
 	return kind == Kind.WARD or kind == Kind.FROST
 
 
-## Frost glyphs only wake with the dungeon.
+## Frost glyphs and spore pods only wake with the dungeon.
 func asleep() -> bool:
-	return kind == Kind.FROST and Tension.tier() < Tension.Tier.BLOODTHIRSTY
+	return (kind == Kind.FROST or kind == Kind.SPORES) and Tension.tier() < Tension.Tier.BLOODTHIRSTY
 
 
 func can_use(_hero: Fighter) -> bool:
@@ -84,7 +88,7 @@ func _physics_process(_delta: float) -> void:
 		var at := to_local(fighter.global_position)
 		if not spotted and at.length() < sight(fighter) and fighter.can_see(global_position + Vector3.UP * 0.3):
 			spot()
-			Events.say("%s spots a %s" % [fighter.display_name, label()], COLOR[kind])
+			Events.say("%s spots %s %s" % [fighter.display_name, "some" if label().ends_with("s") else "a", label()], COLOR[kind])
 		if fighter.brain is AllyBrain and fighter.brain.active or asleep():
 			continue
 		if fighter.state != Fighter.State.DODGE and absf(at.x) < SIZE[kind].x * 0.5 and absf(at.z) < SIZE[kind].y * 0.5 + 0.15:
@@ -148,6 +152,20 @@ func _spring(victim: Fighter) -> void:
 				if fighter.global_position.distance_to(global_position) < 3.0:
 					fighter.take_damage(56.0, null, "Cold")
 					fighter.add_effect("slowed", 5.0)
+		Kind.SNARE:
+			Events.say("A root whips round %s's ankle and drags them down!" % victim.display_name, Color("c2452d"))
+			victim.take_damage(14.0, null, "Crush")
+			victim.stagger(1.0)
+			victim.add_effect("root", 4.0)
+			Events.noise.emit(global_position, 9.0, null)
+		Kind.SPORES:
+			Events.say("The pods burst. Black spores fill the air", COLOR[kind])
+			Sfx.play("alarm", self, -6.0)
+			Events.noise.emit(global_position, 12.0, null)
+			for fighter: Fighter in get_tree().get_nodes_in_group("fighters"):
+				if fighter.global_position.distance_to(global_position) < 3.5:
+					fighter.take_damage(30.0, null, "Poison")
+					fighter.add_effect("slowed", 6.0)
 		Kind.WARD:
 			Events.say("The ward bursts", COLOR[kind])
 			Sfx.play("alarm", self)

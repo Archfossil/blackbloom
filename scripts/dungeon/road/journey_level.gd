@@ -17,6 +17,8 @@ var card := ""
 var marks := {}
 ## The night's visitors, once they come.
 var raiders: Pack
+## A Threat card's beasts, once you fight them.
+var threat: Pack
 var _on: RoadMark
 
 
@@ -48,7 +50,7 @@ func burns_light() -> bool:
 
 
 func _tile() -> String:
-	return JourneyCards.CAMP.tile if card == "camp" else JourneyCards.DATA[card].tile
+	return JourneyCards.camp_tile(Run.journey.contract) if card == "camp" else JourneyCards.DATA[card].tile
 
 
 func _tiles_path() -> String:
@@ -96,6 +98,16 @@ func _seal_doors() -> void:
 	hedge.material = load("res://materials/hedge.tres")
 	_region.add_child(hedge)
 	hedge.global_transform = back * Transform3D(Basis.IDENTITY, Vector3(0, 1.3, 0.25))
+	# The way on is a gap in the hedge, and past it there's nothing: an invisible wall until the world goes on.
+	var edge := StaticBody3D.new()
+	edge.collision_layer = 1
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(3.6, 4.0, 0.5)
+	shape.shape = box
+	edge.add_child(shape)
+	_region.add_child(edge)
+	edge.global_transform = Stitcher.door(tiles[0], tiles[0].exit) * Transform3D(Basis.IDENTITY, Vector3(0, 2.0, -0.3))
 	_on = RoadMark.new()
 	_on.radius = 3.0
 	_on.on_use = func(_hero: Fighter) -> void: travel_on()
@@ -117,6 +129,21 @@ func _spawn_props() -> void:
 			_mark("Ruts", "ruts", "Hold to decide how to cross the ruts")
 		"camp":
 			marks.fire = _mark("Fire", "camp", "Hold to make camp", true)
+		"crossroads_shrine":
+			_mark("Shrine", "shrine", "Hold to kneel at the shrine")
+		"deadfall":
+			_mark("Deadfall", "deadfall", "Hold to decide how to get past the fallen trees")
+		"woodcutters_camp":
+			_mark("Camp", "woodcutters", "Hold to talk to the woodcutters")
+			_folk(tiles[0].node.spot("Camp"), [Color("6a4a32"), Color("4a5a3a"), Color("7a6a4a")])
+		"wolf_pack":
+			_mark("Howl", "wolves", "Hold to decide what to do about the wolves")
+		"the_grove":
+			marks.fire = _mark("Fire", "grove", "Hold to rest in the grove", true)
+		"webbed_hollow":
+			_mark("Webs", "spiders", "Hold to decide how to get through the webs")
+		"tangled_trails":
+			_mark("Trails", "trails", "Hold to decide which way to go")
 
 
 func _mark(spot: String, what: String, words: String, fire := false) -> RoadMark:
@@ -159,12 +186,29 @@ func _spawn_packs() -> void:
 func raid(watched: bool) -> void:
 	var spots: Array = []
 	var fire := tiles[0].node.spot("Fire").origin
-	for i in RAIDERS.size():
-		var at := tiles[0].node.spot("Rat%d" % (i + 1)).origin
+	var ids: Array[String] = []
+	ids.assign(JourneyCards.RAIDERS.get(Run.journey.contract, RAIDERS))
+	for i in ids.size():
+		var at := tiles[0].node.spot("Rat%d" % (i % 4 + 1)).origin
 		spots.append(at if watched else at.lerp(fire, 0.55))
-	raiders = _make_pack("rat", RAIDERS, spots)
+	var race: String = Enemies.DATA[ids[0]].race
+	raiders = _make_pack(race, ids, spots)
 	raiders.turn_hostile(nearest_hero(spots[0]))
-	Events.say("Something is in the grass. Rats, big as dogs, come for the supplies.", Color("c2452d"))
+	if race == "wolf":
+		Events.say("Eyes in the trees, low to the ground. Wolves come for the supplies.", Color("c2452d"))
+	else:
+		Events.say("Something is in the grass. Rats, big as dogs, come for the supplies.", Color("c2452d"))
+
+
+## A Threat card's beasts come out of the trees: from the far end of the road, or already at the wagon.
+func set_on(ids: Array[String], at_wagon: bool) -> void:
+	var spots: Array = []
+	var wagon := tiles[0].node.spot("Wagon").origin
+	for i in ids.size():
+		var at := tiles[0].node.spot("Foe%d" % (i % 5 + 1)).origin
+		spots.append(wagon.lerp(at, 0.3) if at_wagon else at)
+	threat = _make_pack(Enemies.DATA[ids[0]].race, ids, spots)
+	threat.turn_hostile(nearest_hero(spots[0]))
 
 
 func _arrive() -> void:
@@ -185,14 +229,46 @@ func objective() -> String:
 		return "Sit at the fire to make camp." if not Run.journey.done.has("camped") else "Break camp: take the road on."
 	if card == "rutted_road" and not Run.journey.done.has("crossed"):
 		return "The road is washed out. Decide how to get the wagon across."
+	if threat and not Run.journey.done.has("fought"):
+		return "Drive off the %s." % Enemies.PEOPLE[threat.race]
+	if blocked():
+		return {"deadfall": "Trees are down across the road. Decide how to get past.", "wolf_pack": "Wolves are howling ahead. Decide what to do.",
+			"webbed_hollow": "Webs hang over the path. Decide how to get through.", "tangled_trails": "The road splits into deer paths. Decide which way to go.",
+			"the_grove": "Rest at the fire, or take the road on."}.get(card, "")
 	return "Take the road on, at the far end."
+
+
+## Whether the wagon has to wait for a choice before going on.
+func blocked() -> bool:
+	var j := Run.journey
+	if threat and not j.done.has("fought"):
+		return true
+	return card in ["rutted_road", "deadfall", "wolf_pack", "webbed_hollow", "tangled_trails"] and not j.done.has("crossed")
 
 
 func _check_secured() -> void:
 	if raiders and raiders.active_members().is_empty() and not Run.journey.done.has("raided"):
 		Run.journey.done.append("raided")
-		Events.say("The rats are dead or gone", Color("9fc08a"))
+		Events.say("The %s are dead or gone" % Enemies.PEOPLE[raiders.race], Color("9fc08a"))
 		landmark_requested.emit("raided", player.fighter if player else null)
+	for pack: Pack in [raiders, threat]:
+		_scatter(pack)
+	if threat and threat.active_members().is_empty() and not Run.journey.done.has("fought"):
+		Run.journey.done.append("fought")
+		Events.say("The %s are dead or gone" % Enemies.PEOPLE[threat.race], Color("9fc08a"))
+		landmark_requested.emit("fought", player.fighter if player else null)
+
+
+## Wolves scatter once half the pack is down.
+func _scatter(pack: Pack) -> void:
+	if pack == null or pack.race != "wolf" or pack.active_members().is_empty():
+		return
+	var down := pack.members.filter(func(m: Fighter) -> bool: return not m.is_up()).size()
+	if down * 2 < pack.members.size():
+		return
+	for member in pack.active_members():
+		member.brain.flee()
+	Events.say("Half the pack is down. The rest scatter into the trees.", Color("9fc08a"))
 
 
 func left_behind() -> Array[Fighter]:
@@ -227,8 +303,8 @@ func tire(points: float) -> void:
 
 ## Everyone climbs on the wagon, and the leg is done.
 func travel_on() -> void:
-	if card == "rutted_road" and not Run.journey.done.has("crossed"):
-		Events.say("The wagon can't go on until you get it past the ruts")
+	if blocked():
+		Events.say("The wagon can't go on yet: %s" % objective().to_lower())
 		return
 	if card == "camp" and not Run.journey.done.has("camped"):
 		Events.say("Make camp first, at the fire")
@@ -237,5 +313,6 @@ func travel_on() -> void:
 
 
 func _ready() -> void:
+	Tension.held = true  # no Bloom out here: fights on the road don't wake anything
 	await super()
 	Tension.ticking = false

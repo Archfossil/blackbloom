@@ -1,6 +1,7 @@
 class_name Rumours
 ## What the taverns say about a contract's dungeon: a d6 table each. Some of it is true.
-## learn: something the heroes now know, which the dungeon checks ("name": the barrow-king's).
+## learn: something the heroes now know, which the dungeon checks ("name": the barrow-king's or the
+## seed-keeper's; "door": where the seed vault's door is).
 
 const DATA := {
 	"barrow": [
@@ -10,6 +11,14 @@ const DATA := {
 		{"text": "The dead can't cross running water."},
 		{"text": "There's gold down there. The king was buried with all of it."},
 		{"text": "Something's eating the dead in the fields. Found bones gnawed clean."},
+	],
+	"fernhollow": [
+		{"text": "Old Wenna kept the seed. Forty years she's kept it, and she'd not leave it for anything.", "learn": "name"},
+		{"text": "Fernhollow's dogs ran into town a week ago. They won't go back, not for food, not for anything."},
+		{"text": "Wenna kept the chest under the root cellar, behind the old roots. Nobody else knew the way.", "learn": "door"},
+		{"text": "There are wolves on the Fernhollow road. They'll leave a wagon be if you throw them something."},
+		{"text": "The rats in that cellar were always fat. Throw them food and they'll go about their business."},
+		{"text": "The Fernhollow folk dug their cellar into an old cave. There's a pool down there that never freezes."},
 	],
 }
 const ROUND := 5

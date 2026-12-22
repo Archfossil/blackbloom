@@ -11,6 +11,9 @@ enum Hour { DAY, TWILIGHT, NIGHT }
 
 const TIME_NAME: Array[String] = ["Day", "Twilight", "Night"]
 const SUPPLIES_EACH := 10            ## Camp Supplies a person eats each camp
+const QUARTERMASTER_EATS := 5        ## ... with a Quartermaster sharing it out
+const FEED_EACH := 10                ## Camp Supplies thrown to each wolf
+const WOLVES := [3, 3, 5]            ## a Wolf Pack by time of day
 const SUPPLIES_PER_HERO := 50        ## what a contract's wagon is loaded with
 const HEAVY_WAGON := 250             ## Treasure at Base Price that leaves deep ruts: Profile +1
 
@@ -35,7 +38,7 @@ var armor := 5
 var mobility := 5
 var crew := 3
 var supplies := 0
-## post: party index. guide, warden, wainwright: each filled by a hero at their level (1).
+## post: party index. guide, warden, wainwright, quartermaster: each filled by a hero at their level (1).
 var posts := {}
 ## The next card's tests have advantage: friendly travellers sharing the road.
 var helped := false
@@ -45,6 +48,10 @@ var done: Array[String] = []
 var known := 0
 ## Hazards crossed on the way out: on the way home they're passed with no test.
 var cleared: Array[String] = []
+## Threats killed or fed: they leave you be for the whole trip, there and back.
+var settled: Array[String] = []
+## A side path being chosen: the two side cards on offer. Empty when there's none.
+var side_offer: Array[String] = []
 ## Friendly travellers share the road: the card after theirs has advantage.
 var share_road := false
 var rng := RandomNumberGenerator.new()
@@ -106,6 +113,67 @@ func level_of(post: String) -> int:
 	return 1 if posts.has(post) and Run.party[posts[post]].alive else 0
 
 
+## Camp Supplies each person eats at a camp.
+func eats() -> int:
+	return QUARTERMASTER_EATS if level_of("quartermaster") > 0 else SUPPLIES_EACH
+
+
+func mouths() -> int:
+	return crew + Run.party.filter(func(m: Dictionary) -> bool: return m.alive).size()
+
+
+## How many wolves a Wolf Pack is at this hour.
+func wolves() -> int:
+	return WOLVES[now]
+
+
+## Whether a card is passed with no test: a Hazard crossed on the way out, or a Threat settled.
+func passed_free(id: String) -> bool:
+	return (home and cleared.has(id)) or settled.has(id)
+
+
+# --- Side paths ---
+
+func side_paths() -> Array[String]:
+	var out: Array[String] = []
+	out.assign(JourneyCards.SIDES.get(contract, []))
+	return out
+
+
+func can_take_side_path() -> bool:
+	return not side_paths().is_empty() and not deck.is_empty()
+
+
+## Set the next card aside, and offer two of the side paths. Returns them.
+func offer_side_path() -> Array[String]:
+	var pool := side_paths()
+	side_offer.clear()
+	while side_offer.size() < 2 and not pool.is_empty():
+		side_offer.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
+	return side_offer.duplicate()
+
+
+## The chosen side card goes on top, and a third card face down under it: two legs where there was one.
+## The skipped card is gone for good. Returns the face-down card.
+func take_side_path(chosen: String) -> String:
+	deck.pop_front()
+	var biome := JourneyCards.biome(JourneyCards.DATA[chosen].biome)
+	biome.erase(chosen)
+	var hidden: String = biome[rng.randi_range(0, biome.size() - 1)]
+	deck.push_front(hidden)
+	deck.push_front(chosen)
+	known = 1
+	side_offer.clear()
+	return hidden
+
+
+## Lost: the leg is spent, and the card goes back into the deck somewhere. Nobody knows what's next now.
+func lose_way() -> void:
+	var id: String = behind.pop_back()
+	deck.insert(rng.randi_range(0, deck.size()), id)
+	known = 0
+
+
 # --- Legs ---
 
 func current() -> String:
@@ -154,15 +222,15 @@ func next_cost() -> int:
 # --- Camp ---
 
 ## Eat, lower the die, and see if the camp is found. {found, hungry, roll}
-func camp() -> Dictionary:
-	var mouths := crew + Run.party.filter(func(m: Dictionary) -> bool: return m.alive).size()
-	var hungry := supplies < mouths * SUPPLIES_EACH
-	supplies = maxi(supplies - mouths * SUPPLIES_EACH, 0)
-	profile = maxi(profile - 1, low)
+## grove: a rest in the Grove: the Profile drops by 3 whatever the Caravan's, and nothing finds you.
+func camp(grove := false) -> Dictionary:
+	var hungry := supplies < mouths() * eats()
+	supplies = maxi(supplies - mouths() * eats(), 0)
+	profile = maxi(profile - 3, 1) if grove else maxi(profile - 1, low)
 	now = time
 	now_day = Run.day()
 	var roll := rng.randi_range(1, die)
-	var found := roll < profile - level_of("warden")
+	var found := not grove and roll < profile - level_of("warden")
 	Run.pass_watch()
 	time = Run.hour()
 	return {"found": found, "hungry": hungry, "roll": roll, "hour": rng.randi_range(1, 8)}
@@ -184,10 +252,17 @@ func mobility_test(dc: int, adv := false) -> Array:
 	return [total >= dc, total]
 
 
+## The wagon holding out against an attack: d20 + Armor. [passed, total]
+func defend_test(dc: int) -> Array:
+	var total := _d20(helped) + armor
+	return [total >= dc, total]
+
+
 ## One hero's test: d20, the attribute's modifier die and the skill's proficiency die.
-## skill is a wiki skill such as "INT (Knowledge)". [passed, total]
-func hero_test(who: int, skill: String, dc: int, adv := false) -> Array:
-	var total := _d20(adv or helped) + roll_bonus(Run.party[who].data, skill)
+## skill is a wiki skill such as "INT (Knowledge)". dis: disadvantage, which advantage cancels. [passed, total]
+func hero_test(who: int, skill: String, dc: int, adv := false, dis := false) -> Array:
+	var with_adv := adv or helped
+	var total := (_d20_low() if dis and not with_adv else _d20(with_adv and not dis)) + roll_bonus(Run.party[who].data, skill)
 	return [total >= dc, total]
 
 
@@ -207,6 +282,10 @@ static func disposition_name(total: int) -> String:
 func _d20(adv: bool) -> int:
 	var a := rng.randi_range(1, 20)
 	return maxi(a, rng.randi_range(1, 20)) if adv else a
+
+
+func _d20_low() -> int:
+	return mini(rng.randi_range(1, 20), rng.randi_range(1, 20))
 
 
 func roll_bonus(data: Dictionary, skill: String) -> int:

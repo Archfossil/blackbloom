@@ -7,7 +7,7 @@ signal travel(id: int)
 signal leave
 signal descend
 
-const KIND_MARK := {"surface": "^", "den": "D", "crossing": "X", "cache": "C", "camp": "R", "gate": "G", "barrow": "B"}
+const KIND_MARK := {"surface": "^", "den": "D", "crossing": "X", "cache": "C", "camp": "R", "gate": "G", "barrow": "B", "cellar": "F"}
 
 var _selected := -1
 var _t := 0.0

@@ -19,11 +19,28 @@ const PATROL_EVERY := 300.0
 const WAGON := -1
 
 ## Jobs with a dungeon of their own. tension: how awake it is if you skip the road (tests, AI runs).
-## Played properly, the journey's Profile sets it on arrival.
+## Played properly, the journey's Profile sets it on arrival. client: the Faction paying, or "" for the
+## town itself (First Refusal then takes anything). he/him/his: the client's pronouns. The rest is what
+## the town and the road say about the job.
 const CONTRACTS := {
 	"barrow": {"name": "The Harrow Barrow", "pay": 100, "tension": 40.0, "cut": 0.5, "die": 4,
 		"buyers": ["hearthroot_granges", "saltway_company"], "town": "Harrow's Ford",
-		"client": "hearthroot_granges", "client_name": "Steward Venn", "days": 8},
+		"client": "hearthroot_granges", "client_name": "Steward Venn", "he": "he", "him": "him", "his": "his", "days": 8,
+		"job_text": "have the barrow banished", "place": "the barrow", "way": "north, up the river road", "road": "The River Road",
+		"trip": "The barrow is a day and a half upriver", "done": "The barrow is banished",
+		"done_line": "The miasma has sunk into the hill, and the dead lie down.", "still": "is still awake",
+		"intro": ["Steward Venn of Harrow's Ford pays 100 to have the barrow banished.",
+			"The dead walk his fields at night. Two farmers went up to look, and never came home.",
+			"The town is named for the king who lies there. Three companions go with you."]},
+	"fernhollow": {"name": "Fernhollow", "pay": 100, "tension": 40.0, "cut": 0.5, "die": 4,
+		"buyers": ["hearthroot_granges", "saltway_company"], "town": "Thornwick",
+		"client": "", "client_name": "Reeve Odile Marsh", "he": "she", "him": "her", "his": "her", "days": 15,
+		"job_text": "bring the valley's seed chest home from Fernhollow", "place": "Fernhollow", "way": "east, into the Wolfswood",
+		"road": "The Wolfswood", "trip": "Fernhollow is two days into the woods", "done": "The seed chest is home",
+		"done_line": "The seed chest goes into Thornwick's granary. There'll be a sowing this spring.", "still": "is still silent",
+		"intro": ["Reeve Odile Marsh of Thornwick pays 100 to have the valley's seed chest brought home before the sowing.",
+			"Fernhollow, a grange two days into the Wolfswood, has gone silent. Its dogs ran into town a week ago and won't go back.",
+			"Three companions go with you."]},
 }
 ## What a steward can be talked into, as the town has them so far. The client opens with Supplies.
 const TERMS := {
@@ -193,7 +210,13 @@ func descend() -> void:
 
 
 func _new_map() -> void:
-	map = DungeonMap.barrow(hash([seed_value, contract])) if contract == "barrow" else DungeonMap.generate(hash([seed_value, depth]), depth)
+	match contract:
+		"barrow":
+			map = DungeonMap.barrow(hash([seed_value, contract]))
+		"fernhollow":
+			map = DungeonMap.cellar(hash([seed_value, contract]))
+		_:
+			map = DungeonMap.generate(hash([seed_value, depth]), depth)
 	current_id = 0
 
 
@@ -382,7 +405,7 @@ func price(buyer: String, find: Dictionary) -> int:
 	if buyer != CLIENT:
 		return Factions.price(buyer, find)
 	var client: String = CONTRACTS[contract].client
-	return -1 if Factions.price(client, find) < 0 else int(Treasure.PRICES[find.quality][2])
+	return -1 if client and Factions.price(client, find) < 0 else int(Treasure.PRICES[find.quality][2])
 
 
 ## Who'll buy it here: the market, the town's Factions, and the client if you have First Refusal.

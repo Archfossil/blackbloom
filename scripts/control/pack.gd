@@ -49,7 +49,7 @@ func active_members() -> Array[Fighter]:
 func will_talk() -> bool:
 	return not bloodthirsty and not race in Enemies.SPEECHLESS and not parley_spent \
 		and (state == State.CALM or state == State.WARY) and leader() != null and not leader().data.get("mute", false) \
-		and (Tension.parley_possible() or race == "wight")
+		and (Tension.parley_possible() or race in ParleyLines.ALWAYS_TALK)
 
 
 func tick(delta: float) -> void:

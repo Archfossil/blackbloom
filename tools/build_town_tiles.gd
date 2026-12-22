@@ -1,8 +1,8 @@
 extends SceneTree
 ## Wrote the towns: one open-air tile each, a square with its districts' doors around it.
-## Once hand-edited, the .tscn files are the real thing. Running this again OVERWRITES
-## scenes/tiles/town, hand edits included:
-##   godot --headless --path . -s tools/build_town_tiles.gd
+## Once hand-edited, the .tscn files are the real thing. Running this again OVERWRITES the towns
+## it's given (all of them if none), hand edits included:
+##   godot --headless --path . -s tools/build_town_tiles.gd -- thornwick
 
 const BANK := 2.6
 const T := 0.5
@@ -24,7 +24,14 @@ func _init() -> void:
 	_mats.white = _plain(Color("d8d0c0"))
 	_mats.plaster = _plain(Color("a8977a"))
 	_mats.chalk = _plain(Color("c9c2b4"))
-	_harrows_ford()
+	_mats.leaf = _plain(Color("2f4a2c"))
+	_mats.bark = _plain(Color("4a3a2a"))
+	_mats.iron = _plain(Color("5a5e62"))
+	var towns := {"harrows_ford": _harrows_ford, "thornwick": _thornwick}
+	var asked := OS.get_cmdline_user_args()
+	for id: String in towns:
+		if asked.is_empty() or id in asked:
+			towns[id].call()
 	quit()
 
 
@@ -60,6 +67,54 @@ func _harrows_ford() -> void:
 	_spot("Wagon", SPOT, Vector3(3.6, 0, -13.0))
 	_spot("Folk", SPOT, Vector3(-1.5, 0, 3.0))
 	_save()
+
+
+## Thornwick: a market town on the edge of the Wolfswood. The Common down the west side (the inn,
+## the outfitter, the healer and the tavern), the Market on the east (the Faction halls and the
+## stall), the Workshops at the south-east, and the road out at the north, where the woods begin.
+func _thornwick() -> void:
+	_field("thornwick", 13.0, 16.0)
+	_decor("Square", Vector3(-6.5, 0.008, -10.0), Vector3(6.5, 0.022, 4.0), "road")
+	# The Common
+	_house("Inn", Vector3(-12.5, 0, -15.0), Vector3(-7.0, 4.2, -8.5), "thatch", "white", "plaster")
+	_spot("Inn", SPOT, Vector3(-6.0, 0, -11.75), -PI / 2)
+	_house("Outfitter", Vector3(-12.5, 0, -7.0), Vector3(-7.5, 3.4, -2.0), "wood", "wood", "plaster")
+	_spot("Outfitter", SPOT, Vector3(-6.5, 0, -4.5), -PI / 2)
+	_house("Healer", Vector3(-12.5, 0, -0.5), Vector3(-8.0, 3.8, 4.5), "white", "jade", "chalk")
+	_box("HealerSpire", Vector3(-11.0, 3.8, 1.2), Vector3(-9.5, 6.2, 2.7), "chalk")
+	_spot("Healer", SPOT, Vector3(-7.0, 0, 2.0), -PI / 2)
+	_house("Tavern", Vector3(-12.5, 0, 6.0), Vector3(-7.0, 4.0, 13.5), "thatch", "wood", "plaster")
+	_spot("Tavern", SPOT, Vector3(-6.0, 0, 9.75), -PI / 2)
+	# The Market
+	_house("Hearthroot", Vector3(7.0, 0, -13.5), Vector3(12.5, 3.8, -7.5), "thatch", "jade", "plaster")
+	_spot("Hearthroot", SPOT, Vector3(6.0, 0, -10.5), PI / 2)
+	_house("Saltway", Vector3(7.0, 0, -6.0), Vector3(12.5, 3.8, 0.0), "black", "black", "wall")
+	_spot("Saltway", SPOT, Vector3(6.0, 0, -3.0), PI / 2)
+	_box("Stall", Vector3(2.8, 0, -1.4), Vector3(5.2, 1.0, -0.2), "wood")
+	_decor("StallCanvas", Vector3(2.6, 2.1, -1.6), Vector3(5.4, 2.2, 0.0), "canvas")
+	for x: float in [2.7, 5.2]:
+		_box("StallPost", Vector3(x, 1.0, -1.5), Vector3(x + 0.1, 2.1, -1.4), "wood")
+	_spot("Market", SPOT, Vector3(4.0, 0, 0.6), PI)
+	# The Workshops: a wheelwright's yard with a wide door, a wheel against the wall and a cart bed waiting.
+	_house("Workshops", Vector3(7.0, 0, 2.5), Vector3(12.5, 4.4, 12.5), "rubble", "iron", "wall")
+	_decor("Wheel", Vector3(6.85, 0.1, 9.2), Vector3(6.95, 1.5, 10.6), "bark")
+	_box("CartBed", Vector3(3.6, 0, 9.0), Vector3(5.6, 0.7, 12.0), "wood")
+	_spot("Workshops", SPOT, Vector3(6.0, 0, 7.5), PI / 2)
+	# The notice board the farmers stand around, and the well.
+	_box("Board", Vector3(-3.4, 0, -4.2), Vector3(-1.8, 2.0, -4.05), "wood")
+	_box("Well", Vector3(-0.8, 0, -6.8), Vector3(0.8, 0.8, -5.2), "rubble")
+	# The Wolfswood starts at the gate.
+	for at: Vector3 in [Vector3(-5.5, 0, -14.5), Vector3(-3.2, 0, -15.2), Vector3(4.8, 0, -14.8), Vector3(-4.2, 0, 14.6), Vector3(4.4, 0, 14.4)]:
+		_tree(at)
+	_spot("Wagon", SPOT, Vector3(3.2, 0, -12.5))
+	_spot("Folk", SPOT, Vector3(-2.6, 0, -3.0))
+	_save()
+
+
+## A greybox tree: a trunk you bump into and a crown you don't.
+func _tree(at: Vector3) -> void:
+	_box("Trunk", at + Vector3(-0.3, 0, -0.3), at + Vector3(0.3, 3.0, 0.3), "bark")
+	_decor("Crown", at + Vector3(-1.4, 2.4, -1.4), at + Vector3(1.4, 5.4, 1.4), "leaf")
 
 
 ## A house: walls, a roof that overhangs, and a band of colour over the door (the side facing the square).

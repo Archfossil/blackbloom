@@ -8,7 +8,7 @@ extends JourneyLevel
 const TOWN_TILES := "res://scenes/tiles/town/"
 ## Faction halls, by the tile's spot names.
 const HALLS := {"Hearthroot": "hearthroot_granges", "Saltway": "saltway_company"}
-const TILE := {"Harrow's Ford": "harrows_ford"}
+const TILE := {"Harrow's Ford": "harrows_ford", "Thornwick": "thornwick"}
 
 ## Where the town is: "Harrow's Ford".
 var town := ""
@@ -39,7 +39,7 @@ func _spawn_props() -> void:
 	var wagon := CaravanWagon.new()
 	add_child(wagon)
 	wagon.global_transform = spot.call("Wagon")
-	_mark("Wagon", "leave", "Hold to set out on the road north")
+	_mark("Wagon", "leave", "Hold to set out, %s" % Run.CONTRACTS[Run.contract].way)
 	_mark("Inn", "steward", "Hold to see %s at the inn" % Run.CONTRACTS[Run.contract].client_name)
 	_mark("Outfitter", "outfitter", "Hold to buy light and supplies")
 	_mark("Healer", "healer", "Hold to see the healer")
@@ -47,6 +47,8 @@ func _spawn_props() -> void:
 	for id: String in HALLS:
 		_mark(id, "hall:" + HALLS[id], "Hold to visit %s" % Factions.display_name(HALLS[id]))
 	_mark("Tavern", "tavern", "Hold to go into the tavern")
+	if tiles[0].node.has_node("Workshops"):
+		_mark("Workshops", "workshops", "Hold to look in at the Workshops")
 	_folk(spot.call("Folk"), [Color("7a5a3a"), Color("5a6a4a"), Color("8a7a9a")])
 	_folk(spot.call("Market") * Transform3D(Basis.IDENTITY, Vector3(0, 0, -1.6)), [Color("a06a3a")])
 	_folk(spot.call("Inn") * Transform3D(Basis.IDENTITY, Vector3(0, 0, 1.0)), [Color("3a4a6a")])
@@ -63,14 +65,14 @@ func banner() -> String:
 func objective() -> String:
 	match Run.job:
 		"":
-			return "See %s at the inn about the barrow." % Run.CONTRACTS[Run.contract].client_name
+			return "See %s at the inn about %s." % [Run.CONTRACTS[Run.contract].client_name, Run.CONTRACTS[Run.contract].place]
 		"taken":
-			return "Buy light and supplies, then take the road north."
+			return "Buy light and supplies, then set out from the wagon."
 		"banished", "unfinished":
 			return "Report to %s at the inn." % Run.CONTRACTS[Run.contract].client_name
 	if not Run.finds.is_empty():
 		return "Sell your Treasure at the halls or the market."
-	return "Your business here is done. Take the road north to end the run."
+	return "Your business here is done. Go to the wagon to end the run."
 
 
 func _check_secured() -> void:

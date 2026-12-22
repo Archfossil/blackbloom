@@ -18,6 +18,7 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 - Friendly fire between heroes
 - The Harrow Barrow: a hand-made dungeon with a contract, a boss who will duel you, and damage types
 - Harrow's Ford, a town to walk about: the steward's terms, light and supplies, rumours and crew, Faction counters, and a healer who raises the dead
+- Fernhollow: Thornwick, the Wolfswood with Threat cards and side paths, and the root cellar with its hidden door and Wenna
 - Three stitched tiles, a camp room, four nodes per map, deeper maps after the gate
 - Casing phase, traps anyone can disarm, light and noise stealth
 - Retreat through the entrance door; nodes remember what you did
@@ -29,7 +30,7 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 
 - **Art, animation, sound.** Bodies are posed boxes. `Rig` is the one class to replace.
 - **Inventory, gear, levelling.** Treasure is carried in packs and sold in town. Coin buys light, supplies, crew and raisings, but no gear yet.
-- **Town.** Only Harrow's Ford, and only the first visit. The endless dungeon has no town.
+- **Town.** Harrow's Ford and Thornwick, each only for its own contract's first visit. The endless dungeon has no town.
 
 ## Next, roughly in order
 

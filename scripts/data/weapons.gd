@@ -98,6 +98,16 @@ const DATA := {
 		"light": {"damage": 14.0, "windup": 0.5, "recover": 0.5, "stamina": 8.0},
 		"heavy": {"damage": 20.0, "windup": 0.8, "recover": 0.7, "stamina": 14.0},
 	},
+	"wolf_teeth": {
+		"name": "Teeth", "reach": 1.8, "side_space": 0.4, "low": "thrust", "block_cost": 1.0, "type": "Pierce",
+		"light": {"damage": 14.0, "windup": 0.45, "recover": 0.45, "stamina": 8.0},
+		"heavy": {"damage": 20.0, "windup": 0.75, "recover": 0.65, "stamina": 14.0},
+	},
+	"spider_fangs": {
+		"name": "Fangs", "reach": 2.2, "side_space": 0.8, "low": "thrust", "block_cost": 1.1, "type": "Pierce",
+		"light": {"damage": 15.0, "windup": 0.5, "recover": 0.5, "stamina": 8.0},
+		"heavy": {"damage": 24.0, "windup": 0.85, "recover": 0.75, "stamina": 14.0},
+	},
 	"hound_jaws": {
 		"name": "Jaws", "reach": 2.3, "side_space": 0.6, "low": "thrust", "block_cost": 1.2, "type": "Pierce",
 		"light": {"damage": 16.0, "windup": 0.45, "recover": 0.45, "stamina": 8.0},

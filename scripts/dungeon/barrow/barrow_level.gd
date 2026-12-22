@@ -1,11 +1,8 @@
 class_name BarrowLevel
-extends NodeLevel
+extends FixedLevel
 ## The Harrow Barrow: eight hand-made rooms in a fixed order, played as one level.
-## It has no far door. You're done when somebody cuts down the flower in the King's Chamber.
-##   CASING  - nobody is after you. It comes back once a fight is over.
-##   LOUD    - somebody is.
-##   SECURED - the barrow is banished.
-## What must outlast a retreat is in info: seen, solved, knows_name, cleared, garnet, looted.
+## You're done when somebody cuts down the flower in the King's Chamber.
+## What must outlast a retreat is in info: solved, knows_name, looted, besides FixedLevel's.
 
 enum Room { MOUND, PASSAGE, OSSUARY, HALL, EMBALMERS, WELL, CHAMBER, WARREN }
 
@@ -31,29 +28,38 @@ const PATROL_ROSTER: Array = [
 	["undead", ["skeleton", "skeleton"]],
 	["undead", ["ghoul"]],
 ]
-const QUIET_AFTER := 10.0         ## seconds without a fight before you can sneak again
 const MOVES_ON := 0.6             ## chance a patrol gives up on a barred door
 const SIEGE := 20.0               ## seconds it holds if they don't
-const RELIEF := -40.0             ## what cutting the flower does to Tension
-
-var banished := false
 
 var _bar: BarDoor
 var _faces: Array[StoneFace] = []
 var _pressed := 0
 var _slab: StaticBody3D
 var _hoard: GraveGoods
-var _heart: BloomHeart
-var _quiet := 0.0
 var _siege := 0.0
 var _behind_door := 0             ## which patrol is breaking it down
-var _where := -1
+
+
+func _rooms() -> Array[Dictionary]:
+	return ROOMS
+
+
+func _titles() -> Array[String]:
+	return TITLE
+
+
+func _heart_room() -> int:
+	return Room.CHAMBER
+
+
+func _ooze_find() -> Array:
+	return ["An uncut garnet the size of an egg", "Stones", "Good"]
 
 
 func _lay_out() -> Array[Stitcher.Placed]:
 	if Rumours.knows("barrow", Run.rumours, "name"):
 		info.knows_name = true  # heard in town
-	return Stitcher.fixed(ROOMS)
+	return super()
 
 
 ## Everyone goes in together.
@@ -63,47 +69,13 @@ func _arrive() -> void:
 		Events.say("The grass on the hill has gone grey. The stone door lies flat: something pushed it out from inside.")
 
 
-func exit_point() -> Vector3:
-	return _ground(_spot(Room.CHAMBER, "Heart").origin)
-
-
-func _spot(room: Room, id: String) -> Transform3D:
-	return tiles[room].node.spot(id)
-
-
-func _physics_process(delta: float) -> void:
-	super(delta)
-	if not ready_to_play or _done:
-		return
-	_note_room()
+func _tick_rooms(delta: float) -> void:
 	if _siege > 0.0:
 		_siege -= delta
 		if _siege <= 0.0:
 			_bar.smash()
 			Events.say("The door comes down!", Color("c2452d"))
 			super.send_patrol(_behind_door)
-	_quiet = 0.0 if Tension.fighting else _quiet + delta
-	if phase == Phase.LOUD and _quiet > QUIET_AFTER:
-		phase = Phase.CASING
-		phase_changed.emit(phase)
-
-
-## -1 between rooms.
-func room_of(point: Vector3) -> int:
-	return tiles.find_custom(func(placed: Stitcher.Placed) -> bool:
-		return placed.box.has_point(Vector3(point.x, placed.box.get_center().y, point.z)))
-
-
-## The name of a room the first time you walk into it.
-func _note_room() -> void:
-	var here := room_of(player.fighter.global_position)
-	if here < 0 or here == _where:
-		return
-	_where = here
-	var seen: Array = info.get_or_add("seen", [Room.MOUND])
-	if not here in seen:
-		seen.append(here)
-		Events.say(TITLE[here], Color("d8b65a"))
 
 
 # --- Goals and phases ---
@@ -128,56 +100,14 @@ func banner() -> String:
 	return ["It goes quiet", "They're on you", "The barrow is banished"][phase]
 
 
-## Clearing a room doesn't secure the barrow, but the air gets easier.
-func _check_secured() -> void:
-	if phase == Phase.SECURED:
-		return
-	var cleared: Array = info.get_or_add("cleared", [])
-	for i in mini(_residents, packs.size()):
-		if packs[i].state in [Pack.State.GONE, Pack.State.PACIFIED] and not i in cleared:
-			cleared.append(i)
-			Tension.add(Tension.SECURED, "The air clears")
+func _banish_line() -> String:
+	return "The miasma sinks into the floor. Every dead thing in the barrow lies down."
 
 
-## The flower falls: the Bloom lets go of everything it was holding up.
-func banish() -> void:
-	if banished:
-		return
-	banished = true
+func _on_banish() -> void:
 	_siege = 0.0
-	phase = Phase.SECURED
 	if not info.get("looted", false):
 		_take_the_kings_things()
-	for pack in packs:
-		pack.state = Pack.State.GONE
-		for member in pack.members:
-			if not member.is_up() or not member.visible:
-				continue
-			if pack.race == "rat":
-				member.brain.flee()
-			else:
-				member.crumble()
-	Tension.add(RELIEF, "The Bloom lets go")
-	Events.say("The miasma sinks into the floor. Every dead thing in the barrow lies down.", Color("9fc08a"))
-	Sfx.play("learn", _heart)
-	squad.stand_easy()
-	phase_changed.emit(phase)
-
-
-## Out through the entrance with the job done is the same as walking out.
-func retreat() -> void:
-	if banished:
-		leave()
-	else:
-		super()
-
-
-## An ooze cut in two comes back whole if either half lived.
-func _remember() -> void:
-	super()
-	for i in _residents:
-		if packs[i].race == "ooze" and not packs[i].active_members().is_empty():
-			info.memory.packs[i].alive[0] = true
 
 
 # --- The door, camping and patrols ---
@@ -270,11 +200,7 @@ func _on_pack_challenged(pack: Pack) -> void:
 
 func _on_fighter_died(fighter: Fighter) -> void:
 	super(fighter)
-	if fighter.id == "bloom_ooze" and not info.get("garnet", false) \
-			and packs.all(func(p: Pack) -> bool: return p.race != "ooze" or p.active_members().is_empty()):
-		info.garnet = true
-		stow(Items.treasure(["An uncut garnet the size of an egg", "Stones", "Good"]), null, fighter.global_position)
-	elif fighter.id == "barrow_king":
+	if fighter.id == "barrow_king":
 		_take_the_kings_things()
 		for pack in packs:
 			if pack.race == "wight" and pack.state == Pack.State.GONE:
@@ -302,11 +228,7 @@ func _place_torches() -> void:
 func _spawn_props() -> void:
 	for trap: Array in [[Room.PASSAGE, "Lintel", Trap.Kind.LINTEL], [Room.PASSAGE, "Pit", Trap.Kind.PIT],
 			[Room.HALL, "Bells", Trap.Kind.TRIPWIRE], [Room.WELL, "Glyph", Trap.Kind.FROST]]:
-		var snag := Trap.new()
-		snag.kind = trap[2]
-		add_child(snag)
-		_traps.append(snag)
-		snag.global_transform = _spot(trap[0], trap[1])
+		_trap(trap[0], trap[1], trap[2])
 	var niches := _goods(Room.OSSUARY, "Niches", "Hold to search the niches",
 		[["A bronze torc", "Heirlooms", "Low"], ["A bronze cup", "Heirlooms", "Low"], ["A pouch of square coins", "Coins", "Low"]])
 	niches.hold_seconds = 4.0
@@ -325,18 +247,8 @@ func _spawn_props() -> void:
 	_place_prop(ends[1], _spot(Room.WELL, "Crawl"))
 	ends[0].other_end = ends[1]
 	ends[1].other_end = ends[0]
-	_heart = BloomHeart.new()
-	_heart.level = self
-	_place_prop(_heart, _spot(Room.CHAMBER, "Heart"))
+	_place_heart()
 	_fill_the_shaft()
-
-
-func _goods(room: Room, id: String, words: String, treasures: Array) -> GraveGoods:
-	var goods := GraveGoods.new()
-	goods.words = words
-	goods.treasures = treasures
-	_place_prop(goods, _spot(room, id))
-	return goods
 
 
 ## The paintings, the faces, and the alcove they open.
@@ -422,12 +334,6 @@ func _spawn_packs() -> void:
 	for member in court.members:
 		member.brain.patrol.clear()
 		member.rotation.y = PI  # facing the way in
-
-
-func _group(room: Room, race: String, ids: Array, spots: Array) -> Pack:
-	var who: Array[String] = []
-	who.assign(ids)
-	return _make_pack(race, who, spots.map(func(id: String) -> Vector3: return _spot(room, id).origin))
 
 
 func _wake_the_guards() -> void:
