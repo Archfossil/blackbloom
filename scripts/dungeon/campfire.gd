@@ -25,16 +25,21 @@ func can_use(_hero: Fighter) -> bool:
 
 
 func prompt_for(_hero: Fighter) -> String:
+	if not level.camp_problem().is_empty():
+		return level.camp_problem()
 	return "Hold to camp (ends wounds and exhaustion, Tension +%d)" % int(Tension.REST)
 
 
 func use(_hero: Fighter) -> void:
+	if not level.camp_problem().is_empty():
+		return
 	enabled = false
 	for hero in level.heroes:
 		if hero.escaped:
 			continue
 		if hero.state == Fighter.State.DOWNED:
 			hero.revive()
+		hero.win_back()
 		hero.heal(hero.max_hp)
 		hero.exhaustion = 0.0
 		hero.dread_meter = 0.0

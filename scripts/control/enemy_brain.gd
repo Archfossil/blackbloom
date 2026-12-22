@@ -35,6 +35,13 @@ var _nerve_tested := false
 var _charge_wait := 0.0
 var _mercy := MERCY
 
+const WAKES_WITHIN := {false: 2.0, true: 3.2}   ## how near a dormant one lets you come; true: a lurker
+const WAKING_NOISE := 12.0        ## footsteps don't wake it. Fights, bells and falling stone do.
+var dormant := false:            ## stands still until disturbed
+	set(value):
+		dormant = value
+		fighter.lurking = value and fighter.data.get("lurks", false)
+
 
 func _init(p_fighter: Fighter, p_level: NodeLevel, p_pack: Pack) -> void:
 	super(p_fighter, p_level)
@@ -46,6 +53,7 @@ func _init(p_fighter: Fighter, p_level: NodeLevel, p_pack: Pack) -> void:
 	heavy_chance = d.heavy
 	rest_range = Vector2(d.rest[0], d.rest[1])
 	dir_weights = d.dirs
+	dormant = d.get("dormant", false)
 
 
 func _ready() -> void:
@@ -64,6 +72,9 @@ func _physics_process(delta: float) -> void:
 	if not fighter.is_up() or fighter.has_effect("sleep"):
 		return
 	_taunt_time -= delta
+	if dormant:
+		_wait_for_you()
+		return
 	if pack.state == Pack.State.PARLEY:
 		fighter.target = null
 		if pack.speaker:
@@ -82,10 +93,29 @@ func _physics_process(delta: float) -> void:
 		Mood.FLEEING: _run(delta)
 		Mood.PACIFIED:
 			fighter.target = null
-			steer_to(_home, 0.8)
+			if not fighter.has_effect("kneeling"):
+				steer_to(_home, 0.8)
 
 
 # --- Senses ---
+
+## Anyone who comes too close wakes it. Someone sharp-eyed sees a lurker first, as they would a trap.
+func _wait_for_you() -> void:
+	for hero in level.party_fighters():
+		if not hero.is_up():
+			continue
+		var gap := fighter.flat_distance(hero)
+		if gap < WAKES_WITHIN[fighter.lurking] and not hero.has_effect("vanish"):
+			if fighter.lurking:
+				Events.say("The floor moves!", Color("c2452d"))
+			pack.turn_hostile(hero)
+			return
+		if fighter.lurking and Trap.looks_out(hero) and gap < Trap.sight(hero) and hero.can_see(fighter.global_position + Vector3.UP * 0.4):
+			Events.say("%s sees the stain on the floor breathe" % hero.display_name, Color("9a6cc0"))
+			dormant = false
+			_wait = 30.0
+			return
+
 
 func _look_around(step: float) -> void:
 	var best := 0.0
@@ -133,10 +163,11 @@ func _on_noise(at: Vector3, radius: float, source: Node3D) -> void:
 	if source is Fighter and source.faction == fighter.faction and source.state != Fighter.State.RECOVER:
 		return
 	var distance := at.distance_to(fighter.global_position)
-	if distance > radius:
+	if distance > radius or dormant and (radius < WAKING_NOISE or fighter.lurking):
 		return
 	if distance > radius * 0.6 and not fighter.can_see(at + Vector3.UP):
 		return  # stone muffles it
+	dormant = false
 	awareness = minf(awareness + 0.25 * (1.2 - distance / radius), 0.9)
 	_become_suspicious(at)
 
@@ -183,6 +214,7 @@ func become_wary(hero: Fighter) -> void:
 func engage(hero: Fighter) -> void:
 	if mood == Mood.FLEEING or mood == Mood.PACIFIED:
 		return
+	dormant = false
 	_focus = hero
 	if hero:
 		_last_seen = hero.global_position
@@ -353,7 +385,7 @@ func _pick_target(delta: float) -> Fighter:
 	var best: Fighter = null
 	var best_score := INF
 	for hero in level.party_fighters():
-		if not hero.is_up() or hero.visibility() <= 0.0:
+		if not hero.is_up() or hero.visibility() <= 0.0 or fighter.rival and fighter.rival != hero:
 			continue
 		var distance := fighter.flat_distance(hero)
 		if distance > 3.0 and not fighter.can_see(hero.chest()):

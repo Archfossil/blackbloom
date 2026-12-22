@@ -277,7 +277,7 @@ func _draw_phase() -> void:
 		if not row[0].is_empty():
 			Ui.text(self, at + Vector2(0, y), ", ".join(row[0].map(func(id: String) -> String: return row[1][id].name)), 16, row[2])
 			y += 22.0
-	Ui.text(self, Vector2(size.x - 40, 48), "%d coin   %d relic%s" % [Run.coins, Run.relics, "" if Run.relics == 1 else "s"], 20, Color("d8b65a"), Ui.RIGHT)
+	Ui.text(self, Vector2(size.x - 40, 48), "%d coin   %s" % [Run.coins, "%d treasure%s" % [Run.finds.size(), "" if Run.finds.size() == 1 else "s"] if Run.contract else "%d relic%s" % [Run.relics, "" if Run.relics == 1 else "s"]], 20, Color("d8b65a"), Ui.RIGHT)
 	var kind := Run.light
 	var fuel := "Darkness" if kind == Run.Light.DARK else "%s %d min" % [Run.LIGHT_NAME[kind], ceili(Run.light_left[kind] / 60.0)]
 	if kind == Run.Light.TORCH and level.heroes[Run.bearer] != level.player.fighter:
@@ -456,8 +456,8 @@ func _on_tension(_value: float, delta: float, reason: String) -> void:
 		_tension_note_time = 3.0
 
 
-func _on_phase(phase: int) -> void:
-	_banner = ["Case the node", "It goes loud", "Node secured"][phase]
+func _on_phase(_phase: int) -> void:
+	_banner = level.banner()
 	_banner_time = 2.6
 
 

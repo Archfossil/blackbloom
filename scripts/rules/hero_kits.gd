@@ -97,12 +97,12 @@ const FEATURES := {
 const SWAPS := {
 	"Paladin": {"war_cry": "challenge", "second_wind": "lay_on_hands"},
 	"Ranger": {"barbed_arrow": "quarry"},
-	"Wizard": {"mend": "arcane_recovery"},
+	"Wizard": {"hush": "arcane_recovery"},
 }
 ## The same in words, for the creation screen.
 const FEATURE_TEXT := {
 	"Paladin": [["Divine Challenge", "Call out one foe. While you stand, it's burned by holy light whenever it attacks someone else."],
-		["Lay on Hands", "Healing by touch, from a pool that camping refills. It can also stop a fallen friend's bleeding."]],
+		["Lay on Hands", "Healing by touch, from a pool that camping refills. It gets a fallen friend back on their feet."]],
 	"Fighter": [["Last Stand", "Once between camps, fight on for 8 seconds after your health runs out."],
 		["Battle Stamina", "Your Second Wind comes quicker and heals more."]],
 	"Cleric": [["Divine Healer", "Your Mend restores more health than anyone else's."],
@@ -135,6 +135,7 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	out.look.merge(LOOKS[sheet.people().lineage], true)
 	if sheet.people().size == "Small":
 		out.look.scale = minf(out.look.scale, SMALL)
+		out.small = true
 	out.features = FEATURES[sheet.job]
 	var swaps: Dictionary = SWAPS.get(sheet.job, {})
 	out.abilities = out.abilities.map(func(id: String) -> String: return swaps.get(id, id))

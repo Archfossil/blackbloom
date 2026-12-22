@@ -10,8 +10,8 @@ extends Node3D
 	set(value):
 		bounds = value
 		update_configuration_warnings()
-## "chain" tiles form the main path, "camp" tiles are rest rooms.
-@export_enum("chain", "camp") var role := "chain"
+## "chain" tiles form the main path, "camp" tiles are rest rooms, "end" ones lead nowhere else.
+@export_enum("chain", "camp", "end") var role := "chain"
 
 
 func connectors() -> Array[TileConnector]:
@@ -30,9 +30,13 @@ func markers(kind: TileMarker.Kind) -> Array[TileMarker]:
 	return out
 
 
+func spot(id: String) -> Transform3D:
+	return (get_node(id) as TileMarker).global_transform
+
+
 func _get_configuration_warnings() -> PackedStringArray:
 	var out := PackedStringArray()
-	if connectors().size() < 2:
+	if connectors().size() < (1 if role == "end" else 2):
 		out.append("A tile needs at least two TileConnector doorways to sit in a chain.")
 	for c in connectors():
 		if not bounds.grow(0.05).has_point(c.position + Vector3.UP * 0.1):

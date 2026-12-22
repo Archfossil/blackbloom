@@ -6,7 +6,7 @@ Godot 4.7, GDScript with static types. Co-op dungeon crawler, currently a single
 
 - Test everything: `bash tools/test.sh`
 - One part: `bash tools/test.sh test_suite -- combat` (parts: `PARTS` in tests/test_suite.gd)
-- Balance and stall check: `bash tools/test.sh playthrough -- 20`, `-- 20 four` for a full party, `-- 20 four shrines` with a boon from every shrine
+- Balance and stall check: `bash tools/test.sh playthrough -- 20`, `-- 20 four` for a full party, `-- 20 four shrines` with a boon from every shrine, `-- 12 four barrow [duel] [late]` for the Harrow Barrow
 - Refresh the rules from a wiki export: `python tools/import_rules.py <smgs-tiddlers.json>`
 - After adding a `class_name`, run Godot once with `--headless --path . --import` so other scripts can see it.
 
@@ -29,4 +29,4 @@ Screenshots: `godot --path . res://tests/shots.tscn -- <existing folder>` plays 
 - Fighters are never freed mid-level; use `retire()`.
 - Generation uses the level's seeded RNG, never global random.
 - Input bindings live in `scripts/core/controls.gd`, not project.godot.
-- `scenes/tiles/*.tscn` are hand-edited. Don't re-run `tools/build_starter_tiles.gd` without asking.
+- `scenes/tiles/*.tscn` are hand-edited. Don't re-run `tools/build_starter_tiles.gd` or `tools/build_barrow_tiles.gd` without asking.

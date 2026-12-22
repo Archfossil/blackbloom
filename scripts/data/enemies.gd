@@ -7,6 +7,10 @@ class_name Enemies
 ## elite_stats = what changes for the entry's leader (its Elite section).
 ## block/parry = chance to answer a swing it sees coming. react = seconds to read it.
 ## yields = once badly hurt it may give up, as long as no leader is watching.
+## drains = its clean hits take room for health until the hero camps: see Fighter._drain().
+## heavy_stagger, splits, wont_stay_down = see Fighter. swarm = one more of them may attack at once.
+## mute = never the one to talk. dormant = stands still until disturbed; lurks = and can't be seen.
+## omen_move = what it does with a point of the dungeon's Omen, once per pack: `brings` more, or `raises` its dead.
 ## cost = how much of a pack's threat budget it uses. band = how many bodies that buys.
 
 const HP_SCALE := HeroKits.HP_SCALE
@@ -64,14 +68,69 @@ const DATA := {
 		"dirs": [1.4, 1.0, 1.0, 1.0], "courage": 1.0, "elite": true,
 		"look": {"body": Color("2b2427"), "trim": Color("9b7a35"), "skin": Color("47584a"), "scale": 1.25, "bulk": 1.45, "helm": true, "eyes": Color("ff5a2a")},
 	},
+	# --- The Harrow Barrow ---
+	"giant_rat": {
+		"monster": "Giant Rat", "attack": "Bite", "race": "rat", "stamina": 60.0, "speed": 1.15, "weapon": "rat_teeth",
+		"block": 0.0, "parry": 0.0, "react": 0.3, "heavy": 0.2, "rest": [0.8, 1.8], "cost": 1, "noise": 0.4,
+		"dirs": [1.0, 1.0, 1.6, 1.0], "courage": 0.2, "swarm": true,
+		"omen_move": {"text": "More rats pour out of the walls", "brings": ["giant_rat", "giant_rat", "giant_rat", "giant_rat"]},
+		"look": {"form": "rat", "body": Color("4a4038"), "skin": Color("a07a70"), "scale": 0.8, "eyes": Color("e0503a")},
+	},
+	"rat_king": {
+		"name": "Rat King", "elite_stats": {"hp": 10, "def": 13, "damage": 4.5, "role": "Standard"},
+		"monster": "Giant Rat", "attack": "Bite", "race": "rat", "stamina": 90.0, "speed": 1.1, "weapon": "rat_teeth",
+		"block": 0.0, "parry": 0.0, "react": 0.3, "heavy": 0.35, "rest": [0.7, 1.4], "cost": 2, "noise": 0.6,
+		"dirs": [1.0, 1.0, 1.6, 1.0], "courage": 0.6, "swarm": true, "elite": true,
+		"look": {"form": "rat", "body": Color("2f2a2c"), "skin": Color("a07a70"), "scale": 1.25, "crown": true, "eyes": Color("ffb02a")},
+	},
+	"skeleton": {
+		"monster": "Skeleton", "attack": "Rusted Blade", "race": "undead", "stamina": 100.0, "speed": 0.95, "weapon": "grave_blade",
+		"block": 0.35, "parry": 0.05, "react": 0.28, "heavy": 0.35, "rest": [1.0, 2.0], "cost": 1, "noise": 1.0,
+		"dirs": [1.1, 1.0, 0.9, 1.0], "courage": 9.0,
+		"omen_move": {"text": "A fallen skeleton gathers itself and stands", "raises": 40.0},
+		"look": {"body": Color("8f8671"), "trim": Color("5e4a36"), "skin": Color("cfc6ae"), "scale": 1.0, "bulk": 0.68, "helm": false, "eyes": Color("7fb8e8")},
+	},
+	"zombie": {
+		"monster": "Zombie", "attack": "Slam", "race": "undead", "stamina": 120.0, "speed": 0.62, "weapon": "dead_hands",
+		"block": 0.05, "parry": 0.0, "react": 0.4, "heavy": 0.45, "rest": [1.0, 2.2], "cost": 2, "noise": 1.2,
+		"dirs": [1.4, 1.0, 0.5, 1.0], "courage": 9.0, "mute": true, "wont_stay_down": true,
+		"omen_move": {"text": "More of the dead shamble in", "brings": ["zombie", "zombie"]},
+		"look": {"body": Color("4c4535"), "trim": Color("3a2f24"), "skin": Color("6f7a5c"), "scale": 1.03, "bulk": 1.1, "helm": false, "eyes": Color("b7c98a")},
+	},
+	"ghoul": {
+		"monster": "Ghoul", "attack": "Claws", "race": "undead", "stamina": 120.0, "speed": 1.12, "weapon": "ghoul_claws",
+		"block": 0.15, "parry": 0.0, "react": 0.24, "heavy": 0.3, "rest": [0.6, 1.4], "cost": 3, "noise": 0.5,
+		"dirs": [1.0, 1.3, 0.8, 1.3], "courage": 9.0, "heavy_stagger": 1.4,
+		"omen_move": {"text": "A call goes out, and another ghoul answers", "brings": ["ghoul"]},
+		"look": {"body": Color("4a3f3c"), "trim": Color("6a5a4c"), "skin": Color("a7a596"), "scale": 1.02, "bulk": 0.88, "helm": false, "eyes": Color("e9d25a")},
+	},
+	"bloom_ooze": {
+		"monster": "Bloom Ooze", "attack": "Pseudopod", "race": "ooze", "stamina": 140.0, "speed": 0.6, "weapon": "pseudopod",
+		"block": 0.0, "parry": 0.0, "react": 0.5, "heavy": 0.35, "rest": [1.0, 2.0], "cost": 3, "noise": 0.2,
+		"dirs": [1.0, 1.0, 1.0, 1.0], "courage": 9.0, "splits": ["Slash", "Shock"], "dormant": true, "lurks": true,
+		"drains": {"amount": 24.0, "word": "BLIGHTED"},
+		"omen_move": {"text": "A second ooze drips from the ceiling", "brings": ["bloom_ooze"]},
+		"look": {"form": "ooze", "body": Color("3a2850"), "trim": Color("a35ad8"), "skin": Color("3a2850"), "scale": 1.05},
+	},
+	"barrow_king": {
+		"name": "Harrowmund, the barrow-king",
+		"monster": "Wight", "attack": "Longsword", "race": "wight", "stamina": 150.0, "speed": 0.98, "weapon": "barrow_sword",
+		"block": 0.6, "parry": 0.2, "react": 0.2, "heavy": 0.4, "rest": [0.7, 1.5], "cost": 5, "noise": 1.2,
+		"dirs": [1.2, 1.0, 0.9, 1.0], "courage": 9.0, "elite": true,
+		"drains": {"amount": 1.0, "dir": Dir.LOW, "word": "LIFE DRAINED"},
+		"omen_move": {"text": "Skeletons climb out of the barrow walls", "brings": ["skeleton", "skeleton"]},
+		"look": {"body": Color("3b3f3a"), "trim": Color("8a6a33"), "skin": Color("8a6a33"), "scale": 1.14, "bulk": 1.2, "helm": true, "eyes": Color("9fe3ff")},
+	},
 }
 
 const BY_RACE := {"goblin": ["goblin_cutter", "goblin_spear", "hobgoblin"], "bandit": ["bandit"], "orc": ["orc_raider"]}
 const LEADER := {"goblin": "goblin_boss", "bandit": "bandit_captain", "orc": "orc_captain"}
 ## What a group of them is called.
-const PEOPLE := {"goblin": "goblins", "bandit": "bandits", "orc": "orcs"}
+const PEOPLE := {"goblin": "goblins", "bandit": "bandits", "orc": "orcs",
+	"rat": "rats", "undead": "dead", "ooze": "Bloom ooze", "wight": "barrow-king"}
 ## The Bloom made these orcs. They can't speak, so they can't be talked to. (Free orcs are a playable people.)
-const SPEECHLESS := ["orc"]
+## Nor can beasts, slime or most of the dead. A wight keeps his wits.
+const SPEECHLESS := ["orc", "rat", "undead", "ooze"]
 
 static var _built := {}
 
@@ -91,12 +150,15 @@ static func _build(entry: Dictionary) -> Dictionary:
 	for attack: Dictionary in stats.attacks:
 		if attack.name == entry.attack:
 			stats["damage"] = attack.damage
+			out["attack_type"] = attack.type
 	stats.merge(entry.get("elite_stats", {}), true)
 	out["name"] = entry.get("name", entry.monster)
 	out["hp"] = float(stats.hp) * HP_SCALE
 	out["armor"] = (float(stats.def) - 10.0) * ARMOUR_PER_DEF
 	out["damage"] = float(stats.damage) * HP_SCALE * float(stats.atk) / 20.0 / float(Weapons.DATA[entry.weapon].heavy.damage)
 	out["minion"] = stats.role == "Minion"
+	for reaction: String in ["vulnerable", "resists", "immune"]:
+		out[reaction] = stats.get(reaction, [])
 	return out
 
 

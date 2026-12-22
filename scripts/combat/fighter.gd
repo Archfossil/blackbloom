@@ -5,6 +5,8 @@ extends CharacterBody3D
 
 signal died(fighter: Fighter)
 signal attacked_by(source: Fighter)
+## A Bloom Ooze has been cut in two. The level brings the other half.
+signal split(fighter: Fighter)
 
 enum State { FREE, WINDUP, RECOVER, PARRY, CAST, DODGE, STAGGER, DOWNED, DEAD }
 enum Result { MISS, HIT, BLOCKED, PARRIED, DODGED, GUARD_BROKEN }
@@ -35,9 +37,11 @@ const BLEED_OUT := 40.0            ## seconds a downed hero lasts until someone 
 const CRAWL_SPEED := 0.9
 const CARRY_SPEED := 0.7           ## share of walking pace with someone over your shoulder
 const TEND_TIME := 2.5             ## seconds to stabilize someone
+const MIN_HEALTH := 0.25          ## share of a hero's full health that draining can't touch
 const FALL_EXHAUSTION := 2.0       ## what going down costs
 const MAX_STRAIN := 10.0           ## exhaustion and dread together count up to this
 const STRAIN_COST := 0.025         ## per point: less damage dealt, more taken, weaker skills
+const SPLITS_ABOVE := 80.0        ## health an ooze must have left to come apart
 const TORCH_REACH := 14.0         ## metres a held torch lights
 const TORCH_HELPS := 8.0          ## how near the bearer you see traps as well as they do
 const HALF_LIGHT := 0.4           ## brighter than this eases dread, darker feeds it
@@ -83,6 +87,10 @@ var singled_out: Fighter         ## this hero's quarry, or the foe they challeng
 var challenger: Fighter          ## the paladin who called this one out
 var challenge_wait := 0.0        ## seconds before breaking the challenge burns again
 var sneak_wait := 0.0
+var rival: Fighter               ## in a duel of honour: the only one this fighter will strike or be struck by
+var lurking := false             ## looks like a stain on the floor. Nobody can see it, so nobody can aim at it.
+var drained := 0.0               ## health a hero can't win back until they camp
+var last_type := ""              ## damage type of the last thing that hurt them
 var exhaustion := 0.0            ## conditions, 0-10. Camping ends exhaustion.
 var dread := 0.0                 ## only leaving the dungeon ends this
 var dread_meter := 0.0           ## 0-1. Fills in the dark, empties in the light; full, it adds a point of dread.
@@ -106,6 +114,7 @@ var _buffer_index := 0
 var _chain := 0
 var _step_distance := 0.0
 var _wound_tick := 0.0
+var _solid_blow := false         ## the damage being taken is from a heavy, or an ambush
 var _prey: Fighter               ## the fallen hero this blow is meant to finish
 
 
@@ -117,6 +126,8 @@ static func spawn(p_id: String, p_data: Dictionary, p_faction: Faction) -> Fight
 	f.faction = p_faction
 	f.display_name = p_data.name
 	f.weapon = Weapons.DATA[p_data.weapon]
+	if p_data.has("attack_type"):
+		f.weapon = f.weapon.merged({"type": p_data.attack_type})
 	f.max_hp = p_data.hp
 	f.hp = f.max_hp
 	f.max_stamina = p_data.stamina
@@ -138,7 +149,7 @@ func _ready() -> void:
 	shape.shape = capsule
 	shape.position.y = 0.86
 	add_child(shape)
-	rig = Rig.new()
+	rig = CreatureRig.new() if data.look.has("form") else Rig.new()
 	rig.setup(data.look, data.weapon)
 	add_child(rig)
 	if faction == Faction.PARTY:
@@ -215,6 +226,8 @@ func in_stance() -> bool:
 
 
 func is_hostile_to(other: Fighter) -> bool:
+	if lurking or other.lurking or (rival and rival != other) or (other.rival and other.rival != self):
+		return false
 	return other.faction != faction and not pacified and not other.pacified
 
 
@@ -231,7 +244,7 @@ func forward() -> Vector3:
 
 
 func chest() -> Vector3:
-	return global_position + Vector3.UP * (0.75 if crouched else 1.25)
+	return global_position + Vector3.UP * minf(0.75 if crouched else 1.25, 1.45 * float(data.look.scale))
 
 
 ## Feet to head, for anything that flies.
@@ -420,6 +433,8 @@ func begin_attack(heavy: bool) -> void:
 	var really_heavy := heavy and not exhausted
 	var next := Attack.from_shot(weapon, guard, really_heavy) if ranged_mode else Attack.from_weapon(weapon, guard, really_heavy)
 	var numbers: Dictionary = weapon.ranged if ranged_mode else weapon
+	if really_heavy:
+		next.stagger = maxf(next.stagger, float(data.get("heavy_stagger", 0.0)))
 	if exhausted:
 		next.windup *= 1.35
 		next.damage *= 0.7
@@ -456,7 +471,10 @@ func use_ability(ability: String) -> bool:
 	if spec.has("attack"):
 		var block: Dictionary = spec.attack.duplicate()
 		block["name"] = spec.name
-		_start(Attack.from_special(block, guard))
+		var move := Attack.from_special(block, guard)
+		if move.type.is_empty():
+			move.type = Weapons.type_for(weapon, move.dir)
+		_start(move)
 	else:
 		_casting = ability
 		_enter(State.CAST)
@@ -542,7 +560,7 @@ func victims_of(swing: Attack, extra := 0.0) -> Array[Fighter]:
 			continue
 		if other.faction == faction and not FriendlyFire.between(self, other):
 			continue
-		if other.pacified and other != target:
+		if other.pacified and other != target or other.lurking or rival and rival != other:
 			continue
 		var friend := other.faction == faction
 		var reach := swing.reach + extra + (0.0 if friend else 0.3)
@@ -596,11 +614,11 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		Sfx.play("block", self)
 		make_noise(12.0)
 		if exhausted:
-			take_damage(swing.damage * part * 0.5, source)
+			take_damage(swing.damage * part * 0.5, source, swing.type)
 			stagger(1.0)
 			return Result.GUARD_BROKEN
 		if swing.heavy:
-			take_damage(swing.damage * part * HEAVY_CHIP, source)
+			take_damage(swing.damage * part * HEAVY_CHIP, source, swing.type)
 		return Result.BLOCKED
 	var damage := swing.damage * part
 	if caught_unaware:
@@ -612,7 +630,12 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		damage *= 2.5
 	damage += ClassFeatures.extra_damage(source, self, swing.heavy, caught_unaware) * source.vigour()
 	effects.erase("sleep")
-	take_damage(damage, source)
+	var before := hp
+	_solid_blow = swing.heavy or caught_unaware
+	take_damage(damage, source, swing.type)
+	_solid_blow = false
+	if source.data.has("drains") and faction == Faction.PARTY:
+		_drain(source, swing, before - hp)
 	Sfx.play("hit", self)
 	if is_up() and not (state == State.WINDUP and attack.armored):
 		stagger(swing.stagger * part)
@@ -646,9 +669,11 @@ func _can_block(source: Fighter, swing: Attack, matches: bool) -> bool:
 	return matches and in_stance() and not ranged_mode
 
 
-func take_damage(amount: float, source: Fighter = null) -> void:
+## type: one of the fourteen damage types. Vulnerable doubles it, resistant halves it.
+func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 	if not is_up():
 		return
+	last_type = type
 	if source and amount >= MINION_HURT and data.get("minion", false):
 		amount = max_hp * 5.0
 	amount *= hurt_mult * (1.0 - float(data.get("armor", 0.0))) * (1.0 + strain() * STRAIN_COST)
@@ -656,11 +681,21 @@ func take_damage(amount: float, source: Fighter = null) -> void:
 		amount *= 0.67
 	if has_effect("exposed"):
 		amount *= 1.25
+	amount *= _taken_from(type, source)
 	hp -= amount
 	rig.flash()
 	if hp > 0.0:
+		if type in data.get("splits", []) and hp >= SPLITS_ABOVE:
+			hp *= 0.5
+			split.emit(self)
 		return
-	if faction != Faction.PARTY:
+	if data.get("wont_stay_down", false) and not stood and type != "Radiant" and not _solid_blow:
+		# Once each. It takes a heavy blow, an ambush or holy light to end it.
+		stood = true
+		hp = 1.0
+		stagger(1.0)
+		Events.feature_used.emit(source, self, "WON'T STAY DOWN", Color("9fc08a"))
+	elif faction != Faction.PARTY:
 		hp = 0.0
 		_die()
 	elif has_effect("last_stand"):
@@ -673,6 +708,46 @@ func take_damage(amount: float, source: Fighter = null) -> void:
 		Events.say("%s won't go down yet!" % display_name, Color("e0913a"))
 	else:
 		_fall()
+
+
+func _taken_from(type: String, source: Fighter) -> float:
+	var share := 1.0
+	var word := ""
+	if type in data.get("immune", []):
+		share = 0.0
+		word = "UNHARMED BY %s"
+	elif type in data.get("vulnerable", []):
+		share = 2.0
+		word = "WEAK TO %s"
+	elif type in data.get("resists", []):
+		share = 0.5
+		word = "RESISTS %s"
+	if source and not word.is_empty():
+		Events.feature_used.emit(source, self, word % type.to_upper(), Color("ffd070") if share > 1.0 else Color("8d8a80"))
+	return share
+
+
+## Some wounds take the room for health with them, until the hero camps.
+## data.drains: {how much, or 1.0 for as much as the blow did, only for this direction}
+func _drain(source: Fighter, swing: Attack, lost: float) -> void:
+	var how: Dictionary = source.data.drains
+	if how.has("dir") and how.dir != swing.dir:
+		return
+	drain(lost if how.amount == 1.0 else float(how.amount))
+	Events.feature_used.emit(source, self, how.word, Color("b98ad9"))
+
+
+func drain(amount: float) -> void:
+	drained = minf(drained + maxf(amount, 0.0), float(data.hp) * (1.0 - MIN_HEALTH))
+	max_hp = float(data.hp) - drained
+	hp = minf(hp, max_hp)
+
+
+## Camping undoes it.
+func win_back() -> void:
+	if drained > 0.0:
+		drained = 0.0
+		max_hp = float(data.hp)
 
 
 ## Down, but crawling. Bleeds out unless stabilized, then has to be carried out.
@@ -742,9 +817,14 @@ func revive(share := 0.35) -> void:
 	_enter(State.FREE)
 
 
+## Healing a fallen hero gets them back on their feet, with what it healed.
 func heal(amount: float) -> void:
 	if is_up():
 		hp = minf(hp + amount, max_hp)
+	elif state == State.DOWNED and not escaped and amount > 0.0:
+		revive(0.0)
+		hp = minf(maxf(amount, 1.0), max_hp)
+		Events.say("%s is back on their feet" % display_name, Color("9fc08a"))
 
 
 func add_effect(effect: String, seconds: float) -> void:
@@ -763,6 +843,26 @@ func _die() -> void:
 		lantern.visible = false
 	died.emit(self)
 	Events.fighter_died.emit(self)
+
+
+## The dead who won't stay dead.
+func rise(health: float) -> void:
+	hp = health
+	collision_layer = 4
+	effects.clear()
+	_enter(State.FREE)
+
+
+## Whatever kept it moving is gone. Nobody killed it, so nothing is said of a kill.
+func crumble() -> void:
+	if state == State.DEAD:
+		return
+	hp = 0.0
+	target = null
+	rival = null
+	lurking = false
+	collision_layer = 0
+	_enter(State.DEAD)
 
 
 ## Leave play without dying. Never freed mid-level, so nobody is left holding a dead reference.

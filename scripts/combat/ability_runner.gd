@@ -27,12 +27,12 @@ static func fire(f: Fighter, id: String) -> void:
 		"brace":
 			f.add_effect("brace", 4.0)
 		"hand_axe":
-			_throw(f, {"damage": 22.0, "stagger": 0.7, "speed": 17.0, "color": Color("9aa0a6")})
+			_throw(f, {"type": "Slash", "damage": 22.0, "stagger": 0.7, "speed": 17.0, "color": Color("9aa0a6")})
 		"intimidate":
 			_intimidate(f)
 		"earthshaker":
 			for other in FriendlyFire.everyone_within(f, FriendlyFire.BURST[id]):
-				FriendlyFire.hurt(f, other, 10.0, 1.1)
+				FriendlyFire.hurt(f, other, 10.0, 1.1, {}, "Crush")
 		"rescue":
 			_rescue(f)
 		"smash_trap":
@@ -73,21 +73,21 @@ static func fire(f: Fighter, id: String) -> void:
 		"blink":
 			_blink(f)
 		"fireball":
-			_throw(f, {"damage": 18.0, "stagger": 0.7, "speed": 15.0, "effects": {"burn": 4.0}, "blast": FriendlyFire.THROWN[id], "color": Color("ff7a2e")})
+			_throw(f, {"type": "Heat", "damage": 18.0, "stagger": 0.7, "speed": 15.0, "effects": {"burn": 4.0}, "blast": FriendlyFire.THROWN[id], "color": Color("ff7a2e")})
 		"glyph":
 			var ward := Snare.new()
 			ward.explosive = true
 			f.get_parent().add_child(ward)
 			ward.global_position = f.global_position + f.forward() * 0.8
 		"mend":
-			for friend in friends_within(f, 12.0):
+			for friend in to_heal(f, 12.0):
 				friend.heal(28.0 + f.feature("divine_healer"))
 		"hush":
 			for friend in friends_within(f, 30.0):
 				friend.add_effect("hushed", 15.0)
 		"frost_ring":
 			for other in FriendlyFire.everyone_within(f, FriendlyFire.BURST[id]):
-				FriendlyFire.hurt(f, other, 8.0, 0.6, {"slowed": 4.0})
+				FriendlyFire.hurt(f, other, 8.0, 0.6, {"slowed": 4.0}, "Cold")
 		"read_tracks":
 			_mark(f, 40.0, false)
 		"camouflage":
@@ -104,7 +104,7 @@ static func fire(f: Fighter, id: String) -> void:
 			_throw(f, {"damage": 14.0, "stagger": 0.35, "speed": 30.0, "effects": {"bleed": 6.0}, "color": Color("c2452d")})
 		"field_dressing":
 			var worst: Fighter = f
-			for friend in friends_within(f, 6.0):
+			for friend in to_heal(f, 6.0):
 				if friend.hp / friend.max_hp < worst.hp / worst.max_hp:
 					worst = friend
 			worst.heal(45.0)
@@ -136,6 +136,15 @@ static func friends_within(f: Fighter, radius: float) -> Array[Fighter]:
 	var out: Array[Fighter] = []
 	for other: Fighter in f.get_tree().get_nodes_in_group("fighters"):
 		if other.is_up() and other.faction == f.faction and f.flat_distance(other) <= radius:
+			out.append(other)
+	return out
+
+
+## Friends standing or fallen: healing gets the fallen up.
+static func to_heal(f: Fighter, radius: float) -> Array[Fighter]:
+	var out: Array[Fighter] = []
+	for other: Fighter in f.get_tree().get_nodes_in_group("fighters"):
+		if (other.is_up() or other.needs_help()) and other.faction == f.faction and f.flat_distance(other) <= radius:
 			out.append(other)
 	return out
 
@@ -203,7 +212,7 @@ static func _rescue(f: Fighter) -> void:
 static func _dispel(f: Fighter, id: String) -> void:
 	var count := 0
 	for trap: Trap in f.get_tree().get_nodes_in_group("traps"):
-		if trap.armed and trap.kind == Trap.Kind.WARD and trap.global_position.distance_to(f.global_position) < 16.0:
+		if trap.armed and trap.is_ward() and trap.global_position.distance_to(f.global_position) < 16.0:
 			trap.disable()
 			count += 1
 	if count:

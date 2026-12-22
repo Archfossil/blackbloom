@@ -310,7 +310,7 @@ func _use_abilities(foe: Fighter) -> void:
 	var distance := fighter.flat_distance(foe)
 	var crowd := AbilityRunner.foes_within(fighter, 5.0).size()
 	var hurt := false
-	for friend in AbilityRunner.friends_within(fighter, 6.0):
+	for friend in AbilityRunner.to_heal(fighter, 6.0):
 		hurt = hurt or friend.hp < friend.max_hp * 0.5
 	if _use_class_ability(foe):
 		_ability_wait = rng.randf_range(0.8, 1.6)
@@ -364,7 +364,7 @@ func _use_abilities(foe: Fighter) -> void:
 
 func _use_class_ability(foe: Fighter) -> bool:
 	if fighter.feature("lay_on_hands") > 0.0 and ClassFeatures.pool(fighter) >= 8.0:
-		for friend in AbilityRunner.friends_within(fighter, ClassFeatures.TOUCH):
+		for friend in AbilityRunner.to_heal(fighter, ClassFeatures.TOUCH):
 			if friend.hp < friend.max_hp * 0.45:
 				_try("lay_on_hands")
 				return true

@@ -27,6 +27,7 @@ var _pause_menu: MenuScreen
 var _hud: Hud
 var _shrine_menu: MenuScreen
 var _kneeling: Fighter
+var _contract := ""
 
 
 func _ready() -> void:
@@ -55,10 +56,16 @@ func show_title() -> void:
 	_clear()
 	_mouse(false)
 	_ui.add_child(MenuScreen.create("The Black Bloom", ["Something is flowering under the old road."], [
-		["Descend", choose_hero],
+		["The Harrow Barrow", take_contract.bind("barrow")],
+		["The endless dungeon", take_contract.bind("")],
 		["Controls", show_controls],
 		["Quit", get_tree().quit],
 	]))
+
+
+func take_contract(contract: String) -> void:
+	_contract = contract
+	choose_hero()
 
 
 func choose_hero() -> void:
@@ -70,6 +77,10 @@ func choose_hero() -> void:
 	entries.append(["Random", func() -> void: begin_with(choices.pick_random())])
 	entries.append(["Back", show_title])
 	var lines: Array[String] = ["Three companions go down with you."]
+	if _contract == "barrow":
+		lines = ["Steward Venn of Harrow's Ford pays 100 to have the barrow banished.",
+			"The dead walk his fields at night. Two farmers went up to look, and never came home.",
+			"The town is named for the king who lies there. Three companions go with you."]
 	_ui.add_child(MenuScreen.create("Who are you?", lines, entries, show_title))
 
 
@@ -83,7 +94,7 @@ func create_character() -> void:
 
 
 func begin_with(lead: CharacterSheet, forced_seed := 0) -> void:
-	Run.start_party(HeroKits.fill_party(lead), forced_seed)
+	Run.start_party(HeroKits.fill_party(lead), forced_seed, _contract)
 	show_map()
 
 
@@ -112,7 +123,7 @@ func show_map() -> void:
 
 func confirm_extract() -> void:
 	_clear()
-	_ui.add_child(MenuScreen.create("Leave the dungeon?", ["You walk out with %d coin and %d relics. This ends the run." % [Run.coins, Run.relics]], [
+	_ui.add_child(MenuScreen.create("Leave the dungeon?", [("You go home unpaid, with %d coin and Treasure worth %d. This ends the run." % [Run.coins, Run.finds_value()]) if Run.contract else ("You walk out with %d coin and %d relics. This ends the run." % [Run.coins, Run.relics])] as Array[String], [
 		["Walk out with the haul", _on_extract],
 		["Back", show_map],
 	], show_map))
@@ -130,8 +141,7 @@ func travel_to(id: int) -> void:
 func enter_node(id: int) -> void:
 	_clear()
 	_mouse(true)
-	_level = NodeLevel.new()
-	_level.setup(Run.map.nodes[id])
+	_level = NodeLevel.open(Run.map.nodes[id])
 	_level.finished.connect(_on_node_finished.bind(id))
 	_level.retreated.connect(_on_retreated.bind(id))
 	_level.party_lost.connect(_on_party_lost)
@@ -233,25 +243,52 @@ func _leave_shrine() -> void:
 func _on_node_finished(secured: bool, id: int) -> void:
 	Run.map.nodes[id].status = DungeonMap.Status.SECURED if secured else DungeonMap.Status.BYPASSED
 	Run.current_id = id
+	if Run.contract:
+		_paid.call_deferred()
+		return
 	show_map.call_deferred()
+
+
+## Job done. Selling the Treasure and the steward's cut wait for the town.
+func _paid() -> void:
+	var pay: int = Run.CONTRACTS[Run.contract].pay
+	Run.coins += pay
+	var lines: Array[String] = ["The miasma sinks into the hill, and the dead lie down.",
+		"Steward Venn counts out %d. You have %d coin, and Treasure worth %d." % [pay, Run.coins, Run.finds_value()]]
+	if not Run.finds.is_empty():
+		lines.append(", ".join(Run.finds.map(func(f: Dictionary) -> String: return f.name)))
+	lines.append_array(_the_dead())
+	_end("The barrow is banished", lines)
+
+
+func _the_dead() -> Array[String]:
+	var dead := Run.party.filter(func(m: Dictionary) -> bool: return not m.alive).map(func(m: Dictionary) -> String: return m.data.name)
+	var lines: Array[String] = []
+	if not dead.is_empty():
+		lines.append("The church in town will raise %s." % " and ".join(dead))
+	return lines
 
 
 ## Back out the way you came: you stay on the node you entered from.
 func _on_retreated(secured: bool, id: int) -> void:
-	if secured:
+	if secured and not Run.contract:  # a contract is only done when its job is
 		Run.map.nodes[id].status = DungeonMap.Status.SECURED
+	if Run.contract:
+		for member in Run.party:  # you're out in the air, and dread stays behind
+			member.dread = 0.0
+			member.dread_meter = 0.0
 	show_map.call_deferred()
 
 
 func _on_party_lost() -> void:
-	_end.call_deferred("The dark keeps you", ["The Bloom has new soil.", "Lost: %d coin, %d relics." % [Run.coins, Run.relics], "What you learned of their tongues stays with you."])
+	_end.call_deferred("The dark keeps you", ["The Bloom has new soil.", ("Lost: %d coin, and Treasure worth %d." % [Run.coins, Run.finds_value()]) if Run.contract else ("Lost: %d coin, %d relics." % [Run.coins, Run.relics]), "What you learned of their tongues stays with you."])
 
 
 func _on_extract() -> void:
 	var lines: Array[String] = ["You walk out with %d coin and %d relics." % [Run.coins, Run.relics], "Haul value: %d. Reached depth %d." % [Run.haul_value(), Run.depth]]
-	var dead := Run.party.filter(func(m: Dictionary) -> bool: return not m.alive).map(func(m: Dictionary) -> String: return m.data.name)
-	if not dead.is_empty():
-		lines.append("The church in town will raise %s." % " and ".join(dead))
+	if Run.contract:
+		lines = ["The barrow is still awake, and Steward Venn keeps his money.", "Haul value: %d." % Run.haul_value()]
+	lines.append_array(_the_dead())
 	_end.call_deferred("Daylight", lines)
 
 

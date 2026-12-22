@@ -2,12 +2,14 @@ class_name Pack
 extends RefCounted
 ## A group of denizens who think together: one disposition, one spokesperson, one decision.
 
-enum State { CALM, WARY, PARLEY, HOSTILE, PACIFIED, GONE }
+enum State { CALM, WARY, PARLEY, HOSTILE, PACIFIED, GONE, DUEL }
 
 ## Above this they challenge you instead of attacking on sight.
 const CHALLENGE_FLOOR := -55.0
 const STANDOFF_TIME := 9.0
 const PERSONAL_SPACE := 2.6
+## In a duel of honour, how far the champion may be from the foe before it counts as running.
+const DUEL_GROUND := 14.0
 const HEARD_WITHIN := 18.0
 
 var race := "goblin"
@@ -20,6 +22,10 @@ var bloodthirsty := false        ## Bloom-touched. Never talks.
 var level: NodeLevel
 
 var passing := false             ## a patrol on its way through: it walks its route once and leaves
+
+var champion: Fighter            ## the hero fighting this pack's leader alone
+var omen_spent := false          ## each pack gets one Omen move
+var fought := 0.0                ## seconds since it came to blows
 
 var _standoff := 0.0
 var _mimic_in := 4.0
@@ -41,12 +47,17 @@ func active_members() -> Array[Fighter]:
 
 
 func will_talk() -> bool:
-	return not bloodthirsty and not race in Enemies.SPEECHLESS and not parley_spent and Tension.parley_possible() \
-		and (state == State.CALM or state == State.WARY) and leader() != null
+	return not bloodthirsty and not race in Enemies.SPEECHLESS and not parley_spent \
+		and (state == State.CALM or state == State.WARY) and leader() != null and not leader().data.get("mute", false) \
+		and (Tension.parley_possible() or race == "wight")
 
 
 func tick(delta: float) -> void:
-	if state == State.CALM and race in Enemies.SPEECHLESS:
+	if state == State.HOSTILE:
+		fought += delta
+	elif state == State.DUEL:
+		_watch_duel()
+	if state == State.CALM and race == "orc":
 		_mimic(delta)
 	if state != State.WARY:
 		return
@@ -103,6 +114,11 @@ func notice(_who: EnemyBrain, hero: Fighter) -> void:
 
 
 func turn_hostile(hero: Fighter) -> void:
+	if state == State.DUEL:
+		if hero == champion and champion.is_up():
+			return
+		_end_duel()
+		Events.say("The duel is broken. They all come for you.", Color("c2452d"))
 	if state == State.PACIFIED or state == State.GONE:
 		# Striking people who let you pass has consequences.
 		if hero == null:
@@ -128,7 +144,50 @@ func begin_parley(hero: Fighter) -> void:
 	speaker = hero
 
 
-## how: "passage", "fled", "walked_away", "hostile"
+# --- A duel of honour ---
+
+## The leader against one hero, while everybody else on both sides stands still.
+func begin_duel(hero: Fighter) -> void:
+	var king := leader()
+	champion = hero
+	state = State.DUEL
+	king.rival = hero
+	for member in active_members():
+		if member != king:
+			member.brain.pacify()
+	king.brain.engage(hero)
+	Events.say("%s against %s, alone. Nobody else may strike." % [hero.display_name, king.display_name], Color("d8b65a"))
+
+
+func _end_duel() -> void:
+	for member in members:
+		member.rival = null
+		if member.is_up() and member.pacified:
+			member.pacified = false
+			member.brain.mood = EnemyBrain.Mood.IDLE
+	champion = null
+	state = State.WARY
+
+
+## He yields at half health. If the champion falls or runs, there's no more honour in it.
+func _watch_duel() -> void:
+	var king := leader()
+	if king == null:
+		return
+	if king.hp <= king.max_hp * 0.5:
+		var winner := champion
+		king.rival = null
+		champion = null
+		state = State.PACIFIED
+		king.brain.pacify()
+		king.add_effect("kneeling", INF)
+		Events.say("%s kneels to %s" % [king.display_name, winner.display_name], Color("9fc08a"))
+		Events.pack_resolved.emit(self, "yielded")
+	elif not champion.is_up() or champion.flat_distance(king) > DUEL_GROUND:
+		turn_hostile(null)
+
+
+## how: "passage", "duel", "fled", "walked_away", "hostile"
 func end_parley(how: String) -> void:
 	parley_spent = true
 	match how:
@@ -137,6 +196,8 @@ func end_parley(how: String) -> void:
 			for member in active_members():
 				member.brain.pacify()
 			Events.pack_resolved.emit(self, how)
+		"duel":
+			begin_duel(speaker)
 		"fled":
 			for member in active_members():
 				member.brain.flee()

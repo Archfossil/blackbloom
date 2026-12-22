@@ -6,7 +6,8 @@ extends RefCounted
 ## Skritt is goblin street slang. A people that isn't here speaks Madaic, like you, and is always understood.
 const TONGUE := {"goblin": "Skritt"}
 ## Every people's colour in the UI, whatever they speak.
-const COLOR := {"goblin": Color("a9b665"), "bandit": Color("d08a5c"), "orc": Color("a3463a")}
+const COLOR := {"goblin": Color("a9b665"), "bandit": Color("d08a5c"), "orc": Color("a3463a"),
+	"rat": Color("a08a78"), "undead": Color("9fb0b8"), "ooze": Color("9a6cc0"), "wight": Color("9fe3ff")}
 
 const _HEAD := {
 	"goblin": ["sk", "kr", "gn", "zi", "ik", "ch", "sn", "pt", "gr", "ti"],

@@ -19,6 +19,9 @@ const PARTS := {
 	"ends": ["_test_who_gets_out", "_test_no_mercy"],
 	"features": ["_test_class_features", "_test_features_in_play"],
 	"dangers": ["_test_dread", "_test_light", "_test_torch_hand", "_test_peoples", "_test_patrols"],
+	"dead": ["_test_barrow_plan", "_test_damage_types", "_test_barrow_dead"],
+	"barrow": ["_test_barrow_rooms", "_test_barrow_puzzle", "_test_barrow_door"],
+	"king": ["_test_barrow_king", "_test_banishing", "_test_barrow_contract"],
 }
 
 var fails := 0
@@ -706,8 +709,7 @@ func _test_retreat() -> void:
 
 
 func _enter(info: Dictionary) -> NodeLevel:
-	var level := NodeLevel.new()
-	level.setup(info)
+	var level := NodeLevel.open(info)
 	add_child(level)
 	while not level.ready_to_play:
 		await get_tree().physics_frame
@@ -1624,12 +1626,14 @@ func _test_class_features() -> void:
 	paladin.cooldowns.clear()
 	paladin.use_ability("lay_on_hands")
 	await ticks(45)
-	check(friend.stable and friend.state == Fighter.State.DOWNED, "it stops bleeding, but doesn't raise the fallen")
+	check(friend.is_up() and is_equal_approx(friend.hp, 15.0) and ClassFeatures.pool(paladin) == 0.0, "it gets the fallen up, with what's left (%.0f)" % friend.hp)
 	paladin.hp = 10.0
+	paladin.spent.erase("lay_on_hands")
 	paladin.cooldowns.clear()
 	paladin.use_ability("lay_on_hands")
 	await ticks(45)
-	check(is_equal_approx(paladin.hp, 17.0), "it works on yourself, down to the last drop")
+	check(is_equal_approx(paladin.hp, minf(paladin.max_hp, 50.0)) and is_equal_approx(friend.hp, 15.0), "it works on yourself when you're the worst hurt")
+	paladin.spent.lay_on_hands = paladin.feature("lay_on_hands")
 	paladin.cooldowns.clear()
 	check(not paladin.use_ability("lay_on_hands"), "then it's empty")
 	arena.free()
@@ -1686,7 +1690,7 @@ func _test_class_features() -> void:
 	await ticks(27)
 	check(is_equal_approx(soldier.hp, 49.0), "a fighter's Second Wind is quicker and deeper (%.0f)" % soldier.hp)
 	var wizard := _of_class(arena, "Wizard", Vector3(6, 0, 0))
-	check("arcane_recovery" in wizard.abilities, "wizards recover, they don't mend")
+	check("arcane_recovery" in wizard.abilities and "mend" in wizard.abilities, "wizards recover, and still mend")
 	wizard.use_ability("arcane_recovery")
 	await ticks(60)
 	check(not wizard.spent.has("arcane_recovery"), "it isn't wasted on a full book")
@@ -2274,3 +2278,371 @@ func _test_patrols() -> void:
 	level.free()
 	Tension.reset()
 	Run.start("warrior", 5)
+
+
+# --- The Harrow Barrow ---
+
+## A fresh party of four at the barrow's mouth. The player's hero doesn't act by itself.
+func _barrow(tension := 0.0) -> BarrowLevel:
+	Run.start_party(HeroKits.companions(), 71, "barrow")
+	Tension.reset(tension)
+	return await _enter(Run.map.nodes[1]) as BarrowLevel
+
+
+## Move everyone somewhere, holding still.
+func _put_party(level: BarrowLevel, room: BarrowLevel.Room, spot: String, ahead := 0.0) -> void:
+	for i in level.heroes.size():
+		var hero := level.heroes[i]
+		hero.brain.obey(Squad.Order.HOLD, true)
+		hero.global_position = level._ground(level._spot(room, spot) * Vector3(0.8 * i, 0, ahead)) + Vector3.UP * 0.05
+
+
+func _foe(arena: Node3D, id: String, at: Vector3) -> Fighter:
+	var foe := Fighter.spawn(id, Enemies.data(id), Fighter.Faction.DENIZEN)
+	arena.add_child(foe)
+	foe.global_position = at + Vector3(0, 0.02, 0)
+	return foe
+
+
+func _test_barrow_plan() -> void:
+	section("the barrow's rooms fit together")
+	var rooms := Stitcher.fixed(BarrowLevel.ROOMS)
+	check(rooms.size() == BarrowLevel.Room.size() and rooms.size() == BarrowLevel.TITLE.size(), "eight rooms, each with a name")
+	for i in rooms.size():
+		for j in range(i + 1, rooms.size()):
+			check(not rooms[i].box.grow(-0.2).intersects(rooms[j].box.grow(-0.2)), "%s and %s don't overlap" % [BarrowLevel.TITLE[i], BarrowLevel.TITLE[j]])
+	for i in range(1, 7):
+		var a := Stitcher.door(rooms[i - 1], rooms[i - 1].exit)
+		var b := Stitcher.door(rooms[i], rooms[i].entry)
+		check(a.origin.distance_to(b.origin) < 0.01 and a.basis.z.dot(b.basis.z) < -0.99, "the door into %s meets" % BarrowLevel.TITLE[i])
+	var map := DungeonMap.barrow(5)
+	check(map.nodes.size() == 2 and map.nodes[1].kind == "barrow" and map.nodes[0].links == [1], "the chart has the wagon and the barrow")
+
+
+func _test_damage_types() -> void:
+	section("damage types")
+	var arena := _arena()
+	for row: Array in [["skeleton", "Crush", 2.0], ["skeleton", "Slash", 1.0], ["skeleton", "Pierce", 0.5], ["skeleton", "Toxic", 0.0]]:
+		var foe := _foe(arena, row[0], Vector3.ZERO)
+		foe.max_hp = 1000.0
+		foe.hp = 1000.0
+		foe.take_damage(20.0, null, row[1])
+		check(is_equal_approx(1000.0 - foe.hp, 20.0 * row[2] * (1.0 - foe.data.armor)), "%s on a %s counts x%s (lost %s)" % [row[1], row[0], row[2], 1000.0 - foe.hp])
+		foe.free()
+	for id: String in Enemies.DATA:
+		var foe := _foe(arena, id, Vector3.ZERO)
+		check(not Weapons.type_for(foe.weapon, Dir.TOP).is_empty(), "%s deals a type of damage" % id)
+		foe.free()
+	for id: String in Characters.DATA:
+		check(not Weapons.type_for(Weapons.DATA[Characters.DATA[id].weapon], Dir.TOP).is_empty(), "%s deals a type of damage" % id)
+	arena.free()
+
+
+func _test_barrow_dead() -> void:
+	section("the dead and what they do")
+	var arena := _arena()
+	var hero := _of_class(arena, "Fighter")
+	var body := _foe(arena, "zombie", Vector3(0, 0, -2))
+	body.take_damage(9999.0, hero, "Slash")
+	check(body.is_up() and body.hp == 1.0, "a zombie won't stay down")
+	body.take_damage(9999.0, hero, "Slash")
+	check(body.state == Fighter.State.DEAD, "the second time it does")
+	body = _foe(arena, "zombie", Vector3(0, 0, -2))
+	body.take_damage(9999.0, hero, "Radiant")
+	check(body.state == Fighter.State.DEAD, "holy light ends one at once")
+
+	var ooze := _foe(arena, "bloom_ooze", Vector3(3, 0, 0))
+	var halves: Array = []
+	ooze.split.connect(func(f: Fighter) -> void: halves.append(f.hp))
+	ooze.take_damage(10.0, hero, "Crush")
+	check(halves.is_empty(), "a mace doesn't split an ooze")
+	var whole := ooze.hp
+	ooze.take_damage(10.0, hero, "Slash")
+	check(halves.size() == 1 and halves[0] < whole * 0.5, "a blade does, and each half has half the health")
+	ooze.lurking = true
+	check(not hero.is_hostile_to(ooze), "nobody can aim at one they take for a stain")
+
+	var full := hero.max_hp
+	hero.drain(24.0)
+	check(is_equal_approx(hero.max_hp, full - 24.0), "draining takes room for health")
+	hero.heal(9999.0)
+	check(is_equal_approx(hero.hp, full - 24.0), "and healing can't fill it")
+	hero.drain(9999.0)
+	check(hero.max_hp >= full * Fighter.MIN_HEALTH - 0.01, "there is a floor to it")
+	hero.win_back()
+	check(is_equal_approx(hero.max_hp, full), "camping gives it back")
+	arena.free()
+
+
+func _test_barrow_rooms() -> void:
+	section("inside the barrow")
+	var level := await _barrow()
+	check(level is BarrowLevel and level.packs.size() == 4, "guards, rats, the ooze and the king")
+	var nav := level.get_world_3d().navigation_map
+	for i in level.tiles.size():
+		var goal := level._ground(level.tiles[i].box.get_center() + (Vector3(2.6, 0, 0) if i == BarrowLevel.Room.WELL else Vector3(1.5, 0, 0)))
+		var path := NavigationServer3D.map_get_path(nav, level.entrance_point(), goal, true)
+		check(not path.is_empty() and path[-1].distance_to(goal) < 0.6, "you can walk to %s" % BarrowLevel.TITLE[i])
+	check(level.exit_point().distance_to(level._spot(BarrowLevel.Room.CHAMBER, "Heart").origin) < 1.0, "and to the flower")
+	var guards := level.packs[0]
+	check(guards.members.all(func(m: Fighter) -> bool: return m.brain.dormant), "the guards stand still")
+	check(level.packs[2].members[0].lurking, "the ooze can't be seen")
+	check(level.packs[3].members.size() == 2, "one farmer stands with the king against four heroes")
+
+	# Rob the niches.
+	_put_party(level, BarrowLevel.Room.OSSUARY, "Niches", 1.0)
+	var finds := Run.finds.size()
+	for prop in level._props:
+		if prop is GraveGoods and prop.disturbed.is_valid():
+			prop.use(level.heroes[0])
+	check(Run.finds.size() == finds + 3 and Run.finds_value() == 75, "the niches hold three Low pieces")
+	check(guards.state == Pack.State.HOSTILE and not guards.members[0].brain.dormant, "and searching them wakes the guards")
+
+	# Omen: a cut-down skeleton stands again, a smashed one doesn't.
+	Run.omen = 2
+	guards.fought = 99.0
+	guards.members[1].take_damage(9999.0, level.heroes[0], "Crush")
+	guards.members[1].last_type = "Crush"
+	level._spend_omen(guards)
+	check(guards.members[1].state == Fighter.State.DEAD and Run.omen == 2, "crushed bones stay down")
+	guards.members[2].take_damage(9999.0, level.heroes[0], "Slash")
+	level._spend_omen(guards)
+	check(guards.members[2].is_up() and Run.omen == 1, "a point of Omen raises a cut-down one")
+	level._spend_omen(guards)
+	check(Run.omen == 1, "once per pack")
+	_clear_out(level)
+
+	# The rat tunnel.
+	var tunnel: Crawlway
+	for prop in level._props:
+		if prop is Crawlway and tunnel == null:
+			tunnel = prop
+	var hero := level.heroes[0]
+	hero.data = hero.data.duplicate()
+	hero.data.small = false
+	var stood := hero.global_position
+	tunnel.use(hero)
+	check(hero.global_position == stood, "too big for the rat tunnel")
+	hero.data.small = true
+	tunnel.use(hero)
+	check(level.room_of(hero.global_position) == BarrowLevel.Room.WELL, "someone Small comes out at the well")
+
+	# Traps.
+	var frost := level._traps[3]
+	Tension.reset(10.0)
+	check(frost.asleep(), "the frost glyph sleeps while the barrow does")
+	Tension.reset(80.0)
+	check(not frost.asleep(), "and wakes with it")
+	Tension.reset(0.0)
+	var pit := level._traps[1]
+	hero.hp = hero.max_hp
+	var before := hero.hp
+	hero.global_position = pit.global_position + Vector3.UP * 0.05
+	await ticks(5)
+	check(not pit.armed and hero.hp < before and hero.has_effect("root"), "the false floor drops whoever you're driving")
+	level.free()
+
+	level = await _barrow(100.0)
+	check(level.packs[0].members.all(func(m: Fighter) -> bool: return not m.brain.dormant), "at the top of the Tension the guards don't wait")
+	check(level.packs[1].members[0].id == "rat_king", "and the rats have a king")
+	level.free()
+	Tension.reset()
+
+
+func _test_barrow_puzzle() -> void:
+	section("the hall of kings")
+	var level := await _barrow()
+	_clear_out(level)
+	_put_party(level, BarrowLevel.Room.HALL, "Bells", 5.0)
+	var hero := level.heroes[0]
+	check(not level._hoard.can_use(hero), "the alcove is shut")
+	var temper := level.packs[3].disposition
+	for prop in level._props:
+		if prop is Mural:
+			prop.use(hero)
+	check(level.info.knows_name and level.packs[3].disposition > temper, "the last painting names the king, and he'll like that")
+	var tension := Tension.value
+	level._faces[2].use(hero)
+	check(Tension.value > tension and level._faces.all(func(f: StoneFace) -> bool: return f.enabled), "the wrong face costs Tension and resets them")
+	level._faces[0].use(hero)
+	check(not level._faces[0].enabled, "wheat first")
+
+	# Half done, out and back.
+	level.retreat()
+	level.free()
+	level = await _enter(Run.map.nodes[1]) as BarrowLevel
+	hero = level.heroes[0]
+	check(level._faces.all(func(f: StoneFace) -> bool: return f.enabled), "leave it half done and the faces are out again")
+	check(level._hoard._pile[0].visible and not level._hoard.can_use(hero), "with the hoard still behind the slab")
+	for face in level._faces:
+		face.use(hero)
+	check(level.info.solved and level._hoard.can_use(hero), "wheat, spear, crown opens the alcove")
+	level.retreat()
+	level.free()
+	level = await _enter(Run.map.nodes[1]) as BarrowLevel
+	check(level._hoard.can_use(level.heroes[0]) and level._faces.all(func(f: StoneFace) -> bool: return not f.enabled), "it stays open")
+	var finds := Run.finds.size()
+	level._hoard.use(level.heroes[0])
+	check(Run.finds.size() == finds + 1, "the sun-disc is yours")
+	level.retreat()
+	level.free()
+	level = await _enter(Run.map.nodes[1]) as BarrowLevel
+	check(not level._hoard.can_use(level.heroes[0]), "once")
+	level.free()
+	Tension.reset()
+
+
+func _test_barrow_door() -> void:
+	section("the barred door")
+	var level := await _barrow()
+	_clear_out(level)
+	var fire: Campfire
+	for prop in level._props:
+		if prop is Campfire:
+			fire = prop
+	var hero := level.heroes[0]
+	check(not level.camp_problem().is_empty(), "no camping with the door open")
+	fire.use(hero)
+	check(fire.enabled, "and the fire says no")
+	level._bar.use(hero)
+	check(not level._bar.barred, "nor barring it with friends outside")
+	_put_party(level, BarrowLevel.Room.EMBALMERS, "Brazier", 1.2)
+	await ticks(5)
+	level._bar.use(hero)
+	check(level._bar.barred and level.camp_problem().is_empty(), "everyone in, bar down")
+	hero.drain(30.0)
+	fire.use(hero)
+	check(not fire.enabled and hero.drained == 0.0, "now you can camp, and drained health comes back")
+	var moved_on := 0
+	for i in 40:
+		level._siege = 0.0
+		level.send_patrol(2)
+		if level._siege == 0.0:
+			moved_on += 1
+	check(moved_on > 12 and moved_on < 36, "most patrols leave a barred door alone (%d of 40)" % moved_on)
+	var packs := level.packs.size()
+	level._siege = 0.1
+	level._behind_door = 2
+	await ticks(20)
+	check(level._bar.broken and level.packs.size() == packs + 1, "the rest break it down and come in")
+	check(not level._bar.can_use(hero), "and it won't bar again")
+	level.free()
+	Tension.reset()
+
+
+func _test_barrow_king() -> void:
+	section("the barrow-king")
+	var level := await _barrow()
+	var court := level.packs[3]
+	var king := court.leader()
+	check(king.id == "barrow_king" and court.will_talk(), "he'll talk")
+	Tension.reset(100.0)
+	check(court.will_talk(), "even In Bloom")
+	Tension.reset(0.0)
+	_put_party(level, BarrowLevel.Room.CHAMBER, "Heart", 6.0)
+	var hero := level.heroes[0]
+	hero.max_hp = 9999.0
+	hero.hp = 9999.0
+	level.start_parley(court, hero)
+	court.end_parley("duel")
+	check(court.state == Pack.State.DUEL and king.rival == hero, "a duel of honour")
+	check(king.is_hostile_to(hero) and not king.is_hostile_to(level.heroes[1]) and not level.heroes[1].is_hostile_to(king), "nobody else may strike")
+	await ticks(30)
+	check(court.state == Pack.State.DUEL, "it holds while they fight")
+	king.take_damage(king.hp - king.max_hp * 0.4, hero, "Radiant")
+	await ticks(3)
+	check(king.is_up() and court.state == Pack.State.PACIFIED and king.has_effect("kneeling"), "beaten to half his health, he kneels")
+	check(court.active_members().is_empty(), "and his court stands aside")
+	level.free()
+
+	level = await _barrow()
+	court = level.packs[3]
+	_put_party(level, BarrowLevel.Room.CHAMBER, "Heart", 6.0)
+	hero = level.heroes[0]
+	court.begin_duel(hero)
+	hero.take_damage(99999.0)
+	await ticks(3)
+	check(court.state == Pack.State.HOSTILE and court.leader().rival == null, "if the champion falls, they come for everyone")
+	check(court.active_members().size() == 2, "the farmer too")
+	level.free()
+
+	level = await _barrow()
+	court = level.packs[3]
+	_put_party(level, BarrowLevel.Room.CHAMBER, "Heart", 6.0)
+	court.begin_duel(level.heroes[0])
+	court.turn_hostile(level.heroes[1])
+	check(court.state == Pack.State.HOSTILE, "interfering breaks it")
+	var finds := Run.finds.size()
+	court.members[0].take_damage(9999.0, level.heroes[0], "Slash")
+	check(Run.finds.size() == finds + 2, "dead, he leaves his mask and ring")
+	level.free()
+	Tension.reset()
+
+
+func _test_banishing() -> void:
+	section("cutting the flower")
+	var level := await _barrow(60.0)
+	_put_party(level, BarrowLevel.Room.CHAMBER, "Heart", 1.0)
+	var out: Array = []
+	level.finished.connect(func(_s: bool) -> void: out.append("finished"))
+	level.packs[3].turn_hostile(level.heroes[0])
+	await ticks(2)
+	check(level._heart.can_use(level.heroes[0]), "you can cut it mid-fight")
+	var tension := Tension.value
+	level._heart.use(level.heroes[0])
+	await ticks(2)
+	check(level.banished and level.enemies_left() == 0, "every dead thing lies down")
+	check(Tension.value < tension - 30.0, "and the air clears")
+	check(Run.finds.any(func(f: Dictionary) -> bool: return f.quality == "High"), "the king's mask is yours")
+	var finds := Run.finds.size()
+	level.banish()
+	check(Run.finds.size() == finds, "once")
+	check(level.phase == NodeLevel.Phase.SECURED, "no more patrols")
+	await ticks(5)
+	check(not Tension.fighting, "the fight is over")
+	level._heart.use(level.heroes[0])
+	check(out == ["finished"], "then the way out is open")
+	level.free()
+
+	# Kill everything, but leave the flower: that isn't the job.
+	level = await _barrow()
+	_clear_out(level)
+	for pack in level.packs:
+		pack.state = Pack.State.GONE
+	level._check_secured()
+	check(level.phase != NodeLevel.Phase.SECURED and level.info.cleared.size() == 4, "clearing rooms isn't banishing")
+	level.free()
+	Tension.reset()
+
+
+func _test_barrow_contract() -> void:
+	section("the contract, start to pay")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(3)
+	main.take_contract("barrow")
+	main.begin_with(HeroKits.companions()[0], 9)
+	check(Run.contract == "barrow" and is_equal_approx(Tension.value, Run.CONTRACTS.barrow.tension), "the barrow is already stirring")
+	await ticks(3)
+	main.enter_node(1)
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().physics_frame
+	check(main._level is BarrowLevel, "the chart leads into the barrow")
+	_clear_out(main._level)
+	main._level.heroes[1].dread = 3.0
+	main._level.retreat()
+	await ticks(5)
+	check(Run.map.nodes[1].status != DungeonMap.Status.SECURED, "coming out with the flower standing isn't the end of it")
+	check(Run.party[1].dread == 0.0, "but dread stays in the dark")
+	main.enter_node(1)
+	await ticks(3)
+	while not main._level.ready_to_play:
+		await get_tree().physics_frame
+	var coins := Run.coins
+	main._level.banish()
+	main._level.leave()
+	await ticks(5)
+	check(Run.coins == coins + 100, "the steward pays 100")
+	main.free()
+	Run.start("warrior", 5)
+	Tension.reset()

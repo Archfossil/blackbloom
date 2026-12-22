@@ -25,7 +25,7 @@ class Placed:
 	var node: MapTile             ## filled in by build()
 
 
-## {path: {bounds, doors: [Transform3D]}}, read once from the scenes themselves.
+## {path: {bounds, doors: [Transform3D], names: [String]}}, read once from the scenes themselves.
 static var _prints := {}
 
 
@@ -35,7 +35,7 @@ static func blueprint(path: String) -> Dictionary:
 		var doors: Array[Transform3D] = []
 		for c in tile.connectors():
 			doors.append(c.transform)
-		_prints[path] = {"bounds": tile.bounds, "doors": doors}
+		_prints[path] = {"bounds": tile.bounds, "doors": doors, "names": tile.connectors().map(func(c: Node) -> String: return c.name)}
 		tile.free()
 	return _prints[path]
 
@@ -49,6 +49,28 @@ static func plan(rng: RandomNumberGenerator, length: int, camp: bool) -> Array[P
 			return chain
 	push_error("Stitcher: no layout of length %d after %d attempts" % [length, ATTEMPTS])
 	return _try_chain(rng, 1, false)
+
+
+## A layout decided by hand. rooms: [{path, entry, exit}] with doors by name; the main road first, in order.
+## A side room has `host` (index of the room it hangs off) and `door` (which of the host's doors).
+static func fixed(rooms: Array) -> Array[Placed]:
+	var out: Array[Placed] = []
+	for room: Dictionary in rooms:
+		var names: Array = blueprint(room.path).names
+		var placed := Placed.new()
+		placed.path = room.path
+		placed.entry = names.find(room.entry)
+		placed.exit = names.find(room.get("exit", ""))
+		placed.branch = room.has("host")
+		if not out.is_empty():
+			var host: Placed = out[room.get("host", out.size() - 1)]
+			var index: int = blueprint(host.path).names.find(room.door) if placed.branch else host.exit
+			placed.at = door(host, index) * _TURN * (blueprint(room.path).doors[placed.entry] as Transform3D).affine_inverse()
+			host.used.append(index)
+		placed.box = placed.at * (blueprint(room.path).bounds as AABB)
+		placed.used.append(placed.entry)
+		out.append(placed)
+	return out
 
 
 ## World transform of one doorway. -Z points out of the tile.

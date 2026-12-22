@@ -47,7 +47,7 @@ func _physics_process(delta: float) -> void:
 		Events.noise.emit(global_position, 8.0, null)
 		for other in FriendlyFire.everyone_within(source, 80.0):
 			if other.global_position.distance_to(global_position) < RADIUS + 0.3:
-				FriendlyFire.hurt(source, other, DAMAGE, 0.5)
+				FriendlyFire.hurt(source, other, DAMAGE, 0.5, {}, "Pierce")
 	if _time >= DELAY:
 		remove_from_group("area_strikes")
 	if _time > DELAY + 2.0:

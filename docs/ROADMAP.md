@@ -15,6 +15,7 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 - Heroes leave one by one when it goes wrong, and denizens finish off the fallen
 - Shrines, boons and Omen
 - Friendly fire between heroes
+- The Harrow Barrow: a hand-made dungeon with a contract, a boss who will duel you, and damage types
 - Three stitched tiles, a camp room, four nodes per map, deeper maps after the gate
 - Casing phase, traps anyone can disarm, light and noise stealth
 - Retreat through the entrance door; nodes remember what you did

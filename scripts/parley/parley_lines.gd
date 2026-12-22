@@ -48,6 +48,25 @@ const LINES := {
 			"Nobody comes down here to talk. Go on, then.",
 		],
 	},
+	"wight": {
+		"proud": [
+			"I ploughed this valley before it had a name. Kneel, or be buried in it.",
+			"Men sang of me. Do they sing still?",
+			"A king keeps his own door. Who are you to open it?",
+		],
+		"greedy": [
+			"They laid me down with gold and took the gold away. What did you bring?",
+			"Every guest at this hearth once brought a gift.",
+		],
+		"nervous": [
+			"Something flowers in my grave. I did not plant it.",
+			"I was asleep. I was asleep a thousand years. Why am I standing?",
+		],
+		"curious": [
+			"Is there still a ford? Does the river still run brown in spring?",
+			"You carry fire. I had forgotten the colour of it.",
+		],
+	},
 }
 
 ## Orcs of the Bloom can't speak, only repeat what its victims said last. Heard before you see them.
@@ -57,7 +76,7 @@ const LAST_WORDS: Array[String] = [
 ]
 
 ## Peoples who understand you perfectly and are still hard to move: share of a good answer that counts.
-const STUBBORN := {"bandit": 0.45}
+const STUBBORN := {"bandit": 0.45, "wight": 0.7}
 
 ## How each approach lands on each mood, in disposition.
 const REACTION := {
@@ -67,6 +86,18 @@ const REACTION := {
 	"tribute": {"proud": 0, "greedy": 34, "nervous": 12, "curious": 8},
 	"threaten": {"proud": -30, "greedy": -12, "nervous": -6, "curious": -18},
 }
+
+## What a people hears instead of the usual. A king can't be talked out of his barrow, but he can be challenged.
+const APPROACH_TO := {
+	"wight": {
+		"passage": ["Offer a duel", "\"One of us, against you alone.\""],
+		"reassure": ["Calm him", "\"We came for the flower, not for you.\""],
+		"flatter": ["Honour him", "\"They named the ford for you, Harrowmund.\""],
+		"story": ["Share a tale", "\"Let me tell you what became of your valley.\""],
+		"threaten": ["Threaten", "\"Lie down, dead man, or be laid down.\""],
+	},
+}
+const KNOWS_HIS_NAME := 30.0      ## what it's worth with the barrow-king to have read his walls
 
 ## What your hero says, shown before you commit.
 const APPROACH := {
@@ -78,3 +109,7 @@ const APPROACH := {
 	"passage": ["Ask for passage", "\"Let us by. We want nothing here.\""],
 	"learn": ["Ask about a word", "\"That word. What does it mean?\""],
 }
+
+
+static func approach(race: String, kind: String) -> Array:
+	return APPROACH_TO.get(race, {}).get(kind, APPROACH[kind])

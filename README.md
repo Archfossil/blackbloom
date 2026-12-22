@@ -55,6 +55,8 @@ Their ring is on them, yours is on you: light the same side. **Flanks:** while l
 3. Fight, sneak or talk your way to the far door, the one with the glowing bloom. In trouble? The lantern-lit door you came in by lets you **retreat**, even mid-fight, for +10 Tension. Leave while others are in trouble and you play on as one of them. Deal with every denizen and the node is **secured**: safe to camp in.
 4. Past the gate, extract with the haul or descend.
 
+**The Harrow Barrow**, on the title screen, is a single hand-made dungeon instead. Find the black flower at the bottom, hold interact to cut it down, and walk out paid.
+
 **Tension** runs the whole time. It makes denizens stronger and loot richer, and at 75 nobody will talk to you.
 
 ## Docs
@@ -70,6 +72,7 @@ Their ring is on them, yours is on you: light the same side. **Flanks:** while l
 ```
 bash tools/test.sh                      # every system, headless
 bash tools/test.sh playthrough -- 20    # AI plays 20 full maps
+bash tools/test.sh playthrough -- 12 four barrow    # and the Harrow Barrow
 ```
 
 Set `GODOT` to your Godot binary if it isn't in `~/tools/godot`.

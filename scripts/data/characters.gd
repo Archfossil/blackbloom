@@ -43,7 +43,7 @@ const DATA := {
 		"blurb": "Finds them first, shoots them first. Head, legs, or quick from the hip.",
 	},
 	"cleric": {
-		"name": "Cleric", "hp": 104.0, "stamina": 112.0, "speed": 0.97, "weapon": "sword_shield",
+		"name": "Cleric", "hp": 104.0, "stamina": 112.0, "speed": 0.97, "weapon": "mace_shield",
 		"might": 3, "finesse": 1, "wits": 2, "charisma": 3,
 		"noise": 1.2, "spot_traps": 3.0, "disarm": [3.0, 3.0, 1.6], "armor": 0.12,
 		"specials": ["shield_bash", "force_wave"],

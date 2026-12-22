@@ -5,7 +5,6 @@ const CHALLENGE_REACH := 10.0
 const CHALLENGE_EVERY := 6.0      ## seconds before the same foe can be burned again
 const CHALLENGE_HOLDS := 3.0      ## seconds a challenged foe goes straight for the paladin
 const TOUCH := 2.2
-const STANCH_COST := 8.0          ## what stopping someone's bleeding takes from the pool
 const QUARRY_REACH := 27.0
 const LIGHT_SHARE := 0.5          ## of the quarry's extra damage, for light blows
 const SNEAK_EVERY := 6.0
@@ -74,7 +73,7 @@ static func answer_for(foe: Fighter, aimed_at: Fighter) -> void:
 		return
 	foe.challenge_wait = CHALLENGE_EVERY
 	Events.feature_used.emit(paladin, foe, "CHALLENGED", HOLY)
-	foe.take_damage(paladin.feature("challenge") * paladin.vigour(), paladin)
+	foe.take_damage(paladin.feature("challenge") * paladin.vigour(), paladin, "Radiant")
 
 
 # --- Abilities. "" when it worked, or why it didn't. ---
@@ -99,17 +98,11 @@ static func quarry(f: Fighter) -> String:
 	return ""
 
 
-## Bleeding first, then whoever has lost the most.
+## The fallen first, then whoever has lost the most.
 static func lay_on_hands(f: Fighter) -> String:
 	var patient := f
-	for hero: Fighter in f.get_tree().get_nodes_in_group("fighters"):
-		if hero.faction != f.faction or f.flat_distance(hero) > TOUCH:
-			continue
-		if hero.needs_help() and not hero.stable:
-			f.use_up("lay_on_hands", minf(STANCH_COST, pool(f)))
-			hero.stabilize()
-			return ""
-		if hero.is_up() and hero.max_hp - hero.hp > patient.max_hp - patient.hp:
+	for hero in AbilityRunner.to_heal(f, TOUCH):
+		if hero.needs_help() and not patient.needs_help() or hero.max_hp - hero.hp > patient.max_hp - patient.hp:
 			patient = hero
 	var amount := minf(patient.max_hp - patient.hp, pool(f))
 	if amount < 1.0:

@@ -67,6 +67,8 @@ func threat_chance() -> float:
 	var head := pack.leader()
 	if head == null:
 		return 1.0
+	if head.data.courage > 1.0:
+		return 0.0
 	var nerve: float = head.data.courage + pack.active_members().size() * 0.06
 	var fear := 0.35 + float(hero.data.might) * 0.09 + (0.25 if mood == "nervous" else 0.0) - (0.2 if mood == "proud" else 0.0)
 	return clampf(0.5 + fear - nerve, 0.03, 0.9)
@@ -80,7 +82,7 @@ func can_choose(kind: String) -> bool:
 
 
 func label(kind: String) -> String:
-	var text: String = ParleyLines.APPROACH[kind][0]
+	var text: String = ParleyLines.approach(race, kind)[0]
 	match kind:
 		"tribute": text += " (%d coin)" % tribute_cost()
 		"passage": text += " (%d%%)" % roundi(passage_chance() * 100.0)
@@ -96,12 +98,12 @@ func choose(kind: String) -> void:
 	match kind:
 		"passage":
 			if _rng.randf() < passage_chance():
-				Tension.add(Tension.PARLEY, "Passage granted")
+				Tension.add(Tension.PARLEY, "He accepts" if race == "wight" else "Passage granted")
 				Run.shift_standing(race, 8.0)
-				_finish("passage")
+				_finish("duel" if race == "wight" else "passage")
 				return
 			disposition -= 12.0
-			reply = "They shake their heads. Not yet."
+			reply = "He does not think you worthy. Not yet." if race == "wight" else "They shake their heads. Not yet."
 		"threaten":
 			if _rng.randf() < threat_chance():
 				Tension.add(Tension.INTIMIDATE, "Foes driven off")

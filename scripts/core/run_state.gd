@@ -16,14 +16,25 @@ const TRAP_SIGHT: Array[float] = [0.3, 0.85, 1.6]       ## times a hero's own ey
 const STARTING_SPARES: Array[int] = [0, 1, 3]
 const PATROL_EVERY := 300.0
 
+## What each quality of Treasure is worth at Base Price.
+const PRICE := {"Low": 25, "Good": 50, "High": 100}
+## Jobs with a dungeon of their own. tension: how awake it is when you arrive.
+const CONTRACTS := {
+	"barrow": {"name": "The Harrow Barrow", "pay": 100, "tension": 40.0},
+}
+
 var seed_value := 0
 var depth := 1
 var map: DungeonMap
 var current_id := 0
 var coins := 0
 var relics := 0
+## [{name, type, quality}]: named pieces of Treasure.
+var finds: Array[Dictionary] = []
+## A key of CONTRACTS, or "" for the endless dungeon.
+var contract := ""
 var approach := Approach.CASE
-## [{id, data, hp, alive, exhaustion, dread, dread_meter, stood, spent}] in party order.
+## [{id, data, hp, alive, exhaustion, dread, dread_meter, stood, spent, drained}] in party order.
 ## stood, spent: the last stand and class abilities used since camping.
 ## id = the body in Characters, data = this hero's numbers.
 var party: Array[Dictionary] = []
@@ -54,22 +65,24 @@ func start(lead_hero: String, forced_seed := 0, partner := "") -> void:
 
 
 ## Created characters. The first is the one you drive.
-func start_party(sheets: Array[CharacterSheet], forced_seed := 0) -> void:
-	_begin(sheets.map(func(s: CharacterSheet) -> Array: return [HeroKits.KITS[s.job].body, HeroKits.fighter_data(s)]), forced_seed)
+func start_party(sheets: Array[CharacterSheet], forced_seed := 0, p_contract := "") -> void:
+	_begin(sheets.map(func(s: CharacterSheet) -> Array: return [HeroKits.KITS[s.job].body, HeroKits.fighter_data(s)]), forced_seed, p_contract)
 
 
 ## heroes: [[body id, numbers]]
-func _begin(heroes: Array, forced_seed: int) -> void:
+func _begin(heroes: Array, forced_seed: int, p_contract := "") -> void:
+	contract = p_contract
 	seed_value = forced_seed if forced_seed != 0 else randi_range(1, 999999999)
 	depth = 1
 	coins = 30
 	relics = 0
+	finds.clear()
 	approach = Approach.CASE
 	standing = START_STANDING.duplicate()
 	party.clear()
 	for hero: Array in heroes:
 		party.append({"id": hero[0], "data": hero[1], "hp": float(hero[1].hp), "alive": true,
-			"exhaustion": 0.0, "dread": 0.0, "dread_meter": 0.0, "stood": false, "spent": {}})
+			"exhaustion": 0.0, "dread": 0.0, "dread_meter": 0.0, "stood": false, "spent": {}, "drained": 0.0})
 	lead = 0
 	lexicon.load_from(LEXICON_PATH)
 	boons.clear()
@@ -79,7 +92,10 @@ func _begin(heroes: Array, forced_seed: int) -> void:
 	light_left = BURN.duplicate()
 	spares = STARTING_SPARES.duplicate()
 	patrol_in = PATROL_EVERY
-	Tension.reset()
+	if contract.is_empty():
+		Tension.reset()
+	else:
+		Tension.reset(CONTRACTS[contract].tension)
 	_new_map()
 
 
@@ -89,7 +105,7 @@ func descend() -> void:
 
 
 func _new_map() -> void:
-	map = DungeonMap.generate(hash([seed_value, depth]), depth)
+	map = DungeonMap.barrow(hash([seed_value, contract])) if contract == "barrow" else DungeonMap.generate(hash([seed_value, depth]), depth)
 	current_id = 0
 
 
@@ -186,6 +202,7 @@ func rest() -> void:
 			member.dread_meter = 0.0
 			member.stood = false
 			member.spent = {}
+			member.drained = 0.0
 	Tension.add(Tension.REST, "Hours pass")
 
 
@@ -194,7 +211,21 @@ func anyone_alive() -> bool:
 
 
 func haul_value() -> int:
-	return coins + relics * 50
+	return coins + relics * 50 + finds_value()
+
+
+func finds_value() -> int:
+	var total := 0
+	for find in finds:
+		total += int(PRICE[find.quality])
+	return total
+
+
+## treasure: [name, type, quality]
+func take_find(treasure: Array) -> void:
+	finds.append({"name": treasure[0], "type": treasure[1], "quality": treasure[2]})
+	Sfx.play("coin")
+	Events.say("Found: %s (%s %s, %d)" % [treasure[0], treasure[2], treasure[1], PRICE[treasure[2]]], Color("d8b65a"))
 
 
 func save_lexicon() -> void:

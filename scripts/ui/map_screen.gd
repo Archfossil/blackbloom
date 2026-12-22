@@ -7,7 +7,7 @@ signal travel(id: int)
 signal leave
 signal descend
 
-const KIND_MARK := {"surface": "^", "den": "D", "crossing": "X", "cache": "C", "camp": "R", "gate": "G"}
+const KIND_MARK := {"surface": "^", "den": "D", "crossing": "X", "cache": "C", "camp": "R", "gate": "G", "barrow": "B"}
 
 var _selected := -1
 var _t := 0.0
@@ -25,7 +25,7 @@ func _process(delta: float) -> void:
 	_navigate()
 	if Input.is_action_just_pressed("interact"):
 		_confirm()
-	elif Input.is_action_just_pressed("special_1"):
+	elif Input.is_action_just_pressed("special_1") and Run.contract.is_empty():
 		Run.approach = Run.Approach.BREACH if Run.approach == Run.Approach.CASE else Run.Approach.CASE
 		Sfx.play("tick")
 	elif Input.is_action_just_pressed("special_2") and can_rest():
@@ -60,7 +60,7 @@ func can_extract() -> bool:
 
 
 func at_the_gate() -> bool:
-	return Run.current_id == Run.map.last_id()
+	return Run.contract.is_empty() and Run.current_id == Run.map.last_id()
 
 
 func _select_default() -> void:
@@ -133,8 +133,8 @@ func _draw() -> void:
 	for i in 40:
 		var p := Vector2(size.x * (1.0 - fmod(i * 0.0371, 0.5) * (0.3 + Tension.value * 0.012)), size.y * fmod(i * 0.618, 1.0))
 		draw_circle(p, 30.0 + fmod(i * 37.0, 60.0) + sin(_t * 0.6 + i) * 6.0, Color(0.33, 0.12, 0.45, 0.035 + Tension.value * 0.0006))
-	Ui.text(self, Vector2(60, 80), "The Black Bloom", 44, Ui.BONE)
-	Ui.text(self, Vector2(60, 112), "Depth %d   Seed %d" % [Run.depth, Run.seed_value], 18, Color(Ui.BONE, 0.5))
+	Ui.text(self, Vector2(60, 80), Run.CONTRACTS[Run.contract].name if Run.contract else "The Black Bloom", 44, Ui.BONE)
+	Ui.text(self, Vector2(60, 112), "Banish the Bloom. Pay: %d" % Run.CONTRACTS[Run.contract].pay if Run.contract else "Depth %d   Seed %d" % [Run.depth, Run.seed_value], 18, Color(Ui.BONE, 0.5))
 	_draw_status()
 	for n in Run.map.nodes:
 		for other: int in n.links:
@@ -166,7 +166,7 @@ func _draw_status() -> void:
 			if member.alive and member[condition] >= 1.0:
 				worn.append("%s %d" % [condition.capitalize(), int(member[condition])])
 		Ui.text(self, at + Vector2(0, 34), "   ".join(worn), 14, Color("b98ad9"))
-	Ui.text(self, Vector2(60, size.y - 32), "%d coin   %d relics   %s %d%%" % [Run.coins, Run.relics,
+	Ui.text(self, Vector2(60, size.y - 32), "%d coin   Treasure worth %d" % [Run.coins, Run.finds_value()] if Run.contract else "%d coin   %d relics   %s %d%%" % [Run.coins, Run.relics,
 		Lexicon.TONGUE.goblin, roundi(Run.lexicon.fluency("goblin") * 100)], 18, Color(Ui.BONE, 0.7))
 
 
@@ -232,17 +232,13 @@ func _draw_panel() -> void:
 				y += 28
 			Ui.text(self, Vector2(x, y + 8), "Threat %s" % "I".repeat(n.threat), 18, Ui.BLOOD.lightened(0.25))
 			Ui.text(self, Vector2(x, y + 36), "Mostly %s" % Enemies.PEOPLE[n.race], 18, Lexicon.COLOR[n.race])
-	y = size.y * 0.52
-	var casing: bool = Run.approach == Run.Approach.CASE
-	Ui.text(self, Vector2(x, y), "Approach: %s" % ("Case it" if casing else "Breach"), 23, Color("7fa8c9") if casing else Color("e0913a"))
-	var about := "You slip in alone. The others wait at the door until you call, or the alarm does." if casing \
-		else "Straight in together. Foes reel for %d seconds, but Tension jumps." % int(NodeLevel.SURPRISE_TIME)
-	for line in _wrap(about, 38):
-		y += 25
-		Ui.text(self, Vector2(x, y), line, 17, Color(Ui.BONE, 0.75))
+	if Run.contract.is_empty():
+		_draw_approach(x)
 	y = size.y - 220
 	var actions: Array = [["interact", "Descend deeper" if at_the_gate() and _selected == Run.map.last_id() else "Enter"],
-		["special_1", "Change approach"], ["swap_hero", "Change hero"]]
+		["swap_hero", "Change hero"]]
+	if Run.contract.is_empty():
+		actions.insert(1, ["special_1", "Change approach"])
 	if can_rest():
 		actions.append(["special_2", "Camp here (Tension +%d)" % int(Tension.REST)])
 	if can_extract():
@@ -251,6 +247,17 @@ func _draw_panel() -> void:
 		Ui.text(self, Vector2(x, y), "[%s]" % Controls.label(a[0]), 19, Color("d8b65a"))
 		Ui.text(self, Vector2(x + 78, y), a[1], 19, Ui.BONE)
 		y += 32
+
+
+func _draw_approach(x: float) -> void:
+	var y := size.y * 0.52
+	var casing: bool = Run.approach == Run.Approach.CASE
+	Ui.text(self, Vector2(x, y), "Approach: %s" % ("Case it" if casing else "Breach"), 23, Color("7fa8c9") if casing else Color("e0913a"))
+	var about := "You slip in alone. The others wait at the door until you call, or the alarm does." if casing \
+		else "Straight in together. Foes reel for %d seconds, but Tension jumps." % int(NodeLevel.SURPRISE_TIME)
+	for line in _wrap(about, 38):
+		y += 25
+		Ui.text(self, Vector2(x, y), line, 17, Color(Ui.BONE, 0.75))
 
 
 func _wrap(text: String, columns: int) -> Array[String]:

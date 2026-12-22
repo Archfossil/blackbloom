@@ -43,9 +43,9 @@ static func everyone_within(source: Fighter, radius: float) -> Array[Fighter]:
 
 
 ## Damage from anything that can't be blocked or dodged: bursts, blasts, throws.
-static func hurt(source: Fighter, victim: Fighter, damage: float, stagger: float, effects := {}) -> void:
+static func hurt(source: Fighter, victim: Fighter, damage: float, stagger: float, effects := {}, type := "") -> void:
 	var part := share(source, victim)
-	victim.take_damage(damage * part * source.vigour(), source)
+	victim.take_damage(damage * part * source.vigour(), source, type)
 	if victim.is_up():
 		victim.stagger(stagger * part)
 		for effect: String in effects:

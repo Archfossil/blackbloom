@@ -27,6 +27,7 @@ const GATHERED := 6.0             ## who counts as at the door with you
 ## What a second of pitch darkness adds to a hero's dread meter, by Tension tier, and what full light takes off.
 const DREAD_FILL: Array[float] = [1.0 / 150.0, 1.0 / 110.0, 1.0 / 75.0, 1.0 / 45.0]
 const DREAD_EASE := 1.0 / 30.0
+const OMEN_AFTER := 6.0           ## seconds of fighting before a pack spends Omen
 const EXHAUSTION := 0.1           ## points a minute, between camps
 
 ## Who may come through on patrol. The roll is capped by the Tension tier.
@@ -63,6 +64,13 @@ var _rising: Array = []          ## [[fallen hero, seconds until Mending raises 
 var _residents := 0              ## packs that belong here, as opposed to hunters sent later
 
 
+## The right kind of level for a place on the chart.
+static func open(node_info: Dictionary) -> NodeLevel:
+	var level := BarrowLevel.new() if node_info.kind == "barrow" else NodeLevel.new()
+	level.setup(node_info)
+	return level
+
+
 func setup(node_info: Dictionary) -> void:
 	info = node_info
 	# Tension shapes a node the first time you see it. After that it keeps its shape.
@@ -81,7 +89,7 @@ func setup(node_info: Dictionary) -> void:
 func _ready() -> void:
 	Brain.tokens.clear()
 	_build_environment()
-	tiles = Stitcher.plan(_rng, info.chain, info.kind == "camp")
+	tiles = _lay_out()
 	add_child(_region)
 	Stitcher.build(_region, tiles)
 	_seal_doors()
@@ -111,12 +119,20 @@ func _ready() -> void:
 	Tension.ticking = true
 	ready_to_play = true
 	_announce()
+	_arrive()
+	_check_secured()
+
+
+func _lay_out() -> Array[Stitcher.Placed]:
+	return Stitcher.plan(_rng, info.chain, info.kind == "camp")
+
+
+func _arrive() -> void:
 	if Run.approach == Run.Approach.CASE:
 		squad.command(Squad.Order.HOLD)
 		phase_changed.emit(phase)
 	else:
 		_breach()
-	_check_secured()
 
 
 func _exit_tree() -> void:
@@ -136,9 +152,10 @@ func _physics_process(delta: float) -> void:
 		Run.patrol_in -= delta
 		if Run.patrol_in <= 0.0:
 			Run.patrol_in = Run.PATROL_EVERY
-			send_patrol(_rng.randi_range(0, mini(Tension.tier() + 1, PATROLS.size() - 1)))
-	for pack in packs:
+			send_patrol(_rng.randi_range(0, mini(Tension.tier() + 1, _patrols().size() - 1)))
+	for pack in packs.duplicate():
 		pack.tick(delta)
+		_spend_omen(pack)
 	# Being hunted counts; having shaken them off does not.
 	Tension.fighting = packs.any(func(p: Pack) -> bool:
 		return p.active_members().any(func(m: Fighter) -> bool: return m.brain.mood == EnemyBrain.Mood.COMBAT))
@@ -256,21 +273,31 @@ func anyone_up() -> bool:
 
 # --- Patrols ---
 
-## which: a row of PATROLS. They come in by the door farther from you, walk every room and go.
-func send_patrol(which: int) -> void:
-	if PATROLS[which].is_empty():
-		Events.say("Footsteps pass by outside", Color("8d8a80"))
-		return
+func _patrols() -> Array:
+	return PATROLS
+
+
+func _patrol_route() -> Array[Vector3]:
 	var route: Array[Vector3] = [entrance_point()]
 	for i in int(info.chain):
 		route.append(_ground(tiles[i].box.get_center()))
 	route.append(exit_point())
+	return route
+
+
+## which: a row of _patrols(). They come in by the door farther from you, walk every room and go.
+func send_patrol(which: int) -> void:
+	var row: Array = _patrols()[which]
+	if row.is_empty():
+		Events.say("Footsteps pass by outside", Color("8d8a80"))
+		return
+	var route := _patrol_route()
 	var hero := nearest_hero(route[0])
 	if hero and hero.global_position.distance_to(route[0]) < hero.global_position.distance_to(route[-1]):
 		route.reverse()
 	var ids: Array[String] = []
-	ids.assign(PATROLS[which][1])
-	var pack := _make_pack(PATROLS[which][0], ids, [route[0], route[0].lerp(route[1], 0.15)])
+	ids.assign(row[1])
+	var pack := _make_pack(row[0], ids, [route[0], route[0].lerp(route[1], 0.15)])
 	pack.passing = true
 	for member in pack.members:
 		member.brain.patrol = route.duplicate()
@@ -279,6 +306,16 @@ func send_patrol(which: int) -> void:
 
 
 # --- Queries ---
+
+## Why nobody can camp here just now, or "".
+func camp_problem() -> String:
+	return ""
+
+
+func banner() -> String:
+	return ["Case the node", "It goes loud", "Node secured"][phase]
+
+
 
 func party_fighters() -> Array[Fighter]:
 	return heroes
@@ -486,6 +523,7 @@ func _pack_up() -> void:
 		member.stood = hero.stood
 		member.spent = hero.spent
 		if member.alive:
+			member.drained = hero.drained
 			member.hp = hero.max_hp * CARRIED_OUT if hero.state == Fighter.State.DOWNED else hero.hp
 	if not Run.party[Run.lead].alive and Run.anyone_alive():
 		Run.lead = Run.party.find_custom(func(m: Dictionary) -> bool: return m.alive)
@@ -573,6 +611,32 @@ func _enrage(body: Fighter, pack: Pack) -> void:
 	for member in pack.active_members():
 		if member.flat_distance(body) < 12.0 and member.can_see(body.global_position + Vector3.UP * 0.5):
 			member.add_effect("frenzied", Omens.FRENZY_TIME)
+
+
+## What a pack does with a point of the dungeon's Omen, once a fight has gone on a while.
+func _spend_omen(pack: Pack) -> void:
+	if Run.omen <= 0 or pack.omen_spent or pack.fought < OMEN_AFTER or pack.state != Pack.State.HOSTILE:
+		return
+	for member in pack.active_members():
+		var move: Dictionary = member.data.get("omen_move", {})
+		if member.brain.mood != EnemyBrain.Mood.COMBAT or move.is_empty():
+			continue
+		if move.has("raises"):
+			var at := pack.members.find_custom(func(m: Fighter) -> bool:
+				return m.state == Fighter.State.DEAD and m.data.get("omen_move", {}).has("raises") and not m.last_type in ["Crush", "Radiant"])
+			if at < 0:
+				continue
+			pack.members[at].rise(move.raises)
+			pack.members[at].brain.engage(nearest_hero(pack.members[at].global_position))
+		else:
+			for i in move.brings.size():
+				var spot := member.global_position + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / move.brings.size()) * 1.6
+				_add_foe(pack, move.brings[i], _ground(spot)).brain.engage(nearest_hero(spot))
+		pack.omen_spent = true
+		Run.omen -= 1
+		Events.say("Omen spent. %s" % move.text, Color("b98ad9"))
+		Sfx.play("alarm", member, -10.0)
+		return
 
 
 # --- Phases ---
@@ -693,15 +757,19 @@ func _send_hunters() -> void:
 	if hero == null:
 		return
 	var spot := flee_point(hero.global_position)
-	var race := "goblin"
-	var ids: Array[String] = ["hobgoblin", "goblin_cutter", "goblin_cutter"]
-	if Tension.tier() == Tension.Tier.IN_BLOOM:
-		race = "orc"
-		ids = ["orc_raider", "orc_raider"]
-	var pack := _make_pack(race, ids, [spot, spot + Vector3(1.2, 0, 0)])
+	var row := _hunters()
+	var ids: Array[String] = []
+	ids.assign(row[1])
+	var pack := _make_pack(row[0], ids, [spot, spot + Vector3(1.2, 0, 0)])
 	pack.bloodthirsty = true
 	pack.turn_hostile(hero)
 	Events.say("Something comes hunting", Tension.color())
+
+
+func _hunters() -> Array:
+	if Tension.tier() == Tension.Tier.IN_BLOOM:
+		return ["orc", ["orc_raider", "orc_raider"]]
+	return ["goblin", ["hobgoblin", "goblin_cutter", "goblin_cutter"]]
 
 
 # --- Construction ---
@@ -816,6 +884,7 @@ func _spawn_heroes() -> void:
 		add_child(hero)
 		hero.global_position = _ground(entry * Vector3(-0.7 + 1.4 * (i % 2), 0, 2.2 + 1.3 * (i / 2))) + Vector3.UP * 0.05
 		hero.rotation.y = entry.basis.get_euler().y + PI
+		hero.drain(member.drained)
 		hero.hp = member.hp
 		hero.exhaustion = member.exhaustion
 		hero.dread = member.dread
@@ -925,26 +994,44 @@ func _make_pack(race: String, ids: Array[String], spots: Array) -> Pack:
 	var pack := Pack.new()
 	pack.level = self
 	pack.race = race
-	pack.disposition = clampf(float(Run.standing[race]) + _rng.randf_range(-20.0, 20.0) - Tension.disposition_penalty(), -100.0, 100.0)
+	pack.disposition = clampf(float(Run.standing.get(race, 0.0)) + _rng.randf_range(-20.0, 20.0) - Tension.disposition_penalty(), -100.0, 100.0)
 	packs.append(pack)
 	for i in ids.size():
-		var foe := Fighter.spawn(ids[i], Enemies.data(ids[i]), Fighter.Faction.DENIZEN)
-		foe.max_hp *= Tension.enemy_health_mult()
-		foe.hp = foe.max_hp
-		foe.damage_mult *= Tension.enemy_damage_mult()
-		add_child(foe)
 		var offset := Vector3(0.9 * float(i / spots.size()), 0, 0)
-		foe.global_position = _ground(spots[i % spots.size()] + offset) + Vector3.UP * 0.05
-		foe.rotation.y = _rng.randf() * TAU
-		var brain := EnemyBrain.new(foe, self, pack)
-		foe.brain = brain
-		foe.add_child(brain)
-		pack.members.append(foe)
+		var brain: EnemyBrain = _add_foe(pack, ids[i], _ground(spots[i % spots.size()] + offset)).brain
 		# Every other denizen walks a beat; the rest stand watch.
 		if i % 2 == 1 or ids.size() == 1:
 			for spot: Vector3 in spots:
 				brain.patrol.append(_ground(spot))
 	return pack
+
+
+func _add_foe(pack: Pack, id: String, at: Vector3) -> Fighter:
+	var foe := Fighter.spawn(id, Enemies.data(id), Fighter.Faction.DENIZEN)
+	foe.max_hp *= Tension.enemy_health_mult()
+	foe.hp = foe.max_hp
+	foe.damage_mult *= Tension.enemy_damage_mult()
+	add_child(foe)
+	foe.global_position = at + Vector3.UP * 0.05
+	foe.rotation.y = _rng.randf() * TAU
+	foe.brain = EnemyBrain.new(foe, self, pack)
+	foe.add_child(foe.brain)
+	foe.split.connect(_on_split.bind(pack))
+	pack.members.append(foe)
+	return foe
+
+
+## The other half of an ooze that was cut in two. Deferred: this comes in the middle of a blow.
+func _on_split(half: Fighter, pack: Pack) -> void:
+	half.max_hp = half.hp
+	Events.say("The ooze comes apart, and both halves come on", Lexicon.COLOR.ooze)
+	(func() -> void:
+		if _done:
+			return
+		var other := _add_foe(pack, half.id, _ground(half.global_position + half.global_basis.x * 1.2))
+		other.max_hp = half.max_hp
+		other.hp = half.max_hp
+		other.brain.engage(nearest_hero(half.global_position))).call_deferred()
 
 
 ## The next hero still standing, in party order.

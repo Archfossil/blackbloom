@@ -203,6 +203,22 @@ def average(dice):
     return count * (sides + 1) / 2 + flat
 
 
+DAMAGE = "Crush Pierce Slash Rend Cold Curse Disruption Eldritch Heat Psychic Radiant Shock Soul Toxic".split()
+
+
+def reactions(text):
+    """Damage types a monster is vulnerable to, resists or is immune to. Conditions are left out.
+    Resistances that magic gets round are kept apart, as resists_mundane."""
+    out = {}
+    for label in ("Vulnerable", "Resists", "Immune"):
+        found = re.search(r"''%s:'' (.*?)(?=''|$)" % label, text, re.M)
+        for part in found.group(1).split(";") if found else []:
+            kinds = [d for d in DAMAGE if re.search(r"\b%s\b" % d, plain(part))]
+            if kinds:
+                out.setdefault(label.lower() + ("_mundane" if "unless" in part else ""), []).extend(kinds)
+    return out
+
+
 def monsters(pages):
     out = {}
     for row in table_with(pages["Monster Index"], "Level", "Monster", "Role"):
@@ -214,6 +230,7 @@ def monsters(pages):
         out[row["Monster"]] = {
             "level": int(row["Level"]), "role": row["Role"], "type": row["Type"], "size": row["Size"],
             "hp": int(body["HP"]), "def": int(body["DEF"]), "atk": int(body["ATK"]), "attacks": attacks,
+            **reactions(text),
         }
     return out
 

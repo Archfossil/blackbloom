@@ -8,6 +8,7 @@ extends Node3D
 ##   pierce        keeps going through bodies
 ##   blast         radius: hurts everyone near wherever it lands, friends too, but not the thrower
 ##   sleep, unaware_mult, range
+##   type          damage type. Pierce unless it says otherwise.
 
 var source: Fighter
 var spec := {}
@@ -126,7 +127,7 @@ func _wound(victim: Fighter) -> void:
 	# Knives and arrows are weapons. Bursts aren't.
 	var extra := 0.0 if spec.has("blast") else ClassFeatures.extra_damage(source, victim, false, unaware)
 	Sfx.play("hit", victim)
-	FriendlyFire.hurt(source, victim, float(spec.damage) * mult + extra, spec.stagger, spec.get("effects", {}))
+	FriendlyFire.hurt(source, victim, float(spec.damage) * mult + extra, spec.stagger, spec.get("effects", {}), spec.get("type", "Pierce"))
 
 
 func _apply_effects(victim: Fighter) -> void:
@@ -145,5 +146,5 @@ func _arc_onward(from: Fighter) -> void:
 		if next == null:
 			return
 		_struck.append(next)
-		FriendlyFire.hurt(source, next, float(spec.attack.damage) * 0.6, 0.25)
+		FriendlyFire.hurt(source, next, float(spec.attack.damage) * 0.6, 0.25, {}, spec.attack.type)
 		from = next

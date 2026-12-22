@@ -30,7 +30,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Tension** stays the 0-100 meter, raised and lowered as it is now. No Tension Die, no Dungeon Turns.
 - **Clocks:** a patrol every 5 minutes, a torch lasts 10, a lantern 30. Sprinting doesn't stop them, but makes traps harder to notice.
 - **At 0 health** a hero is down and can crawl. Anything that would keep them standing gives a few timed seconds first.
-- **The fallen** are stabilized, then carried to the entrance by heroes, porters or crew. The dead are raised in town.
+- **The fallen** are stabilized, or healed back onto their feet (2026-12-22), then carried to the entrance by heroes, porters or crew. The dead are raised in town.
 - **Exhaustion and Dread** are conditions: weaker skills, less damage dealt, more taken. Camping ends Exhaustion. Dread stays until you leave the dungeon.
 - **The dread meter** fills in the dark, faster at high Tension, and empties in the light. Full, it adds a point of Dread.
 - **Torches take a hand** and light far better than a lantern. Lanterns are poor lights that last longer and leave both hands free. Both are bought in town.
@@ -44,7 +44,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
 2. **Combat on SM&GS numbers.** Monster stats, shrines, Omen, falling and carrying, Exhaustion, Dread, light, patrols, bandits: *done*, see [DESIGN.md](DESIGN.md). The level 1 class features that act in a fight are in too. Left at level 1: Oath, Domain and Fighter Calling, Fighter Feats, Specialist, Wilderness Explorer, and choosing spells.
-3. **The Harrow Barrow.** Fixed rooms, a checkpoint, the face puzzle, the Bloom's heart, a duel that ends when the Wight yields. Damage types and vulnerabilities. New denizens: Giant Rat, Skeleton, Zombie, Ghoul, Bloom Ooze, Wight. Monsters spending Omen on their own moves.
+3. **The Harrow Barrow.** Eight rooms, damage types, six new denizens, Omen moves and the duel with the king: *built and tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
 4. **Nemesis.** A shrine ritual pours Tension into one hunter that stalks the party between rooms. Start with the Hound Below.
 5. **Treasure and Factions.** Ten types and five qualities replace coin and relics, with prices by Faction.
 6. **Journey.** Deck, Caravan and a 3D area per landmark.
@@ -88,12 +88,13 @@ All 65 wiki monsters are imported to `data/rules/monsters.json`. `Enemies` in `s
 | Light hit | The weapon's own light/heavy ratio |
 | Minion | Any real blow kills. One point of pack budget buys two |
 
-In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin, Bandit, Bandit Captain, Orc, Orc Warchief. **To add another**, give it an entry in `Enemies.DATA`.
+In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin, Bandit, Bandit Captain, Orc, Orc Warchief. In the Harrow Barrow: Giant Rat, Skeleton, Zombie, Ghoul, Bloom Ooze and Wight. **To add another**, give it an entry in `Enemies.DATA`.
 
 ## Not in yet
 
-- Most monster traits, second attacks and the wiki's Omen moves. Leaders don't yet raise their followers' ATK.
+- Many monster traits and all second attacks: no Zombie Grab, no Ooze Engulf, no skeleton archers. The goblins, bandits and orcs have no Omen moves. Resistances that magic gets round are imported (`resists_mundane`) but not used. Leaders don't yet raise their followers' ATK.
 - The church that raises the dead: a hero who dies is out of the run, but their saved character isn't touched.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Apart from the class features, their abilities are still Black Bloom's.
 - Creation doesn't yet offer: hybrids, buying your own gear, spells and subclasses, Specialist, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).
-- Balance (2026-12-21): an AI party of four wins 9 runs in 12, and 9 in 12 with a boon from every shrine. Every loss is in the last node, and in half of them nobody gets out. Small samples, the same seed can end differently, and an AI party isn't a player.
+- In the barrow: the journey there, the steward's half of the Treasure, selling it, and rumours in town.
+- Balance (2026-12-21): an AI party of four wins 10 runs of the endless dungeon in 12. The barrow (2026-12-22, starting at Tension 40) is easier: 12 in 12, and 11 in 12 if they arrive late (Tension 60, a patrol due). Every loss in the endless dungeon is in the last node. Small samples, the same seed can end differently, and an AI party isn't a player.

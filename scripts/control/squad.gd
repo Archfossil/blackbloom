@@ -234,6 +234,8 @@ func _on_talk_ended(how: String, pack: Pack, hero: Fighter) -> void:
 	match how:
 		"passage":
 			Events.say("%s has talked you past them" % hero.display_name, Color("9fc08a"))
+		"duel":
+			Events.say("%s has been accepted as champion" % hero.display_name, Color("d8b65a"))
 		"hostile":
 			Events.say("%s's words go badly" % hero.display_name, Color("c2452d"))
 		"walked_away":

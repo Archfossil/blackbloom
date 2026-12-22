@@ -2,15 +2,20 @@ class_name Trap
 extends Interactable
 ## Hidden until someone with a good eye gets close, or the room is cased.
 ## Once spotted, anyone can hold interact to disarm it safely; how long depends on the hero.
-## TRIPWIRE rings bells, SPIKES hurt, WARD explodes.
+## TRIPWIRE rings bells, SPIKES hurt, WARD explodes. The rest belong to the Harrow Barrow:
+## LINTEL falls on you, PIT opens under you, FROST sleeps until the Tension is high.
 
-enum Kind { TRIPWIRE, SPIKES, WARD }
+enum Kind { TRIPWIRE, SPIKES, WARD, LINTEL, PIT, FROST }
 
-const LABEL: Array[String] = ["tripwire", "spike plate", "warding glyph"]
-const SIZE: Array[Vector2] = [Vector2(3.0, 0.35), Vector2(1.5, 1.5), Vector2(1.7, 1.7)]
-const COLOR: Array[Color] = [Color("a89c7c"), Color("8c8f94"), Color("9a5bd0")]
+const LABEL: Array[String] = ["tripwire", "spike plate", "warding glyph", "rotten lintel", "false floor", "frost glyph"]
+## Which of a hero's three disarm times applies.
+const SKILL: Array[int] = [0, 1, 2, 1, 1, 2]
+const VERB: Array[String] = ["disarm", "disarm", "disarm", "prop up", "plank over", "scrape out"]
+const DONE: Array[String] = ["disarmed", "disarmed", "disarmed", "propped up", "planked over", "scraped out"]
+const SIZE: Array[Vector2] = [Vector2(3.0, 0.35), Vector2(1.5, 1.5), Vector2(1.7, 1.7), Vector2(3.0, 0.8), Vector2(1.9, 1.9), Vector2(2.6, 1.2)]
+const COLOR: Array[Color] = [Color("a89c7c"), Color("8c8f94"), Color("9a5bd0"), Color("b0a48c"), Color("8a6a44"), Color("8fd6f0")]
 
-const GLOW: Array[float] = [1.4, 0.12, 0.5]   ## a whole plate lit like a wire turns into a white slab
+const GLOW: Array[float] = [1.4, 0.12, 0.5, 0.1, 0.1, 0.6]   ## a whole plate lit like a wire turns into a white slab
 
 const SPRINT_SIGHT := 0.35
 
@@ -26,23 +31,32 @@ func label() -> String:
 	return LABEL[kind]
 
 
+func is_ward() -> bool:
+	return kind == Kind.WARD or kind == Kind.FROST
+
+
+## Frost glyphs only wake with the dungeon.
+func asleep() -> bool:
+	return kind == Kind.FROST and Tension.tier() < Tension.Tier.BLOODTHIRSTY
+
+
 func can_use(_hero: Fighter) -> bool:
 	return armed and spotted
 
 
 ## Scouts are quick with anything, mages with wards.
 func seconds_for(hero: Fighter) -> float:
-	return hero.data.disarm[kind] / hero.vigour()
+	return hero.data.disarm[SKILL[kind]] / hero.vigour()
 
 
 func prompt_for(_hero: Fighter) -> String:
-	return "Hold to disarm the %s" % label()
+	return "Hold to %s the %s" % [VERB[kind], label()]
 
 
 func use(_hero: Fighter) -> void:
 	disable()
 	Sfx.play("tick", self)
-	Events.say("%s disarmed" % label().capitalize(), Color("9fc08a"))
+	Events.say("%s %s" % [label().capitalize(), DONE[kind]], Color("9fc08a"))
 
 
 func _build() -> void:
@@ -65,18 +79,22 @@ func _physics_process(_delta: float) -> void:
 		if fighter.faction != Fighter.Faction.PARTY or not fighter.is_up():
 			continue
 		# AI heroes step over traps: only a human can blunder into one. Sent ahead, they point them out.
-		var is_ai: bool = fighter.brain is AllyBrain and fighter.brain.active
-		if is_ai and fighter.brain.order != Squad.Order.FORWARD:
+		if not looks_out(fighter):
 			continue
 		var at := to_local(fighter.global_position)
 		if not spotted and at.length() < sight(fighter) and fighter.can_see(global_position + Vector3.UP * 0.3):
 			spot()
 			Events.say("%s spots a %s" % [fighter.display_name, label()], COLOR[kind])
-		if is_ai:
+		if fighter.brain is AllyBrain and fighter.brain.active or asleep():
 			continue
 		if fighter.state != Fighter.State.DODGE and absf(at.x) < SIZE[kind].x * 0.5 and absf(at.z) < SIZE[kind].y * 0.5 + 0.15:
 			_spring(fighter)
 			return
+
+
+## Does this hero point things out? You do, and so does an AI hero you send ahead.
+static func looks_out(hero: Fighter) -> bool:
+	return not (hero.brain is AllyBrain and hero.brain.active and hero.brain.order != Squad.Order.FORWARD)
 
 
 ## How near this hero has to be to notice a trap. Good light helps; haste, exhaustion and dread don't.
@@ -110,6 +128,26 @@ func _spring(victim: Fighter) -> void:
 			victim.take_damage(28.0)
 			victim.stagger(0.8)
 			Events.noise.emit(global_position, 9.0, null)
+		Kind.LINTEL:
+			Events.say("The lintel comes down!", Color("c2452d"))
+			Sfx.play("block", self)
+			victim.take_damage(36.0, null, "Crush")
+			victim.stagger(1.2)
+			Events.noise.emit(global_position, 24.0, null)
+		Kind.PIT:
+			Events.say("%s goes through the floor!" % victim.display_name, Color("c2452d"))
+			victim.take_damage(28.0, null, "Crush")
+			victim.stagger(0.8)
+			victim.add_effect("root", 3.0)
+			Events.noise.emit(global_position, 9.0, null)
+		Kind.FROST:
+			Events.say("The glyph wakes, and the air freezes", COLOR[kind])
+			Sfx.play("alarm", self)
+			Events.noise.emit(global_position, 18.0, null)
+			for fighter: Fighter in get_tree().get_nodes_in_group("fighters"):
+				if fighter.global_position.distance_to(global_position) < 3.0:
+					fighter.take_damage(56.0, null, "Cold")
+					fighter.add_effect("slowed", 5.0)
 		Kind.WARD:
 			Events.say("The ward bursts", COLOR[kind])
 			Sfx.play("alarm", self)

@@ -18,6 +18,7 @@ var drive := 2.6         ## how fast the attacker steps in
 var ambush := false      ## extra damage to unaware or staggered victims
 var knockback := 0.0
 var special_name := ""
+var type := ""            ## damage type, from the tabletop's fourteen. "" is nothing in particular.
 ## Ranged attacks release a projectile instead of swinging. See Projectile for the keys.
 var ranged := false
 var shot := {}
@@ -36,6 +37,7 @@ static func from_weapon(weapon: Dictionary, p_dir: int, p_heavy: bool) -> Attack
 	a.arc = mod.arc
 	a.max_targets = mod.targets
 	a.wide = mod.wide
+	a.type = Weapons.type_for(weapon, p_dir)
 	a.stagger = 0.7 if p_heavy else 0.38
 	if p_heavy and p_dir == Dir.LOW and not a.wide:
 		a.max_targets = 2  # a full thrust runs through the first body
@@ -55,6 +57,7 @@ static func from_shot(weapon: Dictionary, p_dir: int, p_heavy: bool) -> Attack:
 	a.recover = base.recover
 	a.reach = mode.range
 	a.unblockable = not mode.blockable
+	a.type = kind.get("type", "Pierce")
 	a.stagger = (0.5 if p_heavy else 0.25) + float(kind.get("stagger", 0.0))
 	a.shot = {"speed": mode.speed, "range": mode.range, "noise": mode.noise, "color": kind.color,
 		"effects": kind.get("effects", {}), "chain": kind.get("chain", 0)}
@@ -66,7 +69,7 @@ static func from_special(spec: Dictionary, dir_now: int) -> Attack:
 	a.heavy = true
 	a.dir = spec.get("dir", dir_now)
 	a.special_name = spec.get("name", "")
-	for key: String in ["damage", "windup", "recover", "reach", "arc", "max_targets", "unblockable", "stagger", "armored", "drive", "ambush", "knockback", "ranged", "shot"]:
+	for key: String in ["damage", "windup", "recover", "reach", "arc", "max_targets", "unblockable", "stagger", "armored", "drive", "ambush", "knockback", "ranged", "shot", "type"]:
 		if spec.has(key):
 			a.set(key, spec[key])
 	return a

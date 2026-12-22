@@ -46,7 +46,7 @@ Everything that moves a body writes to an `Intent`. Player, partner AI and deniz
 
 At 0 health a hero goes down but can still crawl (`CRAWL_SPEED`). They bleed out in 40 seconds (`BLEED_OUT`).
 
-1. **Stabilize.** Hold interact beside them for 2.5 seconds. They stop dying, but nothing in the level puts them back on their feet except the Mending boon.
+1. **Stabilize.** Hold interact beside them for 2.5 seconds. They stop dying. Any healing gets them back on their feet with what it healed: Mend, Lay on Hands, Field Dressing, the Mending boon.
 2. **Carry.** Press interact to lift them, and again to put them down. You walk at 70% pace, and being staggered or downed drops them.
 3. **Hand over.** Porters wait at the entrance. A hero carried there, or who crawls there, is safe and out of this level. They're in the next one with 25% health.
 
@@ -70,12 +70,12 @@ Strength is in `HeroKits.FEATURES`: dice become their average, and a tabletop po
 | Class | Feature | In a duel |
 |---|---|---|
 | Paladin | Divine Challenge (for War Cry) | One foe within 10 m. It goes for the paladin for 3 s and prefers them after. Attacking anyone else, hit or miss, costs it 32 health, at most every 6 s |
-| Paladin | Lay on Hands (for Second Wind) | A pool of 40 health, by touch, for the worst hurt or yourself. Stopping a fallen friend's bleeding takes 8. It doesn't get them up |
+| Paladin | Lay on Hands (for Second Wind) | A pool of 40 health, by touch, for the worst hurt or yourself. The fallen come first, and it gets them up |
 | Fighter | Battle Stamina | Second Wind in two thirds of the time, for 48 instead of 40 |
 | Cleric | Divine Healer | Mend restores 44 instead of 28 |
 | Rogue | Sneak Attack | +28 on a clean hit, at most every 6 s, if the foe hasn't noticed them or a friend stands within 2.5 m of it |
 | Ranger | Favoured Quarry (for Barbed Arrow) | One foe, seen through walls: +20 from heavies, +10 from light blows, arrows and thrown weapons |
-| Wizard | Arcane Recovery (for Mend) | Once per camp, clears every cooldown and refills stamina |
+| Wizard | Arcane Recovery (for Hush) | Once per camp, clears every cooldown and refills stamina |
 
 What's been used is in `Fighter.spent`, carried between nodes and cleared by camping. AI heroes use all of them, and don't waste a challenge or quarry on minions.
 
@@ -102,6 +102,10 @@ Two conditions with the same effect. Each point, up to 10 for both together, cos
 Tension only speeds up the filling. Camping empties the meter, but keeps the points.
 
 This Exhaustion isn't the short "out of stamina" state in the list above.
+
+### Damage types
+
+Every blow, shot, spell and trap has one of the wiki's damage types. A monster's come from its stat block: **vulnerable** doubles the damage, **resistant** halves it, **immune** stops it. A word over its head says so when it happens. A weapon's type is `type` in `data/weapons.gd`, with `thrust_type` for a Low thrust; a monster's is its attack's. So a mace breaks skeletons, and arrows rattle off them.
 
 ### Friendly fire: `scripts/combat/friendly_fire.gd`
 
@@ -147,6 +151,21 @@ Sight depends on your light: standing with the lantern out, near a wall torch, o
 - **Orcs** here are the Bloom's own. They can't speak or be spoken to. They charge from a distance, and may repeat the last words of someone they killed. Orc heroes are a people, and nothing like them.
 
 Goblins hold the first layer, orcs the gate, and any of the three the nodes between.
+
+The Harrow Barrow has its own, and they never turn up in the endless dungeon:
+
+| | What to know |
+|---|---|
+| Giant Rat | Dies to any real blow. One more of them may attack at once |
+| Skeleton | Weak to Crush and Radiant, resists Pierce |
+| Zombie | Slow. Gets up once, unless a heavy, an ambush or Radiant killed it |
+| Ghoul | Fast. Its heavies stagger for longer |
+| Bloom Ooze | Lies unseen until you're within 3 m or someone spots it. Slash and Shock split it while it has 80 health or more. Each hit takes 24 off your maximum health |
+| The barrow-king | Talks, even In Bloom. His Low thrust takes as much off your maximum health as it hurts |
+
+Lost maximum health comes back when you camp, and draining always leaves a quarter of it.
+
+**Omen moves.** After 6 seconds of fighting (`OMEN_AFTER`), a pack may spend a point of the dungeon's Omen, once: more rats, zombies, a ghoul or an ooze arrive, the king calls two skeletons, or a fallen skeleton stands again. Bones that were crushed or burnt by Radiant stay down.
 
 Tune: stats and AI skill in `data/enemies.gd`, senses at the top of `enemy_brain.gd`.
 
@@ -262,3 +281,26 @@ Add lines in `parley_lines.gd`; new words join the vocabulary automatically.
 ## Dungeons: `scripts/dungeon/`
 
 `DungeonMap` makes the node chart from a seed. `Stitcher` chains tiles door to door inside a node: all three appear in random order before any repeats, leftover doorways become dead ends with loot or get rubbled over. Same seed, same dungeon.
+
+## The Harrow Barrow: `scripts/dungeon/barrow/`
+
+A contract: one hand-made dungeon with its own chart (the wagon and the barrow), its own patrols and one goal. Steward Venn pays 100 to have it banished. It starts at Tension 40 (`Run.CONTRACTS`).
+
+`BarrowLevel` is a `NodeLevel` that lays eight fixed rooms with `Stitcher.fixed()` and overrides the hooks for arrival, patrols, camping and leaving. `NodeLevel.open()` picks the class.
+
+| Room | What's in it |
+|---|---|
+| The Mound | Open sky. The way in and out |
+| The Long Passage | A lintel that falls and a floor that gives way |
+| The Ossuary | Three skeletons standing still. Searching the niches, or a loud noise, wakes them. From Tension 50 they don't wait |
+| The Rat Warren | Off to the side. Rats, a nest with gold in it, and a tunnel to the well for Small heroes |
+| The Hall of Kings | Three paintings of the king's life. Press the three faces in that order for the alcove. A wrong one costs Tension and wakes the hill |
+| The Embalmers' Room | Bar the door with everyone inside and you can camp. A patrol leaves a barred door alone 60% of the time, or else breaks it down in 20 seconds |
+| The Bloom Well | The ooze, and a frost glyph that wakes at Tension 50 |
+| The King's Chamber | The king, up to two zombies (none for a party of three, one for four, two for five), and the black flower |
+
+**Cutting the flower** takes 4 seconds, even mid-fight, and ends it all: the dead crumble, Tension drops 40, and the flower's place becomes the way out. Clearing the rooms isn't enough, though each one lowers Tension. Retreating keeps everything you've done and costs 10 Tension as usual.
+
+**The duel** (`Pack.begin_duel`). Talk to the king and offer to fight him alone; it's harder than getting passage out of a goblin. Studying his painting tells you his name, worth 30 disposition. While it lasts nobody else can hit or be hit by him. At half health he kneels, and he and his court stand aside. If the champion falls or goes more than 14 m away, or anyone else strikes his court, everyone fights.
+
+**Treasure** is named pieces with a type and a quality (`Run.finds`), worth 25, 50 or 100 each. Selling them waits for the town.

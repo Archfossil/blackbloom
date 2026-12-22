@@ -26,9 +26,12 @@ Tiles are ordinary scenes in `scenes/tiles/`. The quickest start is to duplicate
 | `TileMarker`, kind Loot | Corners and alcoves | +Z faces the room |
 | `TileMarker`, kind Torch | On a wall, about 2.2 m up | +Z faces the room |
 | `TileMarker`, kind Campfire | Camp tiles | |
+| `TileMarker`, kind Spot | Hand-made dungeons | A named place the level's script looks up with `spot("Name")` |
 
 ## Adding it to the game
 
 Add the path to `CHAIN_TILES` (or `CAMP_TILES`) at the top of `scripts/dungeon/stitcher.gd`, then run `bash tools/test.sh`. It stitches hundreds of layouts and checks for overlaps, misaligned doors and unreachable exits.
 
 `tools/build_starter_tiles.gd` generated the first four tiles. Running it again overwrites them, hand edits included.
+
+The Harrow Barrow's rooms are in `scenes/tiles/barrow/`. They're joined in the order listed in `BarrowLevel.ROOMS`, not at random. Move and reshape them freely, but keep the doors and the named Spots. `tools/build_barrow_tiles.gd` made them, and running it again overwrites them too. Rooms with one door have the role `end`.

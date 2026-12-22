@@ -15,6 +15,7 @@ const KIND_INFO := {
 	"cache": "Someone hid things here, and trapped the way in.",
 	"camp": "An old camp room lies somewhere inside.",
 	"gate": "The way down. Something guards it.",
+	"barrow": "Eight rooms under a hill, and a king who won't lie still. Find the black flower and cut it down.",
 }
 
 ## {id, layer, lane, lanes, name, kind, seed, status, links, chain, threat, race, shrine}
@@ -55,6 +56,19 @@ static func generate(map_seed: int, p_depth: int) -> DungeonMap:
 	shrine_rng.seed = hash([map_seed, "shrines"])
 	for node in map.nodes:
 		node.shrine = node.kind != "surface" and node.kind != "gate" and (node.layer == 1 or shrine_rng.randf() < 0.5)
+	return map
+
+
+## Two places: the wagon at the foot of the hill, and the barrow.
+static func barrow(map_seed: int) -> DungeonMap:
+	var map := DungeonMap.new()
+	var place := {"lane": 0, "lanes": 1, "seed": map_seed, "links": [], "threat": 3, "race": "undead", "shrine": false, "chain": 7}
+	for i in 2:
+		var node := place.duplicate(true)
+		node.merge({"id": i, "layer": i, "status": Status.UNKNOWN if i else Status.SECURED,
+			"name": "The Harrow Barrow" if i else "The Wagon", "kind": "barrow" if i else "surface"})
+		map.nodes.append(node)
+	map.link(0, 1)
 	return map
 
 

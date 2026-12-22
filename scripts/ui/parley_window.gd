@@ -58,6 +58,7 @@ func _refresh() -> void:
 func _on_ended(how: String) -> void:
 	_closing = {
 		"passage": "They stand aside. The way is yours.",
+		"duel": "He bows, and draws. One of you, against him alone.",
 		"fled": "They break and scatter into the dark.",
 		"walked_away": "You part, for now. Don't linger.",
 		"hostile": "Enough talk. Steel it is.",
@@ -192,4 +193,4 @@ func _draw_wheel() -> void:
 			at.y += 10
 		var color := Color("d8b65a") if chosen else Ui.BONE
 		Ui.text(self, at + Vector2(0, 7), session.label(slot.kind), 21, Color(color, 1.0 if allowed else 0.35), align)
-	Ui.text(self, Vector2(size.x - 60, size.y - 215), str(ParleyLines.APPROACH[SLOTS[_selected].kind][1]), 19, Color(Ui.BONE, 0.8), Ui.RIGHT)
+	Ui.text(self, Vector2(size.x - 60, size.y - 215), str(ParleyLines.approach(session.race, SLOTS[_selected].kind)[1]), 19, Color(Ui.BONE, 0.8), Ui.RIGHT)

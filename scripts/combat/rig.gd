@@ -258,10 +258,11 @@ func _pose_body(f: Fighter, delta: float, lean: float) -> void:
 	var speed := Vector2(f.velocity.x, f.velocity.z).length()
 	_walk += speed * delta * 3.4
 	var stride := sin(_walk) * clampf(speed * 0.2, 0.0, 0.75)
-	var crouch := 0.85 if f.crouched else 0.0
+	var low := f.crouched or f.has_effect("kneeling")
+	var crouch := 0.85 if low else 0.0
 	_legs[0].rotation.x = stride + crouch
 	_legs[1].rotation.x = -stride - crouch
-	var drop := -0.36 if f.crouched else -absf(sin(_walk)) * 0.03 * minf(speed, 3.0)
+	var drop := -0.36 if low else -absf(sin(_walk)) * 0.03 * minf(speed, 3.0)
 	_body.position.y = lerpf(_body.position.y, drop, k)
 
 
@@ -294,16 +295,26 @@ func _build_weapon(id: String) -> void:
 			_shield = true
 			_box(_hand, Vector3(0.05, 0.02, 0.85), Vector3(0, 0, -0.55), steel)
 			_box(_hand, Vector3(0.24, 0.04, 0.05), Vector3(0, 0, -0.11), wood)
-			var disc := CylinderMesh.new()
-			disc.top_radius = 0.34
-			disc.bottom_radius = 0.34
-			disc.height = 0.05
-			_off_gear.append(_mesh(_off_hand, disc, Vector3(0, 0, -0.08), wood))
-			_off_gear[0].rotation.x = PI / 2.0
-			var boss := SphereMesh.new()
-			boss.radius = 0.09
-			boss.height = 0.18
-			_off_gear.append(_mesh(_off_hand, boss, Vector3(0, 0, -0.11), steel))
+			_build_shield(wood, steel)
+		"mace_shield":
+			_shield = true
+			_box(_hand, Vector3(0.04, 0.04, 0.6), Vector3(0, 0, -0.28), wood)
+			_box(_hand, Vector3(0.15, 0.15, 0.17), Vector3(0, 0, -0.62), steel)
+			_box(_hand, Vector3(0.22, 0.05, 0.1), Vector3(0, 0, -0.62), steel)
+			_box(_hand, Vector3(0.05, 0.22, 0.1), Vector3(0, 0, -0.62), steel)
+			_build_shield(wood, steel)
+		"grave_blade":
+			_paired = true
+			_box(_hand, Vector3(0.05, 0.02, 0.75), Vector3(0, 0, -0.5), rust)
+			_box(_hand, Vector3(0.18, 0.04, 0.05), Vector3(0, 0, -0.11), rust)
+		"barrow_sword":
+			_box(_hand, Vector3(0.07, 0.025, 1.15), Vector3(0, 0, -0.72), steel)
+			_box(_hand, Vector3(0.3, 0.05, 0.06), Vector3(0, 0, -0.13), _mat(Color("8a6a33"), 0.8, 0.4))
+		"dead_hands", "ghoul_claws":
+			_paired = true
+			for hand: Node3D in [_hand, _off_hand]:
+				for x: float in [-0.04, 0.0, 0.04]:
+					_box(hand, Vector3(0.015, 0.015, 0.16 if id == "ghoul_claws" else 0.07), Vector3(x, 0, -0.08), _mat(Color("2b2622")))
 		"twin_daggers":
 			_paired = true
 			for hand: Node3D in [_hand, _off_hand]:
@@ -343,6 +354,19 @@ func _build_weapon(id: String) -> void:
 		"war_maul":
 			_box(_hand, Vector3(0.05, 0.05, 1.35), Vector3(0, 0, -0.4), wood)
 			_box(_hand, Vector3(0.2, 0.36, 0.2), Vector3(0, 0, -1.1), rust)
+
+
+func _build_shield(wood: Material, steel: Material) -> void:
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.34
+	disc.bottom_radius = 0.34
+	disc.height = 0.05
+	_off_gear.append(_mesh(_off_hand, disc, Vector3(0, 0, -0.08), wood))
+	_off_gear[0].rotation.x = PI / 2.0
+	var boss := SphereMesh.new()
+	boss.radius = 0.09
+	boss.height = 0.18
+	_off_gear.append(_mesh(_off_hand, boss, Vector3(0, 0, -0.11), steel))
 
 
 func _build_lights() -> void:

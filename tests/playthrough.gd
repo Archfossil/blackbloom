@@ -2,9 +2,13 @@ extends Node
 ## Two AI heroes play whole maps with no human. Not a measure of fun: it catches stalls,
 ## crashes and lopsided numbers.
 ##   bash tools/test.sh playthrough -- 20      (20 runs)
+##   bash tools/test.sh playthrough -- 12 four barrow [duel] [late]   (the Harrow Barrow instead)
 
 const PAIRS := [["warrior", "scout"], ["warrior", "mage"], ["warrior", "ranger"], ["scout", "mage"], ["scout", "ranger"], ["mage", "ranger"]]
 const NODE_LIMIT := 420.0        ## seconds of game time before a node counts as stuck
+const BARROW_LIMIT := 1500.0
+
+var _duel := false               ## in the barrow, the leader fights the king alone
 
 
 func _ready() -> void:
@@ -14,6 +18,10 @@ func _ready() -> void:
 	var first := int(args[1]) if args.size() > 1 else 0
 	var four := "four" in args
 	var shrines := "shrines" in args  # take the first boon on offer in every node that has a shrine
+	_duel = "duel" in args
+	if "barrow" in args:
+		await _barrows(first, runs)
+		return
 	var wins := 0
 	var stuck := 0
 	var cleared_total := 0
@@ -47,9 +55,62 @@ func _ready() -> void:
 	get_tree().quit(stuck)
 
 
+## The Harrow Barrow, once per run, with no going back out.
+func _barrows(first: int, runs: int) -> void:
+	var wins := 0
+	var stuck := 0
+	for i in range(first, first + runs):
+		Run.start_party(HeroKits.companions(), 2000 + i, "barrow")
+		if "late" in OS.get_cmdline_user_args():  # a slow, careful party: the barrow is awake, and a patrol is due
+			Tension.reset(60.0)
+			Run.patrol_in = 20.0
+		var outcome: Array = await _play(Run.map.nodes[1])
+		var up := Run.party.map(func(m: Dictionary) -> String: return str(roundi(m.hp)) if m.alive else "dead")
+		print("barrow %d: %s %.0fs T%d hp%s, Treasure %d" % [i, outcome[0], outcome[1], roundi(Tension.value), "/".join(up), Run.finds_value()])
+		wins += int(outcome[0] == "secured")
+		stuck += int(outcome[0] == "STUCK")
+	print("%d/%d barrows banished, %d stuck" % [wins, runs, stuck])
+	get_tree().quit(stuck)
+
+
+## What a sensible party does next in the barrow: guards and rats, camp behind the bar, the ooze, the king, the flower.
+func _barrow_goal(level: BarrowLevel, lead: Fighter) -> Vector3:
+	if level.banished:
+		level.leave()
+		return lead.global_position
+	var king := level.packs[3]
+	var foes := AbilityRunner.foes_within(lead, 400.0)
+	foes.sort_custom(func(a: Fighter, b: Fighter) -> bool: return lead.flat_distance(a) < lead.flat_distance(b))
+	for thing: Interactable in level._props:
+		if thing is Campfire and thing.enabled:
+			foes = foes.filter(func(f: Fighter) -> bool: return f.brain.pack.race in ["rat", "undead"])
+			if foes.is_empty():
+				if thing.can_use(lead) and level.all_with_you() and lead.global_position.distance_to(thing.global_position) < 2.0:
+					level._bar.use(lead)
+					thing.use(lead)
+					level._bar.use(lead)
+					print("   camped at %.0fs, T%d" % [level.clock, roundi(Tension.value)])
+				return thing.global_position
+	var others := foes.filter(func(f: Fighter) -> bool: return f.brain.pack != king)
+	if not others.is_empty():
+		foes = others
+	if foes.is_empty():
+		if lead.global_position.distance_to(level.exit_point()) < 1.5 and not Tension.fighting:
+			print("   heart cut at %.0fs, T%d, up %d" % [level.clock, roundi(Tension.value), level.heroes.filter(func(h: Fighter) -> bool: return h.is_up()).size()])
+			level._heart.use(lead)
+		return level.exit_point()
+	var foe := foes[0]
+	if lead.flat_distance(foe) < (5.0 if foe.brain.pack == king else 2.4) and lead.can_see(foe.chest()):
+		if _duel and foe.brain.pack == king and king.state in [Pack.State.CALM, Pack.State.WARY]:
+			king.begin_duel(lead)
+		elif king.state != Pack.State.DUEL:
+			foe.brain.pack.turn_hostile(lead)
+	return foe.global_position
+
+
 func _play(info: Dictionary) -> Array:
-	var level := NodeLevel.new()
-	level.setup(info)
+	var level := NodeLevel.open(info)
+	var limit := BARROW_LIMIT if level is BarrowLevel else NODE_LIMIT
 	add_child(level)
 	while not level.ready_to_play:
 		await get_tree().physics_frame
@@ -60,7 +121,7 @@ func _play(info: Dictionary) -> Array:
 	level.retreated.connect(func(_secured: bool) -> void: result.append("RETREATED"))
 	var lure := 0
 	var lead: Fighter = null
-	while result.is_empty() and level.clock < NODE_LIMIT:
+	while result.is_empty() and level.clock < limit:
 		for hero in level.heroes:
 			hero.brain.active = true
 			if hero.brain.order != Squad.Order.FOLLOW:
@@ -75,6 +136,9 @@ func _play(info: Dictionary) -> Array:
 		for hero in level.heroes:
 			hero.brain.leader = lead
 		if lead.brain.helping or lead.brain._pick_foe():
+			continue
+		if level is BarrowLevel:
+			lead.brain.steer_to(_barrow_goal(level, lead), 1.0)
 			continue
 		# Nobody to fight: go and find someone, then the door.
 		var goal: Vector3

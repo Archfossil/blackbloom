@@ -219,7 +219,7 @@ func _take_turn(foe: Fighter) -> bool:
 	var me := fighter.get_instance_id()
 	if holders.has(me):
 		return true
-	if holders.size() >= Tension.attackers_per_target():
+	if holders.size() >= Tension.attackers_per_target() + int(fighter.data.get("swarm", false)):
 		return false
 	holders[me] = now + 3500
 	return true

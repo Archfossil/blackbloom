@@ -151,6 +151,13 @@
 				"damage": 3.0,
 				"type": "Pierce"
 			}
+		],
+		"vulnerable": [
+			"Crush",
+			"Radiant"
+		],
+		"immune": [
+			"Toxic"
 		]
 	},
 	"Skeleton": {
@@ -174,6 +181,16 @@
 				"damage": 4.5,
 				"type": "Pierce"
 			}
+		],
+		"vulnerable": [
+			"Crush",
+			"Radiant"
+		],
+		"resists": [
+			"Pierce"
+		],
+		"immune": [
+			"Toxic"
 		]
 	},
 	"Skeleton Archer": {
@@ -203,6 +220,16 @@
 				"damage": 3.5,
 				"type": "Slash"
 			}
+		],
+		"vulnerable": [
+			"Crush",
+			"Radiant"
+		],
+		"resists": [
+			"Pierce"
+		],
+		"immune": [
+			"Toxic"
 		]
 	},
 	"Viper": {
@@ -254,6 +281,12 @@
 				"damage": 8.0,
 				"type": "Crush"
 			}
+		],
+		"vulnerable": [
+			"Radiant"
+		],
+		"immune": [
+			"Toxic"
 		]
 	},
 	"Bear": {
@@ -277,6 +310,9 @@
 				"damage": 9.0,
 				"type": "Pierce"
 			}
+		],
+		"resists": [
+			"Cold"
 		]
 	},
 	"Bloom Ooze": {
@@ -294,6 +330,9 @@
 				"damage": 11.0,
 				"type": "Toxic"
 			}
+		],
+		"resists": [
+			"Toxic"
 		]
 	},
 	"Cockatrice": {
@@ -351,6 +390,9 @@
 				"damage": 6.5,
 				"type": "Pierce"
 			}
+		],
+		"resists": [
+			"Pierce"
 		]
 	},
 	"Ghoul": {
@@ -374,6 +416,12 @@
 				"damage": 6.5,
 				"type": "Pierce"
 			}
+		],
+		"vulnerable": [
+			"Radiant"
+		],
+		"immune": [
+			"Toxic"
 		]
 	},
 	"Giant Spider": {
@@ -632,6 +680,15 @@
 				"damage": 9.0,
 				"type": "Pierce"
 			}
+		],
+		"resists_mundane": [
+			"Crush",
+			"Pierce",
+			"Slash",
+			"Rend"
+		],
+		"immune": [
+			"Toxic"
 		]
 	},
 	"Ghost": {
@@ -649,6 +706,19 @@
 				"damage": 9.0,
 				"type": "Curse"
 			}
+		],
+		"vulnerable": [
+			"Radiant"
+		],
+		"resists_mundane": [
+			"Crush",
+			"Pierce",
+			"Slash",
+			"Rend"
+		],
+		"immune": [
+			"Cold",
+			"Toxic"
 		]
 	},
 	"Hellhound": {
@@ -666,6 +736,9 @@
 				"damage": 9.0,
 				"type": "Pierce"
 			}
+		],
+		"immune": [
+			"Heat"
 		]
 	},
 	"Imp": {
@@ -683,6 +756,22 @@
 				"damage": 9.0,
 				"type": "Pierce"
 			}
+		],
+		"vulnerable": [
+			"Radiant"
+		],
+		"resists": [
+			"Cold"
+		],
+		"resists_mundane": [
+			"Crush",
+			"Pierce",
+			"Slash",
+			"Rend"
+		],
+		"immune": [
+			"Heat",
+			"Toxic"
 		]
 	},
 	"Ogre": {
@@ -729,6 +818,16 @@
 				"damage": 5.5,
 				"type": "Crush"
 			}
+		],
+		"vulnerable": [
+			"Crush",
+			"Radiant"
+		],
+		"resists": [
+			"Pierce"
+		],
+		"immune": [
+			"Toxic"
 		]
 	},
 	"Wight": {
@@ -752,6 +851,13 @@
 				"damage": 9.0,
 				"type": "Soul"
 			}
+		],
+		"resists": [
+			"Cold",
+			"Curse"
+		],
+		"immune": [
+			"Toxic"
 		]
 	},
 	"Basilisk": {
@@ -826,6 +932,18 @@
 				"damage": 15.5,
 				"type": "Crush"
 			}
+		],
+		"vulnerable": [
+			"Heat"
+		],
+		"resists_mundane": [
+			"Crush",
+			"Pierce",
+			"Slash",
+			"Rend"
+		],
+		"immune": [
+			"Toxic"
 		]
 	},
 	"Unicorn": {
@@ -849,6 +967,10 @@
 				"damage": 11.0,
 				"type": "Crush"
 			}
+		],
+		"resists": [
+			"Curse",
+			"Soul"
 		]
 	},
 	"Werewolf": {
@@ -872,6 +994,12 @@
 				"damage": 11.0,
 				"type": "Slash"
 			}
+		],
+		"resists_mundane": [
+			"Crush",
+			"Pierce",
+			"Slash",
+			"Rend"
 		]
 	},
 	"Air Elemental": {
@@ -889,6 +1017,18 @@
 				"damage": 14.0,
 				"type": "Crush"
 			}
+		],
+		"resists": [
+			"Shock"
+		],
+		"resists_mundane": [
+			"Crush",
+			"Pierce",
+			"Slash",
+			"Rend"
+		],
+		"immune": [
+			"Toxic"
 		]
 	},
 	"Bone Giant": {
@@ -906,6 +1046,17 @@
 				"damage": 16.0,
 				"type": "Crush"
 			}
+		],
+		"vulnerable": [
+			"Crush",
+			"Radiant"
+		],
+		"resists": [
+			"Pierce",
+			"Slash"
+		],
+		"immune": [
+			"Toxic"
 		]
 	},
 	"Earth Elemental": {
@@ -923,6 +1074,18 @@
 				"damage": 14.0,
 				"type": "Crush"
 			}
+		],
+		"vulnerable": [
+			"Disruption"
+		],
+		"resists_mundane": [
+			"Crush",
+			"Pierce",
+			"Slash",
+			"Rend"
+		],
+		"immune": [
+			"Toxic"
 		]
 	},
 	"Fire Elemental": {
@@ -940,6 +1103,19 @@
 				"damage": 14.0,
 				"type": "Heat"
 			}
+		],
+		"vulnerable": [
+			"Cold"
+		],
+		"resists_mundane": [
+			"Crush",
+			"Pierce",
+			"Slash",
+			"Rend"
+		],
+		"immune": [
+			"Heat",
+			"Toxic"
 		]
 	},
 	"Giant Serpent": {
@@ -986,6 +1162,10 @@
 				"damage": 16.0,
 				"type": "Crush"
 			}
+		],
+		"resists": [
+			"Pierce",
+			"Slash"
 		]
 	},
 	"Manticore": {
@@ -1061,6 +1241,9 @@
 				"damage": 14.0,
 				"type": "Pierce"
 			}
+		],
+		"vulnerable": [
+			"Heat"
 		]
 	},
 	"Water Elemental": {
@@ -1078,6 +1261,16 @@
 				"damage": 14.0,
 				"type": "Crush"
 			}
+		],
+		"resists": [
+			"Heat",
+			"Toxic"
+		],
+		"resists_mundane": [
+			"Crush",
+			"Pierce",
+			"Slash",
+			"Rend"
 		]
 	},
 	"Wraith": {
@@ -1095,6 +1288,22 @@
 				"damage": 14.0,
 				"type": "Soul"
 			}
+		],
+		"vulnerable": [
+			"Radiant"
+		],
+		"resists": [
+			"Cold",
+			"Curse"
+		],
+		"resists_mundane": [
+			"Crush",
+			"Pierce",
+			"Slash",
+			"Rend"
+		],
+		"immune": [
+			"Toxic"
 		]
 	},
 	"Wyvern": {
@@ -1187,6 +1396,22 @@
 				"damage": 13.5,
 				"type": "Slash"
 			}
+		],
+		"vulnerable": [
+			"Radiant"
+		],
+		"resists": [
+			"Cold"
+		],
+		"resists_mundane": [
+			"Crush",
+			"Pierce",
+			"Slash",
+			"Rend"
+		],
+		"immune": [
+			"Heat",
+			"Toxic"
 		]
 	},
 	"Hydra": {
@@ -1227,6 +1452,13 @@
 				"damage": 16.5,
 				"type": "Crush"
 			}
+		],
+		"vulnerable": [
+			"Heat"
+		],
+		"resists": [
+			"Crush",
+			"Pierce"
 		]
 	},
 	"Tyrant Lizard": {
@@ -1267,6 +1499,18 @@
 				"damage": 16.5,
 				"type": "Slash"
 			}
+		],
+		"vulnerable": [
+			"Radiant"
+		],
+		"resists_mundane": [
+			"Crush",
+			"Pierce",
+			"Slash",
+			"Rend"
+		],
+		"immune": [
+			"Toxic"
 		]
 	},
 	"Great Worm": {
@@ -1313,6 +1557,20 @@
 				"damage": 22.0,
 				"type": "Soul"
 			}
+		],
+		"resists": [
+			"Cold",
+			"Shock"
+		],
+		"resists_mundane": [
+			"Crush",
+			"Pierce",
+			"Slash",
+			"Rend"
+		],
+		"immune": [
+			"Curse",
+			"Toxic"
 		]
 	},
 	"Dragon": {
@@ -1342,6 +1600,9 @@
 				"damage": 23.0,
 				"type": "Crush"
 			}
+		],
+		"immune": [
+			"Heat"
 		]
 	}
 }

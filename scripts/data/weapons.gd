@@ -6,21 +6,32 @@ class_name Weapons
 ##   In ranged mode you cannot block or parry. blockable = a matching guard stops the shot.
 ## one_handed: what's left of it with a torch in the other hand. lost = abilities that need both hands.
 ##   Anything with a ranged mode can't use it.
+## type: the damage its swings do. thrust_type: the same for a Low thrust, if it differs.
 ## side_space: metres of clear air a side swing needs. Less than that and it clangs off the wall.
 const DATA := {
 	"sword_shield": {
+		"type": "Slash", "thrust_type": "Pierce",
 		"name": "Arming Sword & Shield", "reach": 2.3, "side_space": 1.0, "low": "thrust", "block_cost": 0.6,
 		"one_handed": {"text": "no shield", "damage": 1.0, "block_cost": 1.5, "lost": ["shield_bash", "brace"]},
 		"light": {"damage": 15.0, "windup": 0.40, "recover": 0.36, "stamina": 10.0},
 		"heavy": {"damage": 33.0, "windup": 0.80, "recover": 0.58, "stamina": 22.0},
 	},
+	"mace_shield": {
+		"type": "Crush",
+		"name": "Mace & Shield", "reach": 2.2, "side_space": 1.0, "low": "sweep", "block_cost": 0.6,
+		"one_handed": {"text": "no shield", "damage": 1.0, "block_cost": 1.5, "lost": ["shield_bash", "brace"]},
+		"light": {"damage": 15.0, "windup": 0.40, "recover": 0.36, "stamina": 10.0},
+		"heavy": {"damage": 33.0, "windup": 0.80, "recover": 0.58, "stamina": 22.0},
+	},
 	"twin_daggers": {
+		"type": "Slash", "thrust_type": "Pierce",
 		"name": "Twin Daggers", "reach": 1.9, "side_space": 0.6, "low": "thrust", "block_cost": 1.2,
 		"one_handed": {"text": "one dagger", "damage": 0.8, "block_cost": 1.5, "lost": []},
 		"light": {"damage": 11.0, "windup": 0.28, "recover": 0.28, "stamina": 8.0},
 		"heavy": {"damage": 24.0, "windup": 0.62, "recover": 0.46, "stamina": 18.0},
 	},
 	"battle_staff": {
+		"type": "Crush",
 		"name": "Battle Staff", "reach": 2.3, "side_space": 1.1, "low": "thrust", "block_cost": 1.0,
 		"one_handed": {"text": "no magic stance, weak blows", "damage": 0.7, "block_cost": 1.5, "lost": ["channel"]},
 		"light": {"damage": 11.0, "windup": 0.40, "recover": 0.38, "stamina": 9.0},
@@ -30,14 +41,15 @@ const DATA := {
 			"light": {"damage": 12.0, "windup": 0.50, "recover": 0.42, "stamina": 11.0},
 			"heavy": {"damage": 27.0, "windup": 1.00, "recover": 0.55, "stamina": 24.0},
 			"dirs": {
-				Dir.TOP: {"name": "Fire", "color": Color("ff7a2e"), "damage": 1.0, "effects": {"burn": 3.0}},
-				Dir.RIGHT: {"name": "Lightning", "color": Color("b9a5ff"), "damage": 0.85, "chain": 1},
-				Dir.LOW: {"name": "Stone", "color": Color("b08d5e"), "damage": 0.9, "stagger": 0.45},
-				Dir.LEFT: {"name": "Frost", "color": Color("8fd6f0"), "damage": 0.8, "effects": {"slowed": 3.5}},
+				Dir.TOP: {"name": "Fire", "type": "Heat", "color": Color("ff7a2e"), "damage": 1.0, "effects": {"burn": 3.0}},
+				Dir.RIGHT: {"name": "Lightning", "type": "Shock", "color": Color("b9a5ff"), "damage": 0.85, "chain": 1},
+				Dir.LOW: {"name": "Stone", "type": "Crush", "color": Color("b08d5e"), "damage": 0.9, "stagger": 0.45},
+				Dir.LEFT: {"name": "Frost", "type": "Cold", "color": Color("8fd6f0"), "damage": 0.8, "effects": {"slowed": 3.5}},
 			},
 		},
 	},
 	"war_bow": {
+		"type": "Crush",
 		"name": "War Bow", "reach": 1.9, "side_space": 0.9, "low": "sweep", "block_cost": 1.3,
 		"one_handed": {"text": "no shooting, weak blows", "damage": 0.7, "block_cost": 1.5,
 			"lost": ["draw_bow", "piercing_shot", "volley", "whistler", "barbed_arrow", "pinning_shot"]},
@@ -80,12 +92,48 @@ const DATA := {
 		"light": {"damage": 22.0, "windup": 0.72, "recover": 0.65, "stamina": 15.0},
 		"heavy": {"damage": 46.0, "windup": 1.15, "recover": 0.95, "stamina": 30.0},
 	},
+	# --- The Harrow Barrow ---
+	"rat_teeth": {
+		"name": "Teeth", "reach": 1.5, "side_space": 0.3, "low": "thrust", "block_cost": 1.0,
+		"light": {"damage": 14.0, "windup": 0.5, "recover": 0.5, "stamina": 8.0},
+		"heavy": {"damage": 20.0, "windup": 0.8, "recover": 0.7, "stamina": 14.0},
+	},
+	"grave_blade": {
+		"name": "Rusted Blade", "reach": 2.2, "side_space": 1.0, "low": "thrust", "block_cost": 1.1,
+		"light": {"damage": 15.0, "windup": 0.62, "recover": 0.6, "stamina": 10.0},
+		"heavy": {"damage": 28.0, "windup": 1.0, "recover": 0.85, "stamina": 20.0},
+	},
+	"dead_hands": {
+		"name": "Slam", "reach": 1.9, "side_space": 0.6, "low": "sweep", "block_cost": 1.3,
+		"light": {"damage": 20.0, "windup": 0.85, "recover": 0.8, "stamina": 10.0},
+		"heavy": {"damage": 34.0, "windup": 1.3, "recover": 1.05, "stamina": 18.0},
+	},
+	"ghoul_claws": {
+		"name": "Claws", "reach": 1.9, "side_space": 0.5, "low": "thrust", "block_cost": 1.2,
+		"light": {"damage": 14.0, "windup": 0.46, "recover": 0.45, "stamina": 9.0},
+		"heavy": {"damage": 27.0, "windup": 0.95, "recover": 0.8, "stamina": 20.0},
+	},
+	"pseudopod": {
+		"name": "Pseudopod", "reach": 2.4, "side_space": 0.4, "low": "sweep", "block_cost": 1.0,
+		"light": {"damage": 16.0, "windup": 0.95, "recover": 0.9, "stamina": 10.0},
+		"heavy": {"damage": 34.0, "windup": 1.45, "recover": 1.1, "stamina": 18.0},
+	},
+	"barrow_sword": {
+		"name": "Barrow Sword", "reach": 2.6, "side_space": 1.1, "low": "thrust", "block_cost": 0.7,
+		"light": {"damage": 18.0, "windup": 0.58, "recover": 0.52, "stamina": 11.0},
+		"heavy": {"damage": 36.0, "windup": 1.0, "recover": 0.75, "stamina": 22.0},
+	},
 }
 
 const TOP_MOD := {"damage": 1.15, "windup": 1.06, "reach": 1.0, "arc": 40.0, "targets": 1, "wide": false}
 const SIDE_MOD := {"damage": 1.0, "windup": 1.0, "reach": 0.97, "arc": 105.0, "targets": 3, "wide": true}
 const THRUST_MOD := {"damage": 0.9, "windup": 0.92, "reach": 1.22, "arc": 26.0, "targets": 1, "wide": false}
 const SWEEP_MOD := {"damage": 0.8, "windup": 1.05, "reach": 0.95, "arc": 130.0, "targets": 3, "wide": true}
+
+
+static func type_for(weapon: Dictionary, dir: int) -> String:
+	var usual: String = weapon.get("type", "")
+	return weapon.get("thrust_type", usual) if dir == Dir.LOW else usual
 
 
 static func mod_for(weapon: Dictionary, dir: int) -> Dictionary:
