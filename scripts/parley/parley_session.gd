@@ -28,7 +28,10 @@ var _rng: RandomNumberGenerator
 var _recent: Array[String] = []
 
 
-func _init(p_pack: Pack, p_hero: Fighter, rng: RandomNumberGenerator) -> void:
+## A RemoteParley builds one with nothing: it only shows what the host sends.
+func _init(p_pack: Pack = null, p_hero: Fighter = null, rng: RandomNumberGenerator = null) -> void:
+	if p_pack == null:
+		return
 	pack = p_pack
 	hero = p_hero
 	race = pack.race
@@ -40,6 +43,33 @@ func _init(p_pack: Pack, p_hero: Fighter, rng: RandomNumberGenerator) -> void:
 
 func speaker_name() -> String:
 	return pack.leader().display_name if pack.leader() else "Denizen"
+
+
+## The line as the party hears it: the words they know, and the ones they don't.
+func said() -> String:
+	return Run.lexicon.render(race, line)
+
+
+func fluency() -> float:
+	return Run.lexicon.fluency(race)
+
+
+## Why the talk has to stop without a word from anyone, or empty if it can go on.
+func cut_short() -> String:
+	if pack.state != Pack.State.PARLEY:
+		return "blood"  # somebody drew blood mid-sentence
+	if not hero.is_up():
+		return "down"
+	return ""
+
+
+## What a guest's screen needs to show the talk, worked out here where the rules are.
+func to_net() -> Dictionary:
+	var kinds := {}
+	for kind: String in ["flatter", "passage", "threaten", "tribute", "story", "learn", "reassure"]:
+		kinds[kind] = [label(kind), can_choose(kind)]
+	return {"race": race, "name": speaker_name(), "disposition": disposition, "patience": patience, "mood": mood,
+		"clear": mood_is_clear(), "reply": reply, "said": said(), "fluency": fluency(), "kinds": kinds}
 
 
 func grasp() -> float:

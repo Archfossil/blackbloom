@@ -4,7 +4,9 @@ extends Node
 ##   bash tools/test.sh online
 
 const PORT := 24599
-const LIMIT := 60.0
+const LIMIT := 90.0
+## Everything the guest reports, in the order it does.
+const REPORTS := 14
 const GUEST_LOG := "user://online_guest.log"
 
 var fails := 0
@@ -61,7 +63,15 @@ func _host() -> void:
 	check(_guest_pid > 0, "the guest starts")
 	check(await until(func() -> bool: return not Net.guests.is_empty()), "the guest joins and says hello")
 	check(Controls.remote_seats().size() == 1 and Controls.local_seats().size() == 1, "one seat here, one there")
-	Run.start_party(HeroKits.fill_party(HeroKits.companions()[0]), 31)
+	# The guest chooses their own hero, on their own screen.
+	var picked := {}
+	Net.hero_chosen.connect(func(_peer: int, _slot: int, sheet: Dictionary) -> void: picked.merge(sheet))
+	var mates := HeroKits.companions()
+	Net.ask_hero(Controls.remote_seats()[0], [mates[0].name], ["Choose."])
+	check(await until(func() -> bool: return not picked.is_empty()), "the guest chooses a hero on their own screen")
+	check(picked.get("name") == mates[2].name, "and the choice comes back (%s)" % picked.get("name"))
+	var chosen: Array[CharacterSheet] = [mates[0], CharacterSheet.from_dict(picked)]
+	Run.start_party(HeroKits.fill_party_with(chosen), 31)
 	var level := NodeLevel.new()
 	level.setup({"id": 1, "name": "Test", "kind": "den", "seed": 31, "chain": 3, "threat": 2, "race": "goblin", "shrine": false})
 	Net.begin_level(level)
@@ -69,13 +79,14 @@ func _host() -> void:
 	await until(func() -> bool: return level.ready_to_play)
 	var guest: PlayerController = level.players[1] if level.players.size() > 1 else null
 	check(guest != null and guest.seat.is_remote() and guest.fighter == level.heroes[1], "the guest's player drives the second hero")
+	check(Run.party[1].data.name == mates[2].name, "the one they chose")
 	check(guest and not guest.camera.camera.is_current() and level.player.camera.camera.is_current(), "and their camera doesn't take over this screen")
 	check(Net.fighters.size() >= level.heroes.size() + 2, "every fighter is counted (%d)" % Net.fighters.size())
 	# The guest walks forward and dodges, with its own buttons.
 	var start := guest.fighter.global_position if guest else Vector3.ZERO
 	var dodged := false
 	var end := Time.get_ticks_msec() + 15000
-	while Time.get_ticks_msec() < end and (_reports.size() < 6 or not dodged):
+	while Time.get_ticks_msec() < end and (_reports.size() < 7 or not dodged):
 		await get_tree().physics_frame
 		if guest and guest.fighter.state == Fighter.State.DODGE:
 			dodged = true
@@ -83,10 +94,30 @@ func _host() -> void:
 	check(dodged, "and a press over there is a dodge here")
 	# Something said here is heard there.
 	Events.say("A word for the guest")
-	await until(func() -> bool: return _reports.size() >= 7, 5.0)
+	await until(func() -> bool: return _reports.size() >= 8, 5.0)
+	# The guest's player speaks for the party: the talk is on their screen, the rules here.
+	var talks: Array = []
+	level.parley_requested.connect(func(s: ParleySession) -> void: talks.append(s))
+	level.start_parley(level.packs[0], guest.fighter)
+	var talk: ParleySession = talks[0]
+	var patience := talk.patience
+	check(talk.seat == guest.seat, "the guest's player has the words")
+	check(await until(func() -> bool: return talk.over, 15.0), "the guest's choices come back, and they walk away")
+	check(talk.patience == patience - 1, "one approach was made over there (patience %d, then %d)" % [patience, talk.patience])
+	check(level.player.enabled and guest.enabled, "and everyone is free to move again")
+	# Their backpack opens on their screen, with the pile at their feet; the packs come back changed.
+	level.drop_pile([Items.treasure(["gem", "Stones", "High"])], guest.fighter.global_position)
+	var had: int = Run.party[1].case.items().size()
+	Net.open_case(guest)
+	check(not guest.enabled, "the guest's backpack is open over there: their hero stands still")
+	check(level.piles_near(guest.fighter.global_position, 3.0).is_empty(), "and the pile is lent to their screen")
+	check(await until(func() -> bool: return Net._cases.is_empty(), 15.0), "the backpack comes back shut")
+	check(Run.party[1].case.items().size() == had + 1 and guest.enabled, "with the gem in it, and the hero free to move")
+	check(level.piles_near(guest.fighter.global_position, 3.0).is_empty(), "and no pile left behind")
+	await until(func() -> bool: return _reports.size() >= REPORTS, 5.0)
 	for report: Array in _reports:
 		check(report[1], "guest: " + str(report[0]))
-	check(_reports.size() >= 7, "the guest reported everything (%d)" % _reports.size())
+	check(_reports.size() >= REPORTS, "the guest reported everything (%d)" % _reports.size())
 	# The guest leaves: their hero goes back to the AI.
 	if not Net.guests.is_empty():
 		_bye.rpc_id(Net.guests.keys()[0])
@@ -139,6 +170,18 @@ func _guest() -> void:
 	Net.joined_game.connect(func() -> void: note("connected"))
 	Net.left_game.connect(func(why: String) -> void: note("left, ", why))
 	Net.enter_requested.connect(func(_m: Dictionary) -> void: note("entering"))
+	var mates := HeroKits.companions()
+	var asked := await until(func() -> bool: return main._ui.get_child_count() > 0 and main._ui.get_child(0) is MenuScreen and main._ui.get_child(0).heading == "Who are you?", 30.0)
+	note("asked, ", asked)
+	var offered: Array = []
+	if asked:
+		var menu: MenuScreen = main._ui.get_child(0)
+		offered = menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with(mates[2].name + ","))
+		_say("asked here for a hero, but not the host's", offered.size() == 1 and not menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with(mates[0].name + ",")))
+	else:
+		_say("asked here for a hero", false)
+	if not offered.is_empty():
+		offered[0][1].call()
 	if not await until(func() -> bool: return main._level != null and main._level.ready_to_play, 40.0):
 		return
 	var level: NodeLevel = main._level
@@ -162,6 +205,32 @@ func _guest() -> void:
 	_say("the camera here follows the puppet", p.camera.camera.is_current())
 	await until(func() -> bool: return "A word for the guest" in heard, 5.0)
 	_say("the host's messages are heard here", "A word for the guest" in heard)
+	# Speaking for the party, here.
+	var opened := await until(func() -> bool: return Net._remote_talk != null, 10.0)
+	var talk: RemoteParley = Net._remote_talk
+	var windows: Array = main._ui.get_children().filter(func(c: Node) -> bool: return c is ParleyWindow)
+	_say("the talk opens here, for this player", opened and windows.size() == 1 and talk.seat == Controls.local_seats()[0])
+	if opened:
+		var patience := talk.patience
+		talk.choose("flatter")
+		_say("the host's answer comes back", await until(func() -> bool: return talk.patience == patience - 1, 5.0))
+		talk.walk_away()
+		_say("and the talk ends here too", await until(func() -> bool: return talk.over and Net._remote_talk == null, 5.0))
+	else:
+		_say("no talk to answer", false)
+		_say("no talk to end", false)
+	# The backpack, here.
+	var shown := await until(func() -> bool: return main._case != null, 10.0)
+	_say("the backpack opens here, with the pile on the ground", shown and main._case.remote and main._case.ground.items().size() == 1)
+	if shown:
+		var item: Dictionary = main._case.ground.items()[0]
+		main._case.ground.remove(item)
+		_say("and the gem fits in this hero's pack", Run.party[main._case.me].case.stow(item))
+		main._case.close()
+		_say("then it shuts", main._case == null)
+	else:
+		_say("no backpack to fill", false)
+		_say("no backpack to shut", false)
 	await until(func() -> bool: return false, LIMIT)
 
 

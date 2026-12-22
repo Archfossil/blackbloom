@@ -24,6 +24,8 @@ const MOOD_TEXT := {
 }
 
 var session: ParleySession
+## Somebody playing elsewhere has the words: this screen only follows the talk. Who, to show.
+var watching := ""
 
 var _selected := 1
 var _speech := RichTextLabel.new()
@@ -57,7 +59,7 @@ func _ready() -> void:
 
 
 func _refresh() -> void:
-	_speech.text = "[center]%s[/center]" % Run.lexicon.render(session.race, session.line)
+	_speech.text = "[center]%s[/center]" % session.said()
 
 
 func _on_ended(how: String) -> void:
@@ -87,13 +89,16 @@ func _process(delta: float) -> void:
 			queue_free()
 		queue_redraw()
 		return
-	if session.pack.state != Pack.State.PARLEY:
-		# Somebody drew blood mid-sentence.
+	var cut := session.cut_short()
+	if cut == "blood":
 		session.over = true
 		session.ended.emit("hostile")
 		return
-	if not session.hero.is_up():
+	if cut == "down":
 		session.abort()
+		return
+	if not watching.is_empty():
+		queue_redraw()
 		return
 	_point()
 	if _armed and _seat.just_pressed("interact"):
@@ -104,7 +109,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _seat.owns_mouse():
+	if not _seat.owns_mouse() or not watching.is_empty():
 		return
 	if event is InputEventMouseMotion:
 		var to: Vector2 = event.position - _centre()
@@ -172,9 +177,9 @@ func _draw() -> void:
 	draw_line(Vector2(goal, track.position.y - 4), Vector2(goal, track.end.y + 4), Ui.BONE, 2.0)
 	var speech := "Speaks Madaic"
 	if Lexicon.has_tongue(session.race):
-		speech = "%s fluency %d%%" % [Lexicon.TONGUE[session.race], roundi(Run.lexicon.fluency(session.race) * 100.0)]
+		speech = "%s fluency %d%%" % [Lexicon.TONGUE[session.race], roundi(session.fluency() * 100.0)]
 	Ui.text(self, left + Vector2(0, 84), "%s   Patience %s" % [speech, "I".repeat(maxi(session.patience, 0))], 17, tint)
-	Ui.text(self, left + Vector2(0, 112), "[%s] Walk away" % _seat.label("back"), 16, Color(Ui.BONE, 0.6))
+	Ui.text(self, left + Vector2(0, 112), "%s has the words" % watching if not watching.is_empty() else "[%s] Walk away" % _seat.label("back"), 16, Color(Ui.BONE, 0.6))
 	_draw_wheel()
 
 

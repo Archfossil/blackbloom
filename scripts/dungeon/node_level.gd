@@ -882,8 +882,10 @@ func start_parley(pack: Pack, hero: Fighter) -> void:
 	var speaker := driver(hero) if driver(hero) else player
 	speaker.camera.look_target = pack.leader()
 	var session := ParleySession.new(pack, hero, _rng)
-	# The talk is on the host's screen: an online player's words wait for the next step.
-	session.seat = speaker.seat if not speaker.seat.is_remote() else player.seat
+	session.seat = speaker.seat
+	# An online speaker picks the words on their own screen; this one follows along.
+	if speaker.seat.is_remote():
+		Net.open_parley(session)
 	session.ended.connect(func(_how: String) -> void:
 		for p in players:
 			p.enabled = true)

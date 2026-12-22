@@ -12,6 +12,14 @@ signal guests_changed
 ## Guest: build this level and mirror it. Or the host has left it: wait.
 signal enter_requested(message: Dictionary)
 signal wait_requested(text: String)
+## Guest: one of this machine's players is speaking for the party.
+signal parley_opened(session: ParleySession)
+## Guest: one of this machine's players opened their backpack. The packs are fresh from the host.
+signal case_opened(slot: int, me: int, ground: Backpack)
+## Guest: the host wants a hero for one of this machine's players, not one of these names.
+signal hero_asked(slot: int, taken: Array, lines: Array)
+## Host: a guest's player chose. Empty: they left it to the companions.
+signal hero_chosen(peer: int, slot: int, sheet: Dictionary)
 
 enum Role { OFFLINE, HOST, GUEST }
 
@@ -36,6 +44,13 @@ var _next_fighter := 0
 var _next_prop := 0
 var _frame := 0
 var _sent_enter := false
+## Host: the talk a guest is leading. Guest: their side of it.
+var _talk: ParleySession
+var _remote_talk: RemoteParley
+## Host: backpacks open on a guest's screen, by "peer:slot": the packs as sent, the ground lent out,
+## and whose they are. And when each last shut, so the press that shut it doesn't open it again.
+var _cases := {}
+var _case_closed := {}
 
 
 func _ready() -> void:
@@ -127,6 +142,11 @@ func _on_peer_left(id: int) -> void:
 	if not is_host() or not guests.has(id):
 		return
 	guests.erase(id)
+	if _talk and not _talk.over and _talk.seat.peer == id:
+		_talk.walk_away()
+	for key: String in _cases.keys():
+		if key.begins_with("%d:" % id):
+			_case_lost(key)
 	Controls.set_remote_seats(id, 0)
 	guests_changed.emit()
 
@@ -167,6 +187,8 @@ func begin_level(l: NodeLevel) -> void:
 
 ## Host: the level is over. Guests wait for the next.
 func end_level(text := "The host is choosing the way on.") -> void:
+	for key: String in _cases.keys():
+		_case_lost(key)
 	if is_host() and level and not guests.is_empty():
 		_wait.rpc(text)
 	if is_host():
@@ -226,6 +248,7 @@ func _enter(message: Dictionary) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _wait(text: String) -> void:
 	level = null
+	_remote_talk = null
 	wait_requested.emit(text)
 
 
@@ -480,6 +503,153 @@ func _props(rows: Array) -> void:
 		p.visible = row[1]
 		if not row[3].is_empty():
 			p.net_apply_extra(row[3])
+
+
+# --- A guest's own screens ---
+
+## Host: a guest's player speaks for the party. The rules stay here; their screen gets the words.
+func open_parley(session: ParleySession) -> void:
+	if not is_host() or not guests.has(session.seat.peer):
+		return
+	_talk = session
+	var peer := session.seat.peer
+	session.updated.connect(func() -> void:
+		if guests.has(peer):
+			_parley_state.rpc_id(peer, session.to_net()))
+	session.ended.connect(func(how: String) -> void:
+		if _talk == session:
+			_talk = null
+		if guests.has(peer):
+			_parley_end.rpc_id(peer, how))
+	_parley_open.rpc_id(peer, session.seat.slot, session.to_net())
+
+
+@rpc("authority", "call_remote", "reliable")
+func _parley_open(slot: int, state: Dictionary) -> void:
+	var mine := Controls.local_seats()
+	_remote_talk = RemoteParley.new()
+	_remote_talk.seat = mine[slot] if slot < mine.size() else mine[0]
+	_remote_talk.apply(state)
+	parley_opened.emit(_remote_talk)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _parley_state(state: Dictionary) -> void:
+	if _remote_talk:
+		_remote_talk.apply(state)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _parley_end(how: String) -> void:
+	if _remote_talk:
+		_remote_talk.over = true
+		_remote_talk.ended.emit(how)
+		_remote_talk = null
+
+
+## Guest: an approach, or empty to walk away.
+func parley_say(kind: String) -> void:
+	if is_guest():
+		_parley_say.rpc_id(1, kind)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _parley_say(kind: String) -> void:
+	if not is_host() or _talk == null or _talk.over or _talk.seat.peer != multiplayer.get_remote_sender_id():
+		return
+	if kind.is_empty():
+		_talk.walk_away()
+	else:
+		_talk.choose(kind)
+
+
+## Host: a guest's player opens their backpack. They get the party's packs and the piles at their
+## feet; their hero stands still until the packs come back.
+func open_case(p: PlayerController) -> void:
+	var key := "%d:%d" % [p.seat.peer, p.seat.slot]
+	if not is_host() or level == null or not guests.has(p.seat.peer) or _cases.has(key) or not is_instance_valid(p.fighter):
+		return
+	if Time.get_ticks_msec() - int(_case_closed.get(key, -100000)) < 600:
+		return
+	var me := level.heroes.find(p.fighter)
+	if me < 0:
+		return
+	var ground := Backpack.grid(CaseScreen.GROUND_COLS, CaseScreen.GROUND_ROWS)
+	CaseScreen.gather(level, p.fighter.global_position, ground)
+	var cases: Array = Run.party.map(func(m: Dictionary) -> Dictionary: return (m.case as Backpack).to_net())
+	_cases[key] = {"sent": cases, "ground": ground.items(), "player": p}
+	p.enabled = false
+	_case_open.rpc_id(p.seat.peer, p.seat.slot, me, cases, ground.to_net())
+
+
+## Host: nobody is coming back with what was lent out. It goes back on the floor.
+func _case_lost(key: String) -> void:
+	var open: Dictionary = _cases[key]
+	_cases.erase(key)
+	var p: PlayerController = open.player
+	if is_instance_valid(p):
+		p.enabled = true
+		if level and is_instance_valid(level) and is_instance_valid(p.fighter) and not open.ground.is_empty():
+			level.drop_pile(open.ground, p.fighter.global_position)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _case_open(slot: int, me: int, cases: Array, ground: Dictionary) -> void:
+	for i in mini(cases.size(), Run.party.size()):
+		Run.party[i].case = Backpack.from_net(cases[i])
+	case_opened.emit(slot, me, Backpack.from_net(ground))
+
+
+## Guest: the backpack is shut. Every pack goes back, with what was left on the ground.
+func case_shut(slot: int, dropped: Array) -> void:
+	if is_guest():
+		_case_shut.rpc_id(1, slot, Run.party.map(func(m: Dictionary) -> Dictionary: return (m.case as Backpack).to_net()), dropped)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _case_shut(slot: int, cases: Array, dropped: Array) -> void:
+	var key := "%d:%d" % [multiplayer.get_remote_sender_id(), slot]
+	if not is_host() or not _cases.has(key):
+		return
+	var open: Dictionary = _cases[key]
+	_cases.erase(key)
+	_case_closed[key] = Time.get_ticks_msec()
+	var p: PlayerController = open.player
+	if is_instance_valid(p):
+		p.enabled = true
+	if level == null or not is_instance_valid(level):
+		return
+	# Only the packs they changed: anyone else's pickups since stay put.
+	for i in mini(cases.size(), Run.party.size()):
+		if i < open.sent.size() and cases[i] != open.sent[i]:
+			Run.party[i].case = Backpack.from_net(cases[i])
+	for i in level.heroes.size():
+		level.dress(i)
+	if not dropped.is_empty() and is_instance_valid(p) and is_instance_valid(p.fighter):
+		level.drop_pile(dropped, p.fighter.global_position)
+
+
+## Host: one of a guest's players chooses their hero, on their own screen.
+func ask_hero(seat: Seat, taken: Array, lines: Array) -> void:
+	if is_host() and guests.has(seat.peer):
+		_ask_hero.rpc_id(seat.peer, seat.slot, taken, lines)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _ask_hero(slot: int, taken: Array, lines: Array) -> void:
+	hero_asked.emit(slot, taken, lines)
+
+
+## Guest: the hero chosen, or empty to leave it to the companions.
+func send_hero(slot: int, sheet: Dictionary) -> void:
+	if is_guest():
+		_send_hero.rpc_id(1, slot, sheet)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _send_hero(slot: int, sheet: Dictionary) -> void:
+	if is_host():
+		hero_chosen.emit(multiplayer.get_remote_sender_id(), slot, sheet)
 
 
 # --- Things to see and hear, passed on ---

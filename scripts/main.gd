@@ -36,6 +36,8 @@ var _kneeling: Fighter
 var _contract := ""
 ## Heroes the players have chosen so far, in seat order.
 var _chosen: Array[CharacterSheet] = []
+## Host: which online player is choosing their hero, counting the guests' seats, or -1.
+var _asking := -1
 
 
 func _ready() -> void:
@@ -48,6 +50,10 @@ func _ready() -> void:
 	Net.left_game.connect(_net_left)
 	Net.joined_game.connect(func() -> void: _net_wait("Connected. You'll join the host in their next dungeon."))
 	Net.guests_changed.connect(_on_guests_changed)
+	Net.parley_opened.connect(_on_parley)
+	Net.case_opened.connect(_remote_case)
+	Net.hero_asked.connect(_guest_choose)
+	Net.hero_chosen.connect(_on_hero_chosen)
 	show_title()
 
 
@@ -163,6 +169,9 @@ func _net_enter(message: Dictionary) -> void:
 
 ## The host: a guest came or went. Mid-dungeon, they take a hero or hand theirs back.
 func _on_guests_changed() -> void:
+	if _asking >= 0:
+		_ask_guests(_asking)  # whoever is in that place now
+		return
 	if _level and _level.ready_to_play and not _level.mirror:
 		_level.reseat()
 		_fit_split()
@@ -198,13 +207,18 @@ func _choose_for() -> void:
 		entries.append(["%s, %s" % [sheet.name, sheet.job], _picked.bind(sheet)])
 	entries.append(["Random", func() -> void: _picked(choices.pick_random())])
 	entries.append(["Back", _unpick])
-	var lines: Array[String] = ["Three companions go down with you."]
-	if Run.CONTRACTS.has(_contract):
-		lines.assign(Run.CONTRACTS[_contract].intro)
+	var lines := _intro()
 	if Controls.sharing():
 		lines.push_front("")
 		lines.push_front("%s chooses." % PlayersScreen.device_name(Controls.local_seats()[i].device))
 	_ui.add_child(MenuScreen.create("Player %d: who are you?" % (i + 1) if Controls.sharing() else "Who are you?", lines, entries, _unpick))
+
+
+func _intro() -> Array[String]:
+	var lines: Array[String] = ["Three companions go down with you."]
+	if Run.CONTRACTS.has(_contract):
+		lines.assign(Run.CONTRACTS[_contract].intro)
+	return lines
 
 
 func _picked(sheet: CharacterSheet) -> void:
@@ -213,7 +227,74 @@ func _picked(sheet: CharacterSheet) -> void:
 		_choose_for()
 		return
 	Controls.hand_menus_to(Controls.seats[0].device)
-	begin_with(_chosen[0])
+	_ask_guests(0)
+
+
+## Online: each guest's player chooses on their own screen, one at a time, while the party has room.
+## Seats take heroes in order, so someone who leaves it to the companions still holds their place.
+func _ask_guests(next: int) -> void:
+	var remote := Controls.remote_seats()
+	if next >= remote.size() or _chosen.size() >= HeroKits.PARTY_SIZE:
+		_asking = -1
+		begin_with(_chosen[0])
+		return
+	_asking = next
+	_clear()
+	_mouse(false)
+	Net.ask_hero(remote[next], _chosen.map(func(s: CharacterSheet) -> String: return s.name), _intro())
+	var number := Controls.local_seats().size() + next + 1
+	var lines: Array[String] = ["Player %d is choosing their hero on their own screen." % number]
+	_ui.add_child(MenuScreen.create("Player %d chooses" % number, lines,
+		[["Go on without their choice", _companion_for.bind(next)]], func() -> void: pass))
+
+
+func _companion_for(asked: int) -> void:
+	if _asking != asked:
+		return
+	_chosen.append(HeroKits.fill_party_with(_chosen)[_chosen.size()])
+	_ask_guests(asked + 1)
+
+
+func _on_hero_chosen(peer: int, slot: int, sheet: Dictionary) -> void:
+	var remote := Controls.remote_seats()
+	if _asking < 0 or _asking >= remote.size() or remote[_asking].peer != peer or remote[_asking].slot != slot:
+		return
+	if sheet.is_empty():
+		_companion_for(_asking)
+		return
+	_chosen.append(CharacterSheet.from_dict(sheet))
+	_ask_guests(_asking + 1)
+
+
+## A guest: the host asks who one of our players is. Their own heroes, or one of their own making.
+func _guest_choose(slot: int, taken: Array, intro: Array) -> void:
+	_clear()
+	_mouse(false)
+	var mine := Controls.local_seats()
+	var seat := mine[mini(slot, mine.size() - 1)]
+	Controls.hand_menus_to(seat.device)
+	var send := func(sheet: CharacterSheet) -> void:
+		Controls.hand_menus_to(Controls.seats[0].device)
+		Net.send_hero(slot, sheet.to_dict() if sheet else {})
+		_net_wait("Chosen. Waiting for the others.")
+	var choices := (Roster.all() + HeroKits.companions()).filter(func(s: CharacterSheet) -> bool: return not s.name in taken)
+	var entries: Array = [["Create a character", func() -> void:
+		_clear()
+		var creator := CreatorScreen.open(_guest_choose.bind(slot, taken, intro))
+		creator.created.connect(func(sheet: CharacterSheet) -> void:
+			Roster.add(sheet)
+			send.call(sheet))
+		_ui.add_child(creator)]]
+	for sheet: CharacterSheet in choices:
+		entries.append(["%s, %s" % [sheet.name, sheet.job], send.bind(sheet)])
+	entries.append(["Random", func() -> void: send.call(choices.pick_random())])
+	entries.append(["Leave it to a companion", send.bind(null)])
+	var lines: Array[String] = []
+	lines.assign(intro)
+	if mine.size() > 1:
+		lines.push_front("")
+		lines.push_front("%s chooses." % PlayersScreen.device_name(seat.device))
+	_ui.add_child(MenuScreen.create("Who are you?", lines, entries, func() -> void: pass))
 
 
 ## Back: the last player chooses again, or with nobody chosen, the title.
@@ -334,12 +415,36 @@ func _paused_with(menu: MenuScreen) -> void:
 func open_case(who: PlayerController = null) -> void:
 	if who == null:
 		who = _level.player
-	if who.watching or who.seat.is_remote():
-		return  # an online player's backpack opens on their own screen: not yet
+	if who.watching:
+		return
+	if who.seat.is_remote():
+		Net.open_case(who)  # on their own screen, and the game goes on
+		return
 	get_tree().paused = true
 	_mouse(false)
 	_case = CaseScreen.create(_level, _level.heroes.find(who.fighter), who.seat)
 	_case.closed.connect(_close_case)
+	_ui.add_child(_case)
+	_hud.hide()
+
+
+## A guest: the host lent us the packs. Nothing pauses: the host's game goes on.
+func _remote_case(slot: int, me: int, ground: Backpack) -> void:
+	if _level == null or _case or me >= _level.heroes.size():
+		Net.case_shut(slot, ground.items())
+		return
+	var mine := Controls.local_seats()
+	_mouse(false)
+	_case = CaseScreen.create(_level, me, mine[mini(slot, mine.size() - 1)])
+	_case.remote = true
+	_case.ground = ground
+	_case.closed.connect(func() -> void:
+		Net.case_shut(slot, _case.dropped)
+		_case.queue_free()
+		_case = null
+		_case_shut = Engine.get_process_frames()
+		_hud.show()
+		_mouse(true))
 	_ui.add_child(_case)
 	_hud.hide()
 
@@ -455,6 +560,10 @@ func _on_parley(session: ParleySession) -> void:
 	_mouse(false)
 	var window := ParleyWindow.new()
 	window.session = session
+	if session.seat.is_remote() and _level:
+		for i in _level.players.size():
+			if _level.players[i].seat == session.seat:
+				window.watching = "Player %d" % (i + 1)
 	window.process_mode = Node.PROCESS_MODE_PAUSABLE
 	window.closed.connect(func() -> void: _mouse(_level != null))
 	_ui.add_child(window)
@@ -1856,6 +1965,7 @@ func _clear() -> void:
 		child.queue_free()
 	_pause_menu = null
 	_shrine_menu = null
+	_case = null
 	if _level:
 		_world.remove_child(_level)
 		_level.queue_free()

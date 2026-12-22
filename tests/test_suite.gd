@@ -3750,6 +3750,30 @@ func _test_seats() -> void:
 	await ticks(2)
 	check(Run.party.size() == 4 and Run.party[0].data.name == mine[1].name and Run.party[1].data.name == mine[3].name, "the run starts with both players' heroes first")
 	main.free()
+	# Online, each guest's player chooses after the players here, one at a time. One who leaves it to a
+	# companion still holds their place, so the next one's hero lands on the next one's seat.
+	Controls.set_seats([])
+	Controls.set_remote_seats(77, 2)
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("")
+	await ticks(2)
+	main._picked(mine[1])
+	await ticks(2)
+	check(main._ui.get_child(0).heading == "Player 2 chooses", "then the first online player chooses, over there")
+	main._on_hero_chosen(77, 1, mine[3].to_dict())
+	check(main._asking == 0, "an answer out of turn is ignored")
+	main._on_hero_chosen(77, 0, {})
+	await ticks(2)
+	check(main._ui.get_child(0).heading == "Player 3 chooses", "one left it to a companion: the next one chooses")
+	main._on_hero_chosen(77, 1, mine[3].to_dict())
+	await ticks(2)
+	check(main._asking == -1 and Run.party.size() == 4 and Run.party[0].data.name == mine[1].name and Run.party[2].data.name == mine[3].name,
+		"the run starts with each online player's hero on their own seat")
+	check(Run.party.map(func(m: Dictionary) -> String: return m.data.name).count(Run.party[1].data.name) == 1, "and the companion between them is nobody else")
+	main.free()
+	Controls.set_remote_seats(77, 0)
 	Controls.set_seats([])
 
 

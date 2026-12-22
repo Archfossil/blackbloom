@@ -51,6 +51,10 @@ var _scale := 1.0
 var _offset := Vector2.ZERO
 ## The controller of whoever opened it, read on its own.
 var _seat: Seat
+## Online, on a guest's screen: the host laid out the ground and keeps the piles.
+## What would go into a pile waits here to go back with the packs.
+var remote := false
+var dropped: Array[Dictionary] = []
 
 
 static func create(p_level: NodeLevel, p_me: int, seat: Seat = null) -> CaseScreen:
@@ -70,21 +74,33 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_opened_frame = Engine.get_process_frames()
-	lay_out_piles()
+	if not remote:
+		lay_out_piles()
 	_layout()
 
 
-## Piles within reach are spread on the ground, as much as fits.
 func lay_out_piles() -> void:
-	for pile in level.piles_near(_me_hero().global_position, PILE_REACH):
+	gather(level, _me_hero().global_position, ground)
+
+
+## Piles within reach are spread on the ground, as much as fits.
+static func gather(p_level: NodeLevel, at: Vector3, into: Backpack) -> void:
+	for pile in p_level.piles_near(at, PILE_REACH):
 		var keep: Array[Dictionary] = []
 		for piece in pile.pieces:
-			if not ground.stow_grid(piece):
+			if not into.stow_grid(piece):
 				keep.append(piece)
 		pile.pieces = keep
 		if keep.is_empty():
 			pile.enabled = false
 			pile.visible = false
+
+
+func _to_floor(pieces: Array[Dictionary]) -> void:
+	if remote:
+		dropped.append_array(pieces)
+	else:
+		level.drop_pile(pieces, _me_hero().global_position)
 
 
 func _me_hero() -> Fighter:
@@ -350,7 +366,7 @@ func drop() -> void:
 			return
 		lift(_cursor)
 	if not ground.stow_grid(held):
-		level.drop_pile([held], _me_hero().global_position)
+		_to_floor([held])
 	held = {}
 
 
@@ -376,7 +392,7 @@ func put_back() -> void:
 	if not done:
 		done = ground.stow_grid(held)
 	if not done:
-		level.drop_pile([held], _me_hero().global_position)
+		_to_floor([held])
 	held = {}
 
 
@@ -384,7 +400,7 @@ func close() -> void:
 	put_back()
 	var left := ground.items()
 	if not left.is_empty():
-		level.drop_pile(left, _me_hero().global_position)
+		_to_floor(left)
 	closed.emit()
 
 
