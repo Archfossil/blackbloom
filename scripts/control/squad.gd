@@ -44,7 +44,7 @@ func _init(p_level: NodeLevel) -> void:
 ## Every AI hero still on their feet.
 func members() -> Array[Fighter]:
 	return level.party_fighters().filter(func(h: Fighter) -> bool:
-		return h.is_up() and (level.player == null or h != level.player.fighter))
+		return h.is_up() and level.driver(h) == null)
 
 
 # --- Who the orders are for ---
@@ -52,7 +52,7 @@ func members() -> Array[Fighter]:
 ## The picker, in D-Pad order: up, right, down, left. Party order runs left, up, right.
 ## Down is always null: everyone. So is a place nobody fills.
 func slots() -> Array[Fighter]:
-	var others := level.heroes.filter(func(h: Fighter) -> bool: return h != level.player.fighter)
+	var others := level.heroes.filter(func(h: Fighter) -> bool: return level.driver(h) == null)
 	var out: Array[Fighter] = [null, null, null, null]
 	var places: Array[int] = [3, 0, 1]
 	for i in mini(others.size(), places.size()):
@@ -220,7 +220,7 @@ func _tick_talk(delta: float) -> void:
 	if not _talk.hero.is_up():
 		_talk.abort()
 		return
-	if _talk.hero == level.player.fighter or _talk.hero.brain.order != Order.FORWARD:
+	if level.driver(_talk.hero) != null or _talk.hero.brain.order != Order.FORWARD:
 		_talk.walk_away()
 		return
 	_talk_wait -= delta
@@ -239,5 +239,5 @@ func _on_talk_ended(how: String, pack: Pack, hero: Fighter) -> void:
 		"hostile":
 			Events.say("%s's words go badly" % hero.display_name, Color("c2452d"))
 		"walked_away":
-			if hero.brain.order == Order.FORWARD and hero != level.player.fighter:
+			if hero.brain.order == Order.FORWARD and level.driver(hero) == null:
 				give_up_on(pack)

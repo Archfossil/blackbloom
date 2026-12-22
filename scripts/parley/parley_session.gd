@@ -13,6 +13,8 @@ const TRIBUTE_BASE := 10
 
 var pack: Pack
 var hero: Fighter
+## Whose controller picks the words: the speaker's player.
+var seat: Seat = Controls.seats[0]
 var race := "goblin"
 var disposition := 0.0
 var patience := 5

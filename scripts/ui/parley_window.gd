@@ -31,9 +31,14 @@ var _open := 0.0
 var _closing := ""
 var _close_time := 0.0
 var _armed := false
+## The speaker's controller, read on its own.
+var _seat: Seat
 
 
 func _ready() -> void:
+	_seat = Seat.new(session.seat.device)
+	_seat.poll()
+	_seat.poll()
 	# set_anchors_preset alone keeps the old 0x0 size; the offsets must be set too.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_speech.bbcode_enabled = true
@@ -67,9 +72,10 @@ func _on_ended(how: String) -> void:
 
 
 func _process(delta: float) -> void:
+	_seat.poll()
 	_open = minf(_open + delta * 4.0, 1.0)
 	# Ignore the press that opened the window.
-	if not Input.is_action_pressed("interact"):
+	if not _seat.pressed("interact"):
 		_armed = true
 	_speech.position = Vector2(size.x * 0.15, size.y - 330)
 	_speech.size = Vector2(size.x * 0.7, 60)
@@ -90,14 +96,16 @@ func _process(delta: float) -> void:
 		session.abort()
 		return
 	_point()
-	if _armed and Input.is_action_just_pressed("interact"):
+	if _armed and _seat.just_pressed("interact"):
 		_confirm()
-	elif Input.is_action_just_pressed("back"):
+	elif _seat.just_pressed("back"):
 		session.walk_away()
 	queue_redraw()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not _seat.owns_mouse():
+		return
 	if event is InputEventMouseMotion:
 		var to: Vector2 = event.position - _centre()
 		if to.length() > 25.0:
@@ -113,11 +121,11 @@ func _confirm() -> void:
 
 
 func _point() -> void:
-	var v := Controls.move_vector()
+	var v := _seat.move_vector()
 	if v.length() < 0.5:
-		v = Controls.aim_vector()
+		v = _seat.aim_vector()
 	if v.length() < 0.5:
-		v = Vector2(Input.get_axis("ability_left", "ability_right"), Input.get_axis("ability_up", "ability_down"))
+		v = Vector2(float(_seat.pressed("ability_right")) - float(_seat.pressed("ability_left")), float(_seat.pressed("ability_down")) - float(_seat.pressed("ability_up")))
 	if v.length() >= 0.5:
 		_select_angle(rad_to_deg(v.angle()))
 
@@ -166,7 +174,7 @@ func _draw() -> void:
 	if Lexicon.has_tongue(session.race):
 		speech = "%s fluency %d%%" % [Lexicon.TONGUE[session.race], roundi(Run.lexicon.fluency(session.race) * 100.0)]
 	Ui.text(self, left + Vector2(0, 84), "%s   Patience %s" % [speech, "I".repeat(maxi(session.patience, 0))], 17, tint)
-	Ui.text(self, left + Vector2(0, 112), "[%s] Walk away" % Controls.label("back"), 16, Color(Ui.BONE, 0.6))
+	Ui.text(self, left + Vector2(0, 112), "[%s] Walk away" % _seat.label("back"), 16, Color(Ui.BONE, 0.6))
 	_draw_wheel()
 
 

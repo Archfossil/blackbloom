@@ -51,6 +51,14 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - The Quartermaster post: everyone eats 5 Camp Supplies instead of 10, and the Quartermaster forages 1d6 x 10 as their camp task.
 - Every town has the Common (inn, outfitter, healer, tavern) and its own districts. Thornwick has the Market and the Workshops; the Workshops sell nothing yet.
 
+## Rulings (2026-12-22, co-op)
+
+- Online play connects by IP address for now. Steam lobbies can come later.
+- Split screen is its own option, not only a stepping stone: a shared camera tethering the party fights the directional combat.
+- The host decides the party's choices: menus, cards and the screens between places.
+- Each player owns their hero's backpack, their hero's rolls, their hero's parley lines, and creating their own character.
+- Heroes nobody holds stay AI party members.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -61,7 +69,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 6. **Journey.** Deck, Caravan and a 3D area per landmark: *the barrow's River Road is in*, there and back. See [DESIGN.md](DESIGN.md).
 7. **Town and Quarters.** Walkable: contracts, Factions, supplies (torches and lanterns among them), crew, and a healer who raises the dead: *Harrow's Ford is in*, for the first visit. See [DESIGN.md](DESIGN.md).
 8. **Fernhollow.** Thornwick, the Wolfswood (four cards, three side paths, Threat cards) and the root cellar with Wenna and the seed chest: *built and tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
-9. **Online co-op.** Players with nobody left to drive spectate.
+9. **Co-op.** *Split screen is in*, for up to four on one PC: a seat per controller or the keyboard, a pane each, everyone choosing their own hero, and watching another hero once yours is gone. Online play, by IP address with the host running the game, is next. See [DESIGN.md](DESIGN.md).
 
 ## How characters work
 

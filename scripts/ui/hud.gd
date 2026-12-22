@@ -9,6 +9,8 @@ const RINGS_APART := 200.0        ## pixels: walls can squeeze the camera, but t
 const ROSES_LEVEL := 65.0        ## pixels: nor does yours sink to your belt when the camera is close
 
 var level: NodeLevel
+## Whose HUD this is, sharing a screen. Alone, the host's.
+var player: PlayerController
 
 var _toasts: Array[Dictionary] = []
 var _tension_shown := 0.0
@@ -48,13 +50,28 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+func _p() -> PlayerController:
+	return player if player else level.player
+
+
 func _draw() -> void:
-	if level == null or not level.ready_to_play or level.player == null or not is_instance_valid(level.player.fighter):
+	if level == null or not level.ready_to_play or level.player == null:
 		return
-	if not level.player.enabled:
+	if player == null and level.players.size() > 1:
+		return  # each pane has its own
+	if _p().watching:
+		_draw_tension()
+		_draw_phase()
+		_draw_party(_p().watching)
+		_draw_prompt()
+		_draw_toasts()
+		return
+	if not is_instance_valid(_p().fighter):
+		return
+	if not _p().enabled:
 		_draw_toasts()  # a conversation has the screen
 		return
-	var me := level.player.fighter
+	var me := _p().fighter
 	_draw_world(me)
 	_draw_crosshair(me)
 	_draw_tension()
@@ -68,7 +85,7 @@ func _draw() -> void:
 # --- Things pinned to the world ---
 
 func _draw_world(me: Fighter) -> void:
-	var cam := level.player.camera.camera
+	var cam := _p().camera.camera
 	for trap: Trap in get_tree().get_nodes_in_group("traps"):
 		if trap.armed and trap.spotted and trap.global_position.distance_to(me.global_position) < 24.0:
 			var at := _project(cam, trap.global_position + Vector3.UP * 0.4)
@@ -76,7 +93,7 @@ func _draw_world(me: Fighter) -> void:
 				if absf(trap.global_position.distance_to(me.global_position) - 5.75) < 3.25:  # closer than that, the prompt names it
 					Ui.text(self, at + Vector2(0, -16), trap.label(), 16, Trap.COLOR[trap.kind].lightened(0.2), Ui.CENTER)
 				draw_colored_polygon(PackedVector2Array([at + Vector2(0, -9), at + Vector2(8, 6), at + Vector2(-8, 6)]), Color(Trap.COLOR[trap.kind], 0.85))
-	for friend: Fighter in level.player.at_risk:
+	for friend: Fighter in _p().at_risk:
 		var over := _project(cam, friend.global_position + Vector3.UP * (2.0 * float(friend.data.look.scale) + 0.1))
 		if over != Vector2.INF:
 			Ui.text(self, over, friend.display_name, 17, _risk_color(friend), Ui.CENTER)
@@ -100,7 +117,7 @@ func _draw_world(me: Fighter) -> void:
 
 
 func _draw_crosshair(me: Fighter) -> void:
-	if not me.ranged_mode or level.player.locked or not me.is_up():
+	if not me.ranged_mode or _p().locked or not me.is_up():
 		return
 	var c := size / 2
 	var gap := 9.0
@@ -148,7 +165,7 @@ func _draw_foe(cam: Camera3D, me: Fighter, foe: Fighter, pack: Pack) -> void:
 
 ## Amber: a swing or shot from here would hit them. Red: one is on its way.
 func _risk_color(friend: Fighter) -> Color:
-	return Color("ff5a40") if level.player.at_risk.get(friend, 0) == FriendlyFire.Risk.COMING else Color("e8a33a")
+	return Color("ff5a40") if _p().at_risk.get(friend, 0) == FriendlyFire.Risk.COMING else Color("e8a33a")
 
 
 func _draw_clock(at: Vector2, share: float, color: Color, mark: String) -> void:
@@ -264,7 +281,8 @@ func _draw_tension() -> void:
 	if level.outdoors():
 		_draw_profile()
 		return
-	var w := 560.0
+	# Narrower in a shared pane, clear of the coin and light lines on the right.
+	var w := clampf(size.x - 1040.0, 300.0, 560.0)
 	var at := Vector2(size.x / 2 - w / 2, 42)
 	var share := _tension_shown / 100.0
 	var color := Tension.color()
@@ -307,16 +325,17 @@ func _draw_phase() -> void:
 		if not row[0].is_empty():
 			Ui.text(self, at + Vector2(0, y), ", ".join(row[0].map(func(id: String) -> String: return row[1][id].name)), 16, row[2])
 			y += 22.0
-	var case: Backpack = Run.party[Run.lead].case
+	var mine := level.heroes.find(_p().watching if _p().watching else _p().fighter)
+	var case: Backpack = Run.party[mine if mine >= 0 else Run.lead].case
 	Ui.text(self, Vector2(size.x - 40, 48), "%d coin   %d treasure%s   pack %d/%d [%s]" % [Run.coins, Run.finds.size(), "" if Run.finds.size() == 1 else "s",
-		case.used(), case.size(), Controls.label("open_case")], 20, Color("d8b65a"), Ui.RIGHT)
+		case.used(), case.size(), _p().seat.label("open_case")], 20, Color("d8b65a"), Ui.RIGHT)
 	var kind := Run.light
 	var fuel := "Darkness" if kind == Run.Light.DARK else "%s %d min" % [Run.LIGHT_NAME[kind], ceili(Run.light_left[kind] / 60.0)]
-	if kind == Run.Light.TORCH and level.heroes[Run.bearer] != level.player.fighter:
+	if kind == Run.Light.TORCH and level.heroes[Run.bearer] != _p().fighter:
 		fuel += ", held by %s" % level.heroes[Run.bearer].display_name
 	Ui.text(self, Vector2(size.x - 40, 76), fuel, 18, Color("e0913a") if kind == Run.Light.DARK or Run.light_left[kind] < 60.0 else Color(Ui.BONE, 0.9), Ui.RIGHT)
 	Ui.text(self, Vector2(size.x - 40, 100), "%d spare torch%s   %d oil   [%s] switch" % [Run.spare(Run.Light.TORCH), "" if Run.spare(Run.Light.TORCH) == 1 else "es",
-		Run.spare(Run.Light.LANTERN), Controls.label("light_swap")], 16, Color(Ui.BONE, 0.6), Ui.RIGHT)
+		Run.spare(Run.Light.LANTERN), _p().seat.label("light_swap")], 16, Color(Ui.BONE, 0.6), Ui.RIGHT)
 	if _banner_time > 0.0:
 		var a := clampf(_banner_time, 0.0, 1.0)
 		Ui.text(self, Vector2(size.x / 2, size.y * 0.3), _banner, 54, Color(colors[level.phase], a), Ui.CENTER)
@@ -339,8 +358,11 @@ func _draw_party(me: Fighter) -> void:
 			title += " - LAST STAND %d" % ceili(hero.effects.last_stand)
 		elif not mine and hero.brain.order != Squad.Order.FOLLOW:
 			title += " - " + str(Squad.TEXT[hero.brain.order][int(hero.brain.firm)][1])
+		var driver := level.driver(hero)
+		if level.players.size() > 1 and driver:
+			title = "P%d  %s" % [level.players.find(driver) + 1, title]
 		# Gold: your orders go to this one alone.
-		Ui.text(self, at + Vector2(0, -8), title, 20 if mine else 16, _risk_color(hero) if level.player.at_risk.get(hero, 0) == FriendlyFire.Risk.COMING else (Color("d8b65a") if hero == level.squad.selected else Ui.BONE))
+		Ui.text(self, at + Vector2(0, -8), title, 20 if mine else 16, _risk_color(hero) if _p().at_risk.get(hero, 0) == FriendlyFire.Risk.COMING else (Color("d8b65a") if hero == level.squad.selected else Ui.BONE))
 		Ui.bar(self, Rect2(at, Vector2(w, 15 if mine else 9)), hero.hp / hero.max_hp, Ui.BLOOD)
 		Ui.bar(self, Rect2(at + Vector2(0, 19 if mine else 12), Vector2(w, 7 if mine else 4)), hero.stamina / hero.max_stamina,
 			Color("6f6f6f") if hero.exhausted else Color("b9a86a"))
@@ -369,27 +391,27 @@ func _draw_party(me: Fighter) -> void:
 func _draw_abilities(me: Fighter) -> void:
 	if not me.is_up():
 		return
-	var held := Input.is_action_pressed("modifier")
+	var held := _p().seat.pressed("modifier")
 	var centre := Vector2(size.x - 250, size.y - 150)
-	Ui.text(self, centre + Vector2(0, 6), Controls.label("modifier"), 18, Ui.BONE if held else Color(Ui.BONE, 0.4), Ui.CENTER)
-	if level.player.ordering():
+	Ui.text(self, centre + Vector2(0, 6), _p().seat.label("modifier"), 18, Ui.BONE if held else Color(Ui.BONE, 0.4), Ui.CENTER)
+	if _p().ordering():
 		_draw_orders(centre)
 		return
 	for i in 4:
 		var v := Dir.to_screen([Dir.TOP, Dir.RIGHT, Dir.LOW, Dir.LEFT][i])
-		_slot(centre + Vector2(v.x * 125.0, v.y * 58.0), me, me.abilities[i + (4 if held else 0)], Controls.label(Controls.ABILITY_ACTIONS[i]) if not Controls.using_pad else "")
+		_slot(centre + Vector2(v.x * 125.0, v.y * 58.0), me, me.abilities[i + (4 if held else 0)], _p().seat.label(Controls.ABILITY_ACTIONS[i]) if not _p().seat.is_pad() else "")
 	for i in me.specials.size():
-		_slot(centre + Vector2(-340, -32 + 64 * i), me, me.specials[i], Controls.label("special_%d" % (i + 1)))
+		_slot(centre + Vector2(-340, -32 + 64 * i), me, me.specials[i], _p().seat.label("special_%d" % (i + 1)))
 
 
 ## The D-Pad while B is held: who, with LB held too, otherwise what.
 func _draw_orders(centre: Vector2) -> void:
 	var squad := level.squad
-	var picking := level.player.picking()
+	var picking := _p().picking()
 	var heading := "WHO?" if picking else "ORDERS: %s" % (squad.selected.display_name if squad.selected else "Everyone")
 	Ui.text(self, centre + Vector2(0, -112), heading, 18, Color("d8b65a"), Ui.CENTER)
 	if not picking:
-		Ui.text(self, centre + Vector2(0, 112), "[%s] choose who" % Controls.label("modifier"), 15, Color(Ui.BONE, 0.6), Ui.CENTER)
+		Ui.text(self, centre + Vector2(0, 112), "[%s] choose who" % _p().seat.label("modifier"), 15, Color(Ui.BONE, 0.6), Ui.CENTER)
 	var heroes := squad.slots()
 	var able := squad.members()
 	for i in 4:
@@ -417,8 +439,8 @@ func _draw_orders(centre: Vector2) -> void:
 		draw_rect(rect, Color(0, 0, 0, 0.7))
 		draw_rect(rect, Color("d8b65a") if lit else Color(Ui.BONE, 0.45), false, 2.0)
 		Ui.text(self, at + Vector2(0, 5), label, 15, color, Ui.CENTER)
-		if not Controls.using_pad:
-			Ui.text(self, rect.position + Vector2(4, -4), Controls.label(Controls.ABILITY_ACTIONS[i]), 14, Color("d8b65a"))
+		if not _p().seat.is_pad():
+			Ui.text(self, rect.position + Vector2(4, -4), _p().seat.label(Controls.ABILITY_ACTIONS[i]), 14, Color("d8b65a"))
 
 
 func _slot(at: Vector2, me: Fighter, id: String, key: String) -> void:
@@ -448,15 +470,15 @@ func _slot(at: Vector2, me: Fighter, id: String, key: String) -> void:
 
 
 func _draw_prompt() -> void:
-	var text := level.player.prompt
+	var text := _p().prompt
 	if text.is_empty():
 		return
 	var at := Vector2(size.x / 2, size.y * 0.74)
 	var w := Ui.width(text, 22) + 40
 	draw_rect(Rect2(at.x - w / 2, at.y - 26, w, 38), Color(0, 0, 0, 0.6))
 	Ui.text(self, at, text, 22, Ui.BONE, Ui.CENTER)
-	if level.player.hold_progress > 0.0:
-		draw_rect(Rect2(at.x - w / 2, at.y + 12, w * level.player.hold_progress, 4), Color("d8b65a"))
+	if _p().hold_progress > 0.0:
+		draw_rect(Rect2(at.x - w / 2, at.y + 12, w * _p().hold_progress, 4), Color("d8b65a"))
 
 
 func _draw_toasts() -> void:
@@ -494,7 +516,7 @@ func _on_phase(_phase: int) -> void:
 
 
 func _on_feature(user: Node3D, victim: Node3D, text: String, color: Color) -> void:
-	var me := level.player.fighter if level.player else null
+	var me := _p().fighter if _p() else null
 	if user != me and victim != me:
 		return
 	_result = text
@@ -504,7 +526,7 @@ func _on_feature(user: Node3D, victim: Node3D, text: String, color: Color) -> vo
 
 
 func _on_hit(attacker: Node3D, victim: Node3D, result: int, at: Vector3) -> void:
-	var me := level.player.fighter if level.player else null
+	var me := _p().fighter if _p() else null
 	if victim == null or (attacker != me and victim != me):
 		return
 	if result == Fighter.Result.HIT and FriendlyFire.between(attacker, victim):

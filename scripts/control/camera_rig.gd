@@ -20,9 +20,18 @@ const MAX_INWARD := 0.6          ## how far it may turn off the line between you
 var yaw := 0.0
 var pitch := -0.2
 var look_target: Fighter
+var seat: Seat = Controls.seats[0]   ## whose controller shakes
 var camera := Camera3D.new()
 
+## Every camera in play. Sharing a screen there's one per player, and a companion in front of any
+## of them fades for all: the most anyone asks for, a frame late.
+static var _rigs: Array[CameraRig] = []
+static var _wants := {}
+static var _wants_frame := -1
+
 var _subject: Fighter
+## Following your own hero, not watching somebody else's.
+var driving := true
 var _arm := SpringArm3D.new()
 var _shake := 0.0
 var _reach := LOCKED_DISTANCE    ## how far back the walls let it sit, smoothed
@@ -41,6 +50,18 @@ func _ready() -> void:
 	_arm.add_child(camera)
 	camera.make_current()
 	Events.hit_resolved.connect(_on_hit)
+	_rigs.append(self)
+
+
+func _exit_tree() -> void:
+	_rigs.erase(self)
+	if _rigs.is_empty():
+		_wants.clear()
+
+
+## Someone's own hero: only their own camera fades them.
+static func driven(who: Fighter) -> bool:
+	return _rigs.any(func(c: CameraRig) -> bool: return c.driving and c._subject == who)
 
 
 func follow(subject: Fighter) -> void:
@@ -48,7 +69,8 @@ func follow(subject: Fighter) -> void:
 	if is_instance_valid(_subject):
 		_subject.rig.visible = true
 	_subject = subject
-	_subject.rig.see_through(0.0)
+	if driving:
+		_subject.rig.see_through(0.0)
 	look_target = null
 	if first:
 		yaw = subject.rotation.y
@@ -110,9 +132,11 @@ func _physics_process(delta: float) -> void:
 	global_position = global_position.lerp(base + side, 1.0 - exp(-16.0 * delta))
 	rotation = Vector3(pitch, yaw, 0.0)
 	_arm.spring_length = lerpf(_arm.spring_length, LOCKED_DISTANCE if locked else DISTANCE, 1.0 - exp(-5.0 * delta))
-	# Backed against a wall the camera ends up on top of you, then inside your head.
-	_subject.rig.visible = _arm.get_hit_length() > 0.6
-	_subject.rig.see_through(move_toward(_subject.rig.faded(), FADE if _squeezed() else 0.0, delta * 4.0))
+	# Backed against a wall the camera ends up on top of you, then inside your head. Sharing the screen,
+	# the others still need to see you: see-through will have to do.
+	if driving:
+		_subject.rig.visible = _arm.get_hit_length() > 0.6 or _rigs.size() > 1
+		_subject.rig.see_through(move_toward(_subject.rig.faded(), FADE if _squeezed() else 0.0, delta * 4.0))
 	_fade_companions(delta)
 	_shake = maxf(_shake - delta * 2.5, 0.0)
 	camera.h_offset = randf_range(-1.0, 1.0) * _shake * 0.06
@@ -121,14 +145,21 @@ func _physics_process(delta: float) -> void:
 
 ## Companions between the camera and you, or you and your foe, turn see-through.
 func _fade_companions(delta: float) -> void:
+	var frame := Engine.get_physics_frames()
+	if frame != _wants_frame:
+		for other: Fighter in _wants:
+			if is_instance_valid(other):
+				other.rig.see_through(move_toward(other.rig.faded(), _wants[other], delta * 4.0))
+		_wants.clear()
+		_wants_frame = frame
 	for other: Fighter in get_tree().get_nodes_in_group("fighters"):
-		if other == _subject or other.faction != _subject.faction:
+		if other == _subject or other.faction != _subject.faction or driven(other):
 			continue
 		var hiding := other.is_up() and (_covers(other, _subject) or _crowds(other) or (is_instance_valid(look_target) and _covers(other, look_target)))
 		var goal := 0.0
 		if hiding:
 			goal = FADE_AT_RISK if other.rig.risk > 0 else FADE
-		other.rig.see_through(move_toward(other.rig.faded(), goal, delta * 4.0))
+		_wants[other] = maxf(_wants.get(other, 0.0), goal)
 
 
 func _squeezed() -> bool:
@@ -152,10 +183,10 @@ func _on_hit(attacker: Node3D, victim: Node3D, result: int, _at: Vector3) -> voi
 	match result:
 		Fighter.Result.HIT, Fighter.Result.GUARD_BROKEN:
 			_shake = 1.0 if victim == _subject else 0.5
-			Controls.rumble(0.3, 0.8 if victim == _subject else 0.3, 0.18)
+			seat.rumble(0.3, 0.8 if victim == _subject else 0.3, 0.18)
 		Fighter.Result.BLOCKED:
 			_shake = 0.35
-			Controls.rumble(0.4, 0.1, 0.1)
+			seat.rumble(0.4, 0.1, 0.1)
 		Fighter.Result.PARRIED:
 			_shake = 0.8
-			Controls.rumble(0.8, 0.4, 0.2)
+			seat.rumble(0.8, 0.4, 0.2)

@@ -1,7 +1,9 @@
 class_name PlayerController
 extends Node
 ## Turns one human's input into Intent for one fighter, and owns that human's camera and lock-on.
-## Co-op later = one of these per player.
+## Sharing a screen, there's one of these per player, each with its own seat and its own camera.
+
+signal case_requested(player: PlayerController)
 
 const LOCK_RANGE := 15.0
 const PARLEY_RANGE := 8.0
@@ -9,7 +11,10 @@ const MOUSE_GUARD_FLICK := 14.0
 const TAP_TIME := 0.25            ## let go of B sooner than this and it was a tap: next target
 
 var level: NodeLevel
+var seat: Seat = Controls.seats[0]
 var fighter: Fighter
+## Nobody left in here for you to drive: the camera follows someone else's hero.
+var watching: Fighter
 var camera := CameraRig.new()
 var enabled := true              ## off while a menu or a conversation has the player's attention
 var locked := false
@@ -40,13 +45,15 @@ var _give_in := 0.0
 
 
 func _ready() -> void:
+	camera.seat = seat
 	add_child(camera)
 
 
 func take(next: Fighter) -> void:
-	if is_instance_valid(fighter) and fighter.brain is AllyBrain:
+	if is_instance_valid(fighter) and fighter.brain is AllyBrain and fighter != next:
 		fighter.brain.active = true
 	fighter = next
+	watching = null
 	if fighter.brain is AllyBrain:
 		fighter.brain.active = false
 	fighter.target = null
@@ -54,11 +61,21 @@ func take(next: Fighter) -> void:
 	locked = false
 	crouching = fighter.crouched
 	sprinting = false
+	camera.driving = true
 	camera.follow(fighter)
 
 
+## Watch another hero until you have one of your own again.
+func watch(hero: Fighter) -> void:
+	watching = hero
+	locked = false
+	at_risk = {}
+	camera.driving = false
+	camera.follow(hero)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not enabled or not event is InputEventMouseMotion or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if not enabled or not event is InputEventMouseMotion or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or not seat.owns_mouse():
 		return
 	if locked:
 		# Flick the mouse to set your guard.
@@ -68,12 +85,24 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	seat.poll()
 	prompt = ""
 	if not is_instance_valid(fighter):
 		return
+	if watching:
+		_watch(delta)
+		return
 	at_risk = FriendlyFire.at_risk(fighter) if enabled else {}
 	for hero in level.party_fighters():
-		hero.rig.risk = at_risk.get(hero, FriendlyFire.Risk.NONE)
+		if level.driver(hero) in [self, null]:
+			hero.rig.risk = at_risk.get(hero, FriendlyFire.Risk.NONE)
+	if enabled and level.ready_to_play and not _stale_press and seat.just_pressed("swap_hero"):
+		if seat.pressed("modifier"):
+			case_requested.emit(self)
+		else:
+			level.swap_hero(self)
+	elif enabled and level.ready_to_play and seat.just_pressed("open_case"):
+		case_requested.emit(self)
 	if not enabled:
 		_stale_press = true
 		_focus_time = 0.0
@@ -92,28 +121,45 @@ func _physics_process(delta: float) -> void:
 	_guard(delta)
 	_attack()
 	if _stale_press:
-		_stale_press = ["dodge", "interact", "focus"].any(func(a: String) -> bool: return Input.is_action_pressed(a))
+		_stale_press = ["dodge", "interact", "focus"].any(func(a: String) -> bool: return seat.pressed(a))
 		fighter.intent.dodge = false
 		return
 	_claimed = false
 	_interact(delta)
-	if _claimed and Input.is_action_just_pressed("interact"):
+	if _claimed and seat.just_pressed("interact"):
 		fighter.intent.dodge = false
 	_orders(delta)
+
+
+## Watching: swap moves on to the next hero still in here.
+func _watch(delta: float) -> void:
+	at_risk = {}
+	var aim := seat.aim_vector()
+	camera.turn(-aim.x * Controls.stick_sensitivity * delta, -aim.y * Controls.stick_sensitivity * 0.7 * delta)
+	var still := level.heroes.filter(func(h: Fighter) -> bool: return not h.escaped and h.state != Fighter.State.DEAD)
+	if still.is_empty():
+		prompt = "Everyone is out"
+		return
+	if not watching in still:
+		watch(still[0])
+	var who := level.driver(watching)
+	prompt = "Watching %s%s   [%s] someone else" % [watching.display_name, "" if who == null else " (player %d)" % (level.players.find(who) + 1), seat.label("swap_hero")]
+	if enabled and seat.just_pressed("swap_hero"):
+		watch(still[(still.find(watching) + 1) % still.size()])
 
 
 ## Down, but not out: drag yourself off, or take over someone still standing.
 func _crawl(delta: float) -> void:
 	if fighter.state != Fighter.State.DOWNED:
 		return
-	var stick := Controls.move_vector()
+	var stick := seat.move_vector()
 	fighter.intent.move = Vector3(stick.x, 0, stick.y).rotated(Vector3.UP, camera.heading())
 	_guard(delta)
 	if level.anyone_up():
-		prompt = "Crawl clear, or [%s] take over another hero" % Controls.label("swap_hero")
+		prompt = "Crawl clear, or [%s] take over another hero" % seat.label("swap_hero")
 		return
-	prompt = "Crawl for the door before they finish you. Hold [%s] to give in" % Controls.label("interact")
-	if not Input.is_action_pressed("interact"):
+	prompt = "Crawl for the door before they finish you. Hold [%s] to give in" % seat.label("interact")
+	if not seat.pressed("interact"):
 		_stale_press = false
 		_give_in = 0.0
 	elif not _stale_press:
@@ -124,18 +170,18 @@ func _crawl(delta: float) -> void:
 
 
 func _move() -> void:
-	var stick := Controls.move_vector()
+	var stick := seat.move_vector()
 	var move := Vector3(stick.x, 0, stick.y).rotated(Vector3.UP, camera.heading())
-	if Input.is_action_just_pressed("light_swap") or (Input.is_action_just_pressed("crouch") and Input.is_action_pressed("modifier")):
+	if seat.just_pressed("light_swap") or (seat.just_pressed("crouch") and seat.pressed("modifier")):
 		Run.switch_light(level.heroes.find(fighter))
-	elif Input.is_action_just_pressed("crouch"):
+	elif seat.just_pressed("crouch"):
 		crouching = not crouching
 		sprinting = false
-	if Input.is_action_just_pressed("sprint"):
+	if seat.just_pressed("sprint"):
 		sprinting = true
 		crouching = false
 	# L3 is a click, so sprint sticks until you stop. Shift is a hold.
-	if stick.length() < 0.4 or (not Controls.using_pad and not Input.is_action_pressed("sprint")):
+	if stick.length() < 0.4 or (not seat.is_pad() and not seat.pressed("sprint")):
 		sprinting = false
 	if locked:
 		crouching = false
@@ -145,7 +191,7 @@ func _move() -> void:
 
 
 func _guard(delta: float) -> void:
-	var aim := Controls.aim_vector()
+	var aim := seat.aim_vector()
 	if locked:
 		var dir := Dir.from_vector(aim)
 		if _mouse_guard.length() > MOUSE_GUARD_FLICK:
@@ -158,14 +204,14 @@ func _guard(delta: float) -> void:
 
 
 func _attack() -> void:
-	fighter.intent.light = Input.is_action_just_pressed("light")
-	fighter.intent.heavy = Input.is_action_just_pressed("heavy")
-	fighter.intent.dodge = Input.is_action_just_pressed("dodge")
-	if Input.is_action_just_pressed("special_1"):
+	fighter.intent.light = seat.just_pressed("light")
+	fighter.intent.heavy = seat.just_pressed("heavy")
+	fighter.intent.dodge = seat.just_pressed("dodge")
+	if seat.just_pressed("special_1"):
 		fighter.intent.special = 0
-	elif Input.is_action_just_pressed("special_2"):
+	elif seat.just_pressed("special_2"):
 		fighter.intent.special = 1
-	fighter.intent.ability = -1 if ordering() else Controls.ability_pressed()
+	fighter.intent.ability = -1 if ordering() else seat.ability_pressed()
 	if locked:
 		return
 	fighter.intent.aim = camera.aim_point(fighter)
@@ -179,23 +225,23 @@ func _attack() -> void:
 
 ## While B is down the D-Pad belongs to the party. The HUD reads this too.
 func ordering() -> bool:
-	return Input.is_action_pressed("focus") and not _stale_press
+	return seat.pressed("focus") and not _stale_press
 
 
 ## With LB held as well, it picks who the orders are for.
 func picking() -> bool:
-	return ordering() and Input.is_action_pressed("modifier") and not _picked
+	return ordering() and seat.pressed("modifier") and not _picked
 
 
 func _orders(delta: float) -> void:
-	if not Input.is_action_pressed("modifier"):
+	if not seat.pressed("modifier"):
 		_picked = false
 	if ordering():
 		if _focus_time == 0.0:
 			level.squad.refresh_selected()
 		_focus_time += delta
 		for i in 4:
-			if Input.is_action_just_pressed(Controls.ABILITY_ACTIONS[i]):
+			if seat.just_pressed(Controls.ABILITY_ACTIONS[i]):
 				_focus_used = true
 				if picking():
 					_picked = level.squad.pick(i)
@@ -212,9 +258,9 @@ func _orders(delta: float) -> void:
 # --- Lock-on ---
 
 func _update_lock() -> void:
-	if Input.is_action_just_pressed("lock_toggle") or (Controls.lock_is_toggle and Input.is_action_just_pressed("lock_on")):
+	if seat.just_pressed("lock_toggle") or (Controls.lock_is_toggle and seat.just_pressed("lock_on")):
 		_lock_toggled = not _lock_toggled
-	var want := _lock_toggled or (not Controls.lock_is_toggle and Input.is_action_pressed("lock_on"))
+	var want := _lock_toggled or (not Controls.lock_is_toggle and seat.pressed("lock_on"))
 	if not want:
 		fighter.target = null
 		locked = false
@@ -276,9 +322,9 @@ func _next_target() -> Fighter:
 # --- Interact ---
 
 func _interact(delta: float) -> void:
-	var key := Controls.label("interact")
-	var pressed := Input.is_action_just_pressed("interact")
-	if not Input.is_action_pressed("interact"):
+	var key := seat.label("interact")
+	var pressed := seat.just_pressed("interact")
+	if not seat.pressed("interact"):
 		_used_hold = false
 	# A friend bleeding at your feet comes first, then talking: those are the things on a timer.
 	var fallen := _fallen_ally() if fighter.carrying == null else null
@@ -311,7 +357,7 @@ func _interact(delta: float) -> void:
 	if fallen:
 		_claimed = true
 		prompt = "[%s] Hold to stabilize %s" % [key, fallen.display_name]
-		if Input.is_action_pressed("interact") and fighter.state != Fighter.State.STAGGER:
+		if seat.pressed("interact") and fighter.state != Fighter.State.STAGGER:
 			fallen.tend(delta)
 		else:
 			fallen.tended = 0.0
@@ -328,7 +374,7 @@ func _interact(delta: float) -> void:
 		if seconds <= 0.0:
 			if pressed:
 				_interactable.use(fighter)
-		elif Input.is_action_pressed("interact") and not _used_hold:
+		elif seat.pressed("interact") and not _used_hold:
 			hold_progress += delta / seconds
 			if hold_progress >= 1.0:
 				hold_progress = 0.0

@@ -54,6 +54,8 @@ const BINDINGS := {
 	"case_close": [[KEY_ESCAPE, KEY_I], JOY_BUTTON_B, [], "Esc", "B"],
 }
 const DEADZONES := {"lock_on": 0.35, "heavy": 0.4}
+## No controller has this number: a device for events nobody should send.
+const NO_PAD := 99
 const ABILITY_ACTIONS: Array[String] = ["ability_up", "ability_right", "ability_down", "ability_left"]
 
 var using_pad := false
@@ -61,10 +63,47 @@ var using_pad := false
 var lock_is_toggle := false
 var mouse_sensitivity := 0.0028
 var stick_sensitivity := 2.8
+## Who is playing, and on what. Alone, one seat that answers to anything.
+var seats: Array[Seat] = [Seat.new()]
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_bind(-1)
+	# Menus must always answer to A and B, whatever the engine defaults are.
+	InputMap.action_add_event("ui_accept", _button(JOY_BUTTON_A))
+	InputMap.action_add_event("ui_cancel", _button(JOY_BUTTON_B))
+
+
+## Several players on one screen, one device each: [Seat.KEYBOARD, 0] is the keyboard and the
+## first controller. The first seat is the host: menus, cards and pausing answer to them alone.
+func set_seats(devices: Array[int]) -> void:
+	seats.clear()
+	for device in devices:
+		seats.append(Seat.new(device if devices.size() > 1 else Seat.ANY))
+	if seats.is_empty():
+		seats.append(Seat.new())
+	hand_menus_to(seats[0].device)
+
+
+## Only this device's controller drives the menus: the host's, or for a moment, whoever is
+## choosing their own hero. The keyboard always can.
+func hand_menus_to(device: int) -> void:
+	var pads := -1 if device == Seat.ANY else (device if device >= 0 else NO_PAD)
+	_bind(pads)
+	for action in InputMap.get_actions():
+		if str(action).begins_with("ui_"):
+			for event in InputMap.action_get_events(action):
+				if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+					event.device = pads
+
+
+func sharing() -> bool:
+	return seats.size() > 1
+
+
+## The input map's controller events answer to this device: -1 is any.
+func _bind(pads: int) -> void:
 	for action: String in BINDINGS:
 		var b: Array = BINDINGS[action]
 		if InputMap.has_action(action):
@@ -73,16 +112,15 @@ func _ready() -> void:
 		for code: int in b[0]:
 			InputMap.action_add_event(action, _mouse(-code) if code < 0 else _key(code))
 		if b[1] >= 0:
-			InputMap.action_add_event(action, _button(b[1]))
+			var button := _button(b[1])
+			button.device = pads
+			InputMap.action_add_event(action, button)
 		if not b[2].is_empty():
 			var motion := InputEventJoypadMotion.new()
-			motion.device = -1
+			motion.device = pads
 			motion.axis = b[2][0]
 			motion.axis_value = b[2][1]
 			InputMap.action_add_event(action, motion)
-	# Menus must always answer to A and B, whatever the engine defaults are.
-	InputMap.action_add_event("ui_accept", _button(JOY_BUTTON_A))
-	InputMap.action_add_event("ui_cancel", _button(JOY_BUTTON_B))
 
 
 func _input(event: InputEvent) -> void:

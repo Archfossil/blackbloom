@@ -61,7 +61,7 @@ At 0 health a hero goes down but can still crawl (`CRAWL_SPEED`). They bleed out
 - If you got out and anyone is still standing inside, you're asked (`stranded`): one of them makes a **daring escape**, played by you, or you leave them to the dark. Left, they're **lost**: no body comes home, and there's nothing for the healer to raise. Anyone down or dead inside when the last standing hero leaves is lost too: the downed get no escape.
 - When your hero dies, or is handed over to the porters while others are still in the fight, you play on as someone still inside: a standing hero if there is one, or else a fallen one.
 - Once a hero has gone on through the far door, the fallen can crawl or be carried to that one too, and the run continues from the far side.
-- In co-op, a player with nobody left inside will spectate. `_take_over_inside()` is the place for it.
+- Sharing a screen, a player whose hero is out or dead takes a hero nobody holds. With none free, they watch another hero inside until the level ends (`PlayerController.watch`).
 
 **No mercy.** Denizens ignore the fallen while any hero in the level stands. After that, those hunting the party wait 1.5 seconds (`MERCY`), then walk up and finish off whoever they can see. The blow takes as long as any heavy, so crawling out of reach or out of sight can save you. If the party is all down, everyone still inside dies after 40 seconds anyway (`LAST_CRAWL`).
 
@@ -432,3 +432,17 @@ The second contract. Reeve Odile Marsh of Thornwick pays 100 to have the valley'
 **Wenna** talks whatever the Tension, like the barrow-king (`ParleyLines.ALWAYS_TALK`). Calling her by name (the tavern's first rumour) is worth 30 disposition. Asking for passage is striking a bargain: she steps aside and her farmhands stand still. Cut the heart and she falls with the rest; her ring is yours either way.
 
 **The heart** ends the job. The crew carry the chest out to the wagon: it's the client's, not Treasure, and isn't counted for a heavy wagon. The reeve takes half the Treasure at Base Price unless you have Salvage. Patrols: nothing, three rats, a zombie, or a giant spider, by the Tension.
+
+## Sharing a screen: `scripts/core/seat.gd`, `scripts/ui/split_screen.gd`
+
+Up to four play on one PC, joined on the title screen under **Players** (`PlayersScreen`): A or Enter takes a seat, B or Esc gives it up, and the first seat is the host.
+
+- **Seats.** A `Seat` is one player's device: the keyboard and mouse, or one controller. It reads that device directly, once a physics frame, so two players' A buttons never mix. Alone there's one seat on `Seat.ANY`, which reads the input map: any device works, as before.
+- **The host decides.** Sharing a screen, the input map's controller events answer only to the host's controller (`Controls.hand_menus_to`), so menus, cards and pausing are theirs. The keyboard always works there too. While a guest chooses their own hero, the menus are handed to them for that choice.
+- **Heroes.** Each player chooses their own hero, in seat order, and companions fill the rest of the party (`HeroKits.fill_party_with`). In a level, each player starts on their own hero. Swapping skips heroes another player holds. Orders go only to heroes nobody holds, and they follow the host.
+- **Panes.** Two players sit side by side, three or four take a corner each. Each pane is a `SubViewport` sharing the one world, holding that player's camera and its own full HUD. The HUD's canvas is a little larger than the pane (`SplitScreen.SMALLEST`), so the HUD shrinks with it but stays readable.
+- **Fading.** A companion in front of any camera turns see-through for everyone. A player's own hero fades only for their own camera, and is never hidden outright, since the others still need to see them.
+- **Each player's own.** Backpacks open for whoever asked, on their controller. A parley is driven by the speaking hero's player, and the whole party waits while it lasts, as at a shrine.
+- **Watching.** With nobody free to take, a player watches another hero, and swap moves on to the next.
+
+Not yet: joining mid-level (a change of seats applies from the next area), online play, and a controller dropping out.

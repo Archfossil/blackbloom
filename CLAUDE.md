@@ -12,7 +12,7 @@ Godot 4.7, GDScript with static types. Co-op dungeon crawler, currently a single
 
 Run the suite after any gameplay change. Tests are headless and draw nothing, so they can't judge how anything looks.
 
-Screenshots: `godot --path . res://tests/shots.tscn -- <existing folder>` plays chart, parley and a fight in a real window; `tests/shots_new.tscn` does doors, heroes, traps and ranged poses; `tests/shots_party.tscn` does character creation, shrines, the duel rings and party orders; `tests/shots_fallen.tscn` does light, falling, carrying and executions. `tests/shots_barrow.tscn` does the Harrow Barrow, `tests/shots_case.tscn` the backpack and `tests/shots_road.tscn` the River Road, `tests/shots_town.tscn` Harrow's Ford and `tests/shots_fernhollow.tscn` Thornwick, the Wolfswood and the cellar. Set `APPDATA` to a scratch folder so they don't use the real save. They're heavy on the user's PC: ask first.
+Screenshots: `godot --path . res://tests/shots.tscn -- <existing folder>` plays chart, parley and a fight in a real window; `tests/shots_new.tscn` does doors, heroes, traps and ranged poses; `tests/shots_party.tscn` does character creation, shrines, the duel rings and party orders; `tests/shots_fallen.tscn` does light, falling, carrying and executions. `tests/shots_barrow.tscn` does the Harrow Barrow, `tests/shots_case.tscn` the backpack and `tests/shots_road.tscn` the River Road, `tests/shots_town.tscn` Harrow's Ford, `tests/shots_fernhollow.tscn` Thornwick, the Wolfswood and the cellar, and `tests/shots_coop.tscn` split screen. Set `APPDATA` to a scratch folder so they don't use the real save. They're heavy on the user's PC: ask first.
 
 ## Structure
 
@@ -24,7 +24,7 @@ Screenshots: `godot --path . res://tests/shots.tscn -- <existing folder>` plays 
 
 ## Rules
 
-- Co-op is coming. Anything that drives a fighter goes through `Intent`. Don't assume there is one player outside `PlayerController`, the HUD and `main.gd`.
+- Split screen is in and online co-op is coming. Anything that drives a fighter goes through `Intent`. A level has `players`, one per `Seat`; `player` is the host. Read a player's input through their `Seat`, never `Input` directly.
 - Directions are in the attacker's frame. Flip only with `Dir.mirror()`.
 - Fighters are never freed mid-level; use `retire()`.
 - Generation uses the level's seeded RNG, never global random.

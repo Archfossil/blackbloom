@@ -49,10 +49,16 @@ var _repeat := 0.0
 var _opened_frame := 0
 var _scale := 1.0
 var _offset := Vector2.ZERO
+## The controller of whoever opened it, read on its own.
+var _seat: Seat
 
 
-static func create(p_level: NodeLevel, p_me: int) -> CaseScreen:
+static func create(p_level: NodeLevel, p_me: int, seat: Seat = null) -> CaseScreen:
 	var s := CaseScreen.new()
+	s._seat = Seat.new(seat.device if seat else Controls.seats[0].device)
+	# Whatever is held as it opens is old news.
+	s._seat.poll()
+	s._seat.poll()
 	s.level = p_level
 	s.me = p_me
 	s.who = p_me
@@ -141,7 +147,7 @@ func _pouch_at() -> Vector2:
 # --- Input ---
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
+	if event is InputEventMouseMotion and _seat.owns_mouse():
 		var p: Vector2 = (event.position - _offset) / _scale
 		for id: String in _spots:
 			if (_spots[id] as Rect2).has_point(p):
@@ -151,32 +157,33 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	_seat.poll()
 	if Engine.get_process_frames() == _opened_frame:
 		return  # the press that opened it
 	var dir := Vector2.ZERO
 	var fresh := false
 	for action: String in MOVES:
-		if Input.is_action_pressed(action):
+		if _seat.pressed(action):
 			dir = MOVES[action]
-			fresh = fresh or Input.is_action_just_pressed(action)
+			fresh = fresh or _seat.just_pressed(action)
 	if dir != Vector2.ZERO:
 		_repeat -= delta
 		if fresh or _repeat <= 0.0:
 			move(dir)
 			_repeat = REPEAT_FIRST if fresh else REPEAT
-	if Input.is_action_just_pressed("case_grab"):
+	if _seat.just_pressed("case_grab"):
 		press()
-	elif Input.is_action_just_pressed("case_turn"):
+	elif _seat.just_pressed("case_turn"):
 		turn()
-	elif Input.is_action_just_pressed("case_drop"):
+	elif _seat.just_pressed("case_drop"):
 		drop()
-	elif Input.is_action_just_pressed("case_sort"):
+	elif _seat.just_pressed("case_sort"):
 		organise()
-	elif Input.is_action_just_pressed("case_prev"):
+	elif _seat.just_pressed("case_prev"):
 		switch(-1)
-	elif Input.is_action_just_pressed("case_next"):
+	elif _seat.just_pressed("case_next"):
 		switch(1)
-	elif Input.is_action_just_pressed("case_close"):
+	elif _seat.just_pressed("case_close"):
 		if held.is_empty():
 			close()
 		else:
@@ -405,7 +412,7 @@ func _draw_header() -> void:
 		Ui.text(self, Vector2(x, 90), level.heroes[i].display_name, 26 if i == who else 22, col, Ui.CENTER)
 		Ui.text(self, Vector2(x, 118), "%d / %d%s" % [case.used(), case.size(), "" if reaches(i) else "  far"], 16, col, Ui.CENTER)
 		x += 300.0
-	Ui.text(self, Vector2(DESIGN.x / 2.0, 50), "[%s]  %s  [%s]" % [Controls.label("case_prev"), "Backpacks", Controls.label("case_next")], 18, FAINT, Ui.CENTER)
+	Ui.text(self, Vector2(DESIGN.x / 2.0, 50), "[%s]  %s  [%s]" % [_seat.label("case_prev"), "Backpacks", _seat.label("case_next")], 18, FAINT, Ui.CENTER)
 
 
 func _draw_figure() -> void:
@@ -527,8 +534,8 @@ func _draw_info() -> void:
 	if _note:
 		Ui.text(self, Vector2(DESIGN.x / 2.0, y + 62), _note, 18, BAD, Ui.CENTER)
 	var hints := "[%s] %s   [%s] Turn   [%s] Drop   [%s] Pack it tight   [%s] %s" % [
-		Controls.label("case_grab"), "Place" if not held.is_empty() else "Pick up", Controls.label("case_turn"),
-		Controls.label("case_drop"), Controls.label("case_sort"), Controls.label("case_close"),
+		_seat.label("case_grab"), "Place" if not held.is_empty() else "Pick up", _seat.label("case_turn"),
+		_seat.label("case_drop"), _seat.label("case_sort"), _seat.label("case_close"),
 		"Put it back" if not held.is_empty() else "Close"]
 	Ui.text(self, Vector2(DESIGN.x / 2.0, 1035), hints, 18, CHALK, Ui.CENTER)
 

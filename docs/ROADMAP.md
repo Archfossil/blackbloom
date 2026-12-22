@@ -25,6 +25,7 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 - Tension meter and its effects
 - Parley wheel, Skritt, disposition and standing
 - Full controller support
+- Split screen for up to four, a controller each
 
 ## Placeholder or missing
 
@@ -35,7 +36,7 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 ## Next, roughly in order
 
 1. Combat feel pass, from playtesting
-2. Online co-op: one `PlayerController` per player, host runs the level, clients send `Intent`
+2. Online co-op: one `PlayerController` per player is in (split screen); next the host runs the level and clients send `Intent`
 3. Parties larger than two
 4. Ranger: beasts, treats and bonding (beasts don't speak, so they need their own approach)
 5. More tiles, elevation, secret doors

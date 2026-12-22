@@ -27,6 +27,7 @@ const PARTS := {
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine"],
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_cellar"],
+	"coop": ["_test_seats", "_test_coop_level"],
 }
 
 var fails := 0
@@ -3643,3 +3644,168 @@ func _test_cellar() -> void:
 	check(Run.job == "taken" and Run.deadline == 15, "15 days to bring the chest home")
 	main.free()
 	Run.start("warrior", 5)
+
+
+# --- Sharing a screen ---
+
+func _pad(device: int, button: JoyButton, down: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.device = device
+	e.button_index = button
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+func _stick(device: int, axis: JoyAxis, value: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = device
+	e.axis = axis
+	e.axis_value = value
+	Input.parse_input_event(e)
+
+
+func _test_seats() -> void:
+	section("seats")
+	var first := Seat.new(0)
+	var second := Seat.new(1)
+	var keys := Seat.new(Seat.KEYBOARD)
+	_pad(0, JOY_BUTTON_A, true)
+	Input.flush_buffered_events()
+	for seat in [first, second, keys]:
+		seat.poll()
+	check(first.just_pressed("dodge") and first.pressed("dodge"), "a controller's own seat sees its A")
+	check(not second.pressed("dodge") and not keys.pressed("dodge"), "nobody else's does")
+	first.poll()
+	check(first.pressed("dodge") and not first.just_pressed("dodge"), "held is not pressed again")
+	_pad(0, JOY_BUTTON_A, false)
+	_stick(1, JOY_AXIS_LEFT_X, 1.0)
+	Input.flush_buffered_events()
+	for seat in [first, second]:
+		seat.poll()
+	check(second.move_vector().x > 0.9 and first.move_vector() == Vector2.ZERO, "each stick moves its own hero")
+	_stick(1, JOY_AXIS_LEFT_X, 0.0)
+	var w := InputEventKey.new()
+	w.physical_keycode = KEY_W
+	w.pressed = true
+	Input.parse_input_event(w)
+	Input.flush_buffered_events()
+	keys.poll()
+	first.poll()
+	check(keys.move_vector().y < -0.9 and first.move_vector() == Vector2.ZERO, "W is the keyboard's alone")
+	check(keys.label("dodge") == "Space" and first.label("dodge") == "A", "prompts name each player's own buttons")
+	var up := w.duplicate() as InputEventKey
+	up.pressed = false
+	Input.parse_input_event(up)
+	# Sharing a screen, only the host's controller drives the menus.
+	Controls.set_seats([0, 1])
+	check(Controls.sharing() and Controls.seats[1].device == 1, "two seats, one a controller each")
+	_pad(1, JOY_BUTTON_A, true)
+	Input.flush_buffered_events()
+	check(not Input.is_action_pressed("ui_accept") and not Input.is_action_pressed("dodge"), "a guest's A doesn't press the host's menus")
+	_pad(1, JOY_BUTTON_A, false)
+	_pad(0, JOY_BUTTON_A, true)
+	Input.flush_buffered_events()
+	check(Input.is_action_pressed("ui_accept"), "the host's does")
+	_pad(0, JOY_BUTTON_A, false)
+	Controls.hand_menus_to(1)
+	_pad(1, JOY_BUTTON_A, true)
+	Input.flush_buffered_events()
+	check(Input.is_action_pressed("ui_accept"), "handed over to choose a hero, the guest's does")
+	_pad(1, JOY_BUTTON_A, false)
+	Controls.set_seats([0])
+	check(not Controls.sharing() and Controls.seats[0].device == Seat.ANY, "one player alone plays on anything")
+	_pad(3, JOY_BUTTON_A, true)
+	Input.flush_buffered_events()
+	check(Input.is_action_pressed("ui_accept"), "and any controller drives the menus again")
+	_pad(3, JOY_BUTTON_A, false)
+	Input.flush_buffered_events()
+	Controls.set_seats([])
+	# Each player's own hero leads the party, in seat order; companions fill it out.
+	var mine := HeroKits.companions()
+	var chosen: Array[CharacterSheet] = [mine[2], mine[0]]
+	var party := HeroKits.fill_party_with(chosen)
+	var names := party.map(func(c: CharacterSheet) -> String: return c.name)
+	check(party.size() == HeroKits.PARTY_SIZE and party[0] == mine[2] and party[1] == mine[0], "the players' heroes come first")
+	check(names.all(func(n: String) -> bool: return names.count(n) == 1), "and nobody is in it twice")
+	# Each player chooses in turn, on their own controller, then the run starts with both.
+	Controls.set_seats([Seat.KEYBOARD, 0])
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("")
+	await ticks(2)
+	var menu: MenuScreen = main._ui.get_child(0)
+	check(menu.heading == "Player 1: who are you?", "player 1 chooses first")
+	main._picked(mine[1])
+	await ticks(2)
+	menu = main._ui.get_child(0)
+	check(menu.heading == "Player 2: who are you?" and menu.lines[0].begins_with("Controller 1"), "then player 2, on their controller")
+	check(not menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with(mine[1].name)), "and can't take player 1's hero")
+	main._unpick()
+	await ticks(2)
+	check(main._ui.get_child(0).heading == "Player 1: who are you?", "back lets player 1 choose again")
+	main._picked(mine[1])
+	await ticks(2)
+	main._picked(mine[3])
+	await ticks(2)
+	check(Run.party.size() == 4 and Run.party[0].data.name == mine[1].name and Run.party[1].data.name == mine[3].name, "the run starts with both players' heroes first")
+	main.free()
+	Controls.set_seats([])
+
+
+func _coop_level(seats: Array[int]) -> NodeLevel:
+	Controls.set_seats(seats)
+	Run.start_party(HeroKits.fill_party(HeroKits.companions()[0]), 31)
+	var level := NodeLevel.new()
+	level.setup({"id": 1, "name": "Test", "kind": "den", "seed": 31, "chain": 3, "threat": 2, "race": "goblin", "shrine": false})
+	add_child(level)
+	while not level.ready_to_play:
+		await get_tree().physics_frame
+	return level
+
+
+func _test_coop_level() -> void:
+	section("sharing a screen")
+	var level := await _coop_level([Seat.KEYBOARD, 0, 1])
+	var p := level.players
+	check(p.size() == 3 and level.player == p[0], "a controller for each seat, the host first")
+	check(p[0].fighter == level.heroes[0] and p[1].fighter == level.heroes[1] and p[2].fighter == level.heroes[2], "each takes their own hero")
+	check(p.all(func(c: PlayerController) -> bool: return not c.fighter.brain.active), "none of them are left to the AI")
+	check(level.squad.members() == ([level.heroes[3]] as Array[Fighter]), "orders go to the one hero nobody holds")
+	check(level.heroes[3].brain.leader == p[0].fighter, "who follows the host")
+	check(p[1].seat.device == 0 and p[2].seat.device == 1 and p[1].camera.seat == p[1].seat, "each with their own controller, rumble and all")
+	level.swap_hero(p[1])
+	check(p[1].fighter == level.heroes[3] and level.heroes[1].brain.active, "swapping takes the free hero, and hands yours to the AI")
+	level.swap_hero(p[1])
+	check(p[1].fighter == level.heroes[1], "and never a hero another player holds")
+	# The split screen: a pane each, with its own camera and HUD.
+	var split := SplitScreen.new()
+	split.level = level
+	add_child(split)
+	await ticks(3)
+	check(split.huds.size() == 3 and split.huds[1].player == p[1], "three panes, each with its player's HUD")
+	check(p.all(func(c: PlayerController) -> bool: return c.camera.camera.get_viewport() is SubViewport and c.camera.camera.is_current()),
+		"every camera draws into its own pane")
+	var views := p.map(func(c: PlayerController) -> Viewport: return c.camera.camera.get_viewport())
+	check(views[0] != views[1] and views[1] != views[2] and views[0].world_3d == null and views[0].find_world_3d() == get_viewport().find_world_3d(), "one world, seen three ways")
+	# Fall, and you take whoever is free; with nobody free, you watch.
+	level.heroes[1]._die()
+	await ticks(2)
+	check(p[1].fighter == level.heroes[3] and p[1].watching == null, "a dead hero's player takes the free one")
+	level.heroes[3]._die()
+	await ticks(2)
+	check(p[1].watching != null and p[1].watching != level.heroes[3] and p[1].prompt.begins_with("Watching"), "with nobody free, they watch the others")
+	var was := p[1].watching
+	p[1].seat._now = {"swap_hero": true}
+	p[1].seat._was = {}
+	p[1]._watch(1.0 / 60.0)
+	check(p[1].watching != was, "and swap moves on to someone else")
+	check(level.squad.members().is_empty(), "nobody is left for orders")
+	# The host falls too: the AI would follow whoever is still on their feet.
+	level._update_leaders()
+	check(level.heroes[2].brain.leader == p[0].fighter, "the host still leads")
+	split.free()
+	level.free()
+	Controls.set_seats([])
+	check(Controls.seats.size() == 1, "back to one player")
+

@@ -32,6 +32,8 @@ var _hud: Hud
 var _shrine_menu: MenuScreen
 var _kneeling: Fighter
 var _contract := ""
+## Heroes the players have chosen so far, in seat order.
+var _chosen: Array[CharacterSheet] = []
 
 
 func _ready() -> void:
@@ -54,11 +56,7 @@ func _process(_delta: float) -> void:
 			resume()
 		else:
 			pause()
-	elif (Input.is_action_just_pressed("open_case") or (Input.is_action_just_pressed("swap_hero") and Input.is_action_pressed("modifier"))) \
-			and _level and _level.ready_to_play and _level.player.enabled and not get_tree().paused:
-		open_case()
-	elif Input.is_action_just_pressed("swap_hero") and _level and _level.ready_to_play and _level.player.enabled and not get_tree().paused:
-		_level.swap_hero()
+	# Swapping heroes and opening backpacks belong to each player's controller: see case_requested.
 
 
 func show_title() -> void:
@@ -68,6 +66,7 @@ func show_title() -> void:
 		["The Harrow Barrow", take_contract.bind("barrow")],
 		["Fernhollow", take_contract.bind("fernhollow")],
 		["The endless dungeon", take_contract.bind("")],
+		["Players: %d" % Controls.seats.size(), show_players],
 		["Controls", show_controls],
 		["Quit", get_tree().quit],
 	]))
@@ -78,36 +77,79 @@ func take_contract(contract: String) -> void:
 	choose_hero()
 
 
-func choose_hero() -> void:
+## Who takes a seat, and on what. Two or more share the screen.
+func show_players() -> void:
 	_clear()
-	var choices := Roster.all() + HeroKits.companions()
+	var screen := PlayersScreen.new()
+	screen.done.connect(show_title)
+	_ui.add_child(screen)
+
+
+func choose_hero() -> void:
+	_chosen.clear()
+	_choose_for()
+
+
+## Each player picks their own hero, on their own controller. Companions fill the rest of the party.
+func _choose_for() -> void:
+	_clear()
+	var i := _chosen.size()
+	Controls.hand_menus_to(Controls.seats[i].device)
+	var taken := _chosen.map(func(s: CharacterSheet) -> String: return s.name)
+	var choices := (Roster.all() + HeroKits.companions()).filter(func(s: CharacterSheet) -> bool: return not s.name in taken)
 	var entries: Array = [["Create a character", create_character]]
 	for sheet: CharacterSheet in choices:
-		entries.append(["%s, %s" % [sheet.name, sheet.job], begin_with.bind(sheet)])
-	entries.append(["Random", func() -> void: begin_with(choices.pick_random())])
-	entries.append(["Back", show_title])
+		entries.append(["%s, %s" % [sheet.name, sheet.job], _picked.bind(sheet)])
+	entries.append(["Random", func() -> void: _picked(choices.pick_random())])
+	entries.append(["Back", _unpick])
 	var lines: Array[String] = ["Three companions go down with you."]
 	if Run.CONTRACTS.has(_contract):
 		lines.assign(Run.CONTRACTS[_contract].intro)
-	_ui.add_child(MenuScreen.create("Who are you?", lines, entries, show_title))
+	if Controls.sharing():
+		lines.push_front("")
+		lines.push_front("%s chooses." % PlayersScreen.device_name(Controls.seats[i].device))
+	_ui.add_child(MenuScreen.create("Player %d: who are you?" % (i + 1) if Controls.sharing() else "Who are you?", lines, entries, _unpick))
+
+
+func _picked(sheet: CharacterSheet) -> void:
+	_chosen.append(sheet)
+	if _chosen.size() < Controls.seats.size():
+		_choose_for()
+		return
+	Controls.hand_menus_to(Controls.seats[0].device)
+	begin_with(_chosen[0])
+
+
+## Back: the last player chooses again, or with nobody chosen, the title.
+func _unpick() -> void:
+	if _chosen.is_empty():
+		Controls.hand_menus_to(Controls.seats[0].device)
+		show_title()
+		return
+	_chosen.pop_back()
+	_choose_for()
 
 
 func create_character() -> void:
 	_clear()
-	var creator := CreatorScreen.open(choose_hero)
+	var creator := CreatorScreen.open(_choose_for)
 	creator.created.connect(func(sheet: CharacterSheet) -> void:
 		Roster.add(sheet)
-		begin_with(sheet))
+		_picked(sheet))
 	_ui.add_child(creator)
 
 
 ## in_town: false skips the town (tests): outfitted, on the client's opening term, straight to the road.
 func begin_with(lead: CharacterSheet, forced_seed := 0, in_town := true) -> void:
+	var chosen: Array[CharacterSheet] = [lead]
+	if _chosen.size() > 1 and _chosen[0] == lead:
+		chosen = _chosen.duplicate()
+	_chosen.clear()
 	if in_town and Run.has_town(_contract):
-		Run.start_party(HeroKits.fill_party(lead), forced_seed, _contract, true)
+		Run.start_party(HeroKits.fill_party_with(chosen), forced_seed, _contract, true)
 		_start_in_town()
 		return
-	Run.start_party(HeroKits.fill_party(lead), forced_seed, _contract)
+	Run.start_party(HeroKits.fill_party_with(chosen), forced_seed, _contract)
 	if JourneyCards.DECKS.has(_contract):
 		Run.journey = Journey.out_to(_contract, Run.seed_value)
 		show_caravan()
@@ -166,10 +208,7 @@ func enter_node(id: int) -> void:
 	_level.shrine_requested.connect(_on_shrine)
 	_level.rout_requested.connect(_on_rout)
 	_level.stranded.connect(_on_stranded)
-	_hud = Hud.new()
-	_hud.level = _level
-	_hud.process_mode = Node.PROCESS_MODE_PAUSABLE
-	_ui.add_child(_hud)
+	_add_hud(_level)
 	_world.add_child(_level)
 
 
@@ -180,7 +219,7 @@ func pause() -> void:
 		["Resume", resume],
 		["Backpack", func() -> void:
 			resume()
-			open_case()],
+			open_case(_level.player)],
 		["Lock-on: %s" % ("toggle" if Controls.lock_is_toggle else "hold"), _toggle_lock_mode],
 		["Abandon the run", _abandon],
 	], resume, 0.88))
@@ -194,11 +233,15 @@ func _paused_with(menu: MenuScreen) -> void:
 	_hud.hide()  # or its text shows through the menu
 
 
-## Your backpack, over the paused dungeon.
-func open_case() -> void:
+## Your backpack, over the paused dungeon. Sharing a screen, whoever asked has it.
+func open_case(who: PlayerController = null) -> void:
+	if who == null:
+		who = _level.player
+	if who.watching:
+		return
 	get_tree().paused = true
 	_mouse(false)
-	_case = CaseScreen.create(_level, _level.heroes.find(_level.player.fighter))
+	_case = CaseScreen.create(_level, _level.heroes.find(who.fighter), who.seat)
 	_case.closed.connect(_close_case)
 	_ui.add_child(_case)
 	_hud.hide()
@@ -584,11 +627,27 @@ func _enter_road(id: String) -> void:
 ## An open-air level and its HUD.
 func _play(level: JourneyLevel) -> void:
 	_level = level
+	_add_hud(level)
+	_world.add_child(level)
+
+
+## The HUD, and sharing a screen, a pane for each player under it. Backpacks open from here too.
+func _add_hud(level: NodeLevel) -> void:
+	level.case_requested.connect(func(who: PlayerController) -> void:
+		if _case == null and Engine.get_process_frames() != _case_shut and not get_tree().paused:
+			open_case(who))
+	if Controls.sharing():
+		var split := SplitScreen.new()
+		split.level = level
+		split.process_mode = Node.PROCESS_MODE_ALWAYS
+		_ui.add_child(split)
 	_hud = Hud.new()
 	_hud.level = level
 	_hud.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_ui.add_child(_hud)
-	_world.add_child(level)
+	for child in _ui.get_children():
+		if child is SplitScreen:
+			child.hud = _hud
 
 
 ## A choice over the paused road. Every choice closes it first. on_leave: what backing out does

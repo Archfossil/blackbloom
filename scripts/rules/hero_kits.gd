@@ -155,11 +155,19 @@ static func companions() -> Array[CharacterSheet]:
 
 ## You, then companions until the party is full. Your own class goes last: you have that covered.
 static func fill_party(lead: CharacterSheet) -> Array[CharacterSheet]:
-	var others := companions().filter(func(c: CharacterSheet) -> bool: return c.name != lead.name)
-	var fresh := others.filter(func(c: CharacterSheet) -> bool: return c.job != lead.job)
-	var same := others.filter(func(c: CharacterSheet) -> bool: return c.job == lead.job)
-	var out: Array[CharacterSheet] = [lead]
-	out.append_array((fresh + same).slice(0, PARTY_SIZE - 1))
+	var chosen: Array[CharacterSheet] = [lead]
+	return fill_party_with(chosen)
+
+
+## The players' own heroes first, in seat order, then companions, other callings before repeats.
+static func fill_party_with(chosen: Array[CharacterSheet]) -> Array[CharacterSheet]:
+	var names := chosen.map(func(c: CharacterSheet) -> String: return c.name)
+	var jobs := chosen.map(func(c: CharacterSheet) -> String: return c.job)
+	var others := companions().filter(func(c: CharacterSheet) -> bool: return not c.name in names)
+	var fresh := others.filter(func(c: CharacterSheet) -> bool: return not c.job in jobs)
+	var same := others.filter(func(c: CharacterSheet) -> bool: return c.job in jobs)
+	var out: Array[CharacterSheet] = chosen.slice(0, PARTY_SIZE)
+	out.append_array((fresh + same).slice(0, maxi(PARTY_SIZE - out.size(), 0)))
 	return out
 
 
