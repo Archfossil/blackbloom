@@ -76,6 +76,9 @@ func _back_pressed() -> bool:
 ## (a dodge after resuming, or the node chart's own B).
 func _check_back() -> void:
 	var pressed := _back_pressed()
+	if DiceTray.up > 0:
+		_stale_press = true  # the dice have this press, and its release
+		return
 	if _stale_press:
 		_stale_press = pressed
 	elif pressed:

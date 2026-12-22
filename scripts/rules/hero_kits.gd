@@ -93,6 +93,36 @@ const FEATURES := {
 	"Ranger": {"quarry": 2.5 * HP_SCALE},
 	"Wizard": {"arcane_recovery": 1.0},
 }
+## Rogue Sneak Attack dice, Ranger Quarry Die and so on, by level: the class tables, from level 1 to 5.
+const SNEAK_DICE := [1, 1, 2, 2, 3]
+## The level each class's Arsenal or Armory turns Adept, opening Advanced gear.
+const ADEPT_AT := {
+	"Fighter": {"arsenal": 3, "armory": 3},
+	"Paladin": {"arsenal": 3, "armory": 3},
+	"Ranger": {"arsenal": 3, "armory": 3},
+	"Rogue": {"arsenal": 3},
+}
+
+
+## A hero's features at their level: FEATURES is level 1.
+static func features(sheet: CharacterSheet) -> Dictionary:
+	var level := sheet.level
+	var out: Dictionary = FEATURES[sheet.job].duplicate()
+	match sheet.job:
+		"Paladin":
+			out.challenge = (3 + level) * HP_SCALE
+			out.lay_on_hands = 5 * level * HP_SCALE
+		"Fighter":
+			out.battle_stamina = level * HP_SCALE
+		"Cleric":
+			out.divine_healer = (TRAINED if level < 5 else 3.5) * HP_SCALE  # Source Adept at 5
+		"Rogue":
+			out.sneak_attack = 3.5 * SNEAK_DICE[level - 1] * HP_SCALE
+		"Ranger":
+			out.quarry = (2.5 if level < 5 else 3.5) * HP_SCALE  # the Quarry Die: d4, then d6
+	return out
+
+
 ## Class abilities that take the place of the body's own.
 const SWAPS := {
 	"Paladin": {"war_cry": "challenge", "second_wind": "lay_on_hands"},
@@ -121,7 +151,6 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	out.hp = sheet.max_hp() * HP_SCALE
 	out.stamina = 100.0 + sheet.value("CON") * 5.0
 	out.speed = 1.0 + sheet.value("DEX") * 0.02 + (int(sheet.people().speed) - 15) * 0.02
-	out.armor = clampf(sheet.defense_bonus() * ARMOUR_PER_DEFENSE, 0.0, 0.4)
 	out.damage = 1.0 + sheet.value(kit.attack) * DAMAGE_PER_VALUE
 	out.might = _one_to_five(sheet, "STR")
 	out.finesse = _one_to_five(sheet, "DEX")
@@ -130,6 +159,8 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	out.spot_traps = sheet.score("PER") * 0.5
 	out.case_cols = Backpack.cols_for(sheet.inventory_slots())
 	out.gear = sheet.gear().duplicate()
+	out.proficiency = sheet.proficiency()
+	out.merge(worn_numbers(sheet, kit_hands(sheet)), true)
 	out.sheet = sheet.to_dict()  # for tests out of a fight: the road, the town
 	if sheet.trained("DEX (Stealth)"):
 		out.noise *= 0.8
@@ -139,11 +170,43 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	if sheet.people().size == "Small":
 		out.look.scale = minf(out.look.scale, SMALL)
 		out.small = true
-	out.features = FEATURES[sheet.job]
+	out.features = features(sheet)
+	out.level = sheet.level
 	var swaps: Dictionary = SWAPS.get(sheet.job, {})
 	out.abilities = out.abilities.map(func(id: String) -> String: return swaps.get(id, id))
 	out.last_stand = maxf(LAST_STAND.get(sheet.job, 0.0), LINEAGE_STAND.get(sheet.people().lineage, 0.0))
 	return out
+
+
+## The kit's main weapon and off-hand piece, as a pack would wear them: {main, off, worn}.
+static func kit_hands(sheet: CharacterSheet) -> Dictionary:
+	var pack := Backpack.new()
+	pack.proficiency = sheet.proficiency()
+	for name: String in sheet.gear():
+		pack.wear_anywhere(Items.gear(name))
+	return {"main": pack.in_slot("main"), "off": pack.in_slot("off"), "worn": pack.worn_names()}
+
+
+## What's on a hero changes their duel: armour and shield turn blows, the weapon in the main hand
+## sets how hard and fast they swing next to their kit's, and a shield gives its guard.
+## hands: {main, off, worn} as kit_hands() gives them.
+static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary:
+	var kit_main := Catalog.entry(kit_hands(sheet).main, sheet.job)
+	var main := Catalog.entry(hands.main, sheet.job)
+	return {
+		"armor": clampf(sheet.defense_bonus(hands.worn) * ARMOUR_PER_DEFENSE, 0.0, 0.4),
+		"hand": Catalog.hand(main, kit_main),
+		"shield": Catalog.shield_guard(Catalog.entry(hands.off, sheet.job)),
+	}
+
+
+## worn_numbers() for a party member (Run.party), from what's on their figure now.
+static func dressed(member: Dictionary) -> Dictionary:
+	if not member.data.has("sheet"):
+		return {}
+	var case: Backpack = member.case
+	var hands := {"main": case.in_slot("main"), "off": case.in_slot("off"), "worn": case.worn_names()}
+	return worn_numbers(CharacterSheet.from_dict(member.data.sheet), hands)
 
 
 static func companions() -> Array[CharacterSheet]:
@@ -167,7 +230,15 @@ static func fill_party_with(chosen: Array[CharacterSheet]) -> Array[CharacterShe
 	var fresh := others.filter(func(c: CharacterSheet) -> bool: return not c.job in jobs)
 	var same := others.filter(func(c: CharacterSheet) -> bool: return c.job in jobs)
 	var out: Array[CharacterSheet] = chosen.slice(0, PARTY_SIZE)
-	out.append_array((fresh + same).slice(0, maxi(PARTY_SIZE - out.size(), 0)))
+	var joining: Array[CharacterSheet] = []
+	joining.assign((fresh + same).slice(0, maxi(PARTY_SIZE - out.size(), 0)))
+	# Companions keep pace: they come at the players' heroes' average level.
+	var total := 0
+	for sheet in out:
+		total += sheet.level
+	for sheet in joining:
+		sheet.at_level(total / maxi(out.size(), 1))
+	out.append_array(joining)
 	return out
 
 

@@ -28,6 +28,8 @@ const PARTS := {
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine"],
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_cellar"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes"],
+	"growth": ["_test_growth", "_test_dice", "_test_training"],
+	"gear": ["_test_gear", "_test_shield", "_test_gear_trade"],
 }
 
 var fails := 0
@@ -2888,10 +2890,12 @@ func _test_packs() -> void:
 		and case.worn.get("main", {}).get("name") == "Arming Sword" and case.worn.get("holster_1", {}).get("name") == "Javelin",
 		"the kit is worn: armour, shield, sword, and the javelin holstered")
 	check(case.items().size() == 1 and case.items()[0].name == "Oath Tabard", "what can't be worn is packed")
-	check(case.armour_share() == 1.0, "all the armour counts")
+	var dressed := HeroKits.dressed({"data": HeroKits.fighter_data(tamsin), "case": case})
+	check(is_equal_approx(dressed.armor, HeroKits.fighter_data(tamsin).armor), "all the armour counts")
 	var shield: Dictionary = case.worn.off
 	case.remove(shield)
-	check(is_equal_approx(case.armour_share(), Backpack.BODY_SHARE), "without the shield, only the body armour")
+	var bare := HeroKits.dressed({"data": HeroKits.fighter_data(tamsin), "case": case})
+	check(bare.armor < dressed.armor and bare.shield.is_empty(), "without the shield, only the body armour")
 	check(not case.wear(shield, "head").is_empty() and case.wear(shield, "off").is_empty(), "a shield goes on the arm, not the head")
 	check(Items.cells(Items.gear("Spatha"), 1).has(Vector2i(2, 0)), "a sword turned lies flat")
 	var grid := Backpack.grid(4, 5)
@@ -3881,3 +3885,302 @@ func _test_coop_changes() -> void:
 	check(level.player.camera.camera.get_viewport() == get_viewport() and level.player.camera.camera.is_current(), "on the whole screen")
 	level.free()
 
+
+
+# --- Growth: heroes kept between runs, Experience, levels ---
+
+func _test_growth() -> void:
+	print("== growth")
+	var mates := HeroKits.companions()
+	var hero := mates[1]
+	Roster.add(hero)
+	check(not hero.id.is_empty() and Roster.has(hero.id), "a saved hero has an id")
+	# A run: they earn, pick something up, and come home.
+	var party: Array[CharacterSheet] = [hero]
+	Run.start_party(HeroKits.fill_party_with(party), 31)
+	check(Run.party[0].exp == 0 and Run.party[0].data.sheet.id == hero.id, "the run starts from the saved hero")
+	check(Run.earn(30, "a place") == Run.EXP_CAP and Run.earn(5, "a place") == 0, "a place gives Experience up to its cap, and no more")
+	check(Run.earn(4, "another place") == 4 and Run.party[0].exp == Run.EXP_CAP + 4 and Run.party[1].exp == Run.EXP_CAP + 4, "everyone in the party earns it")
+	Run.party[3].alive = false
+	Run.earn(2, "a third place")
+	check(Run.party[3].exp == Run.EXP_CAP + 4, "except the dead")
+	Run.party[0].case.stow(Items.treasure(["a silver comb", "Luxuries", "Good"]))
+	Run.party[0].deaths = 2
+	Run.settle_roster()
+	var back: CharacterSheet = Roster.all().filter(func(s: CharacterSheet) -> bool: return s.id == hero.id)[0]
+	check(back.exp == Run.EXP_CAP + 6 and back.deaths == 2 and not back.kit.is_empty(), "home: the roster has their Experience, deaths and pack")
+	var again: Array[CharacterSheet] = [back]
+	Run.start_party(HeroKits.fill_party_with(again), 32)
+	check(Run.party[0].exp == back.exp and Run.party[0].deaths == 2, "the next run starts where they left off")
+	check(Run.party[0].case.items().any(func(i: Dictionary) -> bool: return Items.name_of(i) == "a silver comb"), "with what they carried")
+	Run.party[0].alive = false
+	Run.settle_roster()
+	check(not Roster.has(hero.id), "dead and not raised: gone from the roster for good")
+	Roster.add(back)
+	Run.start_party(HeroKits.fill_party_with(again), 33)
+	Run.party[0].lost = true
+	Run.settle_roster()
+	check(not Roster.has(back.id), "and so are the lost")
+
+	# Levels.
+	check(CharacterSheet.exp_for(2) == 100 and CharacterSheet.exp_for(3) == 300 and CharacterSheet.exp_for(5) == 1000, "levels cost Milestones equal to the level before")
+	var sheet := HeroKits.companions()[2]
+	sheet.exp = 650
+	check(sheet.ready_level() == 4 and sheet.training_cost() == 20 * 2 + 20 * 3 + 20 * 4, "650 Experience: training to level 4, for 180 coin")
+	sheet.exp = 5000
+	check(sheet.ready_level() == CharacterSheet.MAX_LEVEL, "and never past level 5")
+	var hp := sheet.max_hp()
+	check(sheet.gain_level(4) == maxi(4 + sheet.value("CON"), 1) and sheet.max_hp() == hp + sheet.hp_gained[0] and sheet.level == 2, "a level adds a Hit Die and CON to HP")
+	check(CharacterSheet.from_dict(sheet.to_dict()).max_hp() == sheet.max_hp(), "and it's saved")
+	sheet.at_level(3)
+	check(HeroKits.features(sheet).sneak_attack == 3.5 * 2 * HeroKits.HP_SCALE, "a level 3 Rogue's Sneak Attack is 2d6")
+	check(sheet.gear_tier("arsenal") == 2 and sheet.gear_tier("armory") == 1, "and their Arsenal is Adept, their Armory still Trained")
+	var priest := HeroKits.companions()[0]
+	priest.at_level(5)
+	check(priest.gear_tier("arsenal") == 1 and HeroKits.features(priest).divine_healer > HeroKits.FEATURES.Cleric.divine_healer, "a Cleric's gear stays Simple; their healing grows at 5")
+	var skill: String = sheet.picks[0]
+	var tier := sheet.skill_tier(skill)
+	sheet.advances.append(skill)
+	check(sheet.skill_tier(skill) == tier + 1, "a Skill Advance steps a skill up a tier")
+	var dice := Journey.bonus_dice(HeroKits.fighter_data(sheet), skill)
+	check(dice.has([4, 6, 8][tier]), "and its die grows (%s)" % str(dice))
+	# Companions come at the players' level.
+	var veteran := HeroKits.companions()[1]
+	veteran.at_level(3)
+	var lead: Array[CharacterSheet] = [veteran]
+	var with := HeroKits.fill_party_with(lead)
+	check(with.slice(1).all(func(s: CharacterSheet) -> bool: return s.level == 3 and s.max_hp() > CharacterSheet.from_dict({"name": s.name, "heritage": s.heritage,
+		"origin": s.origin, "job": s.job, "spent": s.spent, "picks": s.picks}).max_hp()), "companions come along at the party's level")
+
+
+func _test_dice() -> void:
+	print("== dice")
+	Run.start_party(HeroKits.fill_party(HeroKits.companions()[0]), 31)
+	Journey.pending.clear()
+	var j := Journey.out_to("barrow", 31)
+	var result := j.hero_test(0, "INT (Medicine)", 12, true)
+	check(Journey.pending.size() == 1, "a check leaves its roll for the tray")
+	var roll: Dictionary = Journey.pending[0]
+	var sum: int = roll.flat
+	var d20s := 0
+	for die: Array in roll.dice:
+		if die[0] == 20:
+			d20s += 1
+		if die[2]:
+			sum += signi(die[0]) * int(die[1])
+	check(d20s == 2 and roll.dice.filter(func(d: Array) -> bool: return d[0] == 20 and d[2]).size() == 1, "with advantage, two d20s and one kept")
+	check(sum == roll.total and roll.total == result[1] and roll.dc == 12, "the dice add up to the total (%d)" % roll.total)
+	j.mobility_test(13)
+	check(Journey.pending[1].flat == j.mobility and Journey.pending[1].label.contains("Mobility"), "the wagon's tests show its number")
+	for sides in [4, 6, 8, 10, 12, 20]:
+		var shape := DiceTray._shape(sides)
+		check(shape.faces.size() >= sides and shape.rest > 0.0, "a d%d has a shape (%d faces)" % [sides, shape.faces.size()])
+	var tray := DiceTray.show_pending(self)
+	check(tray != null and Journey.pending.is_empty() and tray.rolls.size() == 2, "the tray takes what's waiting")
+	await ticks(2)
+	check(DiceTray.up == 1, "and while it's up, menus don't take Back")
+	await ticks(260)
+	check(tray._settled, "the dice come to rest")
+	for die: Dictionary in tray._dice:
+		var body: Node3D = die.body
+		check(absf(body.position.x) <= DiceTray.TRAY.x / 2 and absf(body.position.z) <= DiceTray.TRAY.y / 2 and (die.label as Label3D).visible, "inside the tray, numbers showing")
+	tray.free()
+	check(DiceTray.up == 0, "gone")
+
+
+func _test_training() -> void:
+	print("== training")
+	var mates := HeroKits.companions()
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.start_party(HeroKits.fill_party(mates[1]), 31, "barrow", true)
+	Run.coins = 500
+	main.enter_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	check(main._level.marks.has("train"), "the inn's back yard is for training")
+	Run.party[0].exp = 650
+	Run.party[1].exp = 40
+	var day := Run.day()
+	main._train()
+	await ticks(1)
+	var menu: MenuScreen = main._pause_menu
+	check(menu.heading == "Training" and menu.buttons.any(func(b: Array) -> bool: return str(b[0]).contains("level 1 to 4 (180 coin)")), "who can train, and for how much")
+	check(menu.buttons.any(func(b: Array) -> bool: return str(b[0]).contains("60 Experience to level 2")), "and who needs more Experience")
+	Journey.pending.clear()
+	main._do_training([0])
+	await ticks(2)
+	check(Run.coins == 320 and Run.day() == day + 5, "5 days and 180 coin")
+	check(Journey.pending.is_empty() and main._ui.get_children().any(func(c: Node) -> bool: return c is DiceTray), "the Hit Dice roll out in the tray")
+	check(main._sheet_of(0).level == 4 and main._sheet_of(0).hp_gained.size() == 3, "three levels gained")
+	check(Run.party[0].hp == Run.party[0].data.hp and Run.party[0].data.level == 4, "and their numbers follow")
+	menu = main._pause_menu
+	check(menu.heading.ends_with("Improvement"), "level 4 brings an Improvement")
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	var str_before: int = main._sheet_of(0).score("STR")
+	menu.buttons[0][1].call()
+	await ticks(2)
+	main._pause_menu.buttons[0][1].call()  # STR
+	await ticks(2)
+	main._pause_menu.buttons[0][1].call()  # the next one along
+	await ticks(2)
+	var after: CharacterSheet = main._sheet_of(0)
+	check(after.score("STR") == str_before + 1 and after.bonus.size() == 2, "two attributes up a point (%s)" % str(after.bonus))
+	check(main._pause_menu.heading == "Training" and main._pause_menu.lines.size() >= 3, "then what came of it")
+	main.free()
+
+
+func _test_gear() -> void:
+	section("gear")
+	check(is_equal_approx(Catalog.average({"damage": "1d4 + 1 Pierce or Slash"}), 3.5) and is_equal_approx(Catalog.average({"damage": "2d6 Slash"}), 7.0), "average damage off the dice")
+	var plate := Items.info("Full Plate")
+	var tower := Items.info("Tower Shield")
+	var longsword := Items.info("Longsword")
+	check(plate.slots == ["body"] and plate.armour == "body" and tower.slots == ["off"] and tower.armour == "shield", "catalogue armour goes on the body, shields on the arm")
+	check("main" in longsword.slots and longsword.armour == "" and Items.info("Twin Sabres").slots.has("off"), "weapons in hand, light ones in either")
+	check(Items.info("Oath Tabard").slots.is_empty() and Items.info("Nothing at all").slots.is_empty(), "kit odds and ends are carried")
+	check(Catalog.shield_size(Catalog.entry("Heater Shield", "Paladin")) == "Small" and Catalog.shield_size(Catalog.entry("Clipeus", "Fighter")) == "Medium"
+		and Catalog.shield_size(Catalog.entry("Tower Shield", "Paladin")) == "Large", "small, medium and large shields")
+	var tamsin: CharacterSheet = HeroKits.companions()[1]
+	var ysolde: CharacterSheet = HeroKits.companions()[3]
+	check(tamsin.can_use("Arming Sword") and not tamsin.can_use("Longsword"), "a level 1 Paladin has Simple arms, not Advanced")
+	check(not tamsin.can_use("Rapier") and not ysolde.can_use("Splint") and ysolde.can_use("Oath Tabard"), "another calling's gear is out; what's in no catalogue isn't")
+	var trained := CharacterSheet.from_dict(tamsin.to_dict())
+	trained.at_level(3)
+	check(trained.can_use("Longsword") and trained.can_use("Full Plate") and not trained.can_use("Rapier"), "level 3 opens the Paladin's Advanced arms and armour")
+	check(Catalog.refusal("Longsword", tamsin.proficiency()).contains("level 3") and Catalog.refusal("Rapier", tamsin.proficiency()).contains("Paladin"), "and says why not")
+	var case := Backpack.for_hero(HeroKits.fighter_data(tamsin))
+	var blade := Items.gear("Longsword")
+	case.stow(blade)
+	check(case.wear(blade, "main") == blade and case.in_slot("main") == "Arming Sword", "the pack won't put on what they aren't trained in")
+	case.proficiency = trained.proficiency()
+	check(case.wear(blade, "main").get("name") == "Arming Sword" and case.in_slot("main") == "Longsword", "trained, it goes on")
+	var member := {"data": HeroKits.fighter_data(tamsin), "case": case}
+	var kit := HeroKits.dressed({"data": member.data, "case": Backpack.for_hero(member.data)})
+	var heavy := HeroKits.dressed(member)
+	check(kit.hand.damage == 1.0 and kit.hand.windup == 1.0 and kit.hand.block == 1.0, "the kit weapon is the yardstick")
+	check(heavy.hand.damage > 1.2 and heavy.hand.windup > 1.0, "a Heavy longsword hits harder and swings slower (%.2f, %.2f)" % [heavy.hand.damage, heavy.hand.windup])
+	var rapier := Catalog.hand(Catalog.entry("Rapier", "Fighter"), Catalog.entry("Spatha", "Fighter"))
+	check(rapier.windup < 1.0 and rapier.block < 1.0 and rapier.damage < 1.0, "a Light, Defensive rapier: quicker, cheaper to block with, lighter blows")
+	check(kit.shield.size == "Small" and is_equal_approx(kit.armor, HeroKits.fighter_data(tamsin).armor), "the kit's shield and armour")
+	case.remove(case.worn.body)
+	check(HeroKits.dressed(member).armor < kit.armor, "armour off, less turned")
+	case.stow(Items.gear("Tower Shield"))
+	var held_shield: Dictionary = case.worn.off
+	case.remove(held_shield)
+	case.wear(case.items().filter(func(i: Dictionary) -> bool: return i.name == "Tower Shield")[0], "off")
+	check(HeroKits.dressed(member).shield.size == "Large", "a tower shield is large")
+	check(tamsin.defense_bonus([]) < tamsin.defense_bonus() and tamsin.defense_bonus(["Splint"]) < tamsin.defense_bonus(), "defence from what's worn")
+	var sale := Catalog.for_sale(["Paladin"]).map(func(p: Dictionary) -> String: return p.name)
+	check("Longsword" in sale and "Arming Sword" in sale and not "Rapier" in sale, "the outfitter keeps a calling's Simple and Advanced pieces")
+	check(Catalog.for_sale(["Paladin", "Cleric"]).all(func(p: Dictionary) -> bool: return Catalog.tier(p.entry) <= Catalog.SOLD_UP_TO), "nothing Elite")
+	var saved := Backpack.from_net(case.to_net())
+	check(saved.proficiency == case.proficiency, "what they're trained for travels with the pack")
+
+
+func _test_shield() -> void:
+	section("the shield's guard")
+	var tamsin: CharacterSheet = HeroKits.companions()[1]
+	var arena := _arena()
+	var hero := Fighter.spawn("paladin", HeroKits.fighter_data(tamsin), Fighter.Faction.PARTY)
+	var orc := Fighter.spawn("orc_raider", Enemies.data("orc_raider"), Fighter.Faction.DENIZEN)
+	arena.add_child(hero)
+	arena.add_child(orc)
+	hero.global_position = Vector3(0, 0.02, 0)
+	orc.global_position = Vector3(0, 0.02, -1.8)
+	orc.rotation.y = PI
+	hero.target = orc
+	orc.target = hero
+	await ticks(2)
+	check(hero.shield.size == "Small" and hero.shield_guard == float(hero.shield.capacity), "a Paladin's heater shield, its guard full")
+	hero.guard = Dir.LEFT
+	check(hero.shield_sides() == ([Dir.LOW, Dir.LEFT] as Array[int]), "small: low and the guard's side")
+	hero.put_on({"shield": Catalog.shield_guard(Catalog.entry("Clipeus", "Fighter"))})
+	check(not Dir.RIGHT in hero.shield_sides() and hero.shield_sides().size() == 3, "medium: all but across from the guard")
+	hero.guard = Dir.TOP
+	check(Dir.LOW in hero.shield_sides() and not Dir.RIGHT in hero.shield_sides(), "and never low: a high guard drops the right")
+	hero.put_on({"shield": Catalog.shield_guard(Catalog.entry("Tower Shield", "Paladin"))})
+	check(hero.shield_sides().size() == 4, "large: all four")
+	hero.put_on({"shield": Catalog.shield_guard(Catalog.entry("Heater Shield", "Paladin"))})
+	hero.guard = Dir.LEFT
+	hero.intent.shield = true
+	await ticks(2)
+	check(hero.has_effect("shield_up"), "held, the shield is up")
+	var hp := hero.hp
+	var stamina := hero.stamina
+	var full := hero.shield_guard
+	check(hero.receive_attack(orc, Attack.from_weapon(orc.weapon, Dir.LOW, false)) == Fighter.Result.BLOCKED and hero.hp == hp, "a low blow is caught on the shield, the guard left")
+	check(hero.shield_guard < full and hero.stamina == stamina, "it chips the shield's guard, not stamina")
+	check(hero.receive_attack(orc, Attack.from_weapon(orc.weapon, Dir.LEFT, false)) == Fighter.Result.HIT and hero.hp < hp, "a small shield leaves the far side open")
+	hero._enter(Fighter.State.FREE)  # over the stagger from that hit
+	hero.intent.shield = true
+	await ticks(2)
+	hero.shield_guard = 1.0
+	check(hero.receive_attack(orc, Attack.from_weapon(orc.weapon, Dir.LOW, false)) == Fighter.Result.GUARD_BROKEN, "emptied, the guard breaks")
+	check(hero.state == Fighter.State.STAGGER and not hero.has_effect("shield_up"), "and the arm is jarred, as if parried")
+	hero._tick_timers(1.0)
+	check(hero.shield_guard == 0.0, "a broken guard waits before it comes back")
+	hero._tick_timers(Fighter.SHIELD_MENDS)
+	check(hero.shield_guard > 0.0, "then it comes back on its own")
+	hero.intent.shield = false
+	hero._enter(Fighter.State.FREE)
+	hero._chain = 0
+	hero.begin_attack(false)
+	var plain := [hero.attack.damage, hero.attack.windup]
+	hero._enter(Fighter.State.FREE)
+	hero._chain = 0
+	hero.put_on({"hand": {"damage": 1.5, "windup": 1.2, "block": 1.0}})
+	hero.begin_attack(false)
+	check(is_equal_approx(hero.attack.damage, plain[0] * 1.5) and is_equal_approx(hero.attack.windup, plain[1] * 1.2), "the weapon in hand sets the blow")
+	arena.free()
+
+
+func _test_gear_trade() -> void:
+	section("buying and selling gear")
+	check(is_equal_approx(Catalog.resale_share(0), 0.25) and is_equal_approx(Catalog.resale_share(40), 0.75), "a quarter to start, three quarters at best")
+	check(Catalog.resale_share(14) > Catalog.resale_share(10) and Catalog.resale("Splint") == 15, "a better haggle, a better price")
+	var mates := HeroKits.companions()
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.start_party(HeroKits.fill_party(mates[1]), 32, "barrow", true)
+	Run.coins = 200
+	main.enter_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	main._outfitter()
+	await ticks(1)
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Arms and armour for Tamsin")), "the outfitter sells arms and armour, hero by hero")
+	var who := Run.party.map(func(m: Dictionary) -> String: return m.data.name).find("Tamsin Holt")
+	main._buy_arms(who, "Longsword", 25)
+	await ticks(1)
+	var pack: Backpack = Run.party[who].case
+	check(Run.coins == 175 and pack.items().any(func(i: Dictionary) -> bool: return i.name == "Longsword"), "bought, it goes in their pack")
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).contains("takes level 3")), "pieces above their tier say so")
+	main._sell_gear("")
+	await ticks(1)
+	var sell: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Sell Longsword"))
+	check(sell.size() == 1 and str(sell[0][0]).contains("for 6"), "the stall offers a quarter")
+	check(not main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Sell Splint")), "worn gear has to come off first")
+	var blade: Dictionary = pack.items().filter(func(i: Dictionary) -> bool: return i.name == "Longsword")[0]
+	Journey.pending.clear()
+	main._haggle_over(blade)
+	await ticks(2)
+	var total: int = main._haggle_total(blade)
+	check(total > 0 and Catalog.resale("Longsword", total) >= 6 and Catalog.resale("Longsword", total) <= 18, "a haggle, rolled in the tray (%d)" % total)
+	check(not main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).contains("Haggle over the Longsword")), "once a day")
+	var coins: int = Run.coins
+	main._gear_sold(who, blade, Catalog.resale("Longsword", total))
+	await ticks(1)
+	check(Run.coins == coins + Catalog.resale("Longsword", total) and not pack.items().has(blade), "sold")
+	Run.job = "unfinished"
+	main._trade(Factions.MARKET)
+	await ticks(1)
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]) == "Sell gear"), "your own gear sells even while the client has a claim")
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	main.free()

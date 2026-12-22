@@ -79,6 +79,12 @@ func _physics_process(delta: float) -> void:
 		phase_changed.emit(phase)
 
 
+## Every room is a place of its own for Experience: the whole dungeon is one node on the chart.
+func exp_key(at: Vector3) -> String:
+	var room := room_of(at)
+	return "%s:room:%d" % [Run.contract, room if room >= 0 else maxi(_where, 0)]
+
+
 ## -1 between rooms.
 func room_of(point: Vector3) -> int:
 	return tiles.find_custom(func(placed: Stitcher.Placed) -> bool:
@@ -95,6 +101,7 @@ func _note_room() -> void:
 	if not here in seen:
 		seen.append(here)
 		Events.say(_titles()[here], Color("d8b65a"))
+		earn(Run.EXP_ENTER, player.fighter.global_position)
 		_entered(here)
 
 

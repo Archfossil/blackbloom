@@ -41,7 +41,8 @@ func _spawn_props() -> void:
 	wagon.global_transform = spot.call("Wagon")
 	_mark("Wagon", "leave", "Hold to set out, %s" % Run.CONTRACTS[Run.contract].way)
 	_mark("Inn", "steward", "Hold to see %s at the inn" % Run.CONTRACTS[Run.contract].client_name)
-	_mark("Outfitter", "outfitter", "Hold to buy light and supplies")
+	_mark("Inn", "train", "Hold to train in the inn's back yard", false, Vector3(2.4, 0, 0.6))
+	_mark("Outfitter", "outfitter", "Hold to buy light, supplies and gear")
 	_mark("Healer", "healer", "Hold to see the healer")
 	_mark("Market", "market", "Hold to sell at the market stall")
 	for id: String in HALLS:
@@ -77,6 +78,10 @@ func objective() -> String:
 
 func _check_secured() -> void:
 	pass
+
+
+func exp_key(_at: Vector3) -> String:
+	return ""
 
 
 ## The road north. main.gd decides whether you're ready.

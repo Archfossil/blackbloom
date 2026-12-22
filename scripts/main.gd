@@ -65,7 +65,10 @@ func _ready() -> void:
 	Net.screen_unshared.connect(_unwatch)
 	_ui.child_entered_tree.connect(func(node: Node) -> void:
 		if _in_run and _asking < 0 and node is Control:
-			Net.share_screen(node))
+			Net.share_screen(node)
+		# A check was just made: its dice roll out over whatever it led to.
+		if node is MenuScreen and not Journey.pending.is_empty():
+			DiceTray.show_pending.call_deferred(_ui))
 	show_title()
 
 
@@ -811,7 +814,7 @@ func _the_dead() -> Array[String]:
 	var lost := Run.party.filter(func(m: Dictionary) -> bool: return m.lost).map(func(m: Dictionary) -> String: return m.data.name)
 	var lines: Array[String] = []
 	if not dead.is_empty():
-		lines.append("A healer in town could raise %s." % " and ".join(dead))
+		lines.append("%s %s dead, and gone for good." % [" and ".join(dead), "is" if dead.size() == 1 else "are"])
 	if not lost.is_empty():
 		lines.append("%s never came out of the dark." % " and ".join(lost))
 	return lines
@@ -1226,6 +1229,7 @@ func _camp() -> void:
 func _sleep() -> void:
 	var j := Run.journey
 	j.done.append("camped")
+	Run.earn(Run.EXP_DAY, "road:%d" % Run.day())
 	var night := j.camp(_grove_rest)
 	_night = night
 	if night.found:
@@ -1650,6 +1654,8 @@ func _on_town_place(what: String, _hero: Fighter) -> void:
 		"workshops":
 			_tell("The Workshops", ["A wheelwright looks up from a cart bed. \"Wagons are built to order, and paid for with land, not coin.\"",
 				"Nothing here is for sale yet: wagons and their upgrades come with Holdings."] as Array[String])
+		"train":
+			_train()
 		"leave":
 			_leave_town()
 		_:
@@ -1811,14 +1817,20 @@ func _town_cut(before: Array[String], chosen: Array) -> void:
 ## A counter to sell at: the market, a Faction's hall, or the client under First Refusal. One piece at a time.
 func _trade(buyer: String, note := "") -> void:
 	var where := Run.buyer_name(buyer).capitalize() if buyer == Factions.MARKET else Run.buyer_name(buyer)
-	if Run.job in ["banished", "unfinished"]:
-		_tell(where, ["Report to %s first: %s has a claim on what came out of %s." % [_client(), _job("he"), _job("place")]] as Array[String])
+	var claimed := Run.job in ["banished", "unfinished"]
+	var claim := "Report to %s first: %s has a claim on what came out of %s." % [_client(), _job("he"), _job("place")]
+	if claimed and buyer != Factions.MARKET:
+		_tell(where, [claim] as Array[String])
 		return
 	var lines: Array[String] = []
 	if note:
 		lines.append(note)
+	if buyer == Factions.MARKET and claimed:
+		lines.append(claim + " Your own gear is yours to sell.")
+		_ask(where, lines, [["Sell gear", _sell_gear.bind("")], ["That's all", func() -> void: pass]])
+		return
 	if buyer == Factions.MARKET:
-		lines.append("The stall pays Base Price for anything.")
+		lines.append("The stall pays Base Price for anything, and buys gear back.")
 	elif buyer == Run.CLIENT:
 		var client: String = Run.CONTRACTS[Run.contract].client
 		lines.append("%s pays the Favoured Price for anything%s." % [_cap(_job("he")), " %s will take" % Factions.display_name(client) if client else ""])
@@ -1838,9 +1850,64 @@ func _trade(buyer: String, note := "") -> void:
 			Sfx.play("coin")
 			_trade.call_deferred(buyer, "Sold: %s, for %d." % [find.name, price])])
 	if Run.finds.is_empty():
-		lines.append("You have nothing to sell.")
+		lines.append("You have no Treasure to sell.")
+	if buyer == Factions.MARKET:
+		entries.append(["Sell gear", _sell_gear.bind("")])
 	entries.append(["That's all", func() -> void: pass])
 	_ask(where, lines, entries)
+
+
+## [item, haggled total, day]: one haggle a piece a day.
+var _haggles: Array = []
+
+
+## Gear from the packs (not what's worn: take it off first). The stall starts at a quarter of its
+## price; a haggle, rolled in the tray, can bring that to three quarters.
+func _sell_gear(note: String) -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("The stall starts at a quarter of what a piece costs new. Haggle, and a good tongue gets up to three quarters. Worn gear has to come off first. You have %d coin." % Run.coins)
+	var entries: Array = []
+	for i in Run.party.size():
+		if not Run.party[i].alive:
+			continue
+		for item: Dictionary in (Run.party[i].case as Backpack).items():
+			if item.kind != "gear" or Catalog.resale(item.name) <= 0:
+				continue
+			var total := _haggle_total(item)
+			var price := Catalog.resale(item.name, total)
+			var whose: String = Run.party[i].data.name
+			entries.append(["Sell %s from %s's pack for %d%s" % [item.name, whose, price, "" if total > 0 else " (or haggle)"],
+				_gear_sold.bind(i, item, price)])
+			if total == 0:
+				entries.append(["   Haggle over the %s" % item.name, _haggle_over.bind(item)])
+	if entries.is_empty():
+		lines.append("There's no gear in your packs to sell.")
+	entries.append(["Back", _trade.bind(Factions.MARKET, "")])
+	_ask("Selling gear", lines, entries)
+
+
+func _haggle_total(item: Dictionary) -> int:
+	for h: Array in _haggles:
+		if is_same(h[0], item) and h[2] == Run.day():
+			return h[1]
+	return 0
+
+
+func _haggle_over(item: Dictionary) -> void:
+	var who := _dice.best_for(Catalog.HAGGLE_SKILL)
+	var total: int = _dice.hero_test(who, Catalog.HAGGLE_SKILL, 0)[1]
+	_haggles.append([item, maxi(total, 1), Run.day()])
+	_sell_gear.call_deferred("%s haggles: %d. They'll go to %d for the %s." % [Run.party[who].data.name, total,
+		Catalog.resale(item.name, maxi(total, 1)), item.name])
+
+
+func _gear_sold(who: int, item: Dictionary, price: int) -> void:
+	(Run.party[who].case as Backpack).remove(item)
+	Run.coins += price
+	Sfx.play("coin")
+	_sell_gear.call_deferred("Sold: %s, for %d." % [item.name, price])
 
 
 func _outfitter(note := "") -> void:
@@ -1858,8 +1925,42 @@ func _outfitter(note := "") -> void:
 	if Run.journey == null and Run.job in ["", "taken"]:
 		lines.append("Camp Supplies bought: %d, on top of the client's." % Run.extra_supplies)
 		entries.append(["50 Camp Supplies for the wagon (%d coin)" % SHOP.supplies, _buy.bind("supplies")])
+	for i in Run.party.size():
+		if Run.party[i].alive:
+			var sheet := CharacterSheet.from_dict(Run.party[i].data.sheet)
+			entries.append(["Arms and armour for %s (%s)" % [sheet.name, sheet.job], _arms.bind(i, "")])
 	entries.append(["That's all", func() -> void: pass])
 	_ask("The outfitter", lines, entries)
+
+
+## The outfitter keeps Simple and Advanced pieces from each calling's own catalogues. What's bought
+## goes in that hero's pack; a piece above their tier waits there until they've trained for it.
+func _arms(who: int, note: String) -> void:
+	var sheet := CharacterSheet.from_dict(Run.party[who].data.sheet)
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("%s can wear only a %s's gear, and Advanced pieces once they've trained for them. You have %d coin." % [sheet.name, sheet.job, Run.coins])
+	var entries: Array = []
+	for piece: Dictionary in Catalog.for_sale([sheet.job]):
+		var label := "%s (%d coin). %s" % [piece.name, int(piece.entry.price), Items.gear_line(piece.name)]
+		if not sheet.can_use(piece.name):
+			label += " [%s]" % Catalog.refusal(piece.name, sheet.proficiency())
+		entries.append([label, _buy_arms.bind(who, piece.name, int(piece.entry.price))])
+	entries.append(["Back", _outfitter.bind("")])
+	_ask("The outfitter: %s" % sheet.name, lines, entries)
+
+
+func _buy_arms(who: int, item_name: String, price: int) -> void:
+	if Run.coins < price:
+		_arms.call_deferred(who, "You can't pay for that.")
+		return
+	if not Run.give(Items.gear(item_name), who):
+		_arms.call_deferred(who, "There's no room in %s's pack. Make some, then come back." % Run.party[who].data.name)
+		return
+	Run.coins -= price
+	Sfx.play("coin")
+	_arms.call_deferred(who, "Bought: %s, in %s's pack. Put it on from the pack." % [item_name, Run.party[who].data.name])
 
 
 func _lanterns() -> int:
@@ -1974,6 +2075,148 @@ func _hear(count: int) -> String:
 
 
 ## The dead lie in the healer's back room. Each death makes the next raising dearer, and leaves a mark.
+# --- Training ---
+
+const TRAINING_DAYS := 5
+
+## What's left to choose after the Hit Dice: Improvements and Skill Advances, then the summary.
+var _level_steps: Array[Callable] = []
+var _trained_lines: Array[String] = []
+
+
+## Heroes turn Experience into levels: 5 days for everyone training, and coin for every level.
+func _train(chosen: Array = [], note := "") -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("Training takes %d days, whoever trains, and %d coin times each level gained. You have %d coin." % [TRAINING_DAYS,
+		CharacterSheet.TRAINING_PER_LEVEL, Run.coins])
+	var entries: Array = []
+	var cost := 0
+	for i in Run.party.size():
+		var member: Dictionary = Run.party[i]
+		if not member.alive or not member.data.has("sheet"):
+			continue
+		var sheet := _sheet_of(i)
+		if sheet.ready_level() <= sheet.level:
+			var next := "the top of the playtest" if sheet.level >= CharacterSheet.MAX_LEVEL else "%d Experience to level %d" % [sheet.exp_to_next(), sheet.level + 1]
+			entries.append(["%s: level %d, %d Experience (%s)" % [sheet.name, sheet.level, sheet.exp, next], func() -> void: _train.call_deferred(chosen)])
+			continue
+		if i in chosen:
+			cost += sheet.training_cost()
+		entries.append(["%s%s: level %d to %d (%d coin)" % ["[training] " if i in chosen else "", sheet.name, sheet.level, sheet.ready_level(),
+			sheet.training_cost()], func() -> void:
+				var next := chosen.duplicate()
+				if i in next:
+					next.erase(i)
+				else:
+					next.append(i)
+				_train.call_deferred(next)])
+	if not chosen.is_empty():
+		if cost <= Run.coins:
+			entries.push_front(["Train for %d days (%d coin)" % [TRAINING_DAYS, cost], _do_training.bind(chosen)])
+		else:
+			lines.append("That's %d coin. You have %d." % [cost, Run.coins])
+	entries.append(["Not now", func() -> void: pass])
+	_ask("Training", lines, entries)
+
+
+func _sheet_of(i: int) -> CharacterSheet:
+	var sheet := CharacterSheet.from_dict(Run.party[i].data.sheet)
+	sheet.exp = Run.party[i].exp
+	return sheet
+
+
+## A hero's sheet changed: their numbers follow, and they're rested and whole after the days of it.
+func _set_sheet(i: int, sheet: CharacterSheet) -> void:
+	var member: Dictionary = Run.party[i]
+	var data := HeroKits.fighter_data(sheet)
+	member.data = data
+	member.hp = float(data.hp)
+	(member.case as Backpack).cols = maxi((member.case as Backpack).cols, int(data.case_cols))
+	(member.case as Backpack).proficiency = data.proficiency
+
+
+func _do_training(chosen: Array) -> void:
+	var cost := 0
+	for i: int in chosen:
+		cost += _sheet_of(i).training_cost()
+	Run.coins -= cost
+	Run.watch += Run.WATCHES_A_DAY * TRAINING_DAYS
+	_level_steps.clear()
+	_trained_lines = ["%d days pass in the inn's back yard. It's %s." % [TRAINING_DAYS, Calendar.long_date(Run.day())]]
+	for i: int in chosen:
+		var sheet := _sheet_of(i)
+		var target := sheet.ready_level()
+		var start := sheet.level
+		var hp := 0
+		while sheet.level < target:
+			var die := int(sheet.calling().hit_die)
+			var roll := _dice.rng.randi_range(1, die)
+			var gained := sheet.gain_level(roll)
+			hp += gained
+			Journey.pending.append({"label": "%s, level %d: Hit Die" % [sheet.name, sheet.level], "dice": [[die, roll, true]],
+				"flat": sheet.value("CON"), "total": gained, "dc": 0})
+			if sheet.level == 4:
+				_level_steps.append(_improve.bind(i))
+			if sheet.level == 5:
+				_level_steps.append(_advance_skill.bind(i, "Level 5: a Skill Advance"))
+		sheet.exp = Run.party[i].exp
+		_set_sheet(i, sheet)
+		_trained_lines.append("%s goes from level %d to %d, and %d HP." % [sheet.name, start, sheet.level, hp])
+	_next_level_step()
+
+
+func _next_level_step() -> void:
+	if _level_steps.is_empty():
+		_ask("Training", _trained_lines, [["Go on", func() -> void: enter_town.call_deferred()]], func() -> void: enter_town())
+		return
+	var step: Callable = _level_steps.pop_front()
+	step.call()
+
+
+## Level 4: two attributes up a point each, or a skill up a tier.
+func _improve(i: int) -> void:
+	var sheet := _sheet_of(i)
+	_ask("%s: Improvement" % sheet.name, ["Level 4. Choose one."] as Array[String], [
+		["+1 to two different attributes", _raise_attributes.bind(i, "")],
+		["A Skill Advance", _advance_skill.bind(i, "Improvement: a Skill Advance")]])
+
+
+func _raise_attributes(i: int, first: String) -> void:
+	var sheet := _sheet_of(i)
+	var entries: Array = []
+	for attribute: String in Rulebook.ATTRIBUTES:
+		if attribute == first or sheet.score(attribute) >= 20:
+			continue
+		entries.append(["%s %d" % [attribute, sheet.score(attribute)], func() -> void:
+			if first.is_empty():
+				_raise_attributes.call_deferred(i, attribute)
+				return
+			for chosen: String in [first, attribute]:
+				sheet.bonus[chosen] = int(sheet.bonus.get(chosen, 0)) + 1
+			_set_sheet(i, sheet)
+			_trained_lines.append("%s: +1 %s and +1 %s." % [sheet.name, first, attribute])
+			_next_level_step.call_deferred()])
+	_ask("%s: Improvement" % sheet.name, ["%s attribute to raise by 1." % ("First" if first.is_empty() else "Second")] as Array[String], entries)
+
+
+func _advance_skill(i: int, why: String) -> void:
+	var sheet := _sheet_of(i)
+	var tiers: Array[String] = ["untrained", "Trained", "Adept", "Expert"]
+	var entries: Array = []
+	var skills: Array = Rulebook.skills().filter(func(s: String) -> bool: return sheet.can_advance(s))
+	skills.sort_custom(func(a: String, b: String) -> bool: return sheet.skill_tier(a) > sheet.skill_tier(b) or (sheet.skill_tier(a) == sheet.skill_tier(b) and a < b))
+	for skill: String in skills:
+		var tier := sheet.skill_tier(skill)
+		entries.append(["%s: %s to %s" % [skill, tiers[tier], tiers[tier + 1]], func() -> void:
+			sheet.advances.append(skill)
+			_set_sheet(i, sheet)
+			_trained_lines.append("%s: %s is %s now." % [sheet.name, skill, tiers[tier + 1]])
+			_next_level_step.call_deferred()])
+	_ask("%s: %s" % [sheet.name, why], ["Choose a skill to step up a tier."] as Array[String], entries)
+
+
 func _healer(note := "") -> void:
 	var lines: Array[String] = []
 	if note:
@@ -2048,7 +2291,8 @@ func _leave_for_good(note := "") -> void:
 	lines.append("You leave %s on %s, with %d coin." % [_job("town"), Calendar.long_date(Run.day()), Run.coins])
 	var dead := Run.party.filter(func(m: Dictionary) -> bool: return not m.alive and not m.lost).map(func(m: Dictionary) -> String: return m.data.name)
 	if not dead.is_empty():
-		lines.append("%s stay%s behind, in the healer's back room." % [" and ".join(dead), "s" if dead.size() == 1 else ""])
+		lines.append("%s stay%s behind in the healer's back room, unraised, and %s gone for good." % [" and ".join(dead), "s" if dead.size() == 1 else "",
+			"is" if dead.size() == 1 else "are"])
 	var lost := Run.party.filter(func(m: Dictionary) -> bool: return m.lost).map(func(m: Dictionary) -> String: return m.data.name)
 	if not lost.is_empty():
 		lines.append("%s never came out of the dark." % " and ".join(lost))
@@ -2056,6 +2300,7 @@ func _leave_for_good(note := "") -> void:
 
 
 func _end(heading: String, lines: Array[String]) -> void:
+	Run.settle_roster()
 	_clear()
 	_mouse(false)
 	_ui.add_child(MenuScreen.create(heading, lines, [["Back to the surface", show_title]], show_title))

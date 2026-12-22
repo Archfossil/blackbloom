@@ -373,6 +373,10 @@ func _draw_party(me: Fighter) -> void:
 		Ui.bar(self, Rect2(at, Vector2(w, 15 if mine else 9)), hero.hp / hero.max_hp, Ui.BLOOD)
 		Ui.bar(self, Rect2(at + Vector2(0, 19 if mine else 12), Vector2(w, 7 if mine else 4)), hero.stamina / hero.max_stamina,
 			Color("6f6f6f") if hero.exhausted else Color("b9a86a"))
+		# The shield's guard: chipped while it's up, back when it's down.
+		if mine and not hero.shield.is_empty() and hero.is_up():
+			Ui.bar(self, Rect2(at + Vector2(w + 18, 19), Vector2(90, 7)), hero.shield_guard / float(hero.shield.capacity),
+				Color("c9d4dc") if hero.has_effect("shield_up") else Color("7d8a94"))
 		# Dread: fills in the dark, empties in the light.
 		if hero.dread_meter > 0.01 and not hero.escaped and hero.state != Fighter.State.DEAD:
 			var filling := hero.brightness() < Fighter.HALF_LIGHT

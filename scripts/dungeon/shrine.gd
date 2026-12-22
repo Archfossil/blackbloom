@@ -51,6 +51,7 @@ func use(hero: Fighter) -> void:
 func accept(id: String) -> void:
 	restore_used()
 	level.info.shrine_used = true
+	level.earn(Run.EXP_DEED, global_position)
 	Run.accept_boon(id)
 	Sfx.play("learn", self)
 	Events.say("%s. The dungeon gains %d Omen." % [Boons.DATA[id].name, Boons.DATA[id].omen], Color("b98ad9"))

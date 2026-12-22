@@ -8,8 +8,6 @@ const ROWS := 5
 const MIN_COLS := 3
 const TORCH_ROOM := 3
 const OIL_ROOM := 2
-## Body armour's share of a kit's armour when the kit has a shield as well.
-const BODY_SHARE := 0.7
 
 var cols := 4
 var rows := ROWS
@@ -21,8 +19,8 @@ var torches := 0
 var oil := 0
 ## The lantern on its hook under the pack. Bought in town: oil goes in nothing without one.
 var lantern := false
-## The armour pieces the kit came with: what armour_share measures against.
-var kit_armour: Array[String] = []
+## Whose class and tiers decide what goes on the figure (CharacterSheet.proficiency()). Empty: anything.
+var proficiency := {}
 ## The floor beside an open pack takes anything, torches too.
 var ground := false
 
@@ -36,11 +34,9 @@ static func cols_for(strength: int) -> int:
 static func for_hero(data: Dictionary) -> Backpack:
 	var pack := Backpack.new()
 	pack.cols = int(data.get("case_cols", 4))
+	pack.proficiency = data.get("proficiency", {})
 	for name: String in data.get("gear", []):
 		var item := Items.gear(name)
-		var armour: String = Items.GEAR.get(name, {}).get("armour", "")
-		if armour:
-			pack.kit_armour.append(armour)
 		if not pack.wear_anywhere(item):
 			pack.stow(item)
 	return pack
@@ -58,7 +54,7 @@ static func grid(p_cols: int, p_rows: int) -> Backpack:
 ## Online: plain data to send, and back.
 func to_net() -> Dictionary:
 	return {"cols": cols, "rows": rows, "placed": placed, "worn": worn, "torches": torches, "oil": oil,
-		"lantern": lantern, "kit_armour": kit_armour, "ground": ground}
+		"lantern": lantern, "proficiency": proficiency, "ground": ground}
 
 
 static func from_net(d: Dictionary) -> Backpack:
@@ -70,7 +66,7 @@ static func from_net(d: Dictionary) -> Backpack:
 	pack.torches = d.torches
 	pack.oil = d.oil
 	pack.lantern = d.lantern
-	pack.kit_armour.assign(d.kit_armour)
+	pack.proficiency = d.get("proficiency", {})
 	pack.ground = d.ground
 	return pack
 
@@ -204,7 +200,7 @@ func take_treasure() -> Array[Dictionary]:
 
 ## Puts it on, and hands back what was there before (or {}). Not if it doesn't go there.
 func wear(item: Dictionary, slot: String) -> Dictionary:
-	if not Items.fits_slot(item, slot):
+	if not Items.fits_slot(item, slot) or not trained_for(item):
 		return item
 	var before: Dictionary = worn.get(slot, {})
 	remove(item)
@@ -216,7 +212,9 @@ func wear(item: Dictionary, slot: String) -> Dictionary:
 func wear_anywhere(item: Dictionary) -> bool:
 	if item.kind != "gear":
 		return false
-	for kind: String in Items.GEAR.get(item.name, {"slots": []}).slots:
+	if not trained_for(item):
+		return false
+	for kind: String in Items.info(item.name).slots:
 		for slot: String in Items.SLOTS:
 			if slot.trim_suffix("_1").trim_suffix("_2") == kind and not worn.has(slot):
 				wear(item, slot)
@@ -224,13 +222,16 @@ func wear_anywhere(item: Dictionary) -> bool:
 	return false
 
 
-## How much of the kit's armour is on: body armour and shield only count while worn.
-func armour_share() -> float:
-	if kit_armour.is_empty():
-		return 1.0
-	var on := worn.values().map(func(w: Dictionary) -> String: return Items.GEAR.get(w.name, {}).get("armour", ""))
-	var share := 0.0
-	for part: String in kit_armour:
-		if part in on:
-			share += (BODY_SHARE if part == "body" else 1.0 - BODY_SHARE) if kit_armour.size() > 1 else 1.0
-	return share
+## Only gear from the wearer's own catalogues, at tiers they've reached.
+func trained_for(item: Dictionary) -> bool:
+	return item.kind != "gear" or Catalog.usable(item.name, proficiency)
+
+
+## The names of everything on the figure.
+func worn_names() -> Array:
+	return worn.values().map(func(w: Dictionary) -> String: return w.get("name", ""))
+
+
+## What's in a slot, by name, or "".
+func in_slot(slot: String) -> String:
+	return String(worn.get(slot, {}).get("name", ""))

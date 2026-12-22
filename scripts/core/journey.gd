@@ -56,6 +56,11 @@ var side_offer: Array[String] = []
 var share_road := false
 var rng := RandomNumberGenerator.new()
 
+## Checks made since the dice tray last showed them, for it to show: [{label, dice: [[sides, value, kept]],
+## flat, total, dc}]. Negative sides subtract. dc 0: no pass or fail, just a number.
+static var pending: Array = []
+var _roll := {}
+
 
 ## Online: everything but the dice, to send to guests, and back.
 func to_net() -> Dictionary:
@@ -268,27 +273,33 @@ func rest() -> void:
 
 ## The wagon: d20 + Mobility (+ the Guide's level). [passed, total]
 func mobility_test(dc: int, adv := false) -> Array:
-	var total := _d20(adv or helped) + mobility + level_of("guide")
-	return [total >= dc, total]
+	_open("The wagon: Mobility")
+	var total := _d20(adv or helped) + _flat(mobility + level_of("guide"))
+	return _shut(total, dc)
 
 
 ## The wagon holding out against an attack: d20 + Armor. [passed, total]
 func defend_test(dc: int) -> Array:
-	var total := _d20(helped) + armor
-	return [total >= dc, total]
+	_open("The wagon: Armor")
+	var total := _d20(helped) + _flat(armor)
+	return _shut(total, dc)
 
 
 ## One hero's test: d20, the attribute's modifier die and the skill's proficiency die.
 ## skill is a wiki skill such as "INT (Knowledge)". dis: disadvantage, which advantage cancels. [passed, total]
 func hero_test(who: int, skill: String, dc: int, adv := false, dis := false) -> Array:
 	var with_adv := adv or helped
+	_open("%s: %s" % [Run.party[who].data.name, skill])
 	var total := (_d20_low() if dis and not with_adv else _d20(with_adv and not dis)) + roll_bonus(Run.party[who].data, skill)
-	return [total >= dc, total]
+	return _shut(total, dc)
 
 
 ## Wayfarers: their die plus the Profile. 5 or less is friendly, 6-9 wary, 10-13 shady, 14+ hostile.
 func disposition(sides: int) -> int:
-	return rng.randi_range(1, sides) + profile
+	_open("Their mood: 5 or less friendly, 14 or more hostile")
+	var total := _die(sides) + _flat(profile)
+	_shut(total, 0)
+	return total
 
 
 static func disposition_name(total: int) -> String:
@@ -301,18 +312,56 @@ static func disposition_name(total: int) -> String:
 
 func _d20(adv: bool) -> int:
 	var a := rng.randi_range(1, 20)
-	return maxi(a, rng.randi_range(1, 20)) if adv else a
+	if not adv:
+		return _keep(20, a)
+	var b := rng.randi_range(1, 20)
+	_keep(20, mini(a, b), false)
+	return _keep(20, maxi(a, b))
 
 
 func _d20_low() -> int:
-	return mini(rng.randi_range(1, 20), rng.randi_range(1, 20))
+	var a := rng.randi_range(1, 20)
+	var b := rng.randi_range(1, 20)
+	_keep(20, maxi(a, b), false)
+	return _keep(20, mini(a, b))
+
+
+func _die(sides: int) -> int:
+	return _keep(sides, rng.randi_range(1, sides))
+
+
+# --- What the dice tray shows ---
+
+func _open(label: String) -> void:
+	_roll = {"label": label, "dice": [], "flat": 0}
+
+
+func _keep(sides: int, value: int, kept := true) -> int:
+	if not _roll.is_empty():
+		_roll.dice.append([sides, value, kept])
+	return value
+
+
+func _flat(amount: int) -> int:
+	if not _roll.is_empty():
+		_roll.flat += amount
+	return amount
+
+
+func _shut(total: int, dc: int) -> Array:
+	if not _roll.is_empty():
+		_roll.total = total
+		_roll.dc = dc
+		pending.append(_roll)
+		_roll = {}
+	return [total >= dc, total]
 
 
 func roll_bonus(data: Dictionary, skill: String) -> int:
 	var dice := bonus_dice(data, skill)
 	var total := 0
 	for sides: int in dice:
-		total += signi(sides) * rng.randi_range(1, absi(sides))
+		total += signi(sides) * _keep(sides, rng.randi_range(1, absi(sides)))
 	return total
 
 
@@ -325,8 +374,9 @@ static func bonus_dice(data: Dictionary, skill: String) -> Array[int]:
 	var value := Rulebook.mod_value(sheet.score(skill.get_slice(" ", 0)))
 	if value != 0:
 		out.append(signi(value) * absi(value) * 2)
-	if sheet.trained(skill):
-		out.append(4)
+	var tier := sheet.skill_tier(skill)
+	if tier > 0:
+		out.append([4, 6, 8, 10][mini(tier, 4) - 1])  # Trained d4, Adept d6, Expert d8
 	return out
 
 

@@ -74,6 +74,105 @@
 			"Alchemy Kit": {
 				"price": 25
 			}
+		},
+		"gear": {
+			"Light Hammer": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d4 Crush",
+				"group": "Hammer",
+				"qualities": "Light, Thrown (20/60 ft)",
+				"slots": "1"
+			},
+			"Shortsword": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 10,
+				"damage": "1d6 Slash",
+				"group": "Sword",
+				"qualities": "Finesse, Light",
+				"slots": "1"
+			},
+			"Light Crossbow": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 25,
+				"damage": "1d8 Pierce",
+				"group": "Crossbow",
+				"qualities": "Ranged (80/320 ft), Ammunition, Slow Loading",
+				"slots": "1"
+			},
+			"Buckler": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 5,
+				"shield": 1,
+				"raised": "",
+				"group": "Shield",
+				"qualities": "Passive DEF +1",
+				"slots": "1"
+			},
+			"Repeating Crossbow": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 120,
+				"damage": "1d8 Pierce",
+				"group": "Crossbow",
+				"qualities": "Ranged (60/240 ft), Ammunition",
+				"slots": "1"
+			},
+			"Pistol": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 150,
+				"damage": "1d10 Pierce",
+				"group": "Firearm",
+				"qualities": "Ranged (40/160 ft), Ammunition, Misfire 1, Slow Loading",
+				"slots": "1"
+			},
+			"Musket": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 250,
+				"damage": "1d12 Pierce",
+				"group": "Firearm",
+				"qualities": "Ranged (80/320 ft), Ammunition, Misfire 2, Slow Loading, Two-Handed",
+				"slots": "Bulky 2"
+			},
+			"Leather Apron": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 5,
+				"armour": "Light",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Leather Armour": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 25,
+				"armour": "Light",
+				"ar": 2,
+				"slots": "1"
+			},
+			"Chain Shirt": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 50,
+				"armour": "Medium",
+				"ar": 3,
+				"slots": "1"
+			},
+			"Riveted Plate": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 300,
+				"armour": "Medium",
+				"ar": 4,
+				"extra": "Counts as two Augmented Items for Enhanced Defence (+2 AR)",
+				"slots": "1"
+			}
 		}
 	},
 	"Barbarian": {
@@ -156,6 +255,141 @@
 			},
 			"War Paint": {
 				"price": 5
+			}
+		},
+		"gear": {
+			"Battleaxe": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 10,
+				"damage": "1d8 Slash",
+				"group": "Axe",
+				"qualities": "Puissant",
+				"slots": "1"
+			},
+			"Greatclub": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d8 Crush",
+				"group": "Hammer",
+				"qualities": "Puissant, Heavy, Brutal 1",
+				"slots": "1"
+			},
+			"Handaxe": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 5,
+				"damage": "1d6 Slash",
+				"group": "Axe",
+				"qualities": "Puissant, Light, Thrown (20/40 ft)",
+				"slots": "1"
+			},
+			"Javelin": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d6 Pierce",
+				"group": "Spear",
+				"qualities": "Puissant, Thrown (30/60 ft)",
+				"slots": "Light 3"
+			},
+			"Spear": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d6 Pierce",
+				"group": "Spear",
+				"qualities": "Versatile, Thrown (20/40 ft)",
+				"slots": "1"
+			},
+			"Greataxe": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 30,
+				"damage": "1d12 Slash",
+				"group": "Axe",
+				"qualities": "Puissant, Heavy, Brutal 1",
+				"slots": "Bulky 2"
+			},
+			"Maul": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 25,
+				"damage": "2d6 Crush",
+				"group": "Hammer",
+				"qualities": "Puissant, Heavy, Brutal 1",
+				"slots": "Bulky 2"
+			},
+			"Morningstar": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 15,
+				"damage": "1d8 Rend",
+				"group": "Flail",
+				"qualities": "Puissant, Brutal 1",
+				"slots": "1"
+			},
+			"Chain Hook": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 20,
+				"damage": "1d6 Rend",
+				"group": "Whip",
+				"qualities": "Puissant, Reach",
+				"slots": "1"
+			},
+			"Bloodletter": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 80,
+				"damage": "1d10 Slash",
+				"group": "Axe",
+				"qualities": "Puissant, Heavy, Brutal 2",
+				"slots": "Bulky 2"
+			},
+			"Hide Wraps": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 10,
+				"armour": "Light",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Fur Mantle": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 20,
+				"armour": "Light",
+				"ar": 2,
+				"extra": "Cold weather causes you no harm",
+				"slots": "1"
+			},
+			"Scale Hauberk": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 50,
+				"armour": "Medium",
+				"ar": 4,
+				"slots": "1"
+			},
+			"Trophy Cloak": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 120,
+				"armour": "Light",
+				"ar": 3,
+				"extra": "ADV on CHA (Oration) checks to intimidate",
+				"slots": "1"
+			},
+			"Bone Plate": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 180,
+				"armour": "Medium",
+				"ar": 5,
+				"extra": "+1 DR while raging",
+				"slots": "Bulky 2"
 			}
 		}
 	},
@@ -245,6 +479,159 @@
 			},
 			"Holy Water": {
 				"price": 25
+			}
+		},
+		"gear": {
+			"Mace": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 5,
+				"damage": "1d6 Crush",
+				"group": "Hammer",
+				"qualities": "Puissant",
+				"slots": "1"
+			},
+			"Warhammer": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 15,
+				"damage": "1d8 Crush",
+				"group": "Hammer",
+				"qualities": "Puissant",
+				"slots": "1"
+			},
+			"Flail": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 10,
+				"damage": "1d8 Crush",
+				"group": "Flail",
+				"qualities": "Puissant",
+				"slots": "1"
+			},
+			"Sling": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d4 Crush",
+				"group": "Sling",
+				"qualities": "Precision, Ranged (30/120 ft), Ammunition",
+				"slots": "Light 3"
+			},
+			"Round Shield": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 10,
+				"shield": 1,
+				"raised": "",
+				"group": "Shield",
+				"qualities": "Passive DEF +1, Raised DEF +2",
+				"slots": "1"
+			},
+			"Morningstar": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 15,
+				"damage": "1d8 Rend",
+				"group": "Flail",
+				"qualities": "Puissant, Brutal 1",
+				"slots": "1"
+			},
+			"Great Maul": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 30,
+				"damage": "2d6 Crush",
+				"group": "Hammer",
+				"qualities": "Puissant, Heavy, Brutal 1",
+				"slots": "Bulky 2"
+			},
+			"Bell Mace": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 40,
+				"damage": "1d8 Crush",
+				"group": "Hammer",
+				"qualities": "Puissant",
+				"slots": "1"
+			},
+			"Hearthiron": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 80,
+				"damage": "1d8 Crush",
+				"group": "Hammer",
+				"qualities": "Puissant",
+				"slots": "1"
+			},
+			"Vestments": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 10,
+				"armour": "Light",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Chain Shirt": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 40,
+				"armour": "Medium",
+				"ar": 3,
+				"slots": "1"
+			},
+			"Ringmail": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 40,
+				"armour": "Heavy",
+				"ar": 4,
+				"slots": "Bulky 2"
+			},
+			"Scale Vestment": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 80,
+				"armour": "Medium",
+				"ar": 4,
+				"slots": "1"
+			},
+			"Templar Plate": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 300,
+				"armour": "Heavy",
+				"ar": 6,
+				"slots": "Bulky 2"
+			},
+			"Pilgrim's Mail": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 220,
+				"armour": "Heavy",
+				"ar": 5,
+				"extra": "You gain no Exhaustion from a second march in a day",
+				"slots": "Bulky 2"
+			},
+			"Basic Holy Symbol": {
+				"catalog": "equipment",
+				"tier": "Simple",
+				"price": 25
+			},
+			"Censer": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 300
+			},
+			"Symbol of Hope": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 400
+			},
+			"Hearthstone": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 500
 			}
 		}
 	},
@@ -348,6 +735,225 @@
 			"Arrow quiver": {
 				"price": 5
 			}
+		},
+		"gear": {
+			"Forest Pike": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 5,
+				"damage": "1d8 Pierce",
+				"group": "Spear",
+				"qualities": "Versatile, Reach",
+				"slots": "1"
+			},
+			"Harvester's Sickle": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 4,
+				"damage": "1d6 Rend",
+				"group": "Knife",
+				"qualities": "Finesse, High Crit",
+				"slots": "1"
+			},
+			"Hatchet": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 5,
+				"damage": "1d6 Slash",
+				"group": "Axe",
+				"qualities": "Puissant, Light, Thrown (10/15 ft)",
+				"slots": "1"
+			},
+			"Hunting Knife": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 3,
+				"damage": "1d4 Slash",
+				"group": "Knife",
+				"qualities": "Versatile, Light",
+				"slots": "1"
+			},
+			"Hunting Spear": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 3,
+				"damage": "1d6 Pierce",
+				"group": "Spear",
+				"qualities": "Versatile, Light, Thrown (15/25 ft)",
+				"slots": "Light 2"
+			},
+			"Shillelagh": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d6 Crush",
+				"group": "Hammer",
+				"qualities": "Puissant",
+				"slots": "1"
+			},
+			"Stone Thrower": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d4 Crush",
+				"group": "Sling",
+				"qualities": "Precision, High Crit, Ranged (20/30 ft)",
+				"slots": "Light 3"
+			},
+			"Woodland Staff": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 3,
+				"damage": "1d8 / 1d8 Crush",
+				"group": "Staff",
+				"qualities": "Puissant, Double",
+				"slots": "1"
+			},
+			"Heartwood Longbow": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 30,
+				"damage": "1d10 Pierce",
+				"group": "Bow",
+				"qualities": "Precision, Ranged (60/120 ft), Ammunition, Heavy",
+				"slots": "1"
+			},
+			"Oak's Reach": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 160,
+				"damage": "1d10 Pierce",
+				"group": "Polearm, Spear",
+				"qualities": "Versatile, Heavy, Reach",
+				"slots": "Bulky 2"
+			},
+			"Shamshir": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 25,
+				"damage": "1d8 Slash",
+				"group": "Sword",
+				"qualities": "Versatile, Defensive (+1), Light",
+				"slots": "1"
+			},
+			"Sylvan Scythe": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 30,
+				"damage": "2d4 Slash",
+				"group": "Sword",
+				"qualities": "Finesse, Heavy, Reach",
+				"slots": "Bulky 2"
+			},
+			"Talwar": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 50,
+				"damage": "2d4 Slash",
+				"group": "Sword",
+				"qualities": "Puissant, Defensive (+2), Heavy",
+				"slots": "1"
+			},
+			"Thorned Shortbow": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 30,
+				"damage": "1d8 Pierce",
+				"group": "Bow",
+				"qualities": "Precision, Ranged (40/80 ft), Ammunition",
+				"slots": "1"
+			},
+			"Viper's Bite": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 15,
+				"damage": "1d8 Pierce",
+				"group": "Spear",
+				"qualities": "Finesse, Defensive (+1), Light, Reach, Thrown (10/15 ft)",
+				"slots": "1"
+			},
+			"Bark Shield": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 5,
+				"shield": 1,
+				"raised": "1 AP: +1",
+				"qualities": "Finesse, Defensive",
+				"slots": "1"
+			},
+			"Sun Shield": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 7,
+				"shield": 2,
+				"raised": "1 AP: +2",
+				"qualities": "Versatile, Defensive",
+				"slots": "1"
+			},
+			"Leather Armor": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 25,
+				"armour": "Light",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Pelts Upon Pelts": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 30,
+				"armour": "Medium",
+				"ar": 3,
+				"extra": "DR pool up to 10",
+				"slots": "Bulky 2"
+			},
+			"Ironwood Cuirass": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 55,
+				"armour": "Light",
+				"ar": 2,
+				"ar_text": "2 + 3 Plates",
+				"extra": "Plates break on a natural 1",
+				"slots": "1"
+			},
+			"Ashen Ghostwood Breastplate": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 840,
+				"armour": "Light",
+				"ar": 4,
+				"extra": "Ash Cloud; 10 DR",
+				"slots": "1"
+			},
+			"Panoply Robes": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 120,
+				"armour": "Medium",
+				"ar": 3,
+				"slots": "Bulky 2"
+			},
+			"Basic Totem": {
+				"catalog": "equipment",
+				"tier": "Simple",
+				"price": 360
+			},
+			"Autumn Harvest Totem": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 520
+			},
+			"Summer Growth Totem": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 680
+			},
+			"Winter's Grasp Totem": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 840
+			}
 		}
 	},
 	"Eidolon": {
@@ -427,6 +1033,116 @@
 			},
 			"Incense Kit": {
 				"price": 10
+			}
+		},
+		"gear": {
+			"Quarterstaff": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d6 Crush",
+				"group": "Staff",
+				"qualities": "Versatile",
+				"slots": "1"
+			},
+			"Spear": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d6 Pierce",
+				"group": "Spear",
+				"qualities": "Versatile, Thrown (20/40 ft)",
+				"slots": "1"
+			},
+			"Handaxe": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 5,
+				"damage": "1d6 Slash",
+				"group": "Axe",
+				"qualities": "Light, Thrown (20/60 ft)",
+				"slots": "1"
+			},
+			"Shortbow": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 25,
+				"damage": "1d6 Pierce",
+				"group": "Bow",
+				"qualities": "Ranged (80/320 ft), Ammunition",
+				"slots": "1"
+			},
+			"Glaive": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 20,
+				"damage": "1d10 Slash",
+				"group": "Polearm, Axe",
+				"qualities": "Heavy, Reach",
+				"slots": "Bulky 2"
+			},
+			"Spirit Lantern-Staff": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 120,
+				"damage": "1d6 Crush",
+				"group": "Staff",
+				"qualities": "Versatile",
+				"slots": "1"
+			},
+			"Gambeson": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 10,
+				"armour": "Light",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Hide Armour": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 10,
+				"armour": "Medium",
+				"ar": 2,
+				"slots": "1"
+			},
+			"Scale Mail": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 50,
+				"armour": "Medium",
+				"ar": 3,
+				"extra": "D.ADV on DEX (Stealth) checks",
+				"slots": "1"
+			},
+			"Spirit-Bound Mail": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 250,
+				"armour": "Medium",
+				"ar": 4,
+				"extra": "+1 AR while in Archon form",
+				"slots": "1"
+			},
+			"Reliquary": {
+				"catalog": "equipment",
+				"tier": "Simple",
+				"price": 25
+			},
+			"Seal of Binding": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 300
+			},
+			"Omen Bones": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 300
+			},
+			"Crown of Many Voices": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 800
 			}
 		}
 	},
@@ -532,6 +1248,176 @@
 			"Quarrel case": {
 				"price": 5
 			}
+		},
+		"gear": {
+			"Baton": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 5,
+				"damage": "1d6 Crush",
+				"group": "Hammer",
+				"qualities": "Puissant",
+				"slots": "1"
+			},
+			"Gladius": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 15,
+				"damage": "1d6 Slash or Pierce",
+				"group": "Sword",
+				"qualities": "Versatile, Light, Accurate",
+				"slots": "1"
+			},
+			"Javelin": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 5,
+				"damage": "1d6 Pierce",
+				"group": "Spear",
+				"qualities": "Versatile, Thrown (20/40 ft)",
+				"slots": "Light 2"
+			},
+			"Pugio": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 4,
+				"damage": "1d4 + 1 Pierce or Slash",
+				"group": "Knife",
+				"qualities": "Versatile, Light",
+				"slots": "1"
+			},
+			"Rapier": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 25,
+				"damage": "1d8 Pierce",
+				"group": "Fencing",
+				"qualities": "Finesse, Defensive, Light, Accurate",
+				"slots": "1"
+			},
+			"Spatha": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 20,
+				"damage": "1d10 Slash or Pierce",
+				"group": "Sword",
+				"qualities": "Versatile",
+				"slots": "1"
+			},
+			"Clipeus": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 10,
+				"shield": 2,
+				"raised": "1 AP: +2",
+				"qualities": "Versatile, Defensive",
+				"slots": "1"
+			},
+			"Bastard Sword": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 40,
+				"damage": "1d10 Slash or Pierce",
+				"group": "Sword",
+				"qualities": "Versatile, Heavy",
+				"slots": "Bulky 2"
+			},
+			"Cranequin": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 30,
+				"damage": "1d10 Pierce",
+				"group": "Crossbow",
+				"qualities": "Precision, Ranged (30/50 ft), Ammunition, Heavy, Slow Loading",
+				"slots": "Bulky 2"
+			},
+			"Pilum": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 9,
+				"damage": "1d8 Pierce (1d10 thrown)",
+				"group": "Spear",
+				"qualities": "Versatile, Thrown (20/40 ft)",
+				"slots": "1"
+			},
+			"Saber": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 13,
+				"damage": "1d8 Slash",
+				"group": "Fencing",
+				"qualities": "Versatile, Light",
+				"slots": "1"
+			},
+			"Scutum": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 45,
+				"shield": 3,
+				"raised": "2 AP: +3",
+				"qualities": "Puissant, Defensive. Bash: 1 Crush",
+				"slots": "Bulky 2"
+			},
+			"Gambeson": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 5,
+				"armour": "Light",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Warrior's Raiment": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 25,
+				"armour": "Light",
+				"ar": 3,
+				"slots": "1"
+			},
+			"Bronze Cuirass": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 60,
+				"armour": "Medium",
+				"ar": 6,
+				"slots": "1"
+			},
+			"Layered Scales & Plate": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 80,
+				"armour": "Heavy",
+				"ar": 8,
+				"extra": "1d2 DR; plume mount",
+				"slots": "Bulky 3"
+			},
+			"Venator Raiment": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 50,
+				"armour": "Light",
+				"ar": 4,
+				"extra": "Plume mount",
+				"slots": "1"
+			},
+			"Nemesis Cuirass": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 175,
+				"armour": "Medium",
+				"ar": 7,
+				"extra": "Plume mount",
+				"slots": "1"
+			},
+			"Rex Platemail": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 300,
+				"armour": "Heavy",
+				"ar": 10,
+				"extra": "1d4 DR; plume mount",
+				"slots": "Bulky 3"
+			}
 		}
 	},
 	"Gunslinger": {
@@ -621,6 +1507,148 @@
 			"Bandolier": {
 				"price": 10
 			}
+		},
+		"gear": {
+			"Dagger": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d4 Pierce",
+				"group": "Knife",
+				"qualities": "Finesse, Light, Thrown (20/40 ft), Accurate",
+				"slots": "1"
+			},
+			"Shortsword": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 10,
+				"damage": "1d6 Slash",
+				"group": "Sword",
+				"qualities": "Finesse, Light",
+				"slots": "1"
+			},
+			"Pistol": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 150,
+				"damage": "1d10 Pierce",
+				"group": "Firearm",
+				"qualities": "Ranged (40/160 ft), Ammunition, Misfire 1, Slow Loading",
+				"slots": "1"
+			},
+			"Musket": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 250,
+				"damage": "1d12 Pierce",
+				"group": "Firearm",
+				"qualities": "Ranged (80/320 ft), Ammunition, Misfire 2, Slow Loading, Two-Handed",
+				"slots": "Bulky 2"
+			},
+			"Powder Pouch": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 5,
+				"damage": "—",
+				"qualities": "Ammunition",
+				"slots": "Light 3"
+			},
+			"Bomba": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 25,
+				"damage": "2d6 Heat",
+				"group": "Bomb",
+				"qualities": "Thrown (20/60 ft), 10 ft burst, DEX save",
+				"slots": "Light 3"
+			},
+			"Pepperbox": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 300,
+				"damage": "1d8 Pierce",
+				"group": "Firearm",
+				"qualities": "Ranged (30/90 ft), Ammunition, Misfire 2, three shots before reloading",
+				"slots": "1"
+			},
+			"Blunderbuss": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 300,
+				"damage": "2d8 Pierce",
+				"group": "Firearm",
+				"qualities": "15 ft cone, DEX save, Misfire 3, Slow Loading, Two-Handed",
+				"slots": "Bulky 2"
+			},
+			"Long Rifle": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 500,
+				"damage": "2d6 Pierce",
+				"group": "Firearm",
+				"qualities": "Ranged (150/600 ft), Ammunition, Misfire 2, Slow Loading, Two-Handed, Accurate",
+				"slots": "Bulky 2"
+			},
+			"Grenadier's Sling": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 80,
+				"damage": "—",
+				"group": "Bomb",
+				"qualities": "Bombas you throw with it reach 120 ft",
+				"slots": "1"
+			},
+			"Needlegun": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 200,
+				"damage": "1d4 Pierce",
+				"group": "Firearm",
+				"qualities": "Ranged (40/160 ft), fires syringes, no Misfire, almost silent",
+				"slots": "1"
+			},
+			"Riot Shield": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 60,
+				"damage": "—",
+				"group": "Shield",
+				"qualities": "+2 to Defense rolls. A slot in it lets you fire a pistol through it",
+				"slots": "Bulky 2"
+			},
+			"Duster": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 10,
+				"armour": "Light",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Leather Armour": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 25,
+				"armour": "Light",
+				"ar": 2,
+				"slots": "1"
+			},
+			"Buff Coat": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 50,
+				"armour": "Medium",
+				"ar": 3,
+				"slots": "1"
+			},
+			"Sapper's Plate": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 250,
+				"armour": "Medium",
+				"ar": 4,
+				"extra": "Resistance to Heat damage from your own bombas",
+				"slots": "1"
+			}
 		}
 	},
 	"Invoker": {
@@ -703,6 +1731,116 @@
 			"Bolt case": {
 				"price": 5
 			}
+		},
+		"gear": {
+			"Mace": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 5,
+				"damage": "1d6 Crush",
+				"group": "Hammer",
+				"qualities": "Puissant",
+				"slots": "1"
+			},
+			"Quarterstaff": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d6 Crush",
+				"group": "Staff",
+				"qualities": "Versatile",
+				"slots": "1"
+			},
+			"Sickle": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d4 Slash",
+				"group": "Knife",
+				"qualities": "Finesse, Light",
+				"slots": "1"
+			},
+			"Light Crossbow": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 25,
+				"damage": "1d8 Pierce",
+				"group": "Crossbow",
+				"qualities": "Precision, Ranged (60/120 ft), Ammunition, Slow Loading",
+				"slots": "1"
+			},
+			"Buckler": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 5,
+				"shield": 1,
+				"raised": "",
+				"group": "Shield",
+				"qualities": "Passive DEF +1",
+				"slots": "1"
+			},
+			"Vestments": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 10,
+				"armour": "Light",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Quilted Cassock": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 25,
+				"armour": "Light",
+				"ar": 2,
+				"slots": "1"
+			},
+			"Chain Shirt": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 40,
+				"armour": "Medium",
+				"ar": 3,
+				"slots": "1"
+			},
+			"Consecrated Mail": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 180,
+				"armour": "Medium",
+				"ar": 5,
+				"extra": "Resistance to Curse damage",
+				"slots": "Bulky 2"
+			},
+			"Dusk Robes": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 150,
+				"armour": "Light",
+				"ar": 3,
+				"extra": "ADV on DEX (Stealth) checks; your Step Through Shadow range is 45 ft",
+				"slots": "1"
+			},
+			"Basic Holy Symbol": {
+				"catalog": "equipment",
+				"tier": "Simple",
+				"price": 25
+			},
+			"Symbol of Hope": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 400
+			},
+			"Shard of Night": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 500
+			},
+			"Reliquary": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 800
+			}
 		}
 	},
 	"Magus": {
@@ -781,6 +1919,140 @@
 			"Bolt case": {
 				"price": 5
 			}
+		},
+		"gear": {
+			"Arming Sword": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 15,
+				"damage": "1d8 Slash",
+				"group": "Sword",
+				"qualities": "Versatile",
+				"slots": "1"
+			},
+			"Dagger": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d4 Pierce",
+				"group": "Knife",
+				"qualities": "Finesse, Light, Thrown (20/40 ft), Accurate",
+				"slots": "1"
+			},
+			"Mace": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 5,
+				"damage": "1d6 Crush",
+				"group": "Hammer",
+				"qualities": "Puissant",
+				"slots": "1"
+			},
+			"Spear": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d6 Pierce",
+				"group": "Spear",
+				"qualities": "Versatile, Thrown (20/40 ft)",
+				"slots": "1"
+			},
+			"Hand Crossbow": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 25,
+				"damage": "1d6 Pierce",
+				"group": "Crossbow",
+				"qualities": "Precision, Ranged (30/60 ft), Ammunition, Light, Slow Loading",
+				"slots": "1"
+			},
+			"Duelling Blade": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 30,
+				"damage": "1d8 Pierce",
+				"group": "Fencing",
+				"qualities": "Finesse, Light, Defensive (+1), Accurate",
+				"slots": "1"
+			},
+			"Glaive": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 25,
+				"damage": "1d10 Slash",
+				"group": "Polearm, Sword",
+				"qualities": "Puissant, Heavy, Reach",
+				"slots": "Bulky 2"
+			},
+			"Runeblade": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 60,
+				"damage": "1d10 Slash",
+				"group": "Sword",
+				"qualities": "Versatile",
+				"slots": "1"
+			},
+			"Twinblade": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 40,
+				"damage": "1d6 / 1d6 Slash",
+				"group": "Sword",
+				"qualities": "Finesse, Double",
+				"slots": "1"
+			},
+			"Stormedge Saber": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 80,
+				"damage": "1d8 Slash",
+				"group": "Fencing",
+				"qualities": "Finesse, Light",
+				"slots": "1"
+			},
+			"Quilted Coat": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 10,
+				"armour": "Light",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Studded Coat": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 25,
+				"armour": "Light",
+				"ar": 2,
+				"slots": "1"
+			},
+			"Brigandine": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 50,
+				"armour": "Medium",
+				"ar": 4,
+				"slots": "1"
+			},
+			"Runed Longcoat": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 120,
+				"armour": "Light",
+				"ar": 3,
+				"extra": "+1 to Defense rolls against spell attacks",
+				"slots": "1"
+			},
+			"Mirrored Brigandine": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 200,
+				"armour": "Medium",
+				"ar": 5,
+				"extra": "Once per Short Rest, when a spell attack misses you, its caster takes 1d6 Disruption damage",
+				"slots": "Bulky 2"
+			}
 		}
 	},
 	"Monk": {
@@ -846,6 +2118,131 @@
 			},
 			"Hand Wraps": {
 				"price": 1
+			}
+		},
+		"gear": {
+			"Bo Staff": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 3,
+				"damage": "1d6 / 1d6 Crush",
+				"group": "Staff",
+				"qualities": "Versatile, Double",
+				"slots": "1"
+			},
+			"Kama": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 3,
+				"damage": "1d6 Slash",
+				"group": "Knife",
+				"qualities": "Finesse, Light",
+				"slots": "1"
+			},
+			"Nunchaku": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d6 Crush",
+				"group": "Flail",
+				"qualities": "Finesse, Light",
+				"slots": "1"
+			},
+			"Sai": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 3,
+				"damage": "1d4 Pierce",
+				"group": "Knife",
+				"qualities": "Finesse, Light, Defensive (+1)",
+				"slots": "1"
+			},
+			"Throwing Stars": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d4 Pierce",
+				"group": "Dart",
+				"qualities": "Precision, Thrown (20/40 ft)",
+				"slots": "Light 5"
+			},
+			"Hook Swords": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 20,
+				"damage": "1d6 Slash",
+				"group": "Sword",
+				"qualities": "Finesse, Light",
+				"slots": "1"
+			},
+			"Meteor Hammer": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 15,
+				"damage": "1d8 Crush",
+				"group": "Flail",
+				"qualities": "Puissant, Reach",
+				"slots": "1"
+			},
+			"Monk's Spade": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 25,
+				"damage": "1d10 Slash or Crush",
+				"group": "Polearm, Spear",
+				"qualities": "Versatile, Heavy, Reach",
+				"slots": "Bulky 2"
+			},
+			"Three-Section Staff": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 15,
+				"damage": "1d8 Crush",
+				"group": "Flail, Staff",
+				"qualities": "Finesse, Reach",
+				"slots": "1"
+			},
+			"Sunfire Knuckles": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 60,
+				"damage": "Martial Arts die Radiant",
+				"group": "Sparring",
+				"qualities": "Versatile",
+				"slots": "Light 2"
+			},
+			"Monastery Robes": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 1,
+				"armour": "None",
+				"ar": 0
+			},
+			"Padded Gi": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 10,
+				"armour": "None",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Windstep Robes": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 60,
+				"armour": "None",
+				"ar": 1,
+				"extra": "+5 ft speed",
+				"slots": "1"
+			},
+			"Sun-Woven Vestments": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 120,
+				"armour": "None",
+				"ar": 2,
+				"extra": "Resistance to Radiant damage",
+				"slots": "1"
 			}
 		}
 	},
@@ -924,6 +2321,80 @@
 			},
 			"Herbalism Kit": {
 				"price": 15
+			}
+		},
+		"gear": {
+			"Walking Stick": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d6 Crush",
+				"group": "Staff",
+				"qualities": "Versatile",
+				"slots": "1"
+			},
+			"Dagger": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d4 Pierce",
+				"group": "Knife",
+				"qualities": "Finesse, Light, Thrown (20/40 ft), Accurate",
+				"slots": "1"
+			},
+			"Sling": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d4 Crush",
+				"group": "Sling",
+				"qualities": "Precision, Ranged (30/120 ft), Ammunition",
+				"slots": "Light 3"
+			},
+			"Travelling Coat": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 10,
+				"armour": "Light",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Padded Jerkin": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 25,
+				"armour": "Light",
+				"ar": 2,
+				"slots": "1"
+			},
+			"Tactician's Coat": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 150,
+				"armour": "Light",
+				"ar": 3,
+				"extra": "+1 to Defense rolls while you're within 10 ft of one of your Set Pieces",
+				"slots": "1"
+			},
+			"Quartz Pendulum": {
+				"catalog": "equipment",
+				"tier": "Simple",
+				"price": 25
+			},
+			"Lens of Clarity": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 400
+			},
+			"Naturalist's Herbarium": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 300
+			},
+			"Third Eye Circlet": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 800
 			}
 		}
 	},
@@ -1006,6 +2477,150 @@
 			"Oath Tabard": {
 				"price": 5
 			}
+		},
+		"gear": {
+			"Arming Sword": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 15,
+				"damage": "1d8 Slash",
+				"group": "Sword",
+				"qualities": "Versatile",
+				"slots": "1"
+			},
+			"Mace": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 5,
+				"damage": "1d6 Crush",
+				"group": "Hammer",
+				"qualities": "Puissant",
+				"slots": "1"
+			},
+			"Spear": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d6 Pierce",
+				"group": "Spear",
+				"qualities": "Versatile, Thrown (20/40 ft)",
+				"slots": "1"
+			},
+			"Javelin": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d6 Pierce",
+				"group": "Spear",
+				"qualities": "Puissant, Thrown (30/60 ft)",
+				"slots": "Light 3"
+			},
+			"Heater Shield": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 10,
+				"shield": 1,
+				"raised": "",
+				"group": "Shield",
+				"qualities": "Passive DEF +1, Raised DEF +2",
+				"slots": "1"
+			},
+			"Longsword": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 25,
+				"damage": "1d10 Slash",
+				"group": "Sword",
+				"qualities": "Versatile, Heavy",
+				"slots": "1"
+			},
+			"Greatsword": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 50,
+				"damage": "2d6 Slash",
+				"group": "Sword",
+				"qualities": "Puissant, Heavy, Brutal 1",
+				"slots": "Bulky 2"
+			},
+			"Lance": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 20,
+				"damage": "1d12 Pierce",
+				"group": "Polearm, Spear",
+				"qualities": "Puissant, Reach",
+				"slots": "Bulky 2"
+			},
+			"Tower Shield": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 40,
+				"shield": 2,
+				"raised": "",
+				"group": "Shield",
+				"qualities": "Passive DEF +2, Raised DEF +3",
+				"slots": "Bulky 2"
+			},
+			"Vow-Blade": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 90,
+				"damage": "1d8 Slash",
+				"group": "Sword",
+				"qualities": "Versatile",
+				"slots": "1"
+			},
+			"Gambeson": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 10,
+				"armour": "Light",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Chainmail": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 40,
+				"armour": "Medium",
+				"ar": 3,
+				"slots": "1"
+			},
+			"Splint": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 60,
+				"armour": "Heavy",
+				"ar": 5,
+				"slots": "Bulky 2"
+			},
+			"Half-Plate": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 150,
+				"armour": "Medium",
+				"ar": 5,
+				"slots": "1"
+			},
+			"Full Plate": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 400,
+				"armour": "Heavy",
+				"ar": 7,
+				"extra": "D.ADV on DEX (Stealth) checks",
+				"slots": "Bulky 2"
+			},
+			"Oathbound Plate": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 350,
+				"armour": "Heavy",
+				"ar": 6,
+				"extra": "+1 DR while your Divine Challenge mark is on an enemy",
+				"slots": "Bulky 2"
+			}
 		}
 	},
 	"Psion": {
@@ -1082,6 +2697,80 @@
 			},
 			"Meditation Mat": {
 				"price": 2
+			}
+		},
+		"gear": {
+			"Dagger": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d4 Pierce",
+				"group": "Knife",
+				"qualities": "Finesse, Light, Thrown (20/40 ft), Accurate",
+				"slots": "1"
+			},
+			"Quarterstaff": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d6 Crush",
+				"group": "Staff",
+				"qualities": "Versatile",
+				"slots": "1"
+			},
+			"Throwing Discs": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 3,
+				"damage": "1d4 Slash",
+				"group": "Dart",
+				"qualities": "Light, Thrown (30/60 ft)",
+				"slots": "Light 3"
+			},
+			"Padded Robes": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 10,
+				"armour": "Light",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Leather Armour": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 25,
+				"armour": "Light",
+				"ar": 2,
+				"slots": "1"
+			},
+			"Kinetic Harness": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 200,
+				"armour": "Light",
+				"ar": 3,
+				"extra": "+5 ft to Psionic Charge's range for each enemy you hit with it this combat",
+				"slots": "1"
+			},
+			"Focusing Crystal": {
+				"catalog": "equipment",
+				"tier": "Simple",
+				"price": 25
+			},
+			"Mindstone": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 400
+			},
+			"Ram's Circlet": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 300
+			},
+			"Crown of Stillness": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 800
 			}
 		}
 	},
@@ -1162,6 +2851,130 @@
 			},
 			"Snare Kit": {
 				"price": 15
+			}
+		},
+		"gear": {
+			"Hatchet": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 5,
+				"damage": "1d6 Slash",
+				"group": "Axe",
+				"qualities": "Puissant, Light, Thrown (10/15 ft)",
+				"slots": "1"
+			},
+			"Hunting Knife": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 3,
+				"damage": "1d4 Slash",
+				"group": "Knife",
+				"qualities": "Versatile, Light",
+				"slots": "1"
+			},
+			"Shortsword": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 10,
+				"damage": "1d6 Pierce",
+				"group": "Sword",
+				"qualities": "Finesse, Light",
+				"slots": "1"
+			},
+			"Hunting Spear": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 3,
+				"damage": "1d6 Pierce",
+				"group": "Spear",
+				"qualities": "Versatile, Light, Thrown (15/25 ft)",
+				"slots": "Light 2"
+			},
+			"Shortbow": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 25,
+				"damage": "1d6 Pierce",
+				"group": "Bow",
+				"qualities": "Precision, Ranged (60/120 ft), Ammunition",
+				"slots": "1"
+			},
+			"Longbow": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 50,
+				"damage": "1d8 Pierce",
+				"group": "Bow",
+				"qualities": "Precision, Ranged (100/200 ft), Ammunition, Heavy",
+				"slots": "1"
+			},
+			"Twin Sabres": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 30,
+				"damage": "1d6 Slash",
+				"group": "Sword",
+				"qualities": "Finesse, Light",
+				"slots": "1"
+			},
+			"Boar Spear": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 20,
+				"damage": "1d8 Pierce",
+				"group": "Spear",
+				"qualities": "Puissant, Heavy, Reach",
+				"slots": "Bulky 2"
+			},
+			"Silvered Longsword": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 90,
+				"damage": "1d8 Slash",
+				"group": "Sword",
+				"qualities": "Versatile",
+				"slots": "1"
+			},
+			"Woodsman's Leathers": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 10,
+				"armour": "Light",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Studded Jerkin": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 25,
+				"armour": "Light",
+				"ar": 2,
+				"slots": "1"
+			},
+			"Ringmail Vest": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 40,
+				"armour": "Medium",
+				"ar": 3,
+				"slots": "1"
+			},
+			"Leaf-Cloak Leathers": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 140,
+				"armour": "Light",
+				"ar": 3,
+				"extra": "ADV on DEX (Stealth) checks in a Forest, Swamp or Tropic biome",
+				"slots": "1"
+			},
+			"Hunter's Scale": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 160,
+				"armour": "Medium",
+				"ar": 5,
+				"slots": "Bulky 2"
 			}
 		}
 	},
@@ -1252,6 +3065,123 @@
 			"Smoke Pellet": {
 				"price": 5
 			}
+		},
+		"gear": {
+			"Cosh": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d4 Crush",
+				"group": "Hammer",
+				"qualities": "Finesse, Light",
+				"slots": "1"
+			},
+			"Dagger": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d4 Pierce",
+				"group": "Knife",
+				"qualities": "Finesse, Light, Thrown (20/40 ft), Accurate",
+				"slots": "1"
+			},
+			"Shortsword": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 10,
+				"damage": "1d6 Pierce",
+				"group": "Sword",
+				"qualities": "Finesse, Light",
+				"slots": "1"
+			},
+			"Shortbow": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 25,
+				"damage": "1d6 Pierce",
+				"group": "Bow",
+				"qualities": "Precision, Ranged (60/120 ft), Ammunition",
+				"slots": "1"
+			},
+			"Hand Crossbow": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 25,
+				"damage": "1d6 Pierce",
+				"group": "Crossbow",
+				"qualities": "Precision, Ranged (30/60 ft), Ammunition, Light, Slow Loading",
+				"slots": "1"
+			},
+			"Rapier": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 25,
+				"damage": "1d8 Pierce",
+				"group": "Fencing",
+				"qualities": "Finesse, Accurate",
+				"slots": "1"
+			},
+			"Stiletto": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 20,
+				"damage": "1d4 Pierce",
+				"group": "Knife",
+				"qualities": "Finesse, Light, High Crit",
+				"slots": "1"
+			},
+			"Repeating Hand Crossbow": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 60,
+				"damage": "1d6 Pierce",
+				"group": "Crossbow",
+				"qualities": "Precision, Ranged (30/60 ft), Ammunition, Light",
+				"slots": "1"
+			},
+			"Cutpurse Knife": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 50,
+				"damage": "1d4 Slash",
+				"group": "Knife",
+				"qualities": "Finesse, Light",
+				"slots": "1"
+			},
+			"Padded Leathers": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 10,
+				"armour": "Light",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Leather Jack": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 25,
+				"armour": "Light",
+				"ar": 2,
+				"slots": "1"
+			},
+			"Shadow Leathers": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 150,
+				"armour": "Light",
+				"ar": 3,
+				"extra": "ADV on DEX (Stealth) checks in Dim Light or darkness",
+				"slots": "1"
+			},
+			"Smuggler's Coat": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 90,
+				"armour": "Light",
+				"ar": 2,
+				"extra": "Hidden pockets: 2 slots of Light items that a search won't find",
+				"slots": "1"
+			}
 		}
 	},
 	"Sentinel": {
@@ -1331,6 +3261,168 @@
 			"Signal Horn": {
 				"price": 5
 			}
+		},
+		"gear": {
+			"Arming Sword": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 15,
+				"damage": "1d8 Slash",
+				"group": "Sword",
+				"qualities": "Versatile",
+				"slots": "1"
+			},
+			"Spear": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d6 Pierce",
+				"group": "Spear",
+				"qualities": "Versatile, Thrown (20/40 ft)",
+				"slots": "1"
+			},
+			"Warhammer": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 15,
+				"damage": "1d8 Crush",
+				"group": "Hammer",
+				"qualities": "Puissant",
+				"slots": "1"
+			},
+			"Crossbow": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 25,
+				"damage": "1d8 Pierce",
+				"group": "Crossbow",
+				"qualities": "Precision, Ranged (60/120 ft), Ammunition, Slow Loading",
+				"slots": "1"
+			},
+			"Heater Shield": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 10,
+				"shield": 1,
+				"raised": "",
+				"group": "Shield",
+				"qualities": "Passive DEF +1, Raised DEF +2",
+				"slots": "1"
+			},
+			"Halberd": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 25,
+				"damage": "1d10 Slash",
+				"group": "Polearm",
+				"qualities": "Puissant, Heavy, Reach, Brutal 1",
+				"slots": "Bulky 2"
+			},
+			"Pavise": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 50,
+				"shield": 2,
+				"raised": "",
+				"group": "Shield",
+				"qualities": "Passive DEF +2, Raised DEF +3. Spend 1 AP to plant it as half cover",
+				"slots": "Bulky 2"
+			},
+			"Standard Spear": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 80,
+				"damage": "1d8 Pierce",
+				"group": "Spear, Polearm",
+				"qualities": "Versatile, Reach",
+				"slots": "1"
+			},
+			"Katana": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 60,
+				"damage": "1d10 Slash",
+				"group": "Sword",
+				"qualities": "Versatile, Precision",
+				"slots": "1"
+			},
+			"Wakizashi": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 30,
+				"damage": "1d6 Slash",
+				"group": "Sword",
+				"qualities": "Light, Finesse",
+				"slots": "1"
+			},
+			"Tanto": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 10,
+				"damage": "1d4 Pierce",
+				"group": "Dagger",
+				"qualities": "Light, Finesse, Thrown (20/60 ft)",
+				"slots": "1"
+			},
+			"Gambeson": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 10,
+				"armour": "Light",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Chainmail": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 40,
+				"armour": "Medium",
+				"ar": 3,
+				"slots": "1"
+			},
+			"Splint": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 60,
+				"armour": "Heavy",
+				"ar": 5,
+				"slots": "Bulky 2"
+			},
+			"Half-Plate": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 150,
+				"armour": "Medium",
+				"ar": 5,
+				"slots": "1"
+			},
+			"Captain's Plate": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 350,
+				"armour": "Heavy",
+				"ar": 6,
+				"extra": "Your Rallying Cry reaches 60 ft",
+				"slots": "Bulky 2"
+			},
+			"Lamellar Kabuto": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 200,
+				"armour": "Medium",
+				"ar": 4,
+				"extra": "Your Deathmask's radius is 5 ft larger",
+				"slots": "1"
+			},
+			"Great Kabuto": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 400,
+				"armour": "Heavy",
+				"ar": 6,
+				"extra": "You can't be Frightened while you wear it",
+				"slots": "Bulky 2"
+			}
 		}
 	},
 	"Shaman": {
@@ -1405,6 +3497,106 @@
 			},
 			"Spirit Fetish": {
 				"price": 25
+			}
+		},
+		"gear": {
+			"Bone Knife": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d4 Slash",
+				"group": "Knife",
+				"qualities": "Finesse, Light",
+				"slots": "1"
+			},
+			"Spirit Staff": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 3,
+				"damage": "1d6 Crush",
+				"group": "Staff",
+				"qualities": "Versatile",
+				"slots": "1"
+			},
+			"Spear": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d6 Pierce",
+				"group": "Spear",
+				"qualities": "Versatile, Thrown (20/40 ft)",
+				"slots": "1"
+			},
+			"Throwing Axe": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 5,
+				"damage": "1d6 Slash",
+				"group": "Axe",
+				"qualities": "Puissant, Light, Thrown (20/40 ft)",
+				"slots": "1"
+			},
+			"Hide Wraps": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 10,
+				"armour": "Light",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Beaded Leathers": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 25,
+				"armour": "Light",
+				"ar": 2,
+				"slots": "1"
+			},
+			"Bone Mail": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 40,
+				"armour": "Medium",
+				"ar": 3,
+				"slots": "1"
+			},
+			"Spirit-Woven Cloak": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 140,
+				"armour": "Light",
+				"ar": 3,
+				"extra": "Resistance to Soul damage",
+				"slots": "1"
+			},
+			"Elemental Hide": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 180,
+				"armour": "Medium",
+				"ar": 4,
+				"extra": "+1 to Defense rolls against creatures your Totemic Assault is swarming",
+				"slots": "1"
+			},
+			"Spirit Fetish": {
+				"catalog": "equipment",
+				"tier": "Simple",
+				"price": 25
+			},
+			"Watchful Spirit Totem": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 400
+			},
+			"Elemental Totem": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 500
+			},
+			"Ancestor Totem": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 800
 			}
 		}
 	},
@@ -1492,6 +3684,121 @@
 			"Hunter's Kit": {
 				"price": 25
 			}
+		},
+		"gear": {
+			"Handaxe": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 5,
+				"damage": "1d6 Slash",
+				"group": "Axe",
+				"qualities": "Puissant, Light, Thrown (20/40 ft)",
+				"slots": "1"
+			},
+			"Javelin": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d6 Pierce",
+				"group": "Spear",
+				"qualities": "Puissant, Thrown (30/60 ft)",
+				"slots": "Light 3"
+			},
+			"Spear": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d6 Pierce",
+				"group": "Spear",
+				"qualities": "Versatile, Thrown (20/40 ft)",
+				"slots": "1"
+			},
+			"Net": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "—",
+				"group": "Whip",
+				"qualities": "Thrown (5/15 ft)",
+				"slots": "Light"
+			},
+			"Boar Spear": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 20,
+				"damage": "1d8 Pierce",
+				"group": "Spear",
+				"qualities": "Versatile, Brutal 1",
+				"slots": "1"
+			},
+			"Hunting Glaive": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 25,
+				"damage": "1d10 Slash",
+				"group": "Polearm",
+				"qualities": "Puissant, Heavy, Reach",
+				"slots": "Bulky 2"
+			},
+			"Fang Gauntlets": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 40,
+				"damage": "1d6 Pierce",
+				"group": "Sparring",
+				"qualities": "Puissant, Light",
+				"slots": "1"
+			},
+			"Hide Wraps": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 10,
+				"armour": "Light",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Leather Armour": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 25,
+				"armour": "Light",
+				"ar": 2,
+				"slots": "1"
+			},
+			"Wooden Shield": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 10,
+				"armour": "Shield",
+				"ar": 1,
+				"ar_text": "+1",
+				"slots": "1"
+			},
+			"Scale Hauberk": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 50,
+				"armour": "Medium",
+				"ar": 4,
+				"slots": "1"
+			},
+			"Loose Harness": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 60,
+				"armour": "Light",
+				"ar": 2,
+				"extra": "Stretches with you: your Hide Shifts work, and Massive Frame doesn't burst it",
+				"slots": "1"
+			},
+			"Bone Plate": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 180,
+				"armour": "Medium",
+				"ar": 5,
+				"slots": "Bulky 2"
+			}
 		}
 	},
 	"Slayer": {
@@ -1572,6 +3879,104 @@
 			"Alchemy Kit": {
 				"price": 25
 			}
+		},
+		"gear": {
+			"Hunting Knife": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d4 Slash",
+				"group": "Knife",
+				"qualities": "Finesse, Light",
+				"slots": "1"
+			},
+			"Arming Sword": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 15,
+				"damage": "1d8 Slash",
+				"group": "Sword",
+				"qualities": "Versatile",
+				"slots": "1"
+			},
+			"Handaxe": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 5,
+				"damage": "1d6 Slash",
+				"group": "Axe",
+				"qualities": "Light, Thrown (20/60 ft)",
+				"slots": "1"
+			},
+			"Heavy Crossbow": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 50,
+				"damage": "1d10 Pierce",
+				"group": "Crossbow",
+				"qualities": "Ranged (100/400 ft), Ammunition, Slow Loading",
+				"slots": "Bulky 2"
+			},
+			"Silvered Bolt Case": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 20,
+				"damage": "—",
+				"qualities": "Ammunition; your crossbow hits deal +1d4 to Bloomspawn",
+				"slots": "Light 3"
+			},
+			"Saw Cleaver": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 60,
+				"damage": "1d10 Slash",
+				"group": "Axe",
+				"qualities": "Versatile, Heavy, Brutal 1",
+				"slots": "1"
+			},
+			"Hunter's Scythe": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 50,
+				"damage": "2d4 Slash",
+				"group": "Polearm",
+				"qualities": "Reach, Heavy",
+				"slots": "Bulky 2"
+			},
+			"Rite-Blade": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 150,
+				"damage": "1d8 Slash",
+				"group": "Sword",
+				"qualities": "Finesse, Versatile",
+				"slots": "1"
+			},
+			"Leather Coat": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 25,
+				"armour": "Light",
+				"ar": 2,
+				"slots": "1"
+			},
+			"Brigandine": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 50,
+				"armour": "Medium",
+				"ar": 3,
+				"slots": "1"
+			},
+			"Hunter's Long Coat": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 250,
+				"armour": "Medium",
+				"ar": 4,
+				"extra": "ADV on saves against being Frightened",
+				"slots": "1"
+			}
 		}
 	},
 	"Sorcerer": {
@@ -1630,6 +4035,73 @@
 			},
 			"Bolt case": {
 				"price": 5
+			}
+		},
+		"gear": {
+			"Dagger": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d4 Pierce",
+				"group": "Knife",
+				"qualities": "Finesse, Light, Thrown (20/40 ft), Accurate",
+				"slots": "1"
+			},
+			"Darts": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d4 Pierce",
+				"group": "Dart",
+				"qualities": "Finesse, Thrown (20/60 ft)",
+				"slots": "Light 5"
+			},
+			"Quarterstaff": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d6 Crush",
+				"group": "Staff",
+				"qualities": "Versatile",
+				"slots": "1"
+			},
+			"Light Crossbow": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 25,
+				"damage": "1d8 Pierce",
+				"group": "Crossbow",
+				"qualities": "Precision, Ranged (60/120 ft), Ammunition, Slow Loading",
+				"slots": "1"
+			},
+			"Crystal-Tipped Staff": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 50,
+				"damage": "1d6 Crush",
+				"group": "Staff",
+				"qualities": "Versatile",
+				"slots": "1"
+			},
+			"Bloodstone Pendant": {
+				"catalog": "equipment",
+				"tier": "Simple",
+				"price": 25
+			},
+			"Heirloom Rod": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 400
+			},
+			"Void Shard": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 500
+			},
+			"Wellspring Orb": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 800
 			}
 		}
 	},
@@ -1706,6 +4178,103 @@
 			"Gaming Set": {
 				"price": 1
 			}
+		},
+		"gear": {
+			"Dagger": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d4 Pierce",
+				"group": "Knife",
+				"qualities": "Finesse, Light, Thrown (20/40 ft), Accurate",
+				"slots": "1"
+			},
+			"Rapier": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 25,
+				"damage": "1d8 Pierce",
+				"group": "Fencing",
+				"qualities": "Finesse, Accurate",
+				"slots": "1"
+			},
+			"Shortsword": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 10,
+				"damage": "1d6 Slash",
+				"group": "Sword",
+				"qualities": "Finesse, Light",
+				"slots": "1"
+			},
+			"Hand Crossbow": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 75,
+				"damage": "1d6 Pierce",
+				"group": "Crossbow",
+				"qualities": "Light, Ranged (30/120 ft), Ammunition, Slow Loading",
+				"slots": "1"
+			},
+			"Swordcane": {
+				"catalog": "arsenal",
+				"tier": "Advanced",
+				"price": 60,
+				"damage": "1d6 Pierce",
+				"group": "Fencing",
+				"qualities": "Finesse, Concealed, Accurate",
+				"slots": "1"
+			},
+			"Fine Doublet": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 25,
+				"armour": "Light",
+				"ar": 1,
+				"extra": "ADV on first impressions",
+				"slots": "1"
+			},
+			"Leather Armour": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 25,
+				"armour": "Light",
+				"ar": 2,
+				"slots": "1"
+			},
+			"Studded Leather": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 100,
+				"armour": "Light",
+				"ar": 3,
+				"slots": "1"
+			},
+			"Signet or Staff of Office": {
+				"catalog": "equipment",
+				"tier": "Simple",
+				"price": 25
+			},
+			"Lute, Fiddle or Flute": {
+				"catalog": "equipment",
+				"tier": "Simple",
+				"price": 25
+			},
+			"Herald's Speaking-Horn": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 300
+			},
+			"Archivist's Codex": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 300
+			},
+			"Chain of the Old Lawspeakers": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 800
+			}
 		}
 	},
 	"Warlock": {
@@ -1781,6 +4350,89 @@
 			"Occult Kit": {
 				"price": 15
 			}
+		},
+		"gear": {
+			"Dagger": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d4 Pierce",
+				"group": "Knife",
+				"qualities": "Finesse, Light, Thrown (20/40 ft), Accurate",
+				"slots": "1"
+			},
+			"Sickle": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d4 Slash",
+				"group": "Knife",
+				"qualities": "Light",
+				"slots": "1"
+			},
+			"Quarterstaff": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d6 Crush",
+				"group": "Staff",
+				"qualities": "Versatile",
+				"slots": "1"
+			},
+			"Light Crossbow": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 25,
+				"damage": "1d8 Pierce",
+				"group": "Crossbow",
+				"qualities": "Ranged (80/320 ft), Ammunition, Slow Loading",
+				"slots": "1"
+			},
+			"Gambeson": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 10,
+				"armour": "Light",
+				"ar": 1,
+				"slots": "1"
+			},
+			"Leather Armour": {
+				"catalog": "armory",
+				"tier": "Simple",
+				"price": 25,
+				"armour": "Light",
+				"ar": 2,
+				"slots": "1"
+			},
+			"Pactweave": {
+				"catalog": "armory",
+				"tier": "Advanced",
+				"price": 200,
+				"armour": "Light",
+				"ar": 3,
+				"extra": "Once per Long Rest, take half damage from one Curse or Eldritch hit",
+				"slots": "1"
+			},
+			"Pact Token": {
+				"catalog": "equipment",
+				"tier": "Simple",
+				"price": 25
+			},
+			"Rod of the Pact": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 400
+			},
+			"Thornwood Wand": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 300
+			},
+			"Eye of the Patron": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 800
+			}
 		}
 	},
 	"Wizard": {
@@ -1855,6 +4507,64 @@
 			},
 			"Bullet pouch": {
 				"price": 1
+			}
+		},
+		"gear": {
+			"Dagger": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d4 Pierce",
+				"group": "Knife",
+				"qualities": "Finesse, Light, Thrown (20/40 ft), Accurate",
+				"slots": "1"
+			},
+			"Quarterstaff": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 2,
+				"damage": "1d6 Crush",
+				"group": "Staff",
+				"qualities": "Versatile",
+				"slots": "1"
+			},
+			"Sling": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 1,
+				"damage": "1d4 Crush",
+				"group": "Sling",
+				"qualities": "Precision, Ranged (30/120 ft), Ammunition",
+				"slots": "Light 3"
+			},
+			"Light Crossbow": {
+				"catalog": "arsenal",
+				"tier": "Simple",
+				"price": 25,
+				"damage": "1d8 Pierce",
+				"group": "Crossbow",
+				"qualities": "Precision, Ranged (60/120 ft), Ammunition, Slow Loading",
+				"slots": "1"
+			},
+			"Yew Wand": {
+				"catalog": "equipment",
+				"tier": "Simple",
+				"price": 25
+			},
+			"Scholar's Orb": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 400
+			},
+			"Ember Rod": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 500
+			},
+			"Staff of the Magister": {
+				"catalog": "equipment",
+				"tier": "Advanced",
+				"price": 800
 			}
 		}
 	}

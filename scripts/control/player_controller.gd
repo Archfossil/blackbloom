@@ -9,6 +9,7 @@ const LOCK_RANGE := 15.0
 const PARLEY_RANGE := 8.0
 const MOUSE_GUARD_FLICK := 14.0
 const TAP_TIME := 0.25            ## let go of B sooner than this and it was a tap: next target
+const SHIELD_HOLD := 0.2          ## with a shield on, hold X this long and it's raised; a tap still bashes
 
 var level: NodeLevel
 var seat: Seat = Controls.seats[0]
@@ -47,6 +48,7 @@ var _picked := false             ## chose who, so LB no longer shows the picker 
 var _claimed := false
 ## The press that closed a talk or a menu must not also dodge.
 var _stale_press := false
+var _x_held := -1.0               ## seconds X has been down, for someone with a shield; -1 when it's up
 var _give_in := 0.0
 
 
@@ -131,6 +133,8 @@ func _physics_process(delta: float) -> void:
 		_stale_press = true
 		_focus_time = 0.0
 		fighter.intent.crouch = crouching
+		fighter.intent.shield = false
+		_x_held = -1.0
 		locked = false
 		fighter.target = null
 		return
@@ -138,6 +142,8 @@ func _physics_process(delta: float) -> void:
 		locked = false
 		camera.look_target = null
 		hold_progress = 0.0
+		fighter.intent.shield = false
+		_x_held = -1.0
 		_crawl(delta)
 		return
 	_update_lock()
@@ -262,9 +268,13 @@ func _attack() -> void:
 	fighter.intent.light = seat.just_pressed("light")
 	fighter.intent.heavy = seat.just_pressed("heavy")
 	fighter.intent.dodge = seat.just_pressed("dodge")
-	if seat.just_pressed("special_1"):
-		fighter.intent.special = 0
-	elif seat.just_pressed("special_2"):
+	if fighter.shield.is_empty():
+		_x_held = -1.0
+		if seat.just_pressed("special_1"):
+			fighter.intent.special = 0
+	else:
+		_shield_button()
+	if seat.just_pressed("special_2"):
 		fighter.intent.special = 1
 	fighter.intent.ability = -1 if ordering() else seat.ability_pressed()
 	if locked:
@@ -274,6 +284,20 @@ func _attack() -> void:
 	if loosing or fighter.intent.light or fighter.intent.heavy or fighter.intent.special >= 0 or fighter.intent.ability >= 0:
 		# Unlocked attacks go where you're looking.
 		fighter.intent.face = Vector3.FORWARD.rotated(Vector3.UP, camera.yaw)
+
+
+## X with a shield on: held, the shield is up; tapped, it's the special as ever.
+func _shield_button() -> void:
+	if seat.just_pressed("special_1"):
+		_x_held = 0.0
+	if _x_held >= 0.0:
+		if seat.pressed("special_1"):
+			_x_held += get_physics_process_delta_time()
+		else:
+			if _x_held < SHIELD_HOLD:
+				fighter.intent.special = 0
+			_x_held = -1.0
+	fighter.intent.shield = _x_held >= SHIELD_HOLD
 
 
 # --- Changing target and giving orders: both on B ---

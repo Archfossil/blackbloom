@@ -312,6 +312,9 @@ func put(id: String) -> void:
 			if not Items.fits_slot(held, bits[1]):
 				_note = "%s isn't worn there" % Items.name_of(held)
 				return
+			if not case.trained_for(held):
+				_note = Catalog.refusal(held.name, case.proficiency)
+				return
 			var before := case.wear(held, bits[1])
 			held = {}
 			if not before.is_empty():
@@ -426,7 +429,8 @@ func _draw_header() -> void:
 		var case: Backpack = Run.party[i].case
 		var col := CHALK if i == who else (FAINT if reaches(i) else Color(FAINT, 0.18))
 		Ui.text(self, Vector2(x, 90), level.heroes[i].display_name, 26 if i == who else 22, col, Ui.CENTER)
-		Ui.text(self, Vector2(x, 118), "%d / %d%s" % [case.used(), case.size(), "" if reaches(i) else "  far"], 16, col, Ui.CENTER)
+		var standing := "Level %d, %d EXP   " % [int(Run.party[i].data.get("level", 1)), int(Run.party[i].get("exp", 0))]
+		Ui.text(self, Vector2(x, 118), "%s%d / %d%s" % [standing, case.used(), case.size(), "" if reaches(i) else "  far"], 16, col, Ui.CENTER)
 		x += 300.0
 	Ui.text(self, Vector2(DESIGN.x / 2.0, 50), "[%s]  %s  [%s]" % [_seat.label("case_prev"), "Backpacks", _seat.label("case_next")], 18, FAINT, Ui.CENTER)
 

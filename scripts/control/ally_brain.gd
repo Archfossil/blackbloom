@@ -40,6 +40,7 @@ func _physics_process(delta: float) -> void:
 	helping = false
 	if not active:
 		return
+	fighter.intent.shield = false
 	if fighter.state == Fighter.State.DOWNED:
 		_crawl()
 		return

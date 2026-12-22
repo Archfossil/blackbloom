@@ -160,7 +160,7 @@ func pose(f: Fighter, delta: float) -> void:
 			goal = GUARD[f.guard]
 			lean = -0.3
 		_:
-			if f.has_effect("brace"):
+			if f.has_effect("brace") or f.has_effect("shield_up"):
 				goal = [Vector3(0.1, 1.3, -0.5), Vector3(-0.7, 0.7, 0.0)]
 			elif f.in_stance():
 				goal = GUARD[f.guard]
@@ -222,7 +222,7 @@ func _pose_off_hand(f: Fighter, k: float) -> void:
 		dir = Vector3(-0.2, 0.9, -0.35)
 	elif _shield:
 		pos = Vector3(-0.34, 1.1, -0.38)
-		if f.has_effect("brace") or (f.in_stance() and f.state == Fighter.State.FREE):
+		if f.has_effect("brace") or f.has_effect("shield_up") or (f.in_stance() and f.state == Fighter.State.FREE):
 			pos = Vector3(-0.22, 1.2, -0.5)
 		if f.state == Fighter.State.WINDUP and f.attack.unblockable:
 			pos = Vector3(0.0, 1.25, -0.8) if f.time_to_impact() < 0.12 else Vector3(-0.3, 1.2, 0.0)

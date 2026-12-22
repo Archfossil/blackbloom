@@ -69,6 +69,9 @@ func prompt_for(_hero: Fighter) -> String:
 
 func use(_hero: Fighter) -> void:
 	disable()
+	var level := owning_level()
+	if level:
+		level.earn(Run.EXP_DEED, global_position)
 	Sfx.play("tick", self)
 	Events.say("%s %s" % [label().capitalize(), DONE[kind]], Color("9fc08a"))
 

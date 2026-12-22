@@ -26,12 +26,13 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 - Parley wheel, Skritt, disposition and standing
 - Full controller support
 - Split screen for up to four, a controller each
+- Heroes who carry over between runs and die for good, Experience, training to level 5, a dice tray, and gear bought, worn and sold
 - Online play everywhere (dungeons, road, towns), by IP address, with guests' own hero choice, parleys and backpacks, the host's screens between places shown to them, and shots and dropped piles drawn for them
 
 ## Placeholder or missing
 
 - **Art, animation, sound.** Bodies are posed boxes. `Rig` is the one class to replace.
-- **Inventory, gear, levelling.** Treasure is carried in packs and sold in town. Coin buys light, supplies, crew and raisings, but no gear yet.
+- **Levelling.** Up to level 5. Class features past what level 1 has only grow in strength; new ones come later.
 - **Town.** Harrow's Ford and Thornwick, each only for its own contract's first visit. The endless dungeon has no town.
 
 ## Next, roughly in order

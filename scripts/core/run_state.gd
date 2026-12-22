@@ -61,6 +61,13 @@ const CLIENT := "client"
 ## The healer raises the dead for this much more every time a hero dies, and they come back with a point
 ## of Exhaustion for each death: a countdown to RAISE_LIMIT, when they're beyond it. Only a body can be raised.
 const RAISE_STEP := 50
+## Experience: a place gives at most EXP_CAP, however often it's fought over, so nothing respawning can be
+## farmed. Walking in is worth EXP_ENTER, and each deed (a kill, a disarmed trap, a talk won, a shrine) EXP_DEED.
+const EXP_CAP := 20
+const EXP_ENTER := 10
+const EXP_DEED := 2
+## A day on the road is worth this, given at camp.
+const EXP_DAY := 10
 const RAISE_LIMIT := 10
 
 var seed_value := 0
@@ -84,6 +91,8 @@ var contract := ""
 var buyers: Array[String] = []
 ## The dungeon's Nemesis, if one walks: {shape, charge, downs, checks, health (share of full)}. Empty if none.
 var nemesis := {}
+## Experience given so far this run, by place (NodeLevel.exp_key).
+var exp_earned := {}
 ## The road to and from a contract, while you're on it. null in the endless dungeon.
 var journey: Journey = null
 ## The contract's terms, keys of TERMS, once agreed. Empty until you take the job.
@@ -104,7 +113,8 @@ var extra_crew := 0
 var rumours: Array[int] = []
 var hunt_in := PATROL_EVERY      ## seconds to its next chance to find you
 var approach := Approach.CASE
-## [{id, data, case, hp, alive, deaths, lost, exhaustion, dread, dread_meter, stood, spent, drained}] in party order.
+## [{id, data, case, hp, alive, deaths, lost, exhaustion, dread, dread_meter, stood, spent, drained, exp}] in party order.
+## exp: Experience, all of it, carried in from the roster and out again.
 ## case: their Backpack. deaths: how many times they've died. lost: left in the dark, with no body to raise.
 ## stood, spent: the last stand and class abilities used since camping.
 ## id = the body in Characters, data = this hero's numbers.
@@ -174,8 +184,10 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	standing = START_STANDING.duplicate()
 	party.clear()
 	for hero: Array in heroes:
-		party.append({"id": hero[0], "data": hero[1], "case": Backpack.for_hero(hero[1]), "hp": float(hero[1].hp), "alive": true,
-			"deaths": 0, "lost": false, "exhaustion": 0.0, "dread": 0.0, "dread_meter": 0.0, "stood": false, "spent": {}, "drained": 0.0})
+		var sheet: Dictionary = hero[1].get("sheet", {})
+		party.append({"id": hero[0], "data": hero[1], "case": _kit(hero[1], sheet), "hp": float(hero[1].hp), "alive": true,
+			"deaths": int(sheet.get("deaths", 0)), "lost": false, "exhaustion": 0.0, "dread": 0.0, "dread_meter": 0.0, "stood": false,
+			"spent": {}, "drained": 0.0, "exp": int(sheet.get("exp", 0))})
 	lead = 0
 	lexicon.load_from(LEXICON_PATH)
 	boons.clear()
@@ -194,6 +206,8 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	patrol_in = PATROL_EVERY
 	hunt_in = PATROL_EVERY
 	nemesis = {}
+	exp_earned = {}
+	Journey.pending.clear()
 	journey = null
 	buyers.assign(CONTRACTS[contract].buyers if contract else _two_buyers())
 	if contract.is_empty():
@@ -201,6 +215,49 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	else:
 		Tension.reset(CONTRACTS[contract].tension)
 	_new_map()
+
+
+## Experience for everyone still with the party, as far as this place's cap allows. Hands back how much.
+func earn(amount: int, place: String) -> int:
+	if place.is_empty():
+		return 0
+	var give := mini(amount, EXP_CAP - int(exp_earned.get(place, 0)))
+	if give <= 0:
+		return 0
+	exp_earned[place] = int(exp_earned.get(place, 0)) + give
+	for member in party:
+		if member.alive and not member.lost:
+			member.exp += give
+	return give
+
+
+## A hero back for another run brings the pack they left with. Someone new gets their kit.
+static func _kit(data: Dictionary, sheet: Dictionary) -> Backpack:
+	var saved: Variant = str_to_var(str(sheet.get("kit", ""))) if not str(sheet.get("kit", "")).is_empty() else null
+	if saved is Dictionary:
+		var pack := Backpack.from_net(saved)
+		pack.cols = maxi(pack.cols, int(data.get("case_cols", 4)))  # stronger since
+		pack.proficiency = data.get("proficiency", {})  # trained since
+		return pack
+	return Backpack.for_hero(data)
+
+
+## The run is over. Heroes from the roster go back to it as they are now; the dead and the lost are gone
+## for good. Companions and other players' heroes aren't on this roster, and are left alone.
+func settle_roster() -> void:
+	for member in party:
+		var saved: Dictionary = member.data.get("sheet", {})
+		var hero_id := str(saved.get("id", ""))
+		if hero_id.is_empty():
+			continue
+		if not member.alive or member.lost:
+			Roster.remove(hero_id)
+			continue
+		var sheet := CharacterSheet.from_dict(saved)
+		sheet.exp = member.exp
+		sheet.deaths = member.deaths
+		sheet.kit = var_to_str((member.case as Backpack).to_net())
+		Roster.update(sheet)
 
 
 ## Online: what a guest needs to build the same level as the host.

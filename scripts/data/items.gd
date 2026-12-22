@@ -72,6 +72,39 @@ const GEAR := {
 const GEAR_COLOR := {"body": Color("8a6a48"), "shield": Color("7a5a3a"), "": Color("9aa0a6")}
 
 
+## What a piece of gear is: hand-made in GEAR if it's there, else read off the class catalogues.
+## {shape, slots, armour}, armour "" for anything that doesn't turn blows.
+static func info(name: String) -> Dictionary:
+	if GEAR.has(name):
+		return GEAR[name]
+	var e := Catalog.entry(name)
+	if e.is_empty():
+		return {"shape": SQUARE, "slots": [], "armour": ""}
+	if Catalog.is_armour(e):
+		return {"shape": BLOCK if e.armour == "Light" else SLAB, "slots": ["body"], "armour": "body"}
+	if Catalog.is_shield(e):
+		return {"shape": SLAB if Catalog.bulky(e) or int(e.shield) >= 2 else BLOCK, "slots": ["off"], "armour": "shield"}
+	if Catalog.is_weapon(e):
+		var q := Catalog.qualities(e)
+		if q.any(func(x: String) -> bool: return x.begins_with("Ranged")):
+			return {"shape": BOW if String(e.get("group", "")) == "Crossbow" or name.contains("rossbow") else POLE,
+				"slots": ["main", "holster"], "armour": ""}
+		if Catalog.bulky(e) or Catalog.has_quality(e, "Reach"):
+			return {"shape": STAFF if Catalog.has_quality(e, "Reach") else POLE, "slots": ["main", "holster"], "armour": ""}
+		if Catalog.has_quality(e, "Light"):
+			return {"shape": PAIR, "slots": ["main", "holster", "off"], "armour": ""}
+		return {"shape": ROD, "slots": ["main", "holster"], "armour": ""}
+	# Equipment: foci are held, symbols hang at the neck, the rest is carried.
+	for word: String in ["Wand", "Rod", "Orb", "Censer"]:
+		if name.contains(word):
+			return {"shape": PAIR, "slots": ["off", "holster"], "armour": ""}
+	if name.contains("Staff"):
+		return {"shape": STAFF, "slots": ["main", "holster"], "armour": ""}
+	if name.contains("Symbol") or name.contains("stone"):
+		return {"shape": SQUARE, "slots": ["neck"], "armour": ""}
+	return {"shape": SQUARE, "slots": [], "armour": ""}
+
+
 static func treasure(t: Array) -> Dictionary:
 	return {"kind": "treasure", "name": t[0], "type": t[1], "quality": t[2]}
 
@@ -86,7 +119,7 @@ static func shape(item: Dictionary) -> Array[Vector2i]:
 		"treasure":
 			out.assign(TREASURE_SHAPE[item.type])
 		"gear":
-			out.assign(GEAR.get(item.name, {"shape": SQUARE}).shape)
+			out.assign(info(item.name).shape)
 		"torch":
 			out.assign(PAIR)
 		_:
@@ -114,7 +147,7 @@ static func fits_slot(item: Dictionary, slot: String) -> bool:
 	if item.kind != "gear":
 		return false
 	var kind := slot.trim_suffix("_1").trim_suffix("_2")
-	return kind in GEAR.get(item.name, {"slots": []}).slots
+	return kind in info(item.name).slots
 
 
 static func name_of(item: Dictionary) -> String:
@@ -134,10 +167,7 @@ static func describe(item: Dictionary) -> String:
 		"treasure":
 			return "%s %s, worth %d at Base Price" % [item.quality, item.type, Treasure.base_price(item.quality)]
 		"gear":
-			var slots: Array = GEAR.get(item.name, {"slots": []}).slots
-			if slots.is_empty():
-				return "Kit, carried in the pack"
-			return "Worn: " + ", ".join(slots.map(func(s: String) -> String: return SLOT_NAME.get(s, s.capitalize()).to_lower()))
+			return gear_line(item.name)
 		"torch":
 			return "Ten minutes of bright light. Goes in the torch tubes"
 		"oil":
@@ -152,7 +182,7 @@ static func color(item: Dictionary) -> Color:
 		"treasure":
 			return TREASURE_COLOR[item.type]
 		"gear":
-			return GEAR_COLOR[GEAR.get(item.name, {}).get("armour", "")]
+			return GEAR_COLOR[info(item.name).get("armour", "")]
 		"torch":
 			return Color("c0702a")
 		"oil":
@@ -160,3 +190,26 @@ static func color(item: Dictionary) -> Color:
 		"lantern":
 			return Color("b08a50")
 	return Color.GRAY
+
+
+## Its numbers from the catalogue, then where it's worn.
+static func gear_line(name: String) -> String:
+	var e := Catalog.entry(name)
+	var parts: Array[String] = []
+	if e.has("tier"):
+		parts.append(String(e.tier))
+	if Catalog.is_weapon(e):
+		parts.append(String(e.damage))
+	elif Catalog.is_shield(e):
+		parts.append("%s shield, Defense +%d" % [Catalog.shield_size(e), int(e.shield)])
+	elif Catalog.is_armour(e):
+		parts.append("%s armour, AR %d" % [e.armour, int(e.ar)])
+	if e.get("qualities", ""):
+		parts.append(String(e.qualities))
+	var slots: Array = info(name).slots
+	if slots.is_empty():
+		parts.append("carried in the pack")
+	else:
+		parts.append("worn: " + ", ".join(slots.map(func(s: String) -> String: return SLOT_NAME.get(s, s.capitalize()).to_lower())))
+	var line := ". ".join(parts)
+	return line[0].to_upper() + line.substr(1)

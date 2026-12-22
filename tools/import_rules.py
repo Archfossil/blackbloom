@@ -164,6 +164,7 @@ def classes(pages):
             "features": [[f, words.get(f, "")] for f in features],
             "pitch": plain(re.search(r"^! .+\n+(.+)$", text, re.M).group(1)),
             "simple_gear": simple_gear(pages.get(name + " Gear", "")),
+            "gear": catalog_gear(pages.get(name + " Gear", "")),
         }
     return out
 
@@ -193,6 +194,49 @@ def simple_gear(text):
                 out[re.sub(r" \(.*\)", "", next(iter(row.values())))] = item
     for name, price in re.findall(r"^\* ''(.+?):?'' ?(?:\(Simple, )?(\d+) gp", text, re.M):
         out.setdefault(name, {"price": int(price)})
+    return out
+
+
+def catalog_gear(text):
+    """Every item in a class's catalogs, by name: its catalog (arsenal, armory, equipment), its tier
+    (Simple, Advanced, Elite), price, and what the table says of it."""
+    out = {}
+    catalog, tier = "", ""
+    for chunk in re.split(r"^(?=!!)", text, flags=re.M):
+        head = re.match(r"^(!!!?) (.*)$", chunk, re.M)
+        if head and head.group(1) == "!!":
+            words = head.group(2).lower()
+            catalog = next((c for c in ("arsenal", "armory", "equipment") if c in words), "")
+            tier = ""
+        elif head:
+            tier = next((t for t in ("Simple", "Advanced", "Elite") if head.group(2).startswith(t)), tier)
+        if not catalog:
+            continue
+        for table in tables(chunk):
+            for row in table:
+                price = re.match(r"(\d+) gp", row.get("Price", ""))
+                row_tier = row.get("Tier", tier)
+                if not price or row_tier not in ("Simple", "Advanced", "Elite"):
+                    continue
+                item = {"catalog": catalog, "tier": row_tier, "price": int(price.group(1))}
+                if "AR" in row:
+                    first = re.search(r"\d+", row["AR"])
+                    item.update(armour=row["Type"], ar=int(first.group(0)) if first else 0)
+                    if not row["AR"].isdigit():
+                        item["ar_text"] = row["AR"]
+                    if row.get("Extra", "—") != "—":
+                        item["extra"] = row["Extra"]
+                passive = re.search(r"\+(\d)", row.get("Passive DEF", "")) or \
+                    re.search(r"Passive DEF \+(\d)", row.get("Qualities", ""))
+                if passive:
+                    item["shield"] = int(passive.group(1))
+                    item["raised"] = row.get("Raised DEF", "")
+                if "Damage" in row and "shield" not in item:
+                    item["damage"] = row["Damage"]
+                for column in ("Group", "Qualities", "Slots"):
+                    if row.get(column, "—") not in ("—", ""):
+                        item[column.lower()] = row[column]
+                out[re.sub(r" \(.*\)", "", next(iter(row.values())))] = item
     return out
 
 

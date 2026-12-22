@@ -146,6 +146,8 @@ func _ready() -> void:
 	ready_to_play = true
 	_announce()
 	_arrive()
+	if not self is JourneyLevel:
+		earn(Run.EXP_ENTER, _door_in)
 	_check_secured()
 
 
@@ -477,9 +479,9 @@ func _spill_pack(hero: Fighter) -> void:
 	Events.say("%s's pack spills where they fell" % hero.display_name, Color("d8b65a"))
 
 
-## Armour counts in a duel only while it's worn.
+## Armour counts in a duel only while it's worn, and the weapon in hand is the one that swings.
 func dress(who: int) -> void:
-	heroes[who].data.armor = float(Run.party[who].data.get("armor", 0.0)) * Run.party[who].case.armour_share()
+	heroes[who].put_on(HeroKits.dressed(Run.party[who]))
 	heroes[who].carries_lantern = Run.party[who].case.lantern
 
 
@@ -1146,8 +1148,21 @@ func _on_pack_challenged(pack: Pack) -> void:
 	Events.say("The %s have made you out. Talk, back off, or draw." % (Enemies.PEOPLE[pack.race]), Color("c9a24b"))
 
 
-func _on_pack_resolved(_pack: Pack, _how: String) -> void:
+func _on_pack_resolved(pack: Pack, how: String) -> void:
+	if how in ["passage", "yielded"]:
+		earn(Run.EXP_DEED, pack.leader().global_position if pack.leader() else _door_in)
 	_check_secured()
+
+
+## Where Experience is counted, for something that happened here: one place, with one cap.
+## Empty where nothing is earned.
+func exp_key(_at: Vector3) -> String:
+	return "%s:%d:%d" % [Run.contract, Run.depth, int(info.id)]
+
+
+func earn(amount: int, at: Vector3) -> void:
+	if not mirror:
+		Run.earn(amount, exp_key(at))
 
 
 func _on_fighter_died(fighter: Fighter) -> void:
@@ -1161,6 +1176,7 @@ func _on_fighter_died(fighter: Fighter) -> void:
 			if p.fighter == fighter and p.watching == null:
 				_take_over_inside(p)
 		return
+	earn(Run.EXP_DEED, fighter.global_position)
 	# Minions come in pairs for the price of one, so each spills half as much.
 	Tension.add(Tension.KILL * (0.5 if fighter.data.get("minion", false) else 1.0), "Blood spilled")
 	for pack in packs:
@@ -1331,7 +1347,7 @@ func _spawn_heroes() -> void:
 	for i in Run.party.size():
 		var member := Run.party[i]
 		var hero := Fighter.spawn(member.id, member.data.duplicate(), Fighter.Faction.PARTY)
-		hero.data.armor = float(member.data.get("armor", 0.0)) * member.case.armour_share()
+		hero.put_on(HeroKits.dressed(member))
 		hero.carries_lantern = member.case.lantern
 		add_child(hero)
 		hero.global_position = _ground(entry * Vector3(-0.7 + 1.4 * (i % 2), 0, 2.2 + 1.3 * (i / 2))) + Vector3.UP * 0.05

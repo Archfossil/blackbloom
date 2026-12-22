@@ -59,6 +59,19 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - Each player owns their hero's backpack, their hero's rolls, their hero's parley lines, and creating their own character.
 - Heroes nobody holds stay AI party members.
 
+## Rulings (2026-12-22, levelling and gear)
+
+- **Permadeath.** Heroes carry over between runs. The dead and the Lost leave the roster for good. Companions come in at the average level of the heroes chosen.
+- **Experience is capped per dungeon node**, so monster spawners can't be farmed: up to 20 a node, 10 for entering and 2 a deed (a foe killed, a pack talked past or yielding, a trap disarmed, a shrine's boon taken). Each room of the Barrow and the cellar is a node. On the road, a night's camp gives 10, out of that day's 20.
+- Training costs 20 coin x the new level and takes 5 days, at the inn. Levels stop at 5 for now.
+- **Dice are shown.** Outside combat, skill checks and Hit Dice roll in a dice tray on screen. Combat has no dice.
+- Hit points and the class features heroes already have grow with level. Level 4 brings an Improvement: +1 to two attributes, or a Skill Advance. Level 5 brings a Skill Advance. New class features come one class at a time, each brought for an OK; subclasses and Talents after that.
+- **Gear catalogues.** Every class's Arsenal, Armory and Equipment is imported. The outfitter sells Simple and Advanced pieces from the party's own classes; Elite and Masterwork come later. Starting kits stay fixed.
+- **Weapons in duels.** The moveset stays the body's. The weapon in hand sets the blow next to the kit's: its average damage scales damage, Light swings faster, Heavy slower and harder, and Defensive makes blocks cheaper. Thrown and Ranged weapons don't yet give a throw or a shot.
+- **Shields** have a guard of their own: hold the special to raise it. Blows on a covered side chip the guard instead of stamina, it refills while lowered, and when it breaks the bearer is jarred as if parried. Large shields cover all four directions, medium shields three with Low always among them, and small shields Low and the guard's direction.
+- **Only your own gear.** A hero can't wear gear from another class's catalogues, or a tier they haven't trained for.
+- **Selling gear** back starts at 25% of its price; a good CHA (Oration) haggle raises it, to 75% at most, never 100%.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -70,6 +83,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 7. **Town and Quarters.** Walkable: contracts, Factions, supplies (torches and lanterns among them), crew, and a healer who raises the dead: *Harrow's Ford is in*, for the first visit. See [DESIGN.md](DESIGN.md).
 8. **Fernhollow.** Thornwick, the Wolfswood (four cards, three side paths, Threat cards) and the root cellar with Wenna and the seed chest: *built and tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
 9. **Co-op.** *Split screen is in*, for up to four on one PC: a seat per controller or the keyboard, a pane each, everyone choosing their own hero, joining or leaving mid-run from the pause menu, the AI covering for a controller that drops out, and watching another hero once yours is gone. *Online play is in*: by IP address, the host running the game and guests mirroring every place, dungeons, road and towns, with each guest choosing their hero, speaking in parleys and packing their backpack on their own screen, and watching the host's menus and chart. Next: playing it on two real machines. See [DESIGN.md](DESIGN.md).
+10. **Levelling and gear.** Heroes carry over and die for good, Experience capped per node, training at the inn up to level 5, a dice tray for rolls outside combat, every class catalogue at the outfitter, worn gear setting a hero's defence and blows, the shield guard, and gear sold back at the market: *in, tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
 
 ## How characters work
 
@@ -112,7 +126,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin, Bandit, Bandit Cap
 ## Not in yet
 
 - Many monster traits and all second attacks: no Zombie Grab, no Ooze Engulf, no skeleton archers. The goblins, bandits and orcs have no Omen moves. Resistances that magic gets round are imported (`resists_mundane`) but not used. Leaders don't yet raise their followers' ATK.
-- A death in a run doesn't touch the saved character.
+- Levelling past 5, new class features at each level, subclasses and Talents. Elite and Masterwork gear. Thrown and Ranged weapons acting as such in hand. A guest's own hero isn't saved after an online run.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Apart from the class features, their abilities are still Black Bloom's.
 - Creation doesn't yet offer: hybrids, buying your own gear, spells and subclasses, Specialist, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).
 - The other four Nemeses (Hollow King, Stone Warden, Fallen Saint, Lantern-Eater). Rituals from scrolls or class lists, and outrunning it at a Fast Pace. Neither contract dungeon has a shrine, so no Nemesis there.

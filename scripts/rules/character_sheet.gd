@@ -1,6 +1,7 @@
 class_name CharacterSheet
 extends RefCounted
-## One level 1 character, built by the eight steps of the wiki's Character Builder.
+## One character, built by the eight steps of the wiki's Character Builder, and what they've
+## become since: they're kept between runs until they die (see Roster).
 ## Holds the player's choices; every number is worked out from them and the Rulebook.
 ## Knows nothing about real-time combat: HeroKits turns a sheet into a fighter.
 
@@ -14,6 +15,21 @@ var language := "Tiriandi"
 var primary := "White"
 var secondary := "Gold"
 var faction := "The Hearthroot Granges"
+
+## Kept between runs: who they are to the save file, and how far they've come.
+var id := ""
+var level := 1
+var exp := 0
+## The HP each level after the first added, as rolled.
+var hp_gained: Array[int] = []
+## Attribute points from Improvements: attribute -> points.
+var bonus := {}
+## Skills raised a tier by Skill Advances or Improvements.
+var advances: Array[String] = []
+## How many times they've died. Raising them costs more each time, and the tenth is the last.
+var deaths := 0
+## Their backpack as the last run left it (var_to_str of Backpack.to_net), or empty for a fresh kit.
+var kit := ""
 
 
 # --- Choices ---
@@ -31,7 +47,7 @@ func calling() -> Dictionary:
 
 
 func score(attribute: String) -> int:
-	return int(people().array[attribute]) + int(spent.get(attribute, 0))
+	return int(people().array[attribute]) + int(spent.get(attribute, 0)) + int(bonus.get(attribute, 0))
 
 
 func value(attribute: String) -> int:
@@ -123,7 +139,85 @@ func skills() -> Array[String]:
 
 
 func trained(skill: String) -> bool:
-	return skill in skills()
+	return skill_tier(skill) >= 1
+
+
+## 0 untrained, 1 Trained, 2 Adept, 3 Expert: Skill Advances step a skill up from wherever it was.
+func skill_tier(skill: String) -> int:
+	return (1 if skill in skills() else 0) + advances.count(skill)
+
+
+## The highest tier a skill can reach at this level.
+func tier_cap() -> int:
+	return 2 if level < 5 else 3
+
+
+## Can a Skill Advance go on this skill now?
+func can_advance(skill: String) -> bool:
+	return skill_tier(skill) < tier_cap()
+
+
+# --- Levels ---
+
+const MAX_LEVEL := 5
+const TRAINING_PER_LEVEL := 20     ## coin, times the new level
+
+## The Experience it takes to reach a level, all told: each level costs Milestones (100 EXP) equal to the one before.
+static func exp_for(p_level: int) -> int:
+	return 50 * p_level * (p_level - 1)
+
+
+## The level this hero's Experience would take them to, with training.
+func ready_level() -> int:
+	var to := level
+	while to < MAX_LEVEL and exp >= exp_for(to + 1):
+		to += 1
+	return to
+
+
+func training_cost() -> int:
+	var cost := 0
+	for next in range(level + 1, ready_level() + 1):
+		cost += TRAINING_PER_LEVEL * next
+	return cost
+
+
+## The Experience still wanted for the next level, or 0 at the top.
+func exp_to_next() -> int:
+	return 0 if level >= MAX_LEVEL else maxi(exp_for(level + 1) - exp, 0)
+
+
+## Up a level: a roll of the Hit Die and the CON Mod Value, never less than 1. Hands back the HP gained.
+func gain_level(roll: int) -> int:
+	var gained := maxi(roll + value("CON"), 1)
+	hp_gained.append(gained)
+	level += 1
+	return gained
+
+
+## A companion at another hero's level, with the average of every Hit Die (half its size + 1).
+func at_level(p_level: int) -> void:
+	while level < mini(p_level, MAX_LEVEL):
+		gain_level(int(calling().hit_die) / 2 + 1)
+
+
+## 1 Simple, 2 Advanced, 3 Elite: what this hero can use from the class's Arsenal (weapons and shields)
+## or Armory (armour).
+func gear_tier(catalog: String) -> int:
+	var tier := 1
+	var adept: Dictionary = HeroKits.ADEPT_AT.get(job, {})
+	if adept.has(catalog) and level >= int(adept[catalog]):
+		tier += 1
+	return tier
+
+
+## What Catalog.usable() needs to know about this hero.
+func proficiency() -> Dictionary:
+	return {"job": job, "arsenal": gear_tier("arsenal"), "armory": gear_tier("armory"), "equipment": gear_tier("equipment")}
+
+
+func can_use(item_name: String) -> bool:
+	return Catalog.usable(item_name, proficiency())
 
 
 func gear() -> Array:
@@ -136,6 +230,8 @@ func max_hp() -> int:
 		hp += 2 if heritage == "Cragmaw" else 1
 	if trained("CON (Endurance)"):
 		hp += 2
+	for gained in hp_gained:
+		hp += gained
 	return maxi(hp, 1)
 
 
@@ -191,16 +287,18 @@ func wealth() -> int:
 	return gold + (50 if heritage == "Amber Elf" else 0)
 
 
-func armour() -> Dictionary:
-	for item: String in gear():
-		if calling().simple_gear[item].has("armour"):
-			return calling().simple_gear[item]
+## worn: the names of what's on; null for the starting kit.
+func armour(worn: Variant = null) -> Dictionary:
+	for item: String in (gear() if worn == null else worn):
+		var e := Catalog.entry(item, job)
+		if Catalog.is_armour(e):
+			return e
 	return {"armour": "None", "ar": 0}
 
 
-## Everything added to the d20: {dice: [signed sides], flat}.
-func defense() -> Dictionary:
-	var worn := armour()
+## Everything added to the d20: {dice: [signed sides], flat}. worn as for armour().
+func defense(on: Variant = null) -> Dictionary:
+	var worn := armour(on)
 	var dice: Array[int] = []
 	match worn.armour:
 		"Heavy":
@@ -212,8 +310,8 @@ func defense() -> Dictionary:
 	if heritage == "Ironheart" and worn.armour in ["Medium", "Heavy"]:
 		dice.append(4)
 	var flat := int(worn.ar) + (1 if people().lineage == "Raask" else 0)
-	for item: String in gear():
-		flat += int(calling().simple_gear[item].get("shield", 0))
+	for item: String in (gear() if on == null else on):
+		flat += int(Catalog.entry(item, job).get("shield", 0))
 	return {"dice": dice.filter(func(d: int) -> bool: return d != 0), "flat": flat}
 
 
@@ -225,9 +323,10 @@ func defense_text() -> String:
 
 
 ## The average of what defense() adds to the d20.
-func defense_bonus() -> float:
-	var total := float(defense().flat)
-	for sides: int in defense().dice:
+func defense_bonus(worn: Variant = null) -> float:
+	var d := defense(worn)
+	var total := float(d.flat)
+	for sides: int in d.dice:
 		total += signf(sides) * (absi(sides) + 1) / 2.0
 	return total
 
@@ -236,7 +335,8 @@ func defense_bonus() -> float:
 
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
-		"language": language, "primary": primary, "secondary": secondary, "faction": faction}
+		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -246,6 +346,16 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	for attribute: String in from.get("spent", {}):
 		sheet.spent[attribute] = int(from.spent[attribute])  # JSON turns ints into floats
 	sheet.picks.assign(from.get("picks", []))
+	sheet.id = str(from.get("id", ""))
+	sheet.level = int(from.get("level", 1))
+	sheet.exp = int(from.get("exp", 0))
+	for gained: Variant in from.get("hp_gained", []):
+		sheet.hp_gained.append(int(gained))
+	for attribute: String in from.get("bonus", {}):
+		sheet.bonus[attribute] = int(from.bonus[attribute])
+	sheet.advances.assign(from.get("advances", []))
+	sheet.deaths = int(from.get("deaths", 0))
+	sheet.kit = str(from.get("kit", ""))
 	return sheet
 
 

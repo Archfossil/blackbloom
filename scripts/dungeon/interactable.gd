@@ -15,6 +15,14 @@ func _ready() -> void:
 	_build()
 
 
+## The level this stands in.
+func owning_level() -> NodeLevel:
+	var at := get_parent()
+	while at and not at is NodeLevel:
+		at = at.get_parent()
+	return at as NodeLevel
+
+
 ## Online: anything beyond used and seen that a guest's copy needs.
 func net_extra() -> Array:
 	return []

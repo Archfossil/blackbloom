@@ -38,6 +38,11 @@ const CRAWL_SPEED := 0.9
 const CARRY_SPEED := 0.7           ## share of walking pace with someone over your shoulder
 const TEND_TIME := 2.5             ## seconds to stabilize someone
 const MIN_HEALTH := 0.25          ## share of a hero's full health that draining can't touch
+const SHIELD_SPEED := 0.55         ## share of walking pace behind a raised shield
+const SHIELD_REST := 1.0           ## seconds after lowering it before the guard starts coming back
+const SHIELD_MENDS := 3.0          ## seconds a broken guard takes before it starts coming back
+const SHIELD_HEAVY := 1.3          ## a heavy chips this much more off it
+const SHIELD_ARC := 200.0          ## a raised shield faces forward, a little round the sides
 const FALL_EXHAUSTION := 2.0       ## what going down costs
 const MAX_STRAIN := 10.0           ## exhaustion and dread together count up to this
 const STRAIN_COST := 0.025         ## per point: less damage dealt, more taken, weaker skills
@@ -100,6 +105,12 @@ var holds_torch := false:        ## the torch is in this hero's off hand
 		if value:
 			ranged_mode = false
 var sprinting := false
+## The weapon in hand next to the kit's: {damage, windup, block} multipliers. Catalog.hand().
+var hand := {"damage": 1.0, "windup": 1.0, "block": 1.0}
+## The shield on the arm: {size, capacity, recovery}, or empty. Catalog.shield_guard().
+var shield := {}
+var shield_guard := 0.0            ## what the raised shield can still soak
+var _shield_rest := 0.0
 
 var rig: Rig
 ## Online, on a guest's machine: a copy of the host's fighter, showing only what the host sends.
@@ -143,6 +154,7 @@ static func spawn(p_id: String, p_data: Dictionary, p_faction: Faction) -> Fight
 	f.max_stamina = p_data.stamina
 	f.stamina = f.max_stamina
 	f.damage_mult = p_data.get("damage", 1.0)
+	f.put_on({"hand": p_data.get("hand", f.hand), "shield": p_data.get("shield", {})})  # armor is read from data
 	f.specials = p_data.get("specials", [])
 	f.abilities = p_data.get("abilities", [])
 	return f
@@ -420,6 +432,10 @@ func _read_intent() -> void:
 	crouched = intent.crouch and not in_stance() and state in [State.FREE, State.CAST] and not intent.sprint
 	if intent.guard >= 0 and state != State.STAGGER and state != State.WINDUP:
 		guard = intent.guard
+	if intent.shield and can_raise_shield():
+		add_effect("shield_up", 0.12)
+	elif not intent.shield and has_effect("shield_up"):
+		lower_shield(SHIELD_REST)
 	if intent.dodge:
 		_buffer_action("dodge")
 	if intent.heavy:
@@ -449,6 +465,8 @@ func _consume_buffer() -> void:
 	if chaining and _chain >= MAX_CHAIN and action in ["light", "heavy"]:
 		return
 	_buffer = ""
+	if has_effect("shield_up"):
+		lower_shield(SHIELD_REST)
 	match action:
 		"light", "heavy":
 			begin_attack(action == "heavy")
@@ -526,6 +544,9 @@ func _start(next: Attack) -> void:
 	if holds_torch:
 		attack.damage *= float(weapon.one_handed.damage)
 	attack.damage *= damage_mult * vigour() * (Omens.FRENZY_DAMAGE if has_effect("frenzied") else 1.0)
+	if not attack.ranged:
+		attack.damage *= float(hand.damage)
+		attack.windup *= float(hand.windup)
 	effects.erase("vanish")
 	_enter(State.WINDUP)
 	Sfx.play("swing", self, -16.0)
@@ -649,8 +670,10 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		Sfx.play("parry", self, -4.0)
 		make_noise(13.0)
 		return Result.PARRIED
+	if not caught_unaware and shield_covers(source, swing):
+		return _shield_takes(source, swing, part)
 	if not caught_unaware and _can_block(source, swing, matches):
-		_spend(swing.damage * part * 0.8 * float(weapon.block_cost) * (float(weapon.one_handed.block_cost) if holds_torch else 1.0))
+		_spend(swing.damage * part * 0.8 * float(weapon.block_cost) * float(hand.block) * (float(weapon.one_handed.block_cost) if holds_torch else 1.0))
 		Sfx.play("block", self)
 		make_noise(12.0)
 		if exhausted:
@@ -682,6 +705,81 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	if swing.knockback > 0.0:
 		velocity += source.global_position.direction_to(global_position) * swing.knockback * part
 	return Result.HIT
+
+
+# --- Gear and the shield ---
+
+## What's worn: numbers from HeroKits.worn_numbers() (armor, hand, shield). Missing ones stay as they are.
+func put_on(numbers: Dictionary) -> void:
+	if numbers.has("armor"):
+		data.armor = numbers.armor
+	if numbers.has("hand"):
+		hand = numbers.hand
+	if numbers.has("shield"):
+		var had := shield.duplicate()
+		shield = numbers.shield
+		if shield.is_empty():
+			effects.erase("shield_up")
+			shield_guard = 0.0
+		elif had.is_empty() or had.size != shield.size:
+			shield_guard = float(shield.capacity)
+		else:
+			shield_guard = minf(shield_guard, float(shield.capacity))
+
+
+func can_raise_shield() -> bool:
+	return not shield.is_empty() and not holds_torch and not ranged_mode and carrying == null \
+		and state in [State.FREE, State.PARRY] and shield_guard > 0.0
+
+
+func lower_shield(rest: float) -> void:
+	effects.erase("shield_up")
+	_shield_rest = maxf(_shield_rest, rest)
+
+
+## The directions the raised shield holds, in this fighter's own frame (as `guard` is).
+## Large: all four. Medium: all but the one across from the guard, and never Low (a High guard
+## drops the right). Small: Low and wherever the guard is.
+func shield_sides() -> Array[int]:
+	var out: Array[int] = []
+	if shield.is_empty():
+		return out
+	match String(shield.size):
+		"Large":
+			out.assign(Dir.ALL)
+		"Medium":
+			var dropped := (guard + 2) % 4
+			if dropped == Dir.LOW:
+				dropped = Dir.RIGHT
+			out.assign(Dir.ALL.filter(func(d: int) -> bool: return d != dropped))
+		_:
+			out = [Dir.LOW]
+			if guard != Dir.LOW:
+				out.append(guard)
+	return out
+
+
+func shield_covers(source: Fighter, swing: Attack) -> bool:
+	if not has_effect("shield_up") or swing.unblockable or not (state == State.FREE or state == State.PARRY):
+		return false
+	var side := flank_side(source)
+	var from := side if side >= 0 else Dir.mirror(swing.dir)
+	return from in shield_sides() and (side >= 0 or _faces(source, SHIELD_ARC))
+
+
+## The blow is chipped off the shield's guard. Emptied, the guard breaks and the arm is jarred,
+## as hard as being parried.
+func _shield_takes(source: Fighter, swing: Attack, part: float) -> Result:
+	shield_guard -= swing.damage * part * (SHIELD_HEAVY if swing.heavy else 1.0)
+	Sfx.play("block", self)
+	make_noise(12.0)
+	if shield_guard > 0.0:
+		return Result.BLOCKED
+	shield_guard = 0.0
+	lower_shield(SHIELD_MENDS)
+	Sfx.play("parry", self, -4.0)
+	stagger(PARRY_STAGGER)
+	return Result.GUARD_BROKEN
 
 
 ## Is the guard in the right place for this blow? In front, it has to match the direction.
@@ -957,6 +1055,9 @@ func _tick_timers(delta: float) -> void:
 	_buffer_time -= delta
 	if _buffer_time <= 0.0:
 		_buffer = ""
+	_shield_rest -= delta
+	if not shield.is_empty() and not has_effect("shield_up") and _shield_rest <= 0.0:
+		shield_guard = minf(shield_guard + float(shield.recovery) * delta, float(shield.capacity))
 	_regen_wait -= delta
 	if _regen_wait <= 0.0 and is_up():
 		stamina = minf(stamina + STAMINA_REGEN * delta, max_stamina)
@@ -992,6 +1093,9 @@ func _move(delta: float) -> void:
 				sprinting = true
 			if has_effect("rushing"):
 				speed *= 1.5
+			if has_effect("shield_up"):
+				speed = minf(speed, WALK_SPEED * SHIELD_SPEED)
+				sprinting = false
 			if carrying:
 				speed *= CARRY_SPEED
 			wish = intent.move.limit_length() * speed * float(data.speed)

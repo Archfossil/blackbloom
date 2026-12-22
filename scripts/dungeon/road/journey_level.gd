@@ -160,13 +160,13 @@ func _spawn_props() -> void:
 			_mark("Trails", "trails", "Hold to decide which way to go")
 
 
-func _mark(spot: String, what: String, words: String, fire := false) -> RoadMark:
+func _mark(spot: String, what: String, words: String, fire := false, shift := Vector3.ZERO) -> RoadMark:
 	var mark := RoadMark.new()
 	mark.words = words
 	mark.fire = fire
 	mark.on_use = func(hero: Fighter) -> void: landmark_requested.emit(what, hero)
 	add_child(mark)
-	mark.global_transform = tiles[0].node.spot(spot)
+	mark.global_transform = tiles[0].node.spot(spot) * Transform3D(Basis.IDENTITY, shift)
 	marks[what] = mark
 	return mark
 
@@ -284,6 +284,11 @@ func _scatter(pack: Pack) -> void:
 	for member in pack.active_members():
 		member.brain.flee()
 	Events.say("Half the pack is down. The rest scatter into the trees.", Color("9fc08a"))
+
+
+## A day on the road is one place for Experience: its fights count against the day's cap.
+func exp_key(_at: Vector3) -> String:
+	return "road:%d" % Run.day()
 
 
 func left_behind() -> Array[Fighter]:

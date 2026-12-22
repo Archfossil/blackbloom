@@ -14,6 +14,7 @@ var ability := -1          ## 0-7
 var dodge := false
 var sprint := false
 var crouch := false
+var shield := false        ## held: the shield is up. A stance, like crouch: set it every tick
 
 
 func clear() -> void:
