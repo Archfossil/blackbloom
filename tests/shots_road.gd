@@ -14,7 +14,7 @@ func _ready() -> void:
 	add_child(main)
 	await wait(0.5)
 	main.take_contract("barrow")
-	main.begin_with(HeroKits.companions()[1], 7)
+	main.begin_with(HeroKits.companions()[1], 7, false)
 	await wait(0.3)
 	await shot("01_wagon")
 	main._next_leg()

@@ -17,6 +17,7 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 - The Hound Below, a Nemesis called up at a shrine
 - Friendly fire between heroes
 - The Harrow Barrow: a hand-made dungeon with a contract, a boss who will duel you, and damage types
+- Harrow's Ford, a town to walk about: the steward's terms, light and supplies, rumours and crew, Faction counters, and a healer who raises the dead
 - Three stitched tiles, a camp room, four nodes per map, deeper maps after the gate
 - Casing phase, traps anyone can disarm, light and noise stealth
 - Retreat through the entrance door; nodes remember what you did
@@ -27,8 +28,8 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 ## Placeholder or missing
 
 - **Art, animation, sound.** Bodies are posed boxes. `Rig` is the one class to replace.
-- **Inventory, gear, levelling.** Treasure is carried in packs and sold at the end of a run, and coin only pays for tribute and rituals so far.
-- **Town.** Nowhere to raise the dead, buy oil or leave Dread behind except by ending the run.
+- **Inventory, gear, levelling.** Treasure is carried in packs and sold in town. Coin buys light, supplies, crew and raisings, but no gear yet.
+- **Town.** Only Harrow's Ford, and only the first visit. The endless dungeon has no town.
 
 ## Next, roughly in order
 

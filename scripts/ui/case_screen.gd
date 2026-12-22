@@ -120,7 +120,7 @@ func _layout() -> void:
 		_spots["s:" + slot] = Rect2(FIGURE + SLOT_AT[slot] - Vector2.ONE * SLOT_SIZE / 2.0, Vector2.ONE * SLOT_SIZE)
 	for i in Backpack.TORCH_ROOM:
 		_spots["t:%d" % i] = Rect2(_tubes_at() + Vector2(i * 46.0, 0), Vector2(36, 140))
-	for i in Backpack.OIL_ROOM:
+	for i in Backpack.OIL_ROOM if _case().lantern else 0:
 		_spots["o:%d" % i] = Rect2(_lantern_at() + Vector2(-50 + i * 54.0, -22), Vector2(46, 46))
 	if not _spots.has(_cursor):
 		_cursor = "c:0:0"
@@ -464,14 +464,20 @@ func _draw_bag() -> void:
 	var lan := _lantern_at()
 	draw_line(Vector2(lan.x, body.end.y), lan + Vector2(0, -78), CHALK, 2.0)
 	draw_arc(lan + Vector2(0, -66), 12.0, 0.0, TAU, 12, CHALK, 2.0)
-	_chalk_round_rect(Rect2(lan + Vector2(-66, -54), Vector2(132, 92)), 14.0)
-	draw_line(lan + Vector2(-50, 38), lan + Vector2(50, 38), CHALK, 3.0)
-	for i in Backpack.OIL_ROOM:
+	if not case.lantern:
+		draw_dashed_line(lan + Vector2(-66, -54), lan + Vector2(66, -54), FAINT, 2.0, 8.0)
+		draw_dashed_line(lan + Vector2(-66, 38), lan + Vector2(66, 38), FAINT, 2.0, 8.0)
+		Ui.text(self, lan + Vector2(0, -2), "No lantern", 16, FAINT, Ui.CENTER)
+		Ui.text(self, lan + Vector2(0, 70), "Buy one in town", 15, FAINT, Ui.CENTER)
+	for i in Backpack.OIL_ROOM if case.lantern else 0:
 		var r: Rect2 = _spots["o:%d" % i]
 		draw_rect(r, FAINT, false, 1.5)
 		if i < case.oil:
 			_draw_flask(r)
-	Ui.text(self, lan + Vector2(0, 70), "%d/%d oil" % [case.oil, Backpack.OIL_ROOM], 15, FAINT, Ui.CENTER)
+	if case.lantern:
+		_chalk_round_rect(Rect2(lan + Vector2(-66, -54), Vector2(132, 92)), 14.0)
+		draw_line(lan + Vector2(-50, 38), lan + Vector2(50, 38), CHALK, 3.0)
+		Ui.text(self, lan + Vector2(0, 70), "%d/%d oil" % [case.oil, Backpack.OIL_ROOM], 15, FAINT, Ui.CENTER)
 	# the coin pouch: the party's purse
 	var pouch := _pouch_at()
 	draw_circle(pouch, 36.0, Color(0.35, 0.27, 0.12, 0.9))

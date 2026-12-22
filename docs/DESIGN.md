@@ -51,13 +51,15 @@ At 0 health a hero goes down but can still crawl (`CRAWL_SPEED`). They bleed out
 3. **Hand over.** Porters wait at the entrance. A hero carried there, or who crawls there, is safe and out of this level. They're in the next one with 25% health.
 
 - In a secured node the porters fetch anyone stable, so you can leave without carrying them.
+- **The dead** can be carried too, and need no stabilizing. A body carried out (or lying in a node that's secured, where the porters fetch it) goes back to town for the healer. A body left in a dungeon that's still awake is lost. The AI carries the living first, and bodies only while denizens remain.
 - You stay with a fallen hero until you swap. Holding interact with nobody standing gives in, and whoever is still inside dies.
 - AI heroes stabilize the nearest fallen friend, and carry once the fight is over or you call a retreat. On firm Hold or Retreat they leave the fallen alone.
 
 **Getting out** (`NodeLevel.go_out`). With no fight on and nobody down, the party goes through a door as one. Otherwise:
 
 - The hero using the door gets out, with whoever is standing within 6 m (`GATHERED`). The prompt names who stays.
-- You then play on as someone still inside: a standing hero if there is one, or else a fallen one. The same happens when your hero dies or is handed over.
+- If you got out and anyone is still standing inside, you're asked (`stranded`): one of them makes a **daring escape**, played by you, or you leave them to the dark. Left, they're **lost**: no body comes home, and there's nothing for the healer to raise. Anyone down or dead inside when the last standing hero leaves is lost too: the downed get no escape.
+- When your hero dies, or is handed over to the porters while others are still in the fight, you play on as someone still inside: a standing hero if there is one, or else a fallen one.
 - Once a hero has gone on through the far door, the fallen can crawl or be carried to that one too, and the run continues from the far side.
 - In co-op, a player with nobody left inside will spectate. `_take_over_inside()` is the place for it.
 
@@ -272,7 +274,7 @@ Loot is named pieces of Treasure (`Run.finds`), each of one of the wiki's ten ty
 - **Chests** hold one piece of a random type and a few coin. The quality climbs with Tension: mostly Junk and Low when the dungeon is quiet, with Good, High and now and then Amazing as it wakes (`Treasure.quality_for`). Denizens still drop coin.
 - **Backpacks** (`scripts/core/backpack.gd`, items in `scripts/data/items.gd`). Each hero has a grid 5 squares tall and half their STR score wide, rounded up, at least 3: Mott and Ysolde 4, Hrodna 7, Tamsin 8. Everything carried has a shape and must fit around everything else; it can be turned. Treasure's shape comes from its type (Stones and Coins one square, Heirlooms two, Flora a corner, Memento Mori an L, Enigmas an S, Anomalies a T, Vestiges a 2x2 block, Luxuries 2x3); quality never changes the size. Coin takes no room: it lives in the purse.
 - **The figure.** Kit that is worn sits on a figure beside the pack, not in the grid: head, neck, body, arms, hands, waist, feet, two rings, main hand, off hand and two holster places (the wiki's Gear Slots). A fresh kit puts itself on; the rest (tools, pellets, the tabard) goes in the grid. Body armour and shield only turn blows while worn: with a shield in the kit, the body armour is 70% of its armour and the shield 30% (`Backpack.armour_share`). Weapons on the figure don't change the duel yet.
-- **Light.** Spare torches sit in three tubes on the side of the pack, and flasks of oil in the lantern hanging under it (two). They go nowhere else. A torch or lantern burning out is refilled from the bearer's pack first, then anyone's (`Run.spare`, `Run._refill`). The party starts with three torches and a flask between them.
+- **Light.** Spare torches sit in three tubes on the side of the pack, and flasks of oil in the lantern hanging under it (two). They go nowhere else, and a pack without a lantern takes no oil. A torch or lantern burning out is refilled from the bearer's pack first, then anyone's (`Run.spare`, `Run._refill`). Starting in town, the party buys its light; the endless dungeon (and a test that skips the town) starts everyone with a lantern, and three torches and a flask between them.
 - **Finding things.** A find goes wherever it fits in the finder's pack, or the pack of the nearest standing friend it fits in. If it fits nowhere it stays on the floor as a pile (`TreasurePile`, `NodeLevel.stow`). The downed can't take anything. Holding interact on a pile packs what fits.
 - **The open pack** (`CaseScreen`: I, or LB + View; also in the pause menu) pauses the game. Move with the stick, D-Pad or WASD (or the mouse); A picks up and places, Y turns, X drops on the ground, View packs it tight (biggest first), LB and RB look into the other heroes' packs, B puts back what's in hand or closes. Over exactly one thing, a placed piece swaps with it. A friend's pack can be reached into within 4 m. Beside the pack is a grid of ground: piles within 2.5 m are laid out on it when the pack opens, it's free space for sorting, and whatever is still on it when the pack closes is left as a pile at your feet.
 - **Losing it.** A hero who dies spills their Treasure and spare light where they fall; their kit stays on them. Piles left on the floor when the party leaves a node are gone, and so is whatever the dead or the abandoned carried out of it (`Run.lose_packs`).
@@ -325,7 +327,31 @@ The road between town and a contract's dungeon: a deck of Overworld cards (`Jour
 - **Fellow Travellers.** Talk to them: d6 + Profile. Friendly, they share the road (the next card's tests have advantage) and sell torches and oil at 5 coin; wary, nothing; worse, word travels ahead (Profile +1).
 - **Rutted Road.** The wagon can't go on until you choose: go slow (eight hours, a leg's Exhaustion) or push on (Mobility against 12; failing breaks an axle, Armor -1, and loses the eight hours anyway). A Wainwright, or a hero who checks the axle first (INT Crafting), gives advantage. Crossed on the way out, it's passed with no test on the way home.
 - **Camp (Abeyance).** At the fire: everyone eats 10 Camp Supplies (crew too; the horses graze), the Profile drops by 1 (never below the Caravan's), and each hero picks a task: keep watch, forage (INT Survival: 10 supplies for every full 10 rolled), scout ahead (INT Survival, DC 15: see the next card) or repair (INT Crafting, DC 15: Armor +1). Then the Profile Die is rolled: under the Profile less the Warden, something finds the camp. On the River Road it's four giant rats, fought for real; without a watch they're at the fire before anyone is up. Then everyone who ate is rested: wounds and Exhaustion gone, the fallen back up.
-- **The way home** is the same deck backwards, after the barrow is banished or you walk out. The pay and the sale wait at the end of it.
+- **The way home** is the same deck backwards, after the barrow is banished or you walk out. The pay and the sale wait at the end of it, in town.
+
+## Town: `scripts/dungeon/road/town_level.gd`, the town section of `scripts/main.gd`
+
+A contract with a town (`Run.CONTRACTS[...].town`) starts there and comes back there. Only Harrow's Ford so far: one open-air tile (`scenes/tiles/town`, written once by `tools/build_town_tiles.gd`) where every place is something to walk up to. Its choices pause the game, like the road's. The endless dungeon has no town.
+
+- **Starting out.** The party's purse is what the kits left of everyone's 100 gold (`CharacterSheet.wealth`, added up). Nobody has a light: lanterns are items now (one hangs under each pack, and oil goes in nothing without one), and torches and oil are bought too. A hero without a lantern carries no light of their own.
+- **The inn: the steward.** He offers the job with one term, Supplies (50 Camp Supplies a hero on the wagon). One hero can haggle once: CHA (Oration) against 10 + the job's die face / 2 (12 for the barrow). A success adds a term of your choice, and every 5 over adds another; failing by 5 ends the talk (`Run.terms_won`). The terms in so far:
+
+  | Term | |
+  |---|---|
+  | Supplies | 50 Camp Supplies a hero |
+  | Advance | Half the pay now. Owed back, as far as your purse goes, if you come home without the job done |
+  | Salvage | No cut |
+  | First Refusal | The steward buys any piece the Granges don't reject at the Favoured Price |
+  | Time | The deadline doubles, up to 30 days |
+
+  Fame, Standing, Influence and Good Word wait for the systems they need. Coming home, you report to him first: the pay (less any Advance), then his cut, chosen piece by piece, before anything can be sold. No job done in time, no pay and no cut.
+- **The outfitter.** A bundle of 5 torches for 10, a lantern for 10, 2 flasks of oil for 10, and before you set out, 50 Camp Supplies for 10. Bought light goes into the packs, the lead's first.
+- **The tavern.** A round (5 coin) buys a rumour, picked by a hidden d6 from those not yet heard. Once, a hero can tell a story instead: CHA (Oration) against 12 for one, and another for every 5 over (`Rumours`). Hearing the king's name (rumour 1) counts as having learned it in the Hall of Kings. Before setting out, hands for the wagon are 10 coin each, on top of the 3 lent: more people raise the Caravan's Profile.
+- **The halls and the market.** Each buyer is a counter: the Granges, the Saltway Company, the market stall (Base Price for anything) and, with First Refusal, the steward. You sell one piece at a time to whoever you're standing in front of.
+- **The healer.** The dead lie in her back room and don't walk about town. Raising a hero costs 50 coin for every time they've died, and brings them back with that many points of Exhaustion (`Run.raise_dead`). Rest clears it as usual: it's there to show the count. At 10 deaths they can't be raised, and the healer's list says how many raisings each has left. The lost can't be raised at all: there's no body.
+- **The calendar** (`Calendar`, `Run.day`). The clock runs in eight-hour watches, Day, Twilight and Night: each road card and each night's camp is one, and in a dungeon a real minute is six on the clock (80 real minutes is a watch). A run starts on Estrao 1st, day 1; months are three ten-day weeks. The town's HUD shows the date, and the road's shows the day with the Profile.
+- **The deadline.** Taking the job sets one: 8 days for the barrow (the wiki's usual: twice the shortest, which is three days of road and a day for the d4), and the Time term doubles it, up to 30. Home early with the barrow awake, the job is still yours and you can set out again; the steward asks for nothing. Once the deadline has passed, reporting gets no pay and no cut, and the Advance goes back. Giving the job up and leaving town also hands the Advance back.
+- **The road north.** With the job taken, the wagon and the gap in the hedge lead out to the caravan screen (or you can give the job up and leave). With it reported, they end the run.
 
 ## Language and parley: `scripts/parley/`
 

@@ -102,7 +102,12 @@ func create_character() -> void:
 	_ui.add_child(creator)
 
 
-func begin_with(lead: CharacterSheet, forced_seed := 0) -> void:
+## in_town: false skips the town (tests): outfitted, on the client's opening term, straight to the road.
+func begin_with(lead: CharacterSheet, forced_seed := 0, in_town := true) -> void:
+	if in_town and Run.has_town(_contract):
+		Run.start_party(HeroKits.fill_party(lead), forced_seed, _contract, true)
+		_start_in_town()
+		return
 	Run.start_party(HeroKits.fill_party(lead), forced_seed, _contract)
 	if JourneyCards.DECKS.has(_contract):
 		Run.journey = Journey.out_to(_contract, Run.seed_value)
@@ -161,6 +166,7 @@ func enter_node(id: int) -> void:
 	_level.parley_requested.connect(_on_parley)
 	_level.shrine_requested.connect(_on_shrine)
 	_level.rout_requested.connect(_on_rout)
+	_level.stranded.connect(_on_stranded)
 	_hud = Hud.new()
 	_hud.level = _level
 	_hud.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -208,6 +214,28 @@ func _close_case() -> void:
 	get_tree().paused = false
 	_hud.show()
 	_mouse(_level.player != null and _level.player.enabled)
+
+
+## You're out, and friends are still inside on their feet. Nobody is coming back for them: one of them
+## can try a daring escape, played by you. Leave them, and they're lost, with no body to raise.
+func _on_stranded(standing: Array) -> void:
+	get_tree().paused = true
+	_mouse(false)
+	var names := " and ".join(standing.map(func(h: Fighter) -> String: return h.display_name))
+	var lines: Array[String] = ["%s %s still inside, on their feet." % [names, "is" if standing.size() == 1 else "are"],
+		"Play a daring escape: get out through either door. Anyone left in here is lost for good: there's no body for the healer to raise.",
+		"The fallen and the dead in there go with them."]
+	var entries: Array = []
+	for hero: Fighter in standing:
+		entries.append(["%s makes a daring escape" % hero.display_name, func() -> void:
+			resume()
+			_level.take_over(hero)])
+	entries.append(["Leave them to the dark", func() -> void:
+		resume()
+		_level.abandon_inside()])
+	_pause_menu = MenuScreen.create("Lost", lines, entries, entries[0][1], 0.8)
+	_ui.add_child(_pause_menu)
+	_hud.hide()
 
 
 ## Asked for twice, "Retreat!" becomes a rout. It can't be taken back, so ask, with the safe answer first.
@@ -298,7 +326,9 @@ func _on_node_finished(secured: bool, id: int) -> void:
 	Run.map.nodes[id].status = DungeonMap.Status.SECURED if secured else DungeonMap.Status.BYPASSED
 	Run.current_id = id
 	if Run.contract:
-		_go_home.call_deferred(_paid)
+		if Run.from_town and Run.job == "taken":
+			Run.job = "banished"
+		_go_home.call_deferred(_paid if Run.job == "taken" else enter_town)
 		return
 	show_map.call_deferred()
 
@@ -388,10 +418,13 @@ func _show_sale(heading: String, before: Array[String], choice := [], focus := 0
 
 
 func _the_dead() -> Array[String]:
-	var dead := Run.party.filter(func(m: Dictionary) -> bool: return not m.alive).map(func(m: Dictionary) -> String: return m.data.name)
+	var dead := Run.party.filter(func(m: Dictionary) -> bool: return not m.alive and not m.lost).map(func(m: Dictionary) -> String: return m.data.name)
+	var lost := Run.party.filter(func(m: Dictionary) -> bool: return m.lost).map(func(m: Dictionary) -> String: return m.data.name)
 	var lines: Array[String] = []
 	if not dead.is_empty():
-		lines.append("The church in town will raise %s." % " and ".join(dead))
+		lines.append("A healer in town could raise %s." % " and ".join(dead))
+	if not lost.is_empty():
+		lines.append("%s never came out of the dark." % " and ".join(lost))
 	return lines
 
 
@@ -415,6 +448,10 @@ func _on_extract() -> void:
 	var lines: Array[String] = ["You walk out of depth %d." % Run.depth]
 	if Run.contract:
 		lines = ["The barrow is still awake, and Steward Venn keeps his money."]
+		if Run.from_town and Run.job == "taken":
+			Run.job = "unfinished"
+			_go_home.call_deferred(enter_town)
+			return
 		_go_home.call_deferred(_show_sale.bind("Home", lines))
 		return
 	_show_sale.call_deferred("Daylight", lines)
@@ -445,7 +482,7 @@ func show_caravan() -> void:
 		"Armor %d   Mobility %d   Profile %d (the fewest pips the road can bring it to)" % [j.armor, j.mobility, j.low],
 		"The barrow is a day and a half upriver: %d cards of road. Each card is eight hours; the second since camp costs Exhaustion." % j.deck.size(),
 		"Each of you can take one post on the wagon. Choose a post to change who holds it."]
-	var entries: Array = [["Set out at dawn", _next_leg]]
+	var entries: Array = [["Set out", _next_leg]]
 	for post: String in POSTS:
 		var holder: String = Run.party[j.posts[post]].data.name if j.posts.has(post) else "nobody"
 		entries.append(["%s: %s" % [POSTS[post], holder], func() -> void:
@@ -503,24 +540,31 @@ func _enter_road(id: String) -> void:
 	Run.journey.done.clear()
 	if id == "camp":
 		Run.journey.now = Run.journey.time  # camp is made at the hour you stop
+		Run.journey.now_day = Run.day()
 	_axle_checked = false
 	var level := JourneyLevel.open_leg(id)
-	_level = level
 	level.finished.connect(func(_secured: bool) -> void: _next_leg.call_deferred())
 	level.party_lost.connect(_on_party_lost)
 	level.landmark_requested.connect(_on_landmark)
 	level.rout_requested.connect(_on_rout)
+	_play(level)
+	if Run.journey.home and Run.journey.cleared.has(id):
+		Run.journey.done.append("crossed")
+
+
+## An open-air level and its HUD.
+func _play(level: JourneyLevel) -> void:
+	_level = level
 	_hud = Hud.new()
 	_hud.level = level
 	_hud.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_ui.add_child(_hud)
 	_world.add_child(level)
-	if Run.journey.home and Run.journey.cleared.has(id):
-		Run.journey.done.append("crossed")
 
 
-## A choice over the paused road. Every choice closes it first.
-func _ask(heading: String, lines: Array[String], entries: Array) -> void:
+## A choice over the paused road. Every choice closes it first. on_leave: what backing out does
+## instead of just closing it, for a choice that can't be put off.
+func _ask(heading: String, lines: Array[String], entries: Array, on_leave := Callable()) -> void:
 	get_tree().paused = true
 	_mouse(false)
 	_hud.hide()
@@ -530,7 +574,12 @@ func _ask(heading: String, lines: Array[String], entries: Array) -> void:
 		wrapped.append([entry[0], func() -> void:
 			_answered()
 			act.call()])
-	var leave := func() -> void: _answered()
+	var leave := func() -> void:
+		_answered()
+		if on_leave.is_valid():
+			on_leave.call_deferred()
+	if _pause_menu:
+		_pause_menu.queue_free()  # never two choices on screen at once
 	_pause_menu = MenuScreen.create(heading, lines, wrapped, leave, 0.8)
 	_ui.add_child(_pause_menu)
 
@@ -796,6 +845,444 @@ func _go_home(then: Callable) -> void:
 	Run.journey.way_home(Tension.value)
 	_home_then = then
 	_next_leg()
+
+
+# --- Town ---
+
+const TORCH_BUNDLE := 5
+const SHOP := {"torches": 10, "lantern": 10, "oil": 10, "supplies": 10, "crew": 10}
+
+## The town's hidden rolls: a Journey for its dice and hero tests, nothing more.
+var _dice := Journey.new()
+## The terms on the steward's table, and how many more you've talked him into choosing.
+var _offer: Array[String] = []
+var _picks := 0
+var _haggled := false
+var _haggle_note := ""
+var _asked_around := false
+
+
+func _start_in_town() -> void:
+	_dice = Journey.new()
+	_dice.rng.seed = hash([Run.seed_value, "town"])
+	_offer.assign(["supplies"])  # the client's opening term
+	_picks = 0
+	_haggled = false
+	_haggle_note = ""
+	_asked_around = false
+	enter_town()
+
+
+func enter_town() -> void:
+	_clear()
+	_mouse(true)
+	var level := TownLevel.open_town(Run.CONTRACTS[Run.contract].town)
+	level.landmark_requested.connect(_on_town_place)
+	level.party_lost.connect(_on_party_lost)
+	level.rout_requested.connect(_on_rout)
+	_play(level)
+
+
+func _on_town_place(what: String, _hero: Fighter) -> void:
+	match what:
+		"steward":
+			_steward()
+		"outfitter":
+			_outfitter()
+		"healer":
+			_healer()
+		"market":
+			_trade(Factions.MARKET)
+		"tavern":
+			_tavern()
+		"leave":
+			_leave_town()
+		_:
+			if what.begins_with("hall:"):
+				_trade(what.trim_prefix("hall:"))
+
+
+func _client() -> String:
+	return Run.CONTRACTS[Run.contract].client_name
+
+
+func _steward() -> void:
+	match Run.job:
+		"":
+			_negotiate()
+		"taken":
+			_tell(_client(), ["\"The barrow's north, up the river road. Come back when it's quiet.\"", _deadline_line(),
+				"Your terms: %s." % ", ".join(Run.terms.map(func(t: String) -> String: return Run.TERMS[t].get_slice(":", 0)))] as Array[String])
+		"banished":
+			if Run.late():
+				_too_late("\"Quiet now, is it? It's %s. You were paid to be done by the end of day %d.\" There's no pay." % [Calendar.long_date(Run.day()), Run.deadline])
+				return
+			var pay := Run.pay_owed()
+			Run.coins += pay
+			var lines: Array[String] = ["The miasma has sunk into the hill, and the dead lie down.", "%s counts out %d%s." % [_client(), pay,
+				", the rest of it after the Advance" if "advance" in Run.terms else ""]]
+			if Run.cut_owed() > 0:
+				_town_cut(lines, [])
+				return
+			Run.job = "done"
+			_tell("The barrow is banished", lines)
+		"unfinished":
+			if Run.late():
+				_too_late("\"Still awake, then, and the time's up.\" He doesn't look at you. There's no pay.")
+				return
+			Run.job = "taken"
+			_tell(_client(), ["\"Still awake, then.\" He looks at the calendar on the wall.", _deadline_line(),
+				"The wagon's yours again when you're ready."] as Array[String])
+		_:
+			var entries: Array = []
+			if Run.job == "done" and "first_refusal" in Run.terms and not Run.finds.is_empty():
+				entries.append(["Sell to him (First Refusal)", _trade.bind(Run.CLIENT)])
+			entries.append(["Go on", func() -> void: pass])
+			_ask(_client(), ["\"That's all I have for you.\""] as Array[String], entries)
+
+
+func _deadline_line() -> String:
+	var left := Run.days_left()
+	return "It's %s. The job must be done by the end of day %d: %d day%s left." % [Calendar.long_date(Run.day()), Run.deadline, left, "" if left == 1 else "s"]
+
+
+## The deadline has passed: no pay, no cut, and the Advance goes back.
+func _too_late(first: String) -> void:
+	var back := Run.fail_job()
+	var lines: Array[String] = [first]
+	if back > 0:
+		lines.append("He wants the Advance back. You hand over %d." % back)
+	_tell(_client(), lines)
+
+
+## The steward's offer. One of you can try to talk him into more: CHA (Oration).
+func _negotiate() -> void:
+	var dc := Run.terms_dc()
+	var pay: int = Run.CONTRACTS[Run.contract].pay
+	var lines: Array[String] = ["%s pays %d to have the barrow banished within %d days, by the end of day %d. Unless you have Salvage, he takes half of any Treasure you bring back, at Base Price." % [
+		_client(), pay, Run.deadline_days(_offer), Run.day() + Run.deadline_days(_offer) - 1],
+		"On the table: %s." % "; ".join(_offer.map(func(t: String) -> String: return Run.TERMS[t]))]
+	if _haggle_note:
+		lines.push_front(_haggle_note)
+	var entries: Array = []
+	var left: Array = Run.TERMS.keys().filter(func(t: String) -> bool: return not t in _offer)
+	if _picks > 0 and not left.is_empty():
+		lines.append("Choose %d more term%s." % [_picks, "" if _picks == 1 else "s"])
+		for term: String in left:
+			entries.append([Run.TERMS[term], func() -> void:
+				_offer.append(term)
+				_picks -= 1
+				_negotiate.call_deferred()])
+	else:
+		entries.append(["Take the job", _take_job])
+		if not _haggled:
+			lines.append("One of you can haggle: CHA (Oration) against DC %d. Every 5 over wins another term; failing by 5 ends the talk." % dc)
+			for i in Run.party.size():
+				if Run.party[i].alive:
+					entries.append(["%s haggles (%s)" % [Run.party[i].data.name, Journey.bonus_text(Run.party[i].data, "CHA (Oration)")], _haggle.bind(i)])
+	entries.append(["Not yet", func() -> void: pass])
+	_ask(_client(), lines, entries)
+
+
+func _haggle(who: int) -> void:
+	_haggled = true
+	var dc := Run.terms_dc()
+	var roll := _dice.hero_test(who, "CHA (Oration)", dc)
+	var won := Run.terms_won(roll[1], dc)
+	var name: String = Run.party[who].data.name
+	_picks = maxi(won, 0)
+	if won > 0:
+		_haggle_note = "%s talks him round (%d): %d more term%s." % [name, roll[1], won, "" if won == 1 else "s"]
+	elif won == 0:
+		_haggle_note = "%s gets nowhere (%d), but he's still listening." % [name, roll[1]]
+	else:
+		_haggle_note = "%s only annoys him (%d). He offers nothing more." % [name, roll[1]]
+	_negotiate.call_deferred()
+
+
+func _take_job() -> void:
+	Run.take_job(_offer)
+	var lines: Array[String] = ["You shake on it. \"The barrow's north, up the river road.\""]
+	if "advance" in Run.terms:
+		lines.append("He counts out %d now. If the time runs out, he'll want it back." % Run.advance())
+	lines.append(_deadline_line())
+	lines.append("Light and supplies are at the outfitter's. The tavern will have talk, and hands for the wagon.")
+	_tell(_client(), lines)
+
+
+## He takes his share of the job's Treasure at Base Price. You choose which pieces; no leaving until it's settled.
+func _town_cut(before: Array[String], chosen: Array) -> void:
+	var owed := Run.cut_owed()
+	var all := Run.finds
+	var given := 0
+	for i: int in chosen:
+		given += Treasure.base_price(all[i].quality)
+	var lines: Array[String] = before.duplicate()
+	lines.append("He takes half the barrow's Treasure, at Base Price: at least %d. You choose which pieces go." % owed)
+	var entries: Array = []
+	if given >= owed:
+		entries.append(["Hand them over (%d of %d)" % [given, owed], func() -> void:
+			for i: int in chosen:
+				Run.remove_find(all[i])
+			Run.job = "done"
+			_tell.call_deferred(_client(), ["He takes Treasure worth %d. The rest is yours to sell." % given] as Array[String])])
+	for i in all.size():
+		var find: Dictionary = all[i]
+		entries.append(["%s%s (%s %s, %d; best offer %d)" % ["[his] " if i in chosen else "", find.name, find.quality, find.type,
+			Treasure.base_price(find.quality), Run.best_offer(find)[1]], func() -> void:
+				var next := chosen.duplicate()
+				if i in next:
+					next.erase(i)
+				else:
+					next.append(i)
+				_town_cut.call_deferred(before, next)])
+	_ask("The steward's cut", lines, entries, _town_cut.bind(before, chosen))
+
+
+## A counter to sell at: the market, a Faction's hall, or the client under First Refusal. One piece at a time.
+func _trade(buyer: String, note := "") -> void:
+	var where := Run.buyer_name(buyer).capitalize() if buyer == Factions.MARKET else Run.buyer_name(buyer)
+	if Run.job in ["banished", "unfinished"]:
+		_tell(where, ["Report to %s first: he has a claim on what came out of the barrow." % _client()] as Array[String])
+		return
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	if buyer == Factions.MARKET:
+		lines.append("The stall pays Base Price for anything.")
+	elif buyer == Run.CLIENT:
+		lines.append("He pays the Favoured Price for anything %s will take." % Factions.display_name(Run.CONTRACTS[Run.contract].client))
+	else:
+		var f: Dictionary = Factions.DATA[buyer]
+		lines.append("They pay double for %s and half for %s, and won't touch %s." % [f.favours, f.reduced, f.rejects])
+	lines.append("You have %d coin." % Run.coins)
+	var entries: Array = []
+	for find: Dictionary in Run.finds:
+		var price := Run.price(buyer, find)
+		if price < 0:
+			entries.append(["%s (%s %s): they won't take it" % [find.name, find.quality, find.type], _trade.bind(buyer, "").call_deferred])
+			continue
+		entries.append(["Sell %s (%s %s) for %d" % [find.name, find.quality, find.type, price], func() -> void:
+			Run.remove_find(find)
+			Run.coins += price
+			Sfx.play("coin")
+			_trade.call_deferred(buyer, "Sold: %s, for %d." % [find.name, price])])
+	if Run.finds.is_empty():
+		lines.append("You have nothing to sell.")
+	entries.append(["That's all", func() -> void: pass])
+	_ask(where, lines, entries)
+
+
+func _outfitter(note := "") -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append_array(["Torches burn bright and take a hand. A lantern is poor light, but lasts and leaves your hands free.",
+		"Spare torches %d (room for %d more). Spare oil %d (room for %d more). Lanterns %d of %d. You have %d coin." % [Run.spare(Run.Light.TORCH),
+			Run.light_room(Run.Light.TORCH), Run.spare(Run.Light.LANTERN), Run.light_room(Run.Light.LANTERN), _lanterns(), _living(), Run.coins]])
+	var entries: Array = [
+		["Bundle of %d torches (%d coin)" % [TORCH_BUNDLE, SHOP.torches], _buy.bind("torches")],
+		["Lantern (%d coin)" % SHOP.lantern, _buy.bind("lantern")],
+		["2 flasks of oil (%d coin)" % SHOP.oil, _buy.bind("oil")],
+	]
+	if Run.journey == null and Run.job in ["", "taken"]:
+		lines.append("Camp Supplies bought: %d, on top of the steward's." % Run.extra_supplies)
+		entries.append(["50 Camp Supplies for the wagon (%d coin)" % SHOP.supplies, _buy.bind("supplies")])
+	entries.append(["That's all", func() -> void: pass])
+	_ask("The outfitter", lines, entries)
+
+
+func _lanterns() -> int:
+	return Run.party.filter(func(m: Dictionary) -> bool: return m.alive and m.case.lantern).size()
+
+
+func _living() -> int:
+	return Run.party.filter(func(m: Dictionary) -> bool: return m.alive).size()
+
+
+func _buy(what: String) -> void:
+	var cost: int = SHOP[what]
+	if Run.coins < cost:
+		_outfitter.call_deferred("You can't pay for that.")
+		return
+	var said := ""
+	match what:
+		"torches":
+			if Run.light_room(Run.Light.TORCH) < TORCH_BUNDLE:
+				_outfitter.call_deferred("There's no room for %d more torches in your packs." % TORCH_BUNDLE)
+				return
+			for i in TORCH_BUNDLE:
+				_spread({"kind": "torch"})
+			said = "Bought %d torches." % TORCH_BUNDLE
+		"oil":
+			if Run.light_room(Run.Light.LANTERN) < 2:
+				_outfitter.call_deferred("Oil goes in a lantern, and yours have no room for two more flasks." if _lanterns() else "Oil goes in a lantern. Buy one first.")
+				return
+			_spread({"kind": "oil"})
+			_spread({"kind": "oil"})
+			said = "Bought 2 flasks of oil."
+		"lantern":
+			var who := _spread({"kind": "lantern"})
+			if who < 0:
+				_outfitter.call_deferred("Everyone has a lantern.")
+				return
+			said = "%s hangs a lantern under their pack." % Run.party[who].data.name
+		"supplies":
+			Run.extra_supplies += 50
+			said = "50 Camp Supplies, loaded on the wagon."
+	Run.coins -= cost
+	Run.light_up()
+	Sfx.play("coin")
+	_outfitter.call_deferred(said)
+
+
+## Into the lead's pack first, then the others'. Who took it, or -1.
+func _spread(item: Dictionary) -> int:
+	var order: Array = [Run.lead]
+	order.append_array(range(Run.party.size()).filter(func(i: int) -> bool: return i != Run.lead))
+	for i: int in order:
+		if Run.party[i].alive and Run.give(item, i):
+			return i
+	return -1
+
+
+func _tavern(note := "") -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	var unheard := Rumours.unheard(Run.contract, Run.rumours)
+	lines.append("Tavern Row is full of talk about the barrow. A round buys a rumour; so does a good story, CHA (Oration) against DC %d." % Rumours.DC)
+	var entries: Array = []
+	if not unheard.is_empty():
+		entries.append(["Buy a round (%d coin)" % Rumours.ROUND, func() -> void:
+			if Run.coins < Rumours.ROUND:
+				_tavern.call_deferred("You can't pay for a round.")
+				return
+			Run.coins -= Rumours.ROUND
+			_tavern.call_deferred(_hear(1))])
+		if not _asked_around:
+			for i in Run.party.size():
+				if Run.party[i].alive:
+					entries.append(["%s gets them talking (%s)" % [Run.party[i].data.name, Journey.bonus_text(Run.party[i].data, "CHA (Oration)")], _ask_around.bind(i)])
+	else:
+		lines.append("You've heard everything they have to say.")
+	if Run.journey == null and Run.job in ["", "taken"]:
+		lines.append("The wagon has %d crew. Hands for hire: %d coin each. More people make the caravan louder on the road." % [3 + Run.extra_crew, SHOP.crew])
+		entries.append(["Hire a hand for the wagon (%d coin)" % SHOP.crew, func() -> void:
+			if Run.coins < SHOP.crew:
+				_tavern.call_deferred("You can't pay a hand.")
+				return
+			Run.coins -= SHOP.crew
+			Run.extra_crew += 1
+			_tavern.call_deferred("A hand signs on.")])
+	for heard: int in Run.rumours:
+		lines.append("Heard: \"%s\"" % Rumours.DATA[Run.contract][heard].text)
+	entries.append(["Leave", func() -> void: pass])
+	_ask("The tavern", lines, entries)
+
+
+func _ask_around(who: int) -> void:
+	_asked_around = true
+	var roll := _dice.hero_test(who, "CHA (Oration)", Rumours.DC)
+	var name: String = Run.party[who].data.name
+	if not roll[0]:
+		_tavern.call_deferred("%s's story falls flat (%d)." % [name, roll[1]])
+		return
+	_tavern.call_deferred("%s has the room laughing (%d). %s" % [name, roll[1], _hear(1 + (roll[1] - Rumours.DC) / 5)])
+
+
+## count rumours, picked by a hidden d6 among the ones not heard yet.
+func _hear(count: int) -> String:
+	var got := 0
+	for i in count:
+		var unheard := Rumours.unheard(Run.contract, Run.rumours)
+		if unheard.is_empty():
+			break
+		Run.rumours.append(unheard[_dice.rng.randi_range(0, unheard.size() - 1)])
+		got += 1
+	return "You hear %d rumour%s." % [got, "" if got == 1 else "s"]
+
+
+## The dead lie in the healer's back room. Each death makes the next raising dearer, and leaves a mark.
+func _healer(note := "") -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	var entries: Array = []
+	var dead := 0
+	for i in Run.party.size():
+		var member: Dictionary = Run.party[i]
+		if member.alive:
+			continue
+		if member.lost:
+			lines.append("%s was lost in the dark. There's nothing here to raise." % member.data.name)
+			continue
+		dead += 1
+		var cost := Run.raise_cost(i)
+		if cost < 0:
+			lines.append("%s is past raising: the grave has had them too often." % member.data.name)
+			continue
+		var left: int = Run.RAISE_LIMIT - 1 - member.deaths
+		entries.append(["Raise %s (%d coin; back with %d Exhaustion; %s)" % [member.data.name, cost, member.deaths,
+			"the last time" if left == 0 else "%d more raising%s after this" % [left, "" if left == 1 else "s"]], _raise.bind(i)])
+	if dead == 0:
+		lines.append("\"Nobody for me today. Good.\"")
+	else:
+		lines.append("Every time a hero dies, raising them costs %d more and brings them back with a point more Exhaustion. At %d, they stay dead. You have %d coin." % [Run.RAISE_STEP, Run.RAISE_LIMIT, Run.coins])
+	entries.append(["Leave", func() -> void: pass])
+	_ask("The healer", lines, entries)
+
+
+func _raise(who: int) -> void:
+	if not Run.raise_dead(who):
+		_healer.call_deferred("You can't pay for that.")
+		return
+	enter_town.call_deferred()  # back on their feet, out in the square
+	Events.say.call_deferred("%s breathes again" % Run.party[who].data.name, Color("9fc08a"))
+
+
+## The road north: out to the job, or home and done.
+func _leave_town() -> void:
+	match Run.job:
+		"":
+			_tell("The road north", ["Nobody's paying you to go up there yet. See %s at the inn." % _client()] as Array[String])
+		"taken":
+			var lines: Array[String] = ["The wagon is ready to go north, up the river road to the barrow.", _deadline_line()]
+			if Run.light == Run.Light.DARK:
+				lines.append("You have no light. The barrow is dark, and so is the road at night.")
+			_ask("Set out?", lines, [["Set out", _set_out], ["Give up the job and leave town", _give_up], ["Not yet", func() -> void: pass]])
+		"banished", "unfinished":
+			_tell("The road north", ["Report to %s at the inn first." % _client()] as Array[String])
+		_:
+			var lines: Array[String] = ["That's the end of the run for now. You leave with %d coin." % Run.coins]
+			if not Run.finds.is_empty():
+				lines.append("Treasure unsold: worth %d at Base Price." % Run.finds_value())
+			_ask("Leave Harrow's Ford?", lines, [["Leave", _leave_for_good], ["Not yet", func() -> void: pass]])
+
+
+## Walking away: the deadline will pass with the barrow awake, and the steward wants his Advance.
+func _give_up() -> void:
+	var back := Run.fail_job()
+	_leave_for_good("You hand back %d of the Advance on the way out." % back if back > 0 else "")
+
+
+func _set_out() -> void:
+	Run.journey = Journey.out_to(Run.contract, Run.seed_value)
+	show_caravan.call_deferred()
+
+
+func _leave_for_good(note := "") -> void:
+	var lines: Array[String] = ["%s %s." % [Run.CONTRACTS[Run.contract].name, "is banished" if Run.job == "done" else "is still awake"]]
+	if note:
+		lines.append(note)
+	lines.append("You leave Harrow's Ford on %s, with %d coin." % [Calendar.long_date(Run.day()), Run.coins])
+	var dead := Run.party.filter(func(m: Dictionary) -> bool: return not m.alive and not m.lost).map(func(m: Dictionary) -> String: return m.data.name)
+	if not dead.is_empty():
+		lines.append("%s stay%s behind, in the healer's back room." % [" and ".join(dead), "s" if dead.size() == 1 else ""])
+	var lost := Run.party.filter(func(m: Dictionary) -> bool: return m.lost).map(func(m: Dictionary) -> String: return m.data.name)
+	if not lost.is_empty():
+		lines.append("%s never came out of the dark." % " and ".join(lost))
+	_end.call_deferred("The road goes on", lines)
 
 
 func _end(heading: String, lines: Array[String]) -> void:

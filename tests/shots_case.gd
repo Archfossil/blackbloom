@@ -15,7 +15,7 @@ func _ready() -> void:
 	add_child(main)
 	await wait(0.5)
 	main.take_contract("barrow")
-	main.begin_with(HeroKits.companions()[1], 7)  # Tamsin leads: the widest pack
+	main.begin_with(HeroKits.companions()[1], 7, false)  # Tamsin leads: the widest pack
 	await wait(0.3)
 	main.enter_node(1)
 	while main._level == null or not main._level.ready_to_play:

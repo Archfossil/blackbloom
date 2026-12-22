@@ -21,7 +21,7 @@ func _ready() -> void:
 	main.create_character()
 	await wait(0.4)
 	await shot("03_creator")
-	main.begin_with(HeroKits.companions()[1], 4)
+	main.begin_with(HeroKits.companions()[1], 4, false)
 	Run.accept_boon("red_edge")
 	Run.accept_boon("gilded_road")
 	await wait(0.4)

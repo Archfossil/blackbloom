@@ -16,7 +16,7 @@ const PARTS := {
 	"screens": ["_test_screens"],
 	"creator": ["_test_creator"],
 	"fallen": ["_test_last_stand", "_test_conditions", "_test_carrying", "_test_last_crawl"],
-	"ends": ["_test_who_gets_out", "_test_no_mercy"],
+	"ends": ["_test_who_gets_out", "_test_no_mercy", "_test_lost"],
 	"features": ["_test_class_features", "_test_features_in_play"],
 	"dangers": ["_test_dread", "_test_light", "_test_torch_hand", "_test_peoples", "_test_patrols"],
 	"dead": ["_test_barrow_plan", "_test_damage_types", "_test_barrow_dead"],
@@ -24,6 +24,7 @@ const PARTS := {
 	"king": ["_test_barrow_king", "_test_banishing", "_test_barrow_contract"],
 	"treasure": ["_test_treasure", "_test_selling", "_test_packs"],
 	"journey": ["_test_journey_rules", "_test_journey_road"],
+	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine"],
 }
 
@@ -2081,17 +2082,65 @@ func _test_who_gets_out() -> void:
 	me = level.player.fighter
 	me.global_position = level.exit_point()
 	others = level.squad.members()
-	for hero in others.slice(1):
+	for hero in others:
 		hero.brain.obey(Squad.Order.HOLD, true)
 		hero.global_position = me.global_position
 	others[0].global_position = level._ground(level.tiles[2].box.get_center())
 	others[0].take_damage(99999.0)
+	others[1].global_position = level._ground(level.tiles[1].box.get_center())
 	check(level.way_out(me.global_position) == level.entrance_point(), "the porters wait at the entrance")
 	level.go_out(me, true)
-	check(level.player.fighter == others[0] and level.way_out(me.global_position) == level.exit_point(), "once friends are through, the far door will do")
-	level.give_in()
-	check(done == ["on"] and Run.party[Run.lead].alive, "the run goes on from the far side")
-	check(not Run.party[level.heroes.find(others[0])].alive, "without the one who gave in")
+	check(level.player.fighter == others[1] and level.way_out(level.exit_point()) == level.exit_point(), "once friends are through, the far door will do")
+	check(level.go_out(others[1], true) and done == ["on"] and Run.party[Run.lead].alive, "the last one standing out, the run goes on from the far side")
+	var fallen: Dictionary = Run.party[level.heroes.find(others[0])]
+	check(not fallen.alive and fallen.lost, "and whoever was down inside is left behind, lost")
+	level.free()
+	Run.start("warrior", 5)
+
+
+func _test_lost() -> void:
+	section("lost in the dark")
+	var level := await _squad_level(701)
+	_clear_out(level)
+	level._make_pack("goblin", ["goblin_cutter"] as Array[String], [level.exit_point()])
+	level.packs[-1].members[0].process_mode = Node.PROCESS_MODE_DISABLED
+	var me := level.player.fighter
+	var others := level.squad.members()
+	var middle := level._ground(level.tiles[2].box.get_center())
+	for hero in others:
+		hero.brain.obey(Squad.Order.HOLD, true)
+		hero.global_position = middle
+	me.global_position = level.entrance_point()
+	var dead := others[2]
+	dead._die()
+	check(dead.body_left() and dead in level.left_behind() and dead.carriable(), "a body lies where they fell, and can be carried")
+	others[0].pick_up(dead)
+	check(others[0].carrying == dead and not dead.body_left() and not dead in level.left_behind(), "on a shoulder, it isn't left behind")
+	others[0].global_position = level.entrance_point()
+	await ticks(3)
+	check(dead.escaped and others[0].carrying == null, "the porters take the body at the entrance")
+	var asked: Array = []
+	level.stranded.connect(func(standing: Array) -> void: asked.append(standing))
+	level.packs[-1].turn_hostile(others[1])  # a fight: nobody slips out together now
+	await ticks(2)
+	var went := level.go_out(me, false)
+	check(not went and asked.size() == 1 and asked[0] == [others[1]], "out in the middle of a fight, you're asked about the one still standing inside")
+	level.abandon_inside()
+	await ticks(2)
+	var left: Dictionary = Run.party[level.heroes.find(others[1])]
+	var body: Dictionary = Run.party[level.heroes.find(dead)]
+	check(not left.alive and left.lost, "left on their feet inside: lost")
+	check(Run.party[level.heroes.find(others[0])].alive and Run.party[0].alive, "whoever got out is fine")
+	check(not body.alive and not body.lost and body.deaths == 1 and Run.raise_cost(level.heroes.find(dead)) == 50, "the body carried out can be raised")
+	check(Run.raise_cost(level.heroes.find(others[1])) == -1, "the lost can't")
+	level.free()
+	# Dead and left in a dungeon that's still awake: lost. Secured, the porters fetch the body.
+	level = await _squad_level(701)
+	_clear_out(level)
+	level.heroes[1]._die()
+	check(level.left_behind().is_empty(), "with nothing left alive in here, the porters fetch the dead")
+	level.retreat()
+	check(not Run.party[1].alive and not Run.party[1].lost, "and they can be raised")
 	level.free()
 	Run.start("warrior", 5)
 
@@ -2624,7 +2673,7 @@ func _test_barrow_contract() -> void:
 	add_child(main)
 	await ticks(3)
 	main.take_contract("barrow")
-	main.begin_with(HeroKits.companions()[0], 9)
+	main.begin_with(HeroKits.companions()[0], 9, false)
 	check(Run.contract == "barrow" and is_equal_approx(Tension.value, Run.CONTRACTS.barrow.tension), "the barrow is already stirring")
 	await ticks(3)
 	main.enter_node(1)
@@ -2908,6 +2957,7 @@ func _test_packs() -> void:
 	level._on_fighter_died(b)
 	check(Run.carried_by(1).is_empty() and Run.party[1].case.torches == 0, "the dead spill their Treasure and spare light")
 	Run.party[1].alive = false
+	Run.party[1].lost = true
 	Run.party[1].case.stow(Items.treasure(["x", "Stones", "Low"]))
 	check(Run.lose_packs() == 1, "and what you leave with them is gone")
 	Run.to_wagon()
@@ -2960,7 +3010,7 @@ func _test_journey_road() -> void:
 	add_child(main)
 	await ticks(2)
 	main.take_contract("barrow")
-	main.begin_with(HeroKits.companions()[0], 9)
+	main.begin_with(HeroKits.companions()[0], 9, false)
 	await ticks(2)
 	var screen: MenuScreen = main._ui.get_child(-1)
 	check(screen.heading == "The steward's wagon" and Run.journey != null, "the contract starts at the wagon")
@@ -3040,7 +3090,7 @@ func _test_selling() -> void:
 	add_child(main)
 	await ticks(2)
 	main.take_contract("barrow")
-	main.begin_with(HeroKits.companions()[0], 9)
+	main.begin_with(HeroKits.companions()[0], 9, false)
 	for find: Array in [["seed", "Flora", "Good"], ["torc", "Heirlooms", "Low"], ["cup", "Heirlooms", "Low"], ["garnet", "Stones", "Good"]]:
 		Run.take_find(find)
 	check(Run.cut_owed() == 75, "the steward is owed half of 150")
@@ -3076,3 +3126,215 @@ func _test_selling() -> void:
 	check(Run.finds.is_empty() and Run.coins == coins + 100 + 50, "sold to the market (%d)" % (Run.coins - coins - 100))
 	main.free()
 	Run.start("warrior", 5)
+
+
+# --- The town ---
+
+func _test_town_rules() -> void:
+	section("the town, on paper")
+	var sheets := HeroKits.companions()
+	Run.start_party(sheets, 5, "barrow", true)
+	var purse := 0
+	for sheet in sheets:
+		purse += sheet.wealth()
+	check(Run.coins == purse and Run.from_town and Run.job == "", "you start in town with what the kits left of everyone's gold (%d)" % purse)
+	check(Run.light == Run.Light.DARK and Run.spare(Run.Light.TORCH) == 0 and not Run.party.any(func(m: Dictionary) -> bool: return m.case.lantern),
+		"and no light at all: that's bought")
+	var case: Backpack = Run.party[0].case
+	check(not case.stow({"kind": "oil"}), "oil goes in nothing without a lantern")
+	check(case.stow({"kind": "lantern"}) and case.stow({"kind": "oil"}) and not case.stow({"kind": "lantern"}), "one lantern a pack, and then it takes oil")
+	check(Run.has_light(Run.Light.LANTERN), "a lantern and oil are a light")
+	Run.light_up()
+	check(Run.light == Run.Light.LANTERN and Run.light_left[Run.Light.LANTERN] > 0.0, "lit, out of the dark")
+
+	check(Run.terms_dc() == 12, "a d4 job haggles against DC 12")
+	check(Run.terms_won(7, 12) == -1 and Run.terms_won(11, 12) == 0 and Run.terms_won(12, 12) == 1 and Run.terms_won(16, 12) == 1 and Run.terms_won(17, 12) == 2,
+		"a term on a success, another every 5 over, and failing by 5 ends it")
+	var coins := Run.coins
+	Run.take_job(["supplies", "advance"] as Array[String])
+	check(Run.job == "taken" and Run.coins == coins + 50 and Run.pay_owed() == 50, "the Advance is half the pay, now")
+	check(Run.fail_job() == 50 and Run.coins == coins and Run.job == "failed", "and goes back if you fail")
+
+	var seeds := Items.treasure(["a seed pouch", "Flora", "Good"])
+	var coin := Items.treasure(["a ring of old coins", "Coins", "Good"])
+	var relic := Items.treasure(["a saint's finger", "Vestiges", "Good"])
+	Run.terms.assign(["supplies"])
+	check(not Run.CLIENT in Run.offers(coin), "no First Refusal, no steward at the counter")
+	Run.terms.assign(["first_refusal", "salvage"])
+	check(Run.CLIENT in Run.offers(coin) and Run.price(Run.CLIENT, coin) == Treasure.PRICES["Good"][2], "First Refusal: the Favoured Price for Coins too")
+	check(Run.price(Run.CLIENT, relic) == -1 and not Run.CLIENT in Run.offers(relic), "but not for a type the Granges reject")
+	check(Run.best_offer(seeds)[1] == Treasure.PRICES["Good"][2], "the best offer counts the client")
+	Run.wagon.append(seeds)
+	check(Run.cut_owed() == 0, "with Salvage he takes no cut")
+	Run.terms.assign(["supplies"])
+	check(Run.cut_owed() > 0, "without it he does")
+	Run.wagon.clear()
+
+	Run.party[1].alive = false
+	Run.party[1].deaths = 1
+	Run.coins = 200
+	check(Run.raise_cost(0) == -1 and Run.raise_cost(1) == 50, "the living aren't raised; the first death costs 50")
+	check(Run.raise_dead(1) and Run.party[1].alive and Run.coins == 150 and is_equal_approx(Run.party[1].exhaustion, 1.0), "raised, with a point of Exhaustion for each death")
+	Run.rest()
+	check(is_equal_approx(Run.party[1].exhaustion, 0.0), "which rests away like any other")
+	Run.party[1].alive = false
+	Run.party[1].deaths = 3
+	check(Run.raise_cost(1) == 150, "each death adds 50")
+	Run.coins = 100
+	check(not Run.raise_dead(1) and not Run.party[1].alive, "and you need the coin")
+	Run.party[1].deaths = Run.RAISE_LIMIT
+	check(Run.raise_cost(1) == -1, "at ten they stay dead")
+	Run.party[1].deaths = 1
+	Run.party[1].lost = true
+	check(Run.raise_cost(1) == -1, "and the lost have no body to raise")
+	Run.party[1].alive = true
+	Run.party[1].lost = false
+	Run.party[1].deaths = 0
+
+	check(Run.day() == 1 and Run.hour() == Journey.Hour.DAY and Calendar.date(1) == "Estrao 1st" and Calendar.date(22) == "Estrao 22nd"
+		and Calendar.date(13) == "Estrao 13th" and Calendar.date(31) == "Azrey 1st", "day 1 is the first of Estrao")
+	Run.dungeon_time(Run.WATCH_SECONDS / Run.DUNGEON_PACE - 1.0)
+	check(Run.watch == 0, "eighty real minutes in the dark")
+	Run.dungeon_time(2.0)
+	check(Run.watch == 1 and Run.hour() == Journey.Hour.TWILIGHT, "are eight hours on the clock")
+	Run.watch = 0
+	Run.take_job(["supplies"] as Array[String])
+	check(Run.deadline == 8 and Run.days_left() == 8 and not Run.late(), "the barrow gives you eight days")
+	check(Run.deadline_days(["time"]) == 16, "the Time term doubles it")
+	Run.watch = 8 * Run.WATCHES_A_DAY - 1
+	check(Run.day() == 8 and not Run.late(), "the last day still counts")
+	Run.pass_watch()
+	check(Run.day() == 9 and Run.late(), "then it's too late")
+	Run.watch = 0
+	Run.deadline = 0
+	Run.job = ""
+
+	Run.extra_supplies = 50
+	Run.extra_crew = 2
+	var j := Journey.out_to("barrow", 5)
+	check(j.supplies == 50 + Journey.SUPPLIES_PER_HERO * Run.party.size() and j.crew == 5, "bought supplies and hired hands go on the wagon")
+	Run.terms.clear()
+	check(Journey.out_to("barrow", 5).supplies == 50, "and the steward's supplies only with the term")
+	check(Rumours.knows("barrow", [0], "name") and not Rumours.knows("barrow", [1, 2], "name") and Rumours.unheard("barrow", [0, 3]).size() == 4,
+		"the first rumour is the king's name")
+	Run.start_party(sheets, 5, "barrow")
+	check(not Run.from_town and Run.job == "taken" and Run.terms == (["supplies"] as Array[String]) and Run.light == Run.Light.LANTERN, "skipping the town, you're outfitted and on the opening term")
+	Run.start("warrior", 5)
+	Tension.reset()
+
+
+func _test_town_walk() -> void:
+	section("Harrow's Ford")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("barrow")
+	main.begin_with(HeroKits.companions()[0], 9)
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var level: TownLevel = main._level
+	check(level.town == "Harrow's Ford" and level.packs.is_empty(), "the contract starts in town")
+	for what: String in ["steward", "outfitter", "healer", "market", "tavern", "hall:hearthroot_granges", "hall:saltway_company", "leave"]:
+		check(level.marks.has(what), "somewhere to go: %s" % what)
+	check(not level.burns_light() and not Tension.ticking, "daylight, and no Tension")
+	level.travel_on()
+	await ticks(2)
+	check(main._pause_menu != null and main._pause_menu.heading == "The road north" and Run.journey == null, "nobody's paying you to go yet")
+	main.resume()
+	main._steward()
+	await ticks(1)
+	check(main._pause_menu.heading == "Steward Venn", "the steward makes his offer")
+	main.resume()
+	main._haggle(1)
+	await ticks(2)
+	check(main._haggled and main._haggle_note != "", "one try at haggling")
+	main.resume()
+	main._offer.assign(["supplies", "advance"])
+	var coins: int = Run.coins
+	main._take_job()
+	await ticks(1)
+	check(Run.job == "taken" and Run.coins == coins + 50, "the job is taken, with the Advance paid")
+	main.resume()
+	main._buy("oil")
+	await ticks(2)
+	check(Run.coins == coins + 50 and main._pause_menu.heading == "The outfitter", "no oil without a lantern")
+	main.resume()
+	main._buy("lantern")
+	await ticks(2)
+	main.resume()
+	main._buy("oil")
+	await ticks(2)
+	main.resume()
+	main._buy("torches")
+	await ticks(2)
+	main.resume()
+	check(Run.coins == coins + 20 and Run.light == Run.Light.LANTERN and Run.spare(Run.Light.TORCH) == 5, "a lantern, oil and five torches for 30")
+	main._buy("supplies")
+	await ticks(2)
+	main.resume()
+	Run.coins += 5
+	main._tavern()
+	await ticks(1)
+	main._pause_menu.buttons[0][1].call()
+	await ticks(2)
+	check(Run.rumours.size() == 1, "a round buys a rumour")
+	main.resume()
+	main._set_out()
+	await ticks(3)
+	var screen: MenuScreen = main._ui.get_child(-1)
+	check(screen.heading == "The steward's wagon" and Run.journey.supplies == 50 + Journey.SUPPLIES_PER_HERO * Run.party.size(), "then out to the wagon, loaded")
+
+	# Home, with the barrow banished and a find on the wagon.
+	Run.journey = null
+	Run.job = "banished"
+	Run.wagon.append(Items.treasure(["a seed pouch", "Flora", "Good"]))
+	Run.party[2].alive = false
+	Run.party[2].deaths = 1
+	main.enter_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	check(not main._level.heroes[2].visible, "the dead aren't walking about")
+	Run.job = "unfinished"
+	coins = Run.coins
+	main._steward()
+	await ticks(1)
+	check(Run.job == "taken" and Run.coins == coins, "home early with the barrow awake: the job's still yours, and he wants nothing back yet")
+	main.resume()
+	Run.job = "banished"
+	main._trade("hearthroot_granges")
+	await ticks(1)
+	check(main._pause_menu.lines[0].begins_with("Report") and Run.finds.size() == 1, "nothing sells before you report")
+	main.resume()
+	coins = Run.coins
+	main._steward()
+	await ticks(1)
+	check(Run.coins == coins + 50 and main._pause_menu.heading == "The steward's cut", "the rest of the pay, then the cut")
+	main._pause_menu.buttons[0][1].call()  # choose the seed pouch
+	await ticks(2)
+	main._pause_menu.buttons[0][1].call()  # hand it over
+	await ticks(2)
+	check(Run.job == "done" and Run.finds.is_empty(), "he takes his share")
+	main.resume()
+	Run.job = "banished"
+	Run.watch = (Run.deadline + 1) * Run.WATCHES_A_DAY
+	coins = Run.coins
+	main._steward()
+	await ticks(1)
+	check(Run.job == "failed" and Run.coins == coins - 50, "banished too late: no pay, and the Advance goes back")
+	main.resume()
+	coins = Run.coins
+	main._raise(2)
+	await ticks(2)
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	check(Run.party[2].alive and Run.coins == coins - 50 and main._level.heroes[2].visible, "the healer raises the dead, for 50")
+	main._leave_town()
+	await ticks(1)
+	check(main._pause_menu.heading == "Leave Harrow's Ford?", "done, the road out ends the run")
+	main.resume()
+	main._leave_for_good()
+	await ticks(2)
+	check((main._ui.get_child(-1) as MenuScreen).heading == "The road goes on", "and that's the end of it")
+	main.free()
+	Run.start("warrior", 5)
+	Tension.reset()

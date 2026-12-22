@@ -37,38 +37,47 @@ func outdoors() -> bool:
 	return true
 
 
+## The time of day here.
+func hour() -> Journey.Hour:
+	return Run.journey.now
+
+
 ## Only at night do you need a light.
 func burns_light() -> bool:
-	return Run.journey.now == Journey.Hour.NIGHT
+	return hour() == Journey.Hour.NIGHT
 
 
 func _tile() -> String:
 	return JourneyCards.CAMP.tile if card == "camp" else JourneyCards.DATA[card].tile
 
 
+func _tiles_path() -> String:
+	return TILES
+
+
 func _lay_out() -> Array[Stitcher.Placed]:
-	return Stitcher.fixed([{"path": TILES + _tile() + ".tscn", "entry": "DoorS", "exit": "DoorN"}])
+	return Stitcher.fixed([{"path": _tiles_path() + _tile() + ".tscn", "entry": "DoorS", "exit": "DoorN"}])
 
 
 func _build_environment() -> void:
 	super()
-	var sky: Array = SKY[Run.journey.now]
+	var sky: Array = SKY[hour()]
 	_environment.background_color = sky[0]
 	_environment.ambient_light_color = sky[1]
 	_environment.ambient_light_energy = sky[2]
 	_environment.fog_density = 0.006
 	_environment.fog_light_color = sky[0].darkened(0.3)
 	var sun := DirectionalLight3D.new()
-	sun.rotation = Vector3(deg_to_rad([-55.0, -12.0, -40.0][Run.journey.now]), deg_to_rad(35.0), 0)
-	sun.light_color = [Color("fff1d8"), Color("ffb070"), Color("8ea0d0")][Run.journey.now]
-	sun.light_energy = [1.3, 0.8, 0.12][Run.journey.now]
+	sun.rotation = Vector3(deg_to_rad([-55.0, -12.0, -40.0][hour()]), deg_to_rad(35.0), 0)
+	sun.light_color = [Color("fff1d8"), Color("ffb070"), Color("8ea0d0")][hour()]
+	sun.light_energy = [1.3, 0.8, 0.12][hour()]
 	sun.shadow_enabled = true
 	add_child(sun)
 
 
 ## Daylight counts as light for seeing and being seen. Night has only what you carry.
 func _place_torches() -> void:
-	if Run.journey.now == Journey.Hour.NIGHT:
+	if hour() == Journey.Hour.NIGHT:
 		return
 	var box := tiles[0].box
 	for z in range(int(box.position.z) + 4, int(box.end.z), 8):
@@ -164,7 +173,7 @@ func _arrive() -> void:
 
 func _announce() -> void:
 	var name: String = info.name
-	Events.say("%s. %s" % [name, Journey.TIME_NAME[Run.journey.now]], Color("d9cfc0"))
+	Events.say("%s. %s" % [name, Journey.TIME_NAME[hour()]], Color("d9cfc0"))
 
 
 func banner() -> String:

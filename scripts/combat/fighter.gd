@@ -103,6 +103,8 @@ var sprinting := false
 
 var rig: Rig
 var lantern: OmniLight3D
+## Whether this hero owns a lantern: set from their pack by the level.
+var carries_lantern := true
 
 var _stagger_length := 0.0
 var _casting := ""
@@ -221,6 +223,16 @@ func needs_help() -> bool:
 	return state == State.DOWNED and not escaped and carried_by == null
 
 
+## A dead hero lying where they fell. Carried out, the healer in town can raise them; left, they're lost.
+func body_left() -> bool:
+	return state == State.DEAD and faction == Faction.PARTY and visible and not escaped and carried_by == null
+
+
+## Someone can be lifted onto a shoulder: the stable fallen, and the dead.
+func carriable() -> bool:
+	return (needs_help() and stable) or body_left()
+
+
 func in_stance() -> bool:
 	return is_up() and is_instance_valid(target) and target.is_up()
 
@@ -285,7 +297,7 @@ func visibility() -> float:
 	if holds_torch:
 		return clampf(hidden, 0.08, 1.0)  # a torch can't be hooded: no hiding with one
 	var light := maxf(0.3, _other_light())
-	if lantern and Run.light == Run.Light.LANTERN and not crouched:
+	if lit_lantern() and not crouched:
 		light = maxf(light, 0.75)
 	if crouched:
 		light *= 0.5
@@ -297,7 +309,7 @@ func brightness() -> float:
 	if holds_torch:
 		return 1.0
 	var own := 0.0
-	if lantern and Run.light == Run.Light.LANTERN:
+	if lit_lantern():
 		own = 0.2 if crouched else 0.55
 	return maxf(own, _other_light())
 
@@ -788,7 +800,7 @@ func stabilize() -> void:
 
 
 func pick_up(friend: Fighter) -> void:
-	if carrying or not friend.stable or not friend.needs_help():
+	if carrying or not friend.carriable():
 		return
 	carrying = friend
 	friend.carried_by = self
@@ -1035,6 +1047,11 @@ func _footsteps(delta: float) -> void:
 		make_noise(radius * float(data.noise))
 
 
+## A lantern on the belt, and the party has lanterns lit.
+func lit_lantern() -> bool:
+	return lantern != null and carries_lantern and Run.light == Run.Light.LANTERN
+
+
 func _update_lantern(delta: float) -> void:
 	if lantern == null or state == State.DEAD:
 		return
@@ -1046,7 +1063,7 @@ func _update_lantern(delta: float) -> void:
 	if holds_torch:
 		energy = 2.8
 		reach = 16.0
-	elif Run.light != Run.Light.LANTERN:
+	elif not lit_lantern():
 		energy = 0.0
 	energy *= 1.0 - Tension.value * 0.004
 	lantern.light_energy = lerpf(lantern.light_energy, energy, k)

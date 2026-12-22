@@ -301,10 +301,10 @@ func _interact(delta: float) -> void:
 		if pressed:
 			fighter.put_down()
 		return
-	if fallen and fallen.stable:
+	if fallen and fallen.carriable():
 		_claimed = true
 		hold_progress = 0.0
-		prompt = "[%s] Carry %s" % [key, fallen.display_name]
+		prompt = "[%s] Carry %s" % [key, fallen.display_name + ("'s body" if fallen.body_left() else "")]
 		if pressed:
 			fighter.pick_up(fallen)
 		return
@@ -357,11 +357,12 @@ func _in_view(point: Vector3) -> bool:
 	return Vector3.FORWARD.rotated(Vector3.UP, camera.yaw).dot(to.normalized()) > 0.5
 
 
-## Whoever is still bleeding comes before whoever only needs carrying.
+## Whoever is still bleeding comes before whoever only needs carrying, and the living before the dead.
 func _fallen_ally() -> Fighter:
 	var best: Fighter = null
 	for hero in level.party_fighters():
-		if hero != fighter and hero.needs_help() and fighter.flat_distance(hero) < 2.0 and (best == null or best.stable):
+		if hero != fighter and (hero.needs_help() or hero.body_left()) and fighter.flat_distance(hero) < 2.0 \
+				and (best == null or level._sooner(hero, best)):
 			best = hero
 	return best
 

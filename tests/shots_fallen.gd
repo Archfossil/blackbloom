@@ -18,7 +18,7 @@ func _ready() -> void:
 	main.create_character()
 	await wait(0.4)
 	await shot("01_creator")
-	main.begin_with(HeroKits.companions()[1], 4)
+	main.begin_with(HeroKits.companions()[1], 4, false)
 	Run.party[0].dread = 2.0
 	Run.party[1].exhaustion = 3.0
 	await wait(0.3)

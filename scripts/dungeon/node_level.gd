@@ -12,6 +12,8 @@ signal parley_requested(session: ParleySession)
 signal shrine_requested(shrine: Shrine, hero: Fighter)
 ## Null: the whole party.
 signal rout_requested(who: Fighter)
+## You got out, and these are still inside on their feet: play one's daring escape, or abandon_inside().
+signal stranded(standing: Array)
 signal phase_changed(phase: Phase)
 
 enum Phase { CASING, LOUD, SECURED }
@@ -56,6 +58,8 @@ var _environment := Environment.new()
 var _done := false
 var _lost_timer := 0.0
 var _giving_up := false          ## nobody left worth handing the controls to
+## Left standing inside when you chose to go: lost.
+var _stranded: Array[Fighter] = []
 var _passed := false             ## somebody has gone on through the far door
 var _door_in := Vector3.ZERO
 var _props: Array[Interactable] = []
@@ -152,6 +156,7 @@ func _physics_process(delta: float) -> void:
 	_mind_the_torch()
 	if not outdoors():
 		_wear_down(delta)
+		Run.dungeon_time(delta)
 	_watch_the_fallen()
 	_hunt(delta)
 	if phase != Phase.SECURED and not outdoors():
@@ -254,16 +259,24 @@ func _hand_over(hero: Fighter) -> void:
 func casualty_for(helper: Fighter) -> Fighter:
 	var best: Fighter = null
 	for fallen in heroes:
-		if not fallen.needs_help():
+		if not fallen.needs_help() and not fallen.body_left():
 			continue
+		if fallen.body_left() and enemies_left() == 0:
+			continue  # the porters will fetch them
 		var nearest: Fighter = null
 		for hero in heroes:
 			if hero.is_up() and hero.carrying == null and hero.brain.active \
 					and (nearest == null or hero.flat_distance(fallen) < nearest.flat_distance(fallen)):
 				nearest = hero
-		if nearest == helper and (best == null or (best.stable and not fallen.stable)):
+		if nearest == helper and (best == null or _sooner(fallen, best)):
 			best = fallen
 	return best
+
+
+## The bleeding before the stable, and the living before the dead.
+func _sooner(fallen: Fighter, than: Fighter) -> bool:
+	var rank := func(h: Fighter) -> int: return 2 if h.body_left() else (1 if h.stable else 0)
+	return rank.call(fallen) < rank.call(than)
 
 
 ## Who would be abandoned if the party left now. Porters fetch the stable once a node is secured.
@@ -276,8 +289,10 @@ func burns_light() -> bool:
 	return true
 
 
+## The dead too: once a node is secured the porters fetch them, and before that someone has to carry them.
 func left_behind() -> Array[Fighter]:
-	return heroes.filter(func(h: Fighter) -> bool: return h.needs_help() and not (h.stable and enemies_left() == 0))
+	return heroes.filter(func(h: Fighter) -> bool:
+		return (h.needs_help() and not (h.stable and enemies_left() == 0)) or (h.body_left() and enemies_left() > 0))
 
 
 ## Mending will have them back on their feet in a moment.
@@ -422,6 +437,7 @@ func _spill_pack(hero: Fighter) -> void:
 ## Armour counts in a duel only while it's worn.
 func dress(who: int) -> void:
 	heroes[who].data.armor = float(Run.party[who].data.get("armor", 0.0)) * Run.party[who].case.armour_share()
+	heroes[who].carries_lantern = Run.party[who].case.lantern
 
 
 ## Not destroyed: it falls apart and sinks into the floor, and the hunt starts over.
@@ -575,6 +591,11 @@ func _take_over_inside() -> void:
 				next = hero
 	if next == null:
 		return
+	take_over(next)
+
+
+## You drive this hero now.
+func take_over(next: Fighter) -> void:
 	player.take(next)
 	Run.lead = heroes.find(next)
 	_update_leaders()
@@ -618,8 +639,21 @@ func go_out(hero: Fighter, onward: bool) -> bool:
 		if friend == hero or friend.is_up() and _is_coming(friend, hero):
 			escape(friend)
 	if player.fighter.escaped:
-		_take_over_inside()
+		var standing := heroes.filter(func(h: Fighter) -> bool: return h.is_up())
+		if standing.is_empty():
+			_end()  # only the fallen and the dead are left in here: nobody gets them out now
+			return true
+		if stranded.get_connections().is_empty():
+			_take_over_inside()
+		else:
+			stranded.emit(standing)
 	return false
+
+
+## Out with whoever got out: anyone still standing inside is lost, and so is everyone lying in here.
+func abandon_inside() -> void:
+	_stranded.assign(heroes.filter(func(h: Fighter) -> bool: return h.is_up()))
+	_end()
 
 
 ## Everyone who is getting out has. If any went on, the party meets up beyond the far door.
@@ -699,7 +733,12 @@ func _pack_up() -> void:
 	for i in heroes.size():
 		var hero := heroes[i]
 		var member := Run.party[i]
-		member.alive = hero.state != Fighter.State.DEAD and not hero in abandoned
+		var was_alive: bool = member.alive
+		member.alive = hero.state != Fighter.State.DEAD and not hero in abandoned and not hero in _stranded
+		if was_alive and hero.state == Fighter.State.DEAD:
+			member.deaths += 1
+		if was_alive and (hero in abandoned or hero in _stranded):
+			member.lost = true  # no body for the healer
 		member.exhaustion = hero.exhaustion
 		member.dread = hero.dread
 		member.dread_meter = hero.dread_meter
@@ -1073,6 +1112,7 @@ func _spawn_heroes() -> void:
 		var member := Run.party[i]
 		var hero := Fighter.spawn(member.id, member.data.duplicate(), Fighter.Faction.PARTY)
 		hero.data.armor = float(member.data.get("armor", 0.0)) * member.case.armour_share()
+		hero.carries_lantern = member.case.lantern
 		add_child(hero)
 		hero.global_position = _ground(entry * Vector3(-0.7 + 1.4 * (i % 2), 0, 2.2 + 1.3 * (i / 2))) + Vector3.UP * 0.05
 		hero.rotation.y = entry.basis.get_euler().y + PI

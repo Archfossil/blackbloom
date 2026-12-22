@@ -387,7 +387,7 @@ func _build_lights() -> void:
 
 func _update_lights(f: Fighter) -> void:
 	_torch.visible = f.holds_torch
-	_belt.visible = f.lantern != null and Run.light == Run.Light.LANTERN and f.state != Fighter.State.DEAD
+	_belt.visible = f.lit_lantern() and f.state != Fighter.State.DEAD
 	for part in _off_gear:
 		part.visible = not f.holds_torch
 

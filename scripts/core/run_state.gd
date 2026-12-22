@@ -21,9 +21,30 @@ const WAGON := -1
 ## Jobs with a dungeon of their own. tension: how awake it is if you skip the road (tests, AI runs).
 ## Played properly, the journey's Profile sets it on arrival.
 const CONTRACTS := {
-	"barrow": {"name": "The Harrow Barrow", "pay": 100, "tension": 40.0, "cut": 0.5,
-		"buyers": ["hearthroot_granges", "saltway_company"]},
+	"barrow": {"name": "The Harrow Barrow", "pay": 100, "tension": 40.0, "cut": 0.5, "die": 4,
+		"buyers": ["hearthroot_granges", "saltway_company"], "town": "Harrow's Ford",
+		"client": "hearthroot_granges", "client_name": "Steward Venn", "days": 8},
 }
+## What a steward can be talked into, as the town has them so far. The client opens with Supplies.
+const TERMS := {
+	"supplies": "Supplies: 50 Camp Supplies each, loaded on the wagon",
+	"advance": "Advance: half the pay now. If you fail, you owe it back",
+	"salvage": "Salvage: the client takes no cut of the Treasure",
+	"first_refusal": "First Refusal: the client buys any piece it doesn't reject at the Favoured Price",
+	"time": "Time: the deadline doubles, up to 30 days",
+}
+const LONGEST_DEADLINE := 30
+## The clock runs in eight-hour watches: Day, Twilight, Night. A road card or a night's camp is one.
+## In a dungeon a real minute is six on the clock (a torch's ten minutes is the tabletop's hour).
+const WATCHES_A_DAY := 3
+const DUNGEON_PACE := 6.0
+const WATCH_SECONDS := 8.0 * 3600.0
+## A buyer that's the client under First Refusal.
+const CLIENT := "client"
+## The healer raises the dead for this much more every time a hero dies, and they come back with a point
+## of Exhaustion for each death: a countdown to RAISE_LIMIT, when they're beyond it. Only a body can be raised.
+const RAISE_STEP := 50
+const RAISE_LIMIT := 10
 
 var seed_value := 0
 var depth := 1
@@ -48,10 +69,26 @@ var buyers: Array[String] = []
 var nemesis := {}
 ## The road to and from a contract, while you're on it. null in the endless dungeon.
 var journey: Journey = null
+## The contract's terms, keys of TERMS, once agreed. Empty until you take the job.
+var terms: Array[String] = []
+## "" not yet taken, "taken", then home "banished" or "unfinished", then reported: "done" (paid) or "failed".
+var job := ""
+## The last day the job can be done on, or 0 before it's taken.
+var deadline := 0
+## Watches since the run began: day 1 starts at watch 0, in the morning.
+var watch := 0
+var _clock := 0.0
+## The run began in the contract's town, and comes back to it.
+var from_town := false
+## Bought in town for the wagon: Camp Supplies on top of the terms', and crew on top of the three lent.
+var extra_supplies := 0
+var extra_crew := 0
+## Rumours heard in town, as indexes into Rumours.DATA[contract].
+var rumours: Array[int] = []
 var hunt_in := PATROL_EVERY      ## seconds to its next chance to find you
 var approach := Approach.CASE
-## [{id, data, case, hp, alive, exhaustion, dread, dread_meter, stood, spent, drained}] in party order.
-## case: their Backpack.
+## [{id, data, case, hp, alive, deaths, lost, exhaustion, dread, dread_meter, stood, spent, drained}] in party order.
+## case: their Backpack. deaths: how many times they've died. lost: left in the dark, with no body to raise.
 ## stood, spent: the last stand and class abilities used since camping.
 ## id = the body in Characters, data = this hero's numbers.
 var party: Array[Dictionary] = []
@@ -81,34 +118,62 @@ func start(lead_hero: String, forced_seed := 0, partner := "") -> void:
 	_begin([[lead_hero, Characters.DATA[lead_hero]], [partner, Characters.DATA[partner]]], forced_seed)
 
 
-## Created characters. The first is the one you drive.
-func start_party(sheets: Array[CharacterSheet], forced_seed := 0, p_contract := "") -> void:
-	_begin(sheets.map(func(s: CharacterSheet) -> Array: return [HeroKits.KITS[s.job].body, HeroKits.fighter_data(s)]), forced_seed, p_contract)
+## Created characters. The first is the one you drive. in_town: a contract with a town starts there, with what
+## the kits left of everyone's starting gold and no light: that's bought in town.
+func start_party(sheets: Array[CharacterSheet], forced_seed := 0, p_contract := "", in_town := false) -> void:
+	var purse := -1
+	if in_town and has_town(p_contract):
+		purse = 0
+		for sheet in sheets:
+			purse += sheet.wealth()
+	_begin(sheets.map(func(s: CharacterSheet) -> Array: return [HeroKits.KITS[s.job].body, HeroKits.fighter_data(s)]), forced_seed, p_contract, purse)
 
 
-## heroes: [[body id, numbers]]
-func _begin(heroes: Array, forced_seed: int, p_contract := "") -> void:
+static func has_town(p_contract: String) -> bool:
+	return CONTRACTS.get(p_contract, {}).has("town")
+
+
+## heroes: [[body id, numbers]]. purse: the coin you start in town with, or -1 to be outfitted and
+## sent straight out (the endless dungeon, tests and AI runs).
+func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> void:
 	contract = p_contract
 	seed_value = forced_seed if forced_seed != 0 else randi_range(1, 999999999)
 	depth = 1
-	coins = 30
+	coins = 30 if purse < 0 else purse
+	terms.clear()
+	deadline = 0
+	watch = 0
+	_clock = 0.0
+	from_town = purse >= 0
+	job = ""
+	if purse < 0 and contract:  # sent straight out on the client's opening term
+		job = "taken"
+		terms.append("supplies")
+	extra_supplies = 0
+	extra_crew = 0
+	rumours.clear()
 	wagon.clear()
 	approach = Approach.CASE
 	standing = START_STANDING.duplicate()
 	party.clear()
 	for hero: Array in heroes:
 		party.append({"id": hero[0], "data": hero[1], "case": Backpack.for_hero(hero[1]), "hp": float(hero[1].hp), "alive": true,
-			"exhaustion": 0.0, "dread": 0.0, "dread_meter": 0.0, "stood": false, "spent": {}, "drained": 0.0})
+			"deaths": 0, "lost": false, "exhaustion": 0.0, "dread": 0.0, "dread_meter": 0.0, "stood": false, "spent": {}, "drained": 0.0})
 	lead = 0
 	lexicon.load_from(LEXICON_PATH)
 	boons.clear()
 	omen = 0
-	light = Light.LANTERN
+	light = Light.LANTERN if purse < 0 else Light.DARK
 	bearer = 0
 	light_left = BURN.duplicate()
-	for kind in [Light.TORCH, Light.LANTERN]:
-		for i in STARTING_SPARES[kind]:
-			party[i % party.size()].case.stow({"kind": "torch" if kind == Light.TORCH else "oil"})
+	if purse >= 0:
+		light_left.fill(0.0)
+	if purse < 0:
+		for member in party:
+			member.case.lantern = true
+		for kind in [Light.TORCH, Light.LANTERN]:
+			for i in STARTING_SPARES[kind]:
+				party[i % party.size()].case.stow({"kind": "torch" if kind == Light.TORCH else "oil"})
 	patrol_in = PATROL_EVERY
 	hunt_in = PATROL_EVERY
 	nemesis = {}
@@ -184,7 +249,10 @@ func pass_time(seconds: float) -> void:
 		seconds -= step
 
 
+## Lantern light needs someone living with a lantern on their pack.
 func has_light(kind: Light) -> bool:
+	if kind == Light.LANTERN and not party.any(func(m: Dictionary) -> bool: return m.alive and m.case.lantern):
+		return false
 	return light_left[kind] > 0.0 or spare(kind) > 0
 
 
@@ -220,12 +288,35 @@ func switch_light(who := lead) -> void:
 func find_light(kind: Light, who := lead) -> bool:
 	if not give({"kind": "torch" if kind == Light.TORCH else "oil"}, who):
 		return false
-	if light == Light.DARK:
+	if light == Light.DARK and has_light(kind):
 		light = kind
 		bearer = lead
 		if light_left[kind] <= 0.0:
 			_refill(kind)
 	return true
+
+
+## Out of the dark with whatever you've got: the lantern if you can, else a torch.
+func light_up() -> void:
+	if light != Light.DARK:
+		return
+	for kind in [Light.LANTERN, Light.TORCH]:
+		if has_light(kind):
+			light = kind
+			bearer = lead
+			if light_left[kind] <= 0.0:
+				_refill(kind)
+			return
+
+
+## Room left for spare light in the living's packs: torch tubes, or oil in their lanterns.
+func light_room(kind: Light) -> int:
+	var room := 0
+	for member in party:
+		if member.alive:
+			room += Backpack.TORCH_ROOM - member.case.torches if kind == Light.TORCH else \
+				(Backpack.OIL_ROOM - member.case.oil if member.case.lantern else 0)
+	return room
 
 
 ## The bearer's own spares first, then anyone's.
@@ -286,12 +377,41 @@ func _two_buyers() -> Array:
 	return [first, all[rng.randi_range(0, all.size() - 1)]]
 
 
+## What buyer pays for find. The client under First Refusal pays the Favoured Price for any type it takes.
+func price(buyer: String, find: Dictionary) -> int:
+	if buyer != CLIENT:
+		return Factions.price(buyer, find)
+	var client: String = CONTRACTS[contract].client
+	return -1 if Factions.price(client, find) < 0 else int(Treasure.PRICES[find.quality][2])
+
+
+## Who'll buy it here: the market, the town's Factions, and the client if you have First Refusal.
+func offers(find: Dictionary) -> Array[String]:
+	var out := Factions.offers(find, buyers)
+	if "first_refusal" in terms and price(CLIENT, find) >= 0:
+		out.append(CLIENT)
+	return out
+
+
+## [buyer, price]: the best offer in town.
+func best_offer(find: Dictionary) -> Array:
+	var best: Array = [Factions.MARKET, price(Factions.MARKET, find)]
+	for buyer in offers(find):
+		if price(buyer, find) > best[1]:
+			best = [buyer, price(buyer, find)]
+	return best
+
+
+func buyer_name(buyer: String) -> String:
+	return "%s (First Refusal)" % CONTRACTS[contract].client_name if buyer == CLIENT else Factions.display_name(buyer)
+
+
 ## Each piece to the buyer chosen for it, in the same order as finds. The coin is yours.
 func sell_to(choice: Array) -> int:
 	var total := 0
 	var all := finds
 	for i in all.size():
-		total += maxi(Factions.price(choice[i], all[i]), 0)
+		total += maxi(price(choice[i], all[i]), 0)
 	coins += total
 	wagon.clear()
 	for member in party:
@@ -328,21 +448,128 @@ func to_wagon() -> void:
 		wagon.append_array(member.case.take_treasure())
 
 
-## Whatever the dead and the abandoned carried stays in the dark: Treasure and spare light.
-## Their kit stays with them, for the church.
+## Whatever the lost carried stays in the dark: Treasure and spare light. (The dead spilled theirs
+## where they fell; their kit stays on the body.)
 func lose_packs() -> int:
 	var lost := 0
 	for member in party:
-		if not member.alive:
+		if member.lost:
 			lost += member.case.take_treasure().size()
 			member.case.torches = 0
 			member.case.oil = 0
 	return lost
 
 
-## The client's share of the job's Treasure, at Base Price.
+## The client's share of the job's Treasure, at Base Price. Nothing with Salvage.
 func cut_owed() -> int:
-	return ceili(finds_value() * float(CONTRACTS[contract].get("cut", 0.0))) if contract else 0
+	if not contract or "salvage" in terms:
+		return 0
+	return ceili(finds_value() * float(CONTRACTS[contract].get("cut", 0.0)))
+
+
+# --- Town ---
+
+## The negotiation's DC: 10 + the job's highest die face / 2.
+func terms_dc() -> int:
+	return 10 + int(CONTRACTS[contract].get("die", 4)) / 2
+
+
+## How many terms a CHA (Oration) total buys on top of the client's opening one. -1: a failure by 5 or more.
+static func terms_won(total: int, dc: int) -> int:
+	if total < dc:
+		return -1 if total <= dc - 5 else 0
+	return 1 + (total - dc) / 5
+
+
+# --- The calendar ---
+
+func day() -> int:
+	return watch / WATCHES_A_DAY + 1
+
+
+func hour() -> Journey.Hour:
+	return (watch % WATCHES_A_DAY) as Journey.Hour
+
+
+func pass_watch() -> void:
+	watch += 1
+
+
+## Real seconds spent in a dungeon move the clock too, more slowly.
+func dungeon_time(seconds: float) -> void:
+	_clock += seconds * DUNGEON_PACE
+	while _clock >= WATCH_SECONDS:
+		_clock -= WATCH_SECONDS
+		watch += 1
+
+
+## Too late: the deadline has passed.
+func late() -> bool:
+	return deadline > 0 and day() > deadline
+
+
+func days_left() -> int:
+	return deadline - day() + 1
+
+
+## How long the client gives you: the contract's days, doubled with the Time term.
+func deadline_days(with_terms: Array) -> int:
+	var days := int(CONTRACTS[contract].get("days", LONGEST_DEADLINE))
+	return mini(days * 2, LONGEST_DEADLINE) if "time" in with_terms else days
+
+
+## The job taken on these terms. The Advance is paid now, and the deadline set.
+func take_job(agreed: Array[String]) -> void:
+	terms = agreed.duplicate()
+	job = "taken"
+	deadline = day() + deadline_days(terms) - 1
+	if "advance" in terms:
+		coins += advance()
+
+
+func advance() -> int:
+	return int(CONTRACTS[contract].pay) / 2
+
+
+## The pay owed on coming home with the job done: less the Advance already paid.
+func pay_owed() -> int:
+	return int(CONTRACTS[contract].pay) - (advance() if "advance" in terms else 0)
+
+
+## Home without the job done: the Advance goes back, as much of it as you have.
+func fail_job() -> int:
+	job = "failed"
+	if not "advance" in terms:
+		return 0
+	var back := mini(advance(), coins)
+	coins -= back
+	return back
+
+
+## What the healer asks to raise who, or -1 if they can't be: alive, lost, or past raising.
+func raise_cost(who: int) -> int:
+	var member := party[who]
+	if member.alive or member.lost or member.deaths >= RAISE_LIMIT:
+		return -1
+	return RAISE_STEP * member.deaths
+
+
+## Back on their feet, with a point of Exhaustion for every death. Rest clears it as usual.
+func raise_dead(who: int) -> bool:
+	var cost := raise_cost(who)
+	if cost < 0 or coins < cost:
+		return false
+	coins -= cost
+	var member := party[who]
+	member.alive = true
+	member.hp = float(member.data.hp)
+	member.exhaustion = float(member.deaths)
+	member.dread = 0.0
+	member.dread_meter = 0.0
+	member.stood = false
+	member.spent = {}
+	member.drained = 0.0
+	return true
 
 
 ## treasure: [name, type, quality]. Into who's pack if it fits, or straight to the wagon.

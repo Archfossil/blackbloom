@@ -30,7 +30,8 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Tension** stays the 0-100 meter, raised and lowered as it is now. No Tension Die, no Dungeon Turns.
 - **Clocks:** a patrol every 5 minutes, a torch lasts 10, a lantern 30. Sprinting doesn't stop them, but makes traps harder to notice.
 - **At 0 health** a hero is down and can crawl. Anything that would keep them standing gives a few timed seconds first.
-- **The fallen** are stabilized, or healed back onto their feet (2026-12-22), then carried to the entrance by heroes, porters or crew. The dead are raised in town.
+- **The fallen** are stabilized, or healed back onto their feet (2026-12-22), then carried to the entrance by heroes, porters or crew. The dead are raised in town, for 50 coin more and a point more Exhaustion every time they die (it rests away; it's a countdown); at 10 they stay dead. Only a body carried out can be raised. A hero left standing inside is Lost unless you play their daring escape; the downed and dead left inside are lost with them (2026-12-22).
+- **Contracts have deadlines** on an in-game calendar. The steward only asks for what's owed once the time is up (2026-12-22).
 - **Exhaustion and Dread** are conditions: weaker skills, less damage dealt, more taken. Camping ends Exhaustion. Dread stays until you leave the dungeon.
 - **The dread meter** fills in the dark, faster at high Tension, and empties in the light. Full, it adds a point of Dread.
 - **Torches take a hand** and light far better than a lantern. Lanterns are poor lights that last longer and leave both hands free. Both are bought in town.
@@ -48,7 +49,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 4. **Nemesis.** A shrine ritual pours Tension into one hunter that stalks the party between nodes: *the Hound Below is in*. See [DESIGN.md](DESIGN.md).
 5. **Treasure and Factions.** Ten types and five qualities replace relics, Factions buy them at the end of a run, and heroes carry them in backpack grids sized by STR: *in*. See [DESIGN.md](DESIGN.md).
 6. **Journey.** Deck, Caravan and a 3D area per landmark: *the barrow's River Road is in*, there and back. See [DESIGN.md](DESIGN.md).
-7. **Town and Quarters.** Walkable: contracts, Factions, supplies (torches and lanterns among them), crew, and a church that raises the dead.
+7. **Town and Quarters.** Walkable: contracts, Factions, supplies (torches and lanterns among them), crew, and a healer who raises the dead: *Harrow's Ford is in*, for the first visit. See [DESIGN.md](DESIGN.md).
 8. **Fernhollow.**
 9. **Online co-op.** Players with nobody left to drive spectate.
 
@@ -93,11 +94,11 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin, Bandit, Bandit Cap
 ## Not in yet
 
 - Many monster traits and all second attacks: no Zombie Grab, no Ooze Engulf, no skeleton archers. The goblins, bandits and orcs have no Omen moves. Resistances that magic gets round are imported (`resists_mundane`) but not used. Leaders don't yet raise their followers' ATK.
-- The church that raises the dead: a hero who dies is out of the run, but their saved character isn't touched.
+- A death in a run doesn't touch the saved character.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Apart from the class features, their abilities are still Black Bloom's.
 - Creation doesn't yet offer: hybrids, buying your own gear, spells and subclasses, Specialist, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).
 - The other four Nemeses (Hollow King, Stone Warden, Fallen Saint, Lantern-Eater). Rituals from scrolls or class lists, and outrunning it at a Fast Pace. The barrow has no shrine, so no Nemesis.
-- Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials, Faction Standing, and contract terms such as Salvage and First Refusal (with the town). The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
-- In the barrow: rumours in town.
+- Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
+- Town: Lifestyles and Quarters between Terms, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, debts when an Advance can't be paid back, the lent wagon's return, and a second visit. Rumours 2 to 6 are only words for now. Raising the dead has no wiki rule: the price is a ruling.
 - The Journey: Side Paths, Lost, Threat cards (Fight, Defend, Run), Wayfarers turning hostile, Officers who are Followers, upgrades, Convoys, crew loss, Partial Rests, lingering in camp, and the biome decks beyond the River Road's three cards. Tend isn't a camp task yet: a night's rest heals everyone anyway.
 - Balance (2026-12-21): an AI party of four wins 10 runs of the endless dungeon in 12. The barrow (2026-12-22, starting at Tension 40) is easier: 12 in 12, and 11 in 12 if they arrive late (Tension 60, a patrol due). Every loss in the endless dungeon is in the last node. Small samples, the same seed can end differently, and an AI party isn't a player.

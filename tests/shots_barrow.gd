@@ -20,7 +20,7 @@ func _ready() -> void:
 	main.take_contract("barrow")
 	await wait(0.3)
 	await shot("02_briefing")
-	main.begin_with(HeroKits.companions()[0], 7)
+	main.begin_with(HeroKits.companions()[0], 7, false)
 	await wait(0.3)
 	await shot("03_chart")
 	main.enter_node(1)

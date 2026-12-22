@@ -88,12 +88,13 @@ func _help_the_fallen(delta: float) -> bool:
 	var fallen := level.casualty_for(fighter)
 	if fallen == null:
 		return false
-	if fallen.stable and Tension.fighting and order != Squad.Order.RETREAT:
+	var lying := fallen.carriable()
+	if lying and Tension.fighting and order != Squad.Order.RETREAT:
 		return false
 	fighter.target = null
 	fighter.intent.crouch = false
-	if steer_to(fallen.global_position, 1.2, not fallen.stable):
-		if fallen.stable:
+	if steer_to(fallen.global_position, 1.2, not lying):
+		if lying:
 			fighter.pick_up(fallen)
 		else:
 			fallen.tend(delta)

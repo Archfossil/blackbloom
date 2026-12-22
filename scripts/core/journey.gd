@@ -23,6 +23,8 @@ var home := false
 var time := Hour.DAY
 ## The time on the card or camp you're in: time is already the next one.
 var now := Hour.DAY
+## The day on the card or camp you're in.
+var now_day := 1
 ## Legs since the last camp. The second costs a point of Exhaustion, the third two more, and so on.
 var legs := 0
 var die := 4
@@ -53,8 +55,12 @@ static func out_to(p_contract: String, seed_value: int) -> Journey:
 	var j := Journey.new()
 	j.contract = p_contract
 	j.deck.assign(JourneyCards.DECKS[p_contract])
-	j.rng.seed = hash([seed_value, "road"])
-	j.supplies = SUPPLIES_PER_HERO * Run.party.size()
+	j.rng.seed = hash([seed_value, "road", Run.watch])
+	j.time = Run.hour()
+	j.now = j.time
+	j.now_day = Run.day()
+	j.supplies = Run.extra_supplies + (SUPPLIES_PER_HERO * Run.party.size() if "supplies" in Run.terms else 0)
+	j.crew += Run.extra_crew
 	j.low = j.caravan_profile()
 	j.profile = j.low
 	return j
@@ -63,6 +69,9 @@ static func out_to(p_contract: String, seed_value: int) -> Journey:
 ## The same deck backwards. The die starts at the dungeon's Tension as you left it.
 func way_home(tension: float) -> void:
 	home = true
+	time = Run.hour()  # the dungeon took its time
+	now = time
+	now_day = Run.day()
 	deck.assign(behind.duplicate())
 	deck.reverse()
 	behind.clear()
@@ -107,6 +116,7 @@ func current() -> String:
 func draw() -> String:
 	var id: String = deck.pop_front()
 	now = time
+	now_day = Run.day()
 	behind.append(id)
 	done.clear()
 	known = maxi(known - 1, 0)
@@ -127,7 +137,8 @@ func stuck() -> float:
 
 func _leg() -> float:
 	legs += 1
-	time = ((time + 1) % 3) as Hour
+	Run.pass_watch()
+	time = Run.hour()
 	return maxf(legs - 1, 0)
 
 
@@ -149,9 +160,11 @@ func camp() -> Dictionary:
 	supplies = maxi(supplies - mouths * SUPPLIES_EACH, 0)
 	profile = maxi(profile - 1, low)
 	now = time
+	now_day = Run.day()
 	var roll := rng.randi_range(1, die)
 	var found := roll < profile - level_of("warden")
-	time = ((time + 1) % 3) as Hour
+	Run.pass_watch()
+	time = Run.hour()
 	return {"found": found, "hungry": hungry, "roll": roll, "hour": rng.randi_range(1, 8)}
 
 

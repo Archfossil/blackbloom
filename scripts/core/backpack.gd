@@ -19,6 +19,8 @@ var placed: Array[Dictionary] = []
 var worn := {}
 var torches := 0
 var oil := 0
+## The lantern on its hook under the pack. Bought in town: oil goes in nothing without one.
+var lantern := false
 ## The armour pieces the kit came with: what armour_share measures against.
 var kit_armour: Array[String] = []
 ## The floor beside an open pack takes anything, torches too.
@@ -103,9 +105,14 @@ func stow(item: Dictionary) -> bool:
 			torches += 1
 			return true
 		"oil":
-			if oil >= OIL_ROOM:
+			if oil >= OIL_ROOM or not lantern:
 				return false
 			oil += 1
+			return true
+		"lantern":
+			if lantern:
+				return false
+			lantern = true
 			return true
 	return stow_grid(item)
 

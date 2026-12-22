@@ -81,6 +81,10 @@ func _draw_world(me: Fighter) -> void:
 		if over != Vector2.INF:
 			Ui.text(self, over, friend.display_name, 17, _risk_color(friend), Ui.CENTER)
 	for hero in level.heroes:
+		if hero != me and hero.body_left():
+			var at := _project(cam, hero.global_position + Vector3.UP * 0.9)
+			if at != Vector2.INF:
+				Ui.text(self, at, "%s: dead, carry the body out" % hero.display_name, 17, Color(Ui.BONE, 0.8), Ui.CENTER)
 		if hero != me and hero.needs_help():
 			var at := _project(cam, hero.global_position + Vector3.UP * 0.9)
 			if at != Vector2.INF:
@@ -242,9 +246,12 @@ func _project(cam: Camera3D, point: Vector3) -> Vector2:
 ## On the road: the Profile Die as pips, and the time of day.
 func _draw_profile() -> void:
 	var j: Journey = Run.journey
-	if j == null:
+	if level is TownLevel or j == null:
+		Ui.text(self, Vector2(size.x / 2, 30), Calendar.long_date(Run.day()).to_upper(), 19, Color(Ui.BONE, 0.9), Ui.CENTER)
+		if Run.deadline > 0 and Run.job == "taken":
+			Ui.text(self, Vector2(size.x / 2, 54), "The job: %d day%s left" % [Run.days_left(), "" if Run.days_left() == 1 else "s"], 16, Color(Ui.BONE, 0.7), Ui.CENTER)
 		return
-	Ui.text(self, Vector2(size.x / 2, 30), "PROFILE   %s" % Journey.TIME_NAME[j.now].to_upper(), 19, Color(Ui.BONE, 0.9), Ui.CENTER)
+	Ui.text(self, Vector2(size.x / 2, 30), "PROFILE   DAY %d   %s" % [j.now_day, Journey.TIME_NAME[j.now].to_upper()], 19, Color(Ui.BONE, 0.9), Ui.CENTER)
 	for i in j.die:
 		var at := Vector2(size.x / 2 + (i - (j.die - 1) / 2.0) * 30.0, 50)
 		draw_circle(at, 9.0, Color(0, 0, 0, 0.7))
@@ -290,7 +297,7 @@ func _draw_phase() -> void:
 	var colors := [Color("7fa8c9"), Color("c2452d"), Color("9fc08a")]
 	var at := Vector2(40, 48)
 	if level.outdoors():
-		Ui.text(self, at, "ON THE ROAD" if not Tension.fighting else "FIGHT", 28, Color("d0a040") if not Tension.fighting else colors[1])
+		Ui.text(self, at, ("IN TOWN" if level is TownLevel else "ON THE ROAD") if not Tension.fighting else "FIGHT", 28, Color("d0a040") if not Tension.fighting else colors[1])
 	else:
 		Ui.text(self, at, names[level.phase], 28, colors[level.phase])
 	Ui.text(self, at + Vector2(0, 26), str(level.info.name), 18, Color(Ui.BONE, 0.75))

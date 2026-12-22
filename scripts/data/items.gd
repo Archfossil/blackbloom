@@ -3,6 +3,7 @@ class_name Items
 ##   {kind: "treasure", name, type, quality}   a find, sold in town
 ##   {kind: "gear", name}                       a piece of a class kit, worn or packed
 ##   {kind: "torch"} and {kind: "oil"}          spare light, kept in their own compartments
+##   {kind: "lantern"}                          hangs under the pack and holds the oil
 ## A shape is the squares it covers, from its top-left corner, before turning.
 
 const SQUARE: Array[Vector2i] = [Vector2i(0, 0)]
@@ -122,6 +123,8 @@ static func name_of(item: Dictionary) -> String:
 			return "Torch"
 		"oil":
 			return "Flask of oil"
+		"lantern":
+			return "Lantern"
 	return item.name
 
 
@@ -139,6 +142,8 @@ static func describe(item: Dictionary) -> String:
 			return "Ten minutes of bright light. Goes in the torch tubes"
 		"oil":
 			return "Half an hour of lantern light. Goes in the lantern"
+		"lantern":
+			return "A poor light that leaves your hands free. Hangs under the pack"
 	return ""
 
 
@@ -152,4 +157,6 @@ static func color(item: Dictionary) -> Color:
 			return Color("c0702a")
 		"oil":
 			return Color("d8a440")
+		"lantern":
+			return Color("b08a50")
 	return Color.GRAY

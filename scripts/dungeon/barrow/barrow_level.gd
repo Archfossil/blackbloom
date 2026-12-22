@@ -51,6 +51,8 @@ var _where := -1
 
 
 func _lay_out() -> Array[Stitcher.Placed]:
+	if Rumours.knows("barrow", Run.rumours, "name"):
+		info.knows_name = true  # heard in town
 	return Stitcher.fixed(ROOMS)
 
 
