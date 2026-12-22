@@ -182,6 +182,7 @@ func _after_attack(source: Fighter) -> void:
 		pack.turn_hostile(source)
 		_focus = source
 		_test_nerve()
+		_test_surrender()
 
 
 ## Not Paid to Die: the first time they're at half health.
@@ -194,6 +195,16 @@ func _test_nerve() -> void:
 	if rng.randf() < YIELD_CHANCE:
 		Events.say("%s has had enough, and runs" % fighter.display_name, Color("9fc08a"))
 		flee()
+
+
+## The watch is paid to bring you in, not to die: beaten down, a watchman kneels.
+func _test_surrender() -> void:
+	if not fighter.data.get("surrenders", false) or fighter.pacified or fighter.hp > fighter.max_hp * Towns.SURRENDERS_AT:
+		return
+	pacify()
+	fighter.add_effect("kneeling", INF)
+	Events.say("%s throws down his spear and kneels" % fighter.display_name, Lexicon.COLOR.watch)
+	pack.member_resolved(fighter)
 
 
 func _become_suspicious(at: Vector3) -> void:
@@ -346,6 +357,8 @@ func _is_prey(hero: Fighter) -> bool:
 
 
 func _finish_the_fallen(delta: float) -> bool:
+	if fighter.data.get("spares", false):
+		return false  # the watch drags you off; it doesn't cut your throat
 	if level.anyone_up():
 		_mercy = MERCY
 		return false

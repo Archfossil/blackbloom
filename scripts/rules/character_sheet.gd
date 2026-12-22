@@ -30,6 +30,14 @@ var advances: Array[String] = []
 var deaths := 0
 ## Their backpack as the last run left it (var_to_str of Backpack.to_net), or empty for a fresh kit.
 var kit := ""
+## {town: Influence there}: what that settlement owes this hero. Towns.LEAST to the town's limit.
+var influence := {}
+## Fame from the last job, fading by the town's drain whenever the party leaves.
+var limelight := 0
+## {town: the fine owed}: the watch there is looking for this hero until it's paid.
+var wanted := {}
+## Towns whose counters are shut to this hero for good: they killed a watchman there.
+var banned: Array[String] = []
 
 
 # --- Choices ---
@@ -336,7 +344,7 @@ func defense_bonus(worn: Variant = null) -> float:
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
-		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit}
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -356,6 +364,12 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.advances.assign(from.get("advances", []))
 	sheet.deaths = int(from.get("deaths", 0))
 	sheet.kit = str(from.get("kit", ""))
+	for town: String in from.get("influence", {}):
+		sheet.influence[town] = int(from.influence[town])
+	sheet.limelight = int(from.get("limelight", 0))
+	for town: String in from.get("wanted", {}):
+		sheet.wanted[town] = int(from.wanted[town])
+	sheet.banned.assign(from.get("banned", []))
 	return sheet
 
 

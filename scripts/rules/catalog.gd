@@ -119,14 +119,15 @@ static func hand(worn: Dictionary, kit: Dictionary) -> Dictionary:
 
 
 ## What the outfitter has for these callings: [{name, job, entry}], cheapest first, each name once.
-static func for_sale(jobs: Array) -> Array[Dictionary]:
+## up_to: the best tier on the shelf. A town's Common keeps only Simple; a Market has Advanced.
+static func for_sale(jobs: Array, up_to := SOLD_UP_TO) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var seen := {}
 	var classes := Rulebook.classes()
 	for job: String in jobs:
 		for name: String in classes.get(job, {}).get("gear", {}):
 			var e: Dictionary = classes[job].gear[name]
-			if seen.has(name) or tier(e) > SOLD_UP_TO or int(e.get("price", 0)) <= 0:
+			if seen.has(name) or tier(e) > mini(up_to, SOLD_UP_TO) or int(e.get("price", 0)) <= 0:
 				continue
 			seen[name] = true
 			out.append({"name": name, "job": job, "entry": e})
@@ -164,10 +165,13 @@ static func refusal(name: String, proficiency: Dictionary) -> String:
 	return "%s gear isn't for a %s yet" % [own[name].tier, String(proficiency.job)]
 
 
-## The share of its price a stall offers after a haggle that totalled `total` (0: no haggle yet).
-static func resale_share(total: int) -> float:
-	return clampf(RESALE.x + HAGGLE_STEP * (total - HAGGLE_FROM + 1), RESALE.x, RESALE.y)
+## The share of its price a stall offers after a haggle that totalled `total` (0: no haggle yet),
+## to a party with this much Influence in town: that moves the first offer (Towns.SALE_STEP).
+static func resale_share(total: int, influence := 0) -> float:
+	var start := RESALE.x + Towns.SALE_STEP * influence
+	var haggle := maxf(HAGGLE_STEP * (total - HAGGLE_FROM + 1), 0.0) if total > 0 else 0.0
+	return clampf(start + haggle, Towns.SALE_FLOOR, RESALE.y)
 
 
-static func resale(name: String, total := 0) -> int:
-	return floori(int(entry(name).get("price", 0)) * resale_share(total))
+static func resale(name: String, total := 0, influence := 0) -> int:
+	return floori(int(entry(name).get("price", 0)) * resale_share(total, influence))

@@ -294,6 +294,42 @@ func hero_test(who: int, skill: String, dc: int, adv := false, dis := false) -> 
 	return _shut(total, dc)
 
 
+## Fame from a job: its Limelight, and the hero's CHA modifier die on top (or off it, for a penalty).
+func limelight_roll(who: int, base: int) -> int:
+	var data: Dictionary = Run.party[who].data
+	_open("%s: Limelight" % data.name)
+	var total := _flat(base)
+	if data.has("sheet"):
+		var value := Rulebook.mod_value(CharacterSheet.from_dict(data.sheet).score("CHA"))
+		if value != 0:
+			total += signi(value) * _keep(signi(value) * absi(value) * 2, rng.randi_range(1, absi(value) * 2))
+	total = maxi(total, 0)
+	_shut(total, 0)
+	return total
+
+
+## Bones: the house's 2d6, then yours against it (the house takes ties). loaded: a cheat set your
+## lower die to a six. {house, you, won}
+func bones(loaded: bool) -> Dictionary:
+	_open("The house")
+	var house := _die(6) + _die(6)
+	_shut(house, 0)
+	_open("Your bones" + (", one of them helped" if loaded else ""))
+	var a := rng.randi_range(1, 6)
+	var b := rng.randi_range(1, 6)
+	var you := a + b
+	if loaded:
+		_keep(6, maxi(a, b))
+		_keep(6, mini(a, b), false)  # the die that was turned over
+		_keep(6, 6)
+		you = maxi(a, b) + 6
+	else:
+		_keep(6, a)
+		_keep(6, b)
+	_shut(you, house + 1)
+	return {"house": house, "you": you, "won": you > house}
+
+
 ## Wayfarers: their die plus the Profile. 5 or less is friendly, 6-9 wary, 10-13 shady, 14+ hostile.
 func disposition(sides: int) -> int:
 	_open("Their mood: 5 or less friendly, 14 or more hostile")

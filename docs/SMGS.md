@@ -72,6 +72,26 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Only your own gear.** A hero can't wear gear from another class's catalogues, or a tier they haven't trained for.
 - **Selling gear** back starts at 25% of its price; a good CHA (Oration) haggle raises it, to 75% at most, never 100%.
 
+## Rulings (2026-12-22, a name in town)
+
+- Built on the wiki's **Limelight** and **Influence**. Each hero holds their own Influence in each town, kept on their sheet between runs; the party counts as its best-known hero there.
+- Coming home with proof (the job done, or Treasure) gives each hero Limelight: 2, plus 1 per 20 Tension, plus or minus their CHA modifier die, rolled in the tray. Leaving town turns every 2 Limelight into 1 Influence there; the rest fades by the town's drain.
+- **Ill repute** goes down to -5. A job failed or given up costs each hero 2 Influence in that town.
+- Selling gear: each point of Influence adds 2.5% to the stall's first offer (ill repute takes it off, never below 10%); the haggle comes on top, and 75% is still the most.
+- Each point of Influence takes 2% off what you pay at the outfitter, the healer and for crew; ill repute adds it. At -3 or worse, Faction halls shut their doors and nobody signs on as crew.
+- Favours, from the best-known hero's Influence: a rumour (1), advantage on a haggle (1), and Advanced gear in a town with no Market (2, for the day). Bigger ones (an audience, making a crime go away) come with the law.
+- The Common sells only Simple gear; a Market district sells Advanced. Harrow's Ford and Thornwick are both Medium towns with a Market.
+- Your name in town shows at the steward, the market, the outfitter and the tavern; each hero's Limelight shows on their backpack.
+
+## Rulings (2026-12-22, dice, theft and the law)
+
+- **Bones,** in the back room of any town with a Tavern district: you and the house each roll 2d6, higher wins, the house takes ties. Stakes 5, 10 or 25; a shady town plays for 25, 50 or 100.
+- **Cheating:** DEX (Sleight of Hand) against 12, plus 2 for every win in a row, sets one of your dice to a six. Caught once, you lose the stake and 1 Influence and the door's barred for the day; caught again in the same visit, they call the watch.
+- **Theft,** at the counters: torches or gear from the outfitter, a purse from the market's till. DEX (Stealth) against the town's eyes (10 in a Small town up to 16 in a City). Caught, it's a crime.
+- **The watch** wants a fine of twice what it was worth, at least 10 (half that in a shady town). Pay it; spend a night in the cells (a day and 1 Influence each); call in 5 Influence to make it go away; or resist.
+- **Resisting** costs 3 Influence each and brings the watch into the street, 2 to 5 of them by the town's size. Until the fine's paid you're wanted there, and it's saved on the heroes: no counter will serve you. The watch doesn't kill: downed heroes are bound, and if everyone's down the fine comes out of your purse and you wake in the cells. Beaten down, a watchman kneels.
+- **Killing a watchman** costs everything: Influence -5, and that town's counters are shut to those heroes for good.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -84,6 +104,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 8. **Fernhollow.** Thornwick, the Wolfswood (four cards, three side paths, Threat cards) and the root cellar with Wenna and the seed chest: *built and tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
 9. **Co-op.** *Split screen is in*, for up to four on one PC: a seat per controller or the keyboard, a pane each, everyone choosing their own hero, joining or leaving mid-run from the pause menu, the AI covering for a controller that drops out, and watching another hero once yours is gone. *Online play is in*: by IP address, the host running the game and guests mirroring every place, dungeons, road and towns, with each guest choosing their hero, speaking in parleys and packing their backpack on their own screen, and watching the host's menus and chart. Next: playing it on two real machines. See [DESIGN.md](DESIGN.md).
 10. **Levelling and gear.** Heroes carry over and die for good, Experience capped per node, training at the inn up to level 5, a dice tray for rolls outside combat, every class catalogue at the outfitter, worn gear setting a hero's defence and blows, the shield guard, and gear sold back at the market: *in, tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
+11. **A name in town.** Limelight and Influence per hero and town, ill repute, prices and the stall's offers that follow your name, favours, and shut doors: *in, tested headless*. Then dice in the back room, theft and the watch: *in, tested headless*.
 
 ## How characters work
 

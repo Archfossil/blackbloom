@@ -48,6 +48,12 @@ const DATA := {
 		"dirs": [1.0, 1.2, 0.9, 1.2], "courage": 0.5, "yields": true,
 		"look": {"body": Color("4b3d33"), "trim": Color("6e2f2a"), "skin": Color("b08767"), "scale": 1.0, "bulk": 1.0, "helm": false, "eyes": Color(0, 0, 0)},
 	},
+	"watchman": {
+		"name": "Watchman", "monster": "House Soldier", "attack": "Spear", "race": "watch", "stamina": 110.0, "speed": 1.0,
+		"weapon": "soldier_sword", "block": 0.5, "parry": 0.1, "react": 0.25, "heavy": 0.35, "rest": [0.9, 1.8], "cost": 1,
+		"noise": 1.0, "dirs": [1.0, 1.0, 1.0, 1.0], "courage": 1.0, "spares": true, "surrenders": true,
+		"look": {"body": Color("3e4a5c"), "trim": Color("b89a4a"), "skin": Color("b08767"), "scale": 1.0, "bulk": 1.05, "helm": true, "eyes": Color(0, 0, 0)},
+	},
 	"bandit_captain": {
 		"name": "Bandit Captain", "elite_stats": {"hp": 28, "def": 15, "atk": 16, "damage": 9.0},
 		"monster": "Bandit", "attack": "Short Sword", "race": "bandit", "stamina": 115.0, "speed": 1.03, "weapon": "soldier_sword",
@@ -150,10 +156,11 @@ const LEADER := {"goblin": "goblin_boss", "bandit": "bandit_captain", "orc": "or
 ## What a group of them is called.
 const PEOPLE := {"goblin": "goblins", "bandit": "bandits", "orc": "orcs",
 	"rat": "rats", "undead": "dead", "ooze": "Bloom ooze", "wight": "barrow-king", "nemesis": "Nemesis",
-	"wolf": "wolves", "spider": "giant spiders", "keeper": "seed-keeper's household"}
+	"wolf": "wolves", "spider": "giant spiders", "keeper": "seed-keeper's household", "watch": "the watch"}
 ## The Bloom made these orcs. They can't speak, so they can't be talked to. (Free orcs are a playable people.)
 ## Nor can beasts, slime or most of the dead. A wight keeps his wits.
-const SPEECHLESS := ["orc", "rat", "undead", "ooze", "nemesis", "wolf", "spider"]
+## The watch speaks, but not to bargain: you pay, serve or fight, at the moment they come for you.
+const SPEECHLESS := ["orc", "rat", "undead", "ooze", "nemesis", "wolf", "spider", "watch"]
 
 static var _built := {}
 

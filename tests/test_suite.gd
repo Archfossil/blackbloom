@@ -30,6 +30,7 @@ const PARTS := {
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
 	"gear": ["_test_gear", "_test_shield", "_test_gear_trade"],
+	"repute": ["_test_repute", "_test_law"],
 }
 
 var fails := 0
@@ -3330,13 +3331,14 @@ func _test_town_walk() -> void:
 	main._steward()
 	await ticks(1)
 	check(Run.job == "failed" and Run.coins == coins - 50, "banished too late: no pay, and the Advance goes back")
+	check(Run.influence() == -Towns.FAILED_JOB, "and the town thinks less of you")
 	main.resume()
 	coins = Run.coins
 	main._raise(2)
 	await ticks(2)
 	while main._level == null or not main._level.ready_to_play:
 		await get_tree().process_frame
-	check(Run.party[2].alive and Run.coins == coins - 50 and main._level.heroes[2].visible, "the healer raises the dead, for 50")
+	check(Run.party[2].alive and Run.coins == coins - Towns.price(50, -Towns.FAILED_JOB) and main._level.heroes[2].visible, "the healer raises the dead, for 50 and a bit more from strangers who were let down")
 	main._leave_town()
 	await ticks(1)
 	check(main._pause_menu.heading == "Leave Harrow's Ford?", "done, the road out ends the run")
@@ -4167,7 +4169,7 @@ func _test_gear_trade() -> void:
 	check(not main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Sell Splint")), "worn gear has to come off first")
 	var blade: Dictionary = pack.items().filter(func(i: Dictionary) -> bool: return i.name == "Longsword")[0]
 	Journey.pending.clear()
-	main._haggle_over(blade)
+	main._haggle_over(blade, false)
 	await ticks(2)
 	var total: int = main._haggle_total(blade)
 	check(total > 0 and Catalog.resale("Longsword", total) >= 6 and Catalog.resale("Longsword", total) <= 18, "a haggle, rolled in the tray (%d)" % total)
@@ -4180,6 +4182,182 @@ func _test_gear_trade() -> void:
 	main._trade(Factions.MARKET)
 	await ticks(1)
 	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]) == "Sell gear"), "your own gear sells even while the client has a claim")
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	main.free()
+
+
+func _test_repute() -> void:
+	section("a name in town")
+	check(Towns.price(100, 5) == 90 and Towns.price(100, -3) == 106 and Towns.price(1, 10) == 1, "Influence takes 2% a point off prices, ill repute adds it")
+	check(Towns.limelight(40.0) == 4 and Towns.limelight(99.0) == 6, "fame from how awake the dungeon got")
+	check(is_equal_approx(Catalog.resale_share(0, 4), 0.35) and is_equal_approx(Catalog.resale_share(0, -5), 0.125)
+		and is_equal_approx(Catalog.resale_share(40, 10), 0.75) and Catalog.resale_share(0, -20) >= Towns.SALE_FLOOR, "the stall's first offer moves with your name, never past three quarters")
+	check(Catalog.for_sale(["Paladin"], 1).all(func(p: Dictionary) -> bool: return Catalog.tier(p.entry) == 1), "a Common keeps only Simple gear")
+	check(Towns.limit("Harrow's Ford") == 10 and Towns.drain("Thornwick") == 2 and Towns.has_district("Harrow's Ford", "Market"), "both towns are Medium, with a Market")
+	var mates := HeroKits.companions()
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.start_party(HeroKits.fill_party(mates[1]), 33, "barrow", true)
+	check(Run.influence() == 0 and Run.town() == "Harrow's Ford", "strangers to start")
+	Run.add_influence(1, 30)
+	Run.add_influence(2, 3)
+	check(Run.influence_of(1) == 10 and Run.influence() == 10 and Run.best_known() == 1, "held up to the town's limit, and the best known speaks for you")
+	check(Run.spend_influence(4) and Run.influence_of(1) == 6 and not Run.spend_influence(7), "a favour comes off the best known")
+	Run.shame(20)
+	check(Run.influence_of(0) == Towns.LEAST and Run.influence_of(1) == Towns.LEAST, "ill repute sticks to everyone, down to %d" % Towns.LEAST)
+	var sheet := CharacterSheet.from_dict(Run.party[1].data.sheet)
+	check(sheet.influence.get("Harrow's Ford") == Towns.LEAST and CharacterSheet.from_dict(sheet.to_dict()).influence == sheet.influence, "it's kept on the hero's sheet")
+	Run.add_influence(1, 5 - Towns.LEAST)
+	Run.set_limelight(1, 7)
+	Run.set_limelight(2, 1)
+	var gains := Run.invest_limelight()
+	check(Run.influence_of(1) == 8 and Run.limelight_of(1) == 0 and Run.limelight_of(2) == 0, "leaving: two Limelight to one Influence, the rest fades")
+	check(gains.size() == 1 and gains[0][1] == 3, "and says who gained")
+	Run.job = "taken"
+	Run.come_home(60.0)
+	check(Run.limelight_due == 0, "no proof, no glory")
+	Run.job = "banished"
+	Run.come_home(60.0)
+	check(Run.limelight_due == 5, "home with the job done")
+	Journey.pending.clear()
+	main.enter_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	await ticks(2)
+	check(Run.limelight_due == 0 and main._pause_menu != null and main._pause_menu.heading == "Home", "the town talks about you when you get home")
+	check(Run.party.all(func(m: Dictionary) -> bool: return not m.alive or int(m.data.sheet.get("limelight", 0)) >= 0) and Run.limelight_of(0) > 0, "each hero's Limelight, rolled")
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	main._pause_menu.queue_free()
+	await ticks(1)
+	Run.coins = 100
+	main._outfitter()
+	await ticks(1)
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Lantern (8 coin)")), "the outfitter knows you: a lantern for 8")
+	main._sell_gear("")
+	await ticks(1)
+	check(main._pause_menu.lines.any(func(l: String) -> bool: return l.begins_with("Your name in Harrow's Ford: Influence 8 of 10")), "the market says what your name is worth")
+	main._tavern()
+	await ticks(1)
+	var favour: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Call in a favour"))
+	check(favour.size() == 1, "a favour buys a rumour")
+	var heard := Run.rumours.size()
+	favour[0][1].call()
+	await ticks(2)
+	check(Run.rumours.size() == heard + 1 and Run.influence() == 7, "and costs a point")
+	Run.shame(20)
+	main._on_town_place("hall:saltway_company", null)
+	await ticks(1)
+	check(main._pause_menu.lines.any(func(l: String) -> bool: return l.contains("door stays shut")), "shunned, the halls turn you away")
+	main._tavern()
+	await ticks(1)
+	check(not main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Hire a hand")) or Run.journey != null, "and nobody signs on")
+	main.free()
+
+
+func _test_law() -> void:
+	section("dice, theft and the law")
+	check(Towns.fine("Harrow's Ford", 30) == 60 and Towns.fine("Harrow's Ford", 2) == Towns.LEAST_FINE, "a fine is twice the worth, at least %d" % Towns.LEAST_FINE)
+	check(Towns.theft_dc("Thornwick") == 12 and Towns.watch_size("Harrow's Ford") == 3 and Towns.stakes("Harrow's Ford") == Towns.STAKES, "a market town's eyes, watch and stakes")
+	var dice := Journey.new()
+	dice.rng.seed = 7
+	Journey.pending.clear()
+	var fair := dice.bones(false)
+	var loaded := dice.bones(true)
+	check(fair.won == (fair.you > fair.house) and Journey.pending.size() == 4, "bones: the house's roll, then yours, in the tray")
+	check(loaded.you >= 7 and Journey.pending[3].dice.any(func(d: Array) -> bool: return d[1] == 6 and d[2]), "a helped die shows a six")
+	Journey.pending.clear()
+	var mates := HeroKits.companions()
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.start_party(HeroKits.fill_party(mates[1]), 34, "barrow", true)
+	main.enter_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var level: TownLevel = main._level
+	check(level.marks.has("den"), "Harrow's Ford has dice in the tavern's back room")
+	Run.coins = 1000
+	main._on_town_place("den", null)
+	await ticks(1)
+	check(main._pause_menu.heading == "The back room" and main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]) == "Bet 25"), "stakes of 5, 10 and 25")
+	var before: int = Run.coins
+	main._bones(10, false)
+	await ticks(1)
+	check(absi(Run.coins - before) == 10, "a fair game: win or lose the stake")
+	var tries := 0
+	while main._den_caught == 0 and tries < 60:
+		main._den_shut_day = -1
+		main._bones(5, true)
+		tries += 1
+	await ticks(1)
+	check(main._den_caught == 1 and main._den_shut_day == Run.day() and Run.influence() == -Towns.THROWN_OUT, "caught cheating: thrown out, the door barred, a point of Influence gone")
+	tries = 0
+	while main._den_caught == 1 and tries < 60:
+		main._den_shut_day = -1
+		main._bones(5, true)
+		tries += 1
+	await ticks(1)
+	main._on_town_place("den", null)  # the rounds before queued their own screens: ask again
+	await ticks(1)
+	check(Run.wanted() == Towns.LEAST_FINE and main._pause_menu.heading == "The watch", "caught again: the watch")
+	main._pause_menu.buttons[0][1].call()  # pay
+	await ticks(2)
+	check(Run.wanted() == 0, "a fine paid settles it")
+	Journey.pending.clear()
+	main._crime("Caught.", 40)
+	await ticks(1)
+	check(Run.wanted() == 80, "a crime makes you wanted, for twice its worth")
+	main._pause_menu.queue_free()
+	main._pause_menu = null
+	main._on_town_place("outfitter", null)
+	await ticks(1)
+	check(main._pause_menu.heading == "The watch", "while you're wanted, the keepers call the watch instead of serving you")
+	var day := Run.day()
+	main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("A night in the cells"))[0][1].call()
+	await ticks(2)
+	check(Run.wanted() == 0 and Run.day() == day + 1 and Run.influence() == -Towns.THROWN_OUT - Towns.CELLS_INFLUENCE, "a night in the cells: a day and a point")
+	Run.add_influence(0, 10)
+	main._crime("Caught.", 10)
+	await ticks(1)
+	var favour: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Call in a favour"))
+	check(favour.size() == 1, "%d Influence can make it go away" % Towns.CLEARED_BY)
+	main._crime("Caught.", 10)
+	await ticks(1)
+	var inf: int = Run.influence()
+	main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Resist"))[0][1].call()
+	await ticks(3)
+	check(level.watch_out() and level.watch.members.size() == 3 and Run.influence() == inf - Towns.RESISTED, "resisting brings the watch, and costs %d" % Towns.RESISTED)
+	check(Run.wanted() == 20 and not main._counters_open(), "no counters with the watch in the street")
+	var man: Fighter = level.watch.members[0]
+	check(man.data.spares and man.data.surrenders, "the watch spares the fallen")
+	man.hp = man.max_hp * 0.2
+	man.brain._after_attack(level.heroes[0])
+	check(man.pacified and man.has_effect("kneeling"), "beaten, a watchman kneels")
+	var hero: Fighter = level.heroes[1]
+	hero.take_damage(hero.hp + 50.0)
+	await ticks(2)
+	check(hero.state == Fighter.State.DOWNED and hero.stable, "a hero beaten down is bound, not left to bleed")
+	var coins: int = Run.coins
+	day = Run.day()
+	main._jailed()
+	await ticks(2)
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	check(Run.coins == coins - 20 and Run.wanted() == 0 and Run.day() == day + 1, "beaten by the watch: the fine from your purse, and the cells")
+	main._pause_menu.queue_free()
+	main._pause_menu = null
+	main._blood_on_the_street()
+	check(Run.banned() and Run.influence() == Towns.LEAST, "a watchman killed: banned, and your name is mud")
+	check(not main._counters_open(), "no counter will deal with you again")
+	var sheet := CharacterSheet.from_dict(Run.party[0].data.sheet)
+	check(sheet.banned.has("Harrow's Ford") and CharacterSheet.from_dict(sheet.to_dict()).banned == sheet.banned, "and the hero remembers it")
+	Run.set_wanted(15)
+	check(CharacterSheet.from_dict(Run.party[0].data.sheet).wanted.get("Harrow's Ford") == 15, "so does being wanted")
 	for c in main._ui.get_children():
 		if c is DiceTray:
 			c.free()

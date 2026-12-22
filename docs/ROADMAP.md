@@ -26,6 +26,7 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 - Parley wheel, Skritt, disposition and standing
 - Full controller support
 - Split screen for up to four, a controller each
+- A name in each town: Limelight, Influence, ill repute, favours, and prices that follow it; dice in the back room, theft, and the watch
 - Heroes who carry over between runs and die for good, Experience, training to level 5, a dice tray, and gear bought, worn and sold
 - Online play everywhere (dungeons, road, towns), by IP address, with guests' own hero choice, parleys and backpacks, the host's screens between places shown to them, and shots and dropped piles drawn for them
 
@@ -37,10 +38,12 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 
 ## Next, roughly in order
 
-1. Combat feel pass, from playtesting
-2. Online co-op: in everywhere; next a playtest on two real machines
-3. Parties larger than two
-4. Ranger: beasts, treats and bonding (beasts don't speak, so they need their own approach)
-5. More tiles, elevation, secret doors
-6. Tension reshaping cleared ground between visits
+1. New class features, one class at a time; then subclasses and Talents
+2. Gear: Thrown and Ranged weapons in hand, AI companions raising shields, Elite and Masterwork, buying gear at creation
+3. A campaign linking the towns: second visits, Lifestyles and Quarters, debts, the lent wagon's return
+4. The other four Nemeses; more monster traits and Omen moves
+5. Ranger: beasts, treats and bonding (beasts don't speak, so they need their own approach)
+6. More tiles, elevation, secret doors; Tension reshaping cleared ground between visits
 7. Support crew: porters, guards, engineers, scribes, morale and supply lines
+8. Combat feel pass and art, from playtesting
+9. Online co-op: in everywhere; last, a playtest on two real machines

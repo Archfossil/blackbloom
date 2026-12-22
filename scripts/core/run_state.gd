@@ -207,6 +207,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	hunt_in = PATROL_EVERY
 	nemesis = {}
 	exp_earned = {}
+	limelight_due = 0
 	Journey.pending.clear()
 	journey = null
 	buyers.assign(CONTRACTS[contract].buyers if contract else _two_buyers())
@@ -258,6 +259,136 @@ func settle_roster() -> void:
 		sheet.deaths = member.deaths
 		sheet.kit = var_to_str((member.case as Backpack).to_net())
 		Roster.update(sheet)
+
+
+# --- Name in town: Towns ---
+
+## Limelight earned on the way home, waiting to be rolled in town. 0: none.
+var limelight_due := 0
+
+
+func town() -> String:
+	return str(CONTRACTS[contract].town) if contract else ""
+
+
+func _here(member: Dictionary) -> bool:
+	return member.alive and not member.lost and member.data.has("sheet")
+
+
+## A member's Influence in a town, from their sheet.
+func influence_of(who: int, where := "") -> int:
+	return int(party[who].data.get("sheet", {}).get("influence", {}).get(where if where else town(), 0))
+
+
+## The party's name in town: whoever there is best known speaks for you all.
+func influence(where := "") -> int:
+	var best := -1
+	for i in party.size():
+		if _here(party[i]) and (best < 0 or influence_of(i, where) > influence_of(best, where)):
+			best = i
+	return influence_of(best, where) if best >= 0 else 0
+
+
+## Who's best known here, or -1.
+func best_known(where := "") -> int:
+	var best := -1
+	for i in party.size():
+		if _here(party[i]) and (best < 0 or influence_of(i, where) > influence_of(best, where)):
+			best = i
+	return best
+
+
+func add_influence(who: int, amount: int, where := "") -> void:
+	var at := where if where else town()
+	var sheet: Dictionary = party[who].data.sheet
+	var held: Dictionary = sheet.get("influence", {}).duplicate()
+	held[at] = clampi(int(held.get(at, 0)) + amount, Towns.LEAST, Towns.limit(at))
+	sheet.influence = held
+
+
+## Bad news sticks to everyone in the party.
+func shame(amount: int, where := "") -> void:
+	for i in party.size():
+		if _here(party[i]):
+			add_influence(i, -amount, where)
+
+
+## A favour called in, from whoever is best known. false if nobody has that much.
+func spend_influence(amount: int, where := "") -> bool:
+	var who := best_known(where)
+	if who < 0 or influence_of(who, where) < amount:
+		return false
+	add_influence(who, -amount, where)
+	return true
+
+
+func limelight_of(who: int) -> int:
+	return int(party[who].data.get("sheet", {}).get("limelight", 0))
+
+
+func set_limelight(who: int, amount: int) -> void:
+	party[who].data.sheet.limelight = maxi(amount, 0)
+
+
+## The fine the watch here wants from the party, or 0. Anyone present who's wanted makes it the party's.
+func wanted(where := "") -> int:
+	var at := where if where else town()
+	var most := 0
+	for member in party:
+		if _here(member):
+			most = maxi(most, int(member.data.sheet.get("wanted", {}).get(at, 0)))
+	return most
+
+
+func set_wanted(amount: int, where := "") -> void:
+	var at := where if where else town()
+	for member in party:
+		if _here(member):
+			var owed: Dictionary = member.data.sheet.get("wanted", {}).duplicate()
+			if amount > 0:
+				owed[at] = amount
+			else:
+				owed.erase(at)
+			member.data.sheet.wanted = owed
+
+
+func banned(where := "") -> bool:
+	var at := where if where else town()
+	return party.any(func(m: Dictionary) -> bool: return _here(m) and at in m.data.sheet.get("banned", []))
+
+
+## Blood on the street: everyone here is shut out for good, and their name is mud.
+func ban(where := "") -> void:
+	var at := where if where else town()
+	for i in party.size():
+		if _here(party[i]):
+			var list: Array = party[i].data.sheet.get("banned", []).duplicate()
+			if not at in list:
+				list.append(at)
+			party[i].data.sheet.banned = list
+			add_influence(i, Towns.LEAST * 4, at)
+
+
+## Home from the job: fame if there's proof, Treasure or the job done. Rolled in town.
+func come_home(tension: float) -> void:
+	limelight_due = Towns.limelight(tension) if job == "banished" or not finds.is_empty() else 0
+
+
+## Leaving town: two Limelight become one Influence here, then what's left fades by the town's drain.
+## [[name, influence gained]] for those who gained any.
+func invest_limelight() -> Array:
+	var out: Array = []
+	for i in party.size():
+		if not _here(party[i]):
+			continue
+		var fame := limelight_of(i)
+		var room := Towns.limit(town()) - influence_of(i)
+		var gained := mini(fame / Towns.LIMELIGHT_PER_INFLUENCE, maxi(room, 0))
+		if gained > 0:
+			add_influence(i, gained)
+			out.append([party[i].data.name, gained])
+		set_limelight(i, fame - gained * Towns.LIMELIGHT_PER_INFLUENCE - Towns.drain(town()))
+	return out
 
 
 ## Online: what a guest needs to build the same level as the host.
@@ -666,7 +797,7 @@ func raise_cost(who: int) -> int:
 	var member := party[who]
 	if member.alive or member.lost or member.deaths >= RAISE_LIMIT:
 		return -1
-	return RAISE_STEP * member.deaths
+	return Towns.price(RAISE_STEP * member.deaths, influence())
 
 
 ## Back on their feet, with a point of Exhaustion for every death. Rest clears it as usual.

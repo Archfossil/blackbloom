@@ -1595,6 +1595,7 @@ func _arrive() -> void:
 
 ## Back down the same road, from the barrow's door.
 func _go_home(then: Callable) -> void:
+	Run.come_home(Tension.value)
 	if Run.journey == null:
 		then.call()
 		return
@@ -1626,6 +1627,9 @@ func _start_in_town() -> void:
 	_haggled = false
 	_haggle_note = ""
 	_asked_around = false
+	_den_streak = 0
+	_den_caught = 0
+	_den_shut_day = -1
 	enter_town()
 
 
@@ -1637,10 +1641,225 @@ func enter_town() -> void:
 	level.party_lost.connect(_on_party_lost)
 	level.rout_requested.connect(_on_rout)
 	_play(level)
+	if Run.limelight_due > 0:
+		_homecoming.call_deferred()
+	if Run.banned():
+		Events.say.call_deferred("Doors shut as you come near. %s won't deal with you, ever again." % _job("town"), Lexicon.COLOR.watch)
+	elif Run.wanted() > 0:
+		Events.say.call_deferred("The watch knows your faces: you're wanted here, for %d coin." % Run.wanted(), Lexicon.COLOR.watch)
+
+
+## Back with proof: the town talks about you. Each hero's Limelight, rolled in the tray.
+func _homecoming() -> void:
+	var base := Run.limelight_due
+	Run.limelight_due = 0
+	var lines: Array[String] = ["Word of %s gets round %s before you've unloaded the wagon." % [_job("place"), _job("town")]]
+	for i in Run.party.size():
+		if Run.party[i].alive and not Run.party[i].lost and Run.party[i].data.has("sheet"):
+			var fame := _dice.limelight_roll(i, base)
+			Run.set_limelight(i, Run.limelight_of(i) + fame)
+			lines.append("%s: Limelight %d." % [Run.party[i].data.name, Run.limelight_of(i)])
+	lines.append("When you leave town, every 2 Limelight becomes 1 Influence here, and the rest fades by %d." % Towns.drain(_job("town")))
+	_tell("Home", lines)
+
+
+## The party's name in town, for the counters that care.
+func _standing_line() -> String:
+	var at := _job("town")
+	var inf := Run.influence()
+	var who := Run.best_known()
+	var line := "Your name in %s: Influence %d of %d (%s)" % [at, inf, Towns.limit(at), Towns.standing_name(inf)]
+	if inf != 0 and who >= 0:
+		line += ", %s's" % Run.party[who].data.name
+	if inf != 0:
+		line += ". Prices here are %d%% %s" % [absi(roundi(Towns.PRICE_STEP * inf * 100)), "lower" if inf > 0 else "higher"]
+	return line + "."
+
+
+# --- Dice, theft and the law ---
+
+## Bones in the back room: the streak the house has seen, how often you've been caught this run,
+## and the day they barred the door.
+var _den_streak := 0
+var _den_caught := 0
+var _den_shut_day := -1
+
+
+## Banned for good, wanted with the fine unpaid, or the watch in the street: no counter will deal.
+func _counters_open() -> bool:
+	var level := _level as TownLevel
+	if Run.banned():
+		_tell(_job("town"), ["Doors shut as you come near. Nobody in %s will deal with you, ever again." % _job("town")] as Array[String])
+		return false
+	if level and level.watch_out():
+		Events.say("Not with the watch in the street", Lexicon.COLOR.watch)
+		return false
+	if Run.wanted() > 0:
+		_the_watch("The keeper takes one look at you and whistles for the watch. You're wanted in %s." % _job("town"), Run.wanted())
+		return false
+	return true
+
+
+func _den(note := "") -> void:
+	if _den_shut_day == Run.day():
+		_tell("The back room", ["The door's barred to you tonight."] as Array[String])
+		return
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("Bones: you and the house each roll two dice. Higher wins; the house takes ties. You have %d coin." % Run.coins)
+	if _den_streak > 0:
+		lines.append("You've won %d in a row. The house is watching your hands." % _den_streak)
+	var cheat := _dice.best_for(Towns.CHEAT_SKILL)
+	var dc := Towns.CHEAT_DC + Towns.CHEAT_WATCHED * _den_streak
+	var entries: Array = []
+	for stake: int in Towns.stakes(_job("town")):
+		if Run.coins >= stake:
+			entries.append(["Bet %d" % stake, _bones.bind(stake, false)])
+			entries.append(["   Bet %d, and %s helps a die along (%s vs %d)" % [stake, Run.party[cheat].data.name, Towns.CHEAT_SKILL, dc], _bones.bind(stake, true)])
+	if entries.is_empty():
+		lines.append("You can't cover the smallest stake.")
+	entries.append(["Leave", func() -> void: pass])
+	_ask("The back room", lines, entries)
+
+
+func _bones(stake: int, cheat: bool) -> void:
+	var loaded := false
+	if cheat:
+		var who := _dice.best_for(Towns.CHEAT_SKILL)
+		var roll := _dice.hero_test(who, Towns.CHEAT_SKILL, Towns.CHEAT_DC + Towns.CHEAT_WATCHED * _den_streak)
+		if not roll[0]:
+			Run.coins -= stake
+			_den_streak = 0
+			_den_caught += 1
+			var name: String = Run.party[who].data.name
+			if _den_caught >= 2:
+				_crime("%s is caught turning a die again, and this time they send for the watch." % name, stake)
+				return
+			Run.shame(Towns.THROWN_OUT)
+			_den_shut_day = Run.day()
+			_tell("Thrown out", ["%s is caught turning a die. They keep your stake and throw you into the alley." % name,
+				"Word gets round: each of you loses %d Influence here. Get caught again and they'll call the watch." % Towns.THROWN_OUT] as Array[String])
+			return
+		loaded = true
+	var game := _dice.bones(loaded)
+	if game.won:
+		Run.coins += stake
+		_den_streak += 1
+	else:
+		Run.coins -= stake
+		_den_streak = 0
+	Sfx.play("coin")
+	_den.call_deferred("You roll %d to the house's %d: %s %d." % [game.you, game.house, "you win" if game.won else "you lose", stake])
+
+
+## A try at taking something. take: does it, and says what happened. back: the screen to go back to,
+## given a note. Caught, it's a crime worth `worth`.
+func _steal(what: String, worth: int, take: Callable, back: Callable) -> void:
+	var who := _dice.best_for(Towns.THEFT_SKILL)
+	var roll := _dice.hero_test(who, Towns.THEFT_SKILL, Towns.theft_dc(_job("town")))
+	if roll[0]:
+		back.call_deferred(take.call())
+		return
+	_crime("%s is caught taking %s." % [Run.party[who].data.name, what], worth)
+
+
+func _steal_line() -> String:
+	return "%s, %s vs %d" % [Run.party[_dice.best_for(Towns.THEFT_SKILL)].data.name, Towns.THEFT_SKILL, Towns.theft_dc(_job("town"))]
+
+
+func _steal_arms(who: int) -> void:
+	var sheet := CharacterSheet.from_dict(Run.party[who].data.sheet)
+	var entries: Array = []
+	for piece: Dictionary in Catalog.for_sale([sheet.job], Catalog.SOLD_UP_TO if _advanced_here() else 1):
+		var name: String = piece.name
+		var worth := int(piece.entry.price)
+		entries.append(["Pocket the %s (worth %d)" % [name, worth], _steal.bind("the " + name, worth, func() -> String:
+			if not Run.give(Items.gear(name), who):
+				return "%s gets it under a coat, but there's no room in the pack. It goes back on the shelf." % Run.party[who].data.name
+			return "The %s goes into %s's pack, unpaid for." % [name, Run.party[who].data.name],
+			func(n: String) -> void: _arms(who, n))])
+	entries.append(["Back", _arms.bind(who, "")])
+	_ask("While the keeper's busy", ["Pick something and hope nobody's looking (%s)." % _steal_line()] as Array[String], entries)
+
+
+## Caught. The watch comes; until it's settled, you're wanted here.
+func _crime(line: String, worth: int) -> void:
+	var fine := Towns.fine(_job("town"), worth)
+	Run.set_wanted(maxi(fine, Run.wanted()))
+	_the_watch(line, Run.wanted())
+
+
+## The watch, at the counter or wherever they caught you: pay, serve, call in a favour, or fight.
+func _the_watch(line: String, fine: int) -> void:
+	var lines: Array[String] = [line, "The watch wants %d coin. You have %d.%s" % [fine, Run.coins,
+		" This is a town that can be squared: the fine is half what it would be elsewhere." if Towns.shady(_job("town")) else ""]]
+	var entries: Array = []
+	if Run.coins >= fine:
+		entries.append(["Pay the fine (%d coin)" % fine, func() -> void:
+			Run.coins -= fine
+			Run.set_wanted(0)
+			Sfx.play("coin")
+			_tell.call_deferred("The watch", ["You pay. The sergeant writes it down and lets you go."] as Array[String])])
+	entries.append(["A night in the cells (a day lost, %d Influence each)" % Towns.CELLS_INFLUENCE, func() -> void:
+		_cells("You spend the night in the cells. They let you out at dawn, a day later.")])
+	if Run.influence() >= Towns.CLEARED_BY:
+		entries.append(["Call in a favour: it goes away (%d Influence)" % Towns.CLEARED_BY, func() -> void:
+			Run.spend_influence(Towns.CLEARED_BY)
+			Run.set_wanted(0)
+			_tell.call_deferred("The watch", ["A word in the right ear, and the sergeant remembers he has somewhere else to be."] as Array[String])])
+	entries.append(["Resist (%d Influence each, and you're wanted until it's paid)" % Towns.RESISTED, func() -> void:
+		Run.shame(Towns.RESISTED)
+		var level := _level as TownLevel
+		if level:
+			level.call_the_watch()])
+	_ask("The watch", lines, entries, _the_watch.bind(line, fine))
+
+
+func _cells(line: String) -> void:
+	Run.watch += Run.WATCHES_A_DAY
+	Run.shame(Towns.CELLS_INFLUENCE)
+	Run.set_wanted(0)
+	_tell.call_deferred("The cells", [line, "Each of you loses %d Influence here." % Towns.CELLS_INFLUENCE] as Array[String])
+
+
+## Beaten down by the watch: the fine comes out of your purse, and a night in the cells besides.
+func _jailed() -> void:
+	var fine := Run.wanted()
+	var taken := mini(fine, Run.coins)
+	Run.coins -= taken
+	for member in Run.party:
+		if member.alive and not member.lost:
+			member.hp = maxf(float(member.hp), float(member.data.hp) * 0.5)
+	enter_town()
+	_cells("You wake in the cells, bruised. The watch took %d coin for the fine%s." % [taken, "" if taken >= fine else ", all you had"])
+
+
+## A watchman killed. Nobody here will deal with you again.
+func _blood_on_the_street() -> void:
+	if Run.banned():
+		return
+	Run.ban()
+	Events.say("A watchman is dead. %s will never deal with you again." % _job("town"), Color("c2452d"))
+
+
+func _cost(base: int) -> int:
+	return Towns.price(base, Run.influence())
 
 
 func _on_town_place(what: String, _hero: Fighter) -> void:
 	match what:
+		"jailed":
+			_jailed()
+			return
+		"killed_watch":
+			_blood_on_the_street()
+			return
+	if what != "leave" and not _counters_open():
+		return
+	match what:
+		"den":
+			_den()
 		"steward":
 			_steward()
 		"outfitter":
@@ -1660,6 +1879,9 @@ func _on_town_place(what: String, _hero: Fighter) -> void:
 			_leave_town()
 		_:
 			if what.begins_with("hall:"):
+				if Run.influence() <= Towns.SHUNNED:
+					_tell(Factions.display_name(what.trim_prefix("hall:")), ["The door stays shut. Your name in %s is mud." % _job("town")] as Array[String])
+					return
 				_trade(what.trim_prefix("hall:"))
 
 
@@ -1686,7 +1908,7 @@ func _steward() -> void:
 			_negotiate()
 		"taken":
 			_tell(_client(), ["\"%s is %s. Come back when it's done.\"" % [_cap(_job("place")), _job("way")], _deadline_line(),
-				"Your terms: %s." % ", ".join(Run.terms.map(func(t: String) -> String: return Run.TERMS[t].get_slice(":", 0)))] as Array[String])
+				"Your terms: %s." % ", ".join(Run.terms.map(func(t: String) -> String: return Run.TERMS[t].get_slice(":", 0))), _standing_line()] as Array[String])
 		"banished":
 			if Run.late():
 				_too_late("\"Quiet now, is it? It's %s. You were paid to be done by the end of day %d.\" There's no pay." % [Calendar.long_date(Run.day()), Run.deadline])
@@ -1723,7 +1945,8 @@ func _deadline_line() -> String:
 ## The deadline has passed: no pay, no cut, and the Advance goes back.
 func _too_late(first: String) -> void:
 	var back := Run.fail_job()
-	var lines: Array[String] = [first]
+	Run.shame(Towns.FAILED_JOB)
+	var lines: Array[String] = [first, "Word gets round that you let %s down. Each of you loses %d Influence here." % [_client(), Towns.FAILED_JOB]]
 	if back > 0:
 		lines.append("%s wants the Advance back. You hand over %d." % [_cap(_job("he")), back])
 	_tell(_client(), lines)
@@ -1736,7 +1959,7 @@ func _negotiate() -> void:
 	var lines: Array[String] = ["%s pays %d to %s within %d days, by the end of day %d." % [
 		_client(), pay, _job("job_text"), Run.deadline_days(_offer), Run.day() + Run.deadline_days(_offer) - 1],
 		"Unless you have Salvage, %s takes half of any Treasure you bring back, at Base Price." % _job("he"),
-		"On the table: %s." % "; ".join(_offer.map(func(t: String) -> String: return Run.TERMS[t]))]
+		"On the table: %s." % "; ".join(_offer.map(func(t: String) -> String: return Run.TERMS[t])), _standing_line()]
 	if _haggle_note:
 		lines.push_front(_haggle_note)
 	var entries: Array = []
@@ -1831,6 +2054,7 @@ func _trade(buyer: String, note := "") -> void:
 		return
 	if buyer == Factions.MARKET:
 		lines.append("The stall pays Base Price for anything, and buys gear back.")
+		lines.append(_standing_line())
 	elif buyer == Run.CLIENT:
 		var client: String = Run.CONTRACTS[Run.contract].client
 		lines.append("%s pays the Favoured Price for anything%s." % [_cap(_job("he")), " %s will take" % Factions.display_name(client) if client else ""])
@@ -1853,6 +2077,11 @@ func _trade(buyer: String, note := "") -> void:
 		lines.append("You have no Treasure to sell.")
 	if buyer == Factions.MARKET:
 		entries.append(["Sell gear", _sell_gear.bind("")])
+		var purse := _dice.rng.randi_range(2, 6) * 5
+		entries.append(["Lift a purse from the stall's till (%s)" % _steal_line(), _steal.bind("a purse from the till", purse, func() -> String:
+			Run.coins += purse
+			return "%d coin from the till, and nobody the wiser." % purse,
+			func(n: String) -> void: _trade(Factions.MARKET, n))])
 	entries.append(["That's all", func() -> void: pass])
 	_ask(where, lines, entries)
 
@@ -1867,7 +2096,10 @@ func _sell_gear(note: String) -> void:
 	var lines: Array[String] = []
 	if note:
 		lines.append(note)
-	lines.append("The stall starts at a quarter of what a piece costs new. Haggle, and a good tongue gets up to three quarters. Worn gear has to come off first. You have %d coin." % Run.coins)
+	var inf := Run.influence()
+	lines.append("The stall starts at %d%% of what a piece costs new. Haggle, and a good tongue gets up to three quarters. Worn gear has to come off first. You have %d coin." % [
+		roundi(Catalog.resale_share(0, inf) * 100), Run.coins])
+	lines.append(_standing_line())
 	var entries: Array = []
 	for i in Run.party.size():
 		if not Run.party[i].alive:
@@ -1876,12 +2108,14 @@ func _sell_gear(note: String) -> void:
 			if item.kind != "gear" or Catalog.resale(item.name) <= 0:
 				continue
 			var total := _haggle_total(item)
-			var price := Catalog.resale(item.name, total)
+			var price := Catalog.resale(item.name, total, inf)
 			var whose: String = Run.party[i].data.name
 			entries.append(["Sell %s from %s's pack for %d%s" % [item.name, whose, price, "" if total > 0 else " (or haggle)"],
 				_gear_sold.bind(i, item, price)])
 			if total == 0:
-				entries.append(["   Haggle over the %s" % item.name, _haggle_over.bind(item)])
+				entries.append(["   Haggle over the %s" % item.name, _haggle_over.bind(item, false)])
+				if inf >= 1:
+					entries.append(["   Haggle over the %s, with a friend's word (1 Influence, advantage)" % item.name, _haggle_over.bind(item, true)])
 	if entries.is_empty():
 		lines.append("There's no gear in your packs to sell.")
 	entries.append(["Back", _trade.bind(Factions.MARKET, "")])
@@ -1895,12 +2129,14 @@ func _haggle_total(item: Dictionary) -> int:
 	return 0
 
 
-func _haggle_over(item: Dictionary) -> void:
+func _haggle_over(item: Dictionary, favour: bool) -> void:
+	if favour:
+		Run.spend_influence(1)
 	var who := _dice.best_for(Catalog.HAGGLE_SKILL)
-	var total: int = _dice.hero_test(who, Catalog.HAGGLE_SKILL, 0)[1]
+	var total: int = _dice.hero_test(who, Catalog.HAGGLE_SKILL, 0, favour)[1]
 	_haggles.append([item, maxi(total, 1), Run.day()])
 	_sell_gear.call_deferred("%s haggles: %d. They'll go to %d for the %s." % [Run.party[who].data.name, total,
-		Catalog.resale(item.name, maxi(total, 1)), item.name])
+		Catalog.resale(item.name, maxi(total, 1), Run.influence()), item.name])
 
 
 func _gear_sold(who: int, item: Dictionary, price: int) -> void:
@@ -1918,13 +2154,21 @@ func _outfitter(note := "") -> void:
 		"Spare torches %d (room for %d more). Spare oil %d (room for %d more). Lanterns %d of %d. You have %d coin." % [Run.spare(Run.Light.TORCH),
 			Run.light_room(Run.Light.TORCH), Run.spare(Run.Light.LANTERN), Run.light_room(Run.Light.LANTERN), _lanterns(), _living(), Run.coins]])
 	var entries: Array = [
-		["Bundle of %d torches (%d coin)" % [TORCH_BUNDLE, SHOP.torches], _buy.bind("torches")],
-		["Lantern (%d coin)" % SHOP.lantern, _buy.bind("lantern")],
-		["2 flasks of oil (%d coin)" % SHOP.oil, _buy.bind("oil")],
+		["Bundle of %d torches (%d coin)" % [TORCH_BUNDLE, _cost(SHOP.torches)], _buy.bind("torches")],
+		["Lantern (%d coin)" % _cost(SHOP.lantern), _buy.bind("lantern")],
+		["2 flasks of oil (%d coin)" % _cost(SHOP.oil), _buy.bind("oil")],
 	]
+	if Run.light_room(Run.Light.TORCH) >= TORCH_BUNDLE:
+		entries.append(["Pocket a bundle of torches while the keeper's busy (%s)" % _steal_line(), _steal.bind("a bundle of torches", SHOP.torches,
+			func() -> String:
+				for i in TORCH_BUNDLE:
+					_spread({"kind": "torch"})
+				Run.light_up()
+				return "%d torches, under a coat and out the door." % TORCH_BUNDLE,
+			_outfitter)])
 	if Run.journey == null and Run.job in ["", "taken"]:
 		lines.append("Camp Supplies bought: %d, on top of the client's." % Run.extra_supplies)
-		entries.append(["50 Camp Supplies for the wagon (%d coin)" % SHOP.supplies, _buy.bind("supplies")])
+		entries.append(["50 Camp Supplies for the wagon (%d coin)" % _cost(SHOP.supplies), _buy.bind("supplies")])
 	for i in Run.party.size():
 		if Run.party[i].alive:
 			var sheet := CharacterSheet.from_dict(Run.party[i].data.sheet)
@@ -1942,13 +2186,32 @@ func _arms(who: int, note: String) -> void:
 		lines.append(note)
 	lines.append("%s can wear only a %s's gear, and Advanced pieces once they've trained for them. You have %d coin." % [sheet.name, sheet.job, Run.coins])
 	var entries: Array = []
-	for piece: Dictionary in Catalog.for_sale([sheet.job]):
-		var label := "%s (%d coin). %s" % [piece.name, int(piece.entry.price), Items.gear_line(piece.name)]
+	var advanced := _advanced_here()
+	if not advanced:
+		lines.append("%s has no Market: the outfitter keeps Simple gear. Someone who owes you could find Advanced pieces." % _job("town"))
+		if Run.influence() >= Towns.ADVANCED_FAVOUR:
+			entries.append(["Call in a favour: Advanced pieces, for today (%d Influence)" % Towns.ADVANCED_FAVOUR, func() -> void:
+				Run.spend_influence(Towns.ADVANCED_FAVOUR)
+				_favour_day = Run.day()
+				_arms.call_deferred(who, "A cousin of a friend has a cart of better things round the back.")])
+	lines.append(_standing_line())
+	for piece: Dictionary in Catalog.for_sale([sheet.job], Catalog.SOLD_UP_TO if advanced else 1):
+		var price := _cost(int(piece.entry.price))
+		var label := "%s (%d coin). %s" % [piece.name, price, Items.gear_line(piece.name)]
 		if not sheet.can_use(piece.name):
 			label += " [%s]" % Catalog.refusal(piece.name, sheet.proficiency())
-		entries.append([label, _buy_arms.bind(who, piece.name, int(piece.entry.price))])
+		entries.append([label, _buy_arms.bind(who, piece.name, price)])
+	entries.append(["Pocket something while the keeper's busy (%s)" % _steal_line(), _steal_arms.bind(who)])
 	entries.append(["Back", _outfitter.bind("")])
 	_ask("The outfitter: %s" % sheet.name, lines, entries)
+
+
+## Advanced gear: in a town with a Market, or anywhere today once a favour's been called in.
+var _favour_day := -1
+
+
+func _advanced_here() -> bool:
+	return Towns.has_district(_job("town"), "Market") or _favour_day == Run.day()
 
 
 func _buy_arms(who: int, item_name: String, price: int) -> void:
@@ -1972,7 +2235,7 @@ func _living() -> int:
 
 
 func _buy(what: String) -> void:
-	var cost: int = SHOP[what]
+	var cost: int = _cost(SHOP[what])
 	if Run.coins < cost:
 		_outfitter.call_deferred("You can't pay for that.")
 		return
@@ -2023,6 +2286,7 @@ func _tavern(note := "") -> void:
 		lines.append(note)
 	var unheard := Rumours.unheard(Run.contract, Run.rumours)
 	lines.append("The tavern is full of talk about %s. A round buys a rumour; so does a good story, CHA (Oration) against DC %d." % [_job("place"), Rumours.DC])
+	lines.append(_standing_line())
 	var entries: Array = []
 	if not unheard.is_empty():
 		entries.append(["Buy a round (%d coin)" % Rumours.ROUND, func() -> void:
@@ -2031,6 +2295,10 @@ func _tavern(note := "") -> void:
 				return
 			Run.coins -= Rumours.ROUND
 			_tavern.call_deferred(_hear(1))])
+		if Run.influence() >= 1:
+			entries.append(["Call in a favour: someone tells you what they know (1 Influence)", func() -> void:
+				Run.spend_influence(1)
+				_tavern.call_deferred(_hear(1))])
 		if not _asked_around:
 			for i in Run.party.size():
 				if Run.party[i].alive:
@@ -2038,14 +2306,18 @@ func _tavern(note := "") -> void:
 	else:
 		lines.append("You've heard everything they have to say.")
 	if Run.journey == null and Run.job in ["", "taken"]:
-		lines.append("The wagon has %d crew. Hands for hire: %d coin each. More people make the caravan louder on the road." % [3 + Run.extra_crew, SHOP.crew])
-		entries.append(["Hire a hand for the wagon (%d coin)" % SHOP.crew, func() -> void:
-			if Run.coins < SHOP.crew:
-				_tavern.call_deferred("You can't pay a hand.")
-				return
-			Run.coins -= SHOP.crew
-			Run.extra_crew += 1
-			_tavern.call_deferred("A hand signs on.")])
+		var wage := _cost(SHOP.crew)
+		if Run.influence() <= Towns.SHUNNED:
+			lines.append("The wagon has %d crew. Nobody here will sign on with the likes of you." % (3 + Run.extra_crew))
+		else:
+			lines.append("The wagon has %d crew. Hands for hire: %d coin each. More people make the caravan louder on the road." % [3 + Run.extra_crew, wage])
+			entries.append(["Hire a hand for the wagon (%d coin)" % wage, func() -> void:
+				if Run.coins < wage:
+					_tavern.call_deferred("You can't pay a hand.")
+					return
+				Run.coins -= wage
+				Run.extra_crew += 1
+				_tavern.call_deferred("A hand signs on.")])
 	for heard: int in Run.rumours:
 		lines.append("Heard: \"%s\"" % Rumours.DATA[Run.contract][heard].text)
 	entries.append(["Leave", func() -> void: pass])
@@ -2276,10 +2548,12 @@ func _leave_town() -> void:
 ## Walking away: the deadline will pass with the barrow awake, and the steward wants his Advance.
 func _give_up() -> void:
 	var back := Run.fail_job()
+	Run.shame(Towns.FAILED_JOB)
 	_leave_for_good("You hand back %d of the Advance on the way out." % back if back > 0 else "")
 
 
 func _set_out() -> void:
+	Run.invest_limelight()
 	Run.journey = Journey.out_to(Run.contract, Run.seed_value)
 	show_caravan.call_deferred()
 
@@ -2288,6 +2562,8 @@ func _leave_for_good(note := "") -> void:
 	var lines: Array[String] = ["%s." % _job("done") if Run.job == "done" else "%s %s." % [_job("name"), _job("still")]]
 	if note:
 		lines.append(note)
+	for gain: Array in Run.invest_limelight():
+		lines.append("%s's name will be remembered in %s: Influence +%d." % [gain[0], _job("town"), gain[1]])
 	lines.append("You leave %s on %s, with %d coin." % [_job("town"), Calendar.long_date(Run.day()), Run.coins])
 	var dead := Run.party.filter(func(m: Dictionary) -> bool: return not m.alive and not m.lost).map(func(m: Dictionary) -> String: return m.data.name)
 	if not dead.is_empty():
