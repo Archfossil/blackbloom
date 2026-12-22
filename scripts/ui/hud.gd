@@ -107,6 +107,12 @@ func _draw_world(me: Fighter) -> void:
 			if at != Vector2.INF:
 				var word := "stable, carry them out" if hero.stable else "bleeding out %ds" % ceili(hero.bleed_out)
 				Ui.text(self, at, "%s: %s" % [hero.display_name, word], 17, Color("9fc08a") if hero.stable else Color("ff5a40"), Ui.CENTER)
+	if level.mirror:
+		# Online, a guest has the host's fighters, without their packs or their brains.
+		for id: int in Net.fighters:
+			var foe := Net.fighter(id)
+			if foe and foe.faction != me.faction and foe.is_up() and not foe.pacified and not foe.escaped:
+				_draw_foe(cam, me, foe, null)
 	for pack in level.packs:
 		for foe in pack.active_members():
 			_draw_foe(cam, me, foe, pack)
@@ -154,13 +160,14 @@ func _draw_foe(cam: Camera3D, me: Fighter, foe: Fighter, pack: Pack) -> void:
 		draw_colored_polygon(PackedVector2Array([d + Vector2(0, -7), d + Vector2(6, 0), d + Vector2(0, 7), d + Vector2(-6, 0)]), Color(Ui.BLOOD.lightened(0.2), 0.9))
 		if not seen:
 			Ui.text(self, d + Vector2(0, -12), "%dm" % int(distance), 14, Color(Ui.BONE, 0.7), Ui.CENTER)
-	var brain: EnemyBrain = foe.brain
+	var mood: int = foe.brain.mood if foe.brain is EnemyBrain else foe.net_mood
+	var awareness: float = foe.brain.awareness if foe.brain is EnemyBrain else foe.net_awareness
 	if foe.has_effect("sleep"):
 		Ui.text(self, head + Vector2(0, -24), "asleep", 15, Color("7fb6c9"), Ui.CENTER)
-	elif brain.mood == EnemyBrain.Mood.WARY and foe == pack.leader():
+	elif mood == EnemyBrain.Mood.WARY and pack and foe == pack.leader():
 		_draw_clock(head + Vector2(0, -34), pack.standoff_share(), Color("c9a24b"), "!")
-	elif brain.mood < EnemyBrain.Mood.WARY and brain.awareness > 0.03:
-		_draw_clock(head + Vector2(0, -30), brain.awareness, Ui.BONE.lerp(Ui.BLOOD, brain.awareness), "?")
+	elif mood < EnemyBrain.Mood.WARY and awareness > 0.03:
+		_draw_clock(head + Vector2(0, -30), awareness, Ui.BONE.lerp(Ui.BLOOD, awareness), "?")
 
 
 ## Amber: a swing or shot from here would hit them. Red: one is on its way.
@@ -319,7 +326,7 @@ func _draw_phase() -> void:
 	else:
 		Ui.text(self, at, names[level.phase], 28, colors[level.phase])
 	Ui.text(self, at + Vector2(0, 26), str(level.info.name), 18, Color(Ui.BONE, 0.75))
-	Ui.text(self, at + Vector2(0, 52), level.objective(), 17, Color(Ui.BONE, 0.9))
+	Ui.text(self, at + Vector2(0, 52), level.net_objective if level.mirror else level.objective(), 17, Color(Ui.BONE, 0.9))
 	var y := 78.0
 	for row: Array in [[level.info.boons, Boons.DATA, Color("9fc08a")], [level.info.omens, Omens.DATA, Color("b98ad9")]]:
 		if not row[0].is_empty():
@@ -356,7 +363,7 @@ func _draw_party(me: Fighter) -> void:
 			title += " - carried" if hero.carried_by else (" - stable" if hero.stable else " - bleeding out %ds" % ceili(hero.bleed_out))
 		elif hero.has_effect("last_stand"):
 			title += " - LAST STAND %d" % ceili(hero.effects.last_stand)
-		elif not mine and hero.brain.order != Squad.Order.FOLLOW:
+		elif not mine and hero.brain and hero.brain.order != Squad.Order.FOLLOW:
 			title += " - " + str(Squad.TEXT[hero.brain.order][int(hero.brain.firm)][1])
 		var driver := level.driver(hero)
 		if level.players.size() > 1 and driver:

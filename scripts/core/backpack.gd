@@ -55,6 +55,26 @@ static func grid(p_cols: int, p_rows: int) -> Backpack:
 	return pack
 
 
+## Online: plain data to send, and back.
+func to_net() -> Dictionary:
+	return {"cols": cols, "rows": rows, "placed": placed, "worn": worn, "torches": torches, "oil": oil,
+		"lantern": lantern, "kit_armour": kit_armour, "ground": ground}
+
+
+static func from_net(d: Dictionary) -> Backpack:
+	var pack := Backpack.new()
+	pack.cols = d.cols
+	pack.rows = d.rows
+	pack.placed.assign(d.placed)
+	pack.worn = d.worn
+	pack.torches = d.torches
+	pack.oil = d.oil
+	pack.lantern = d.lantern
+	pack.kit_armour.assign(d.kit_armour)
+	pack.ground = d.ground
+	return pack
+
+
 # --- The grid ---
 
 func occupant(cell: Vector2i) -> Dictionary:

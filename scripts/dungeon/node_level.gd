@@ -55,6 +55,10 @@ var players: Array[PlayerController] = []
 var squad := Squad.new(self)
 var tiles: Array[Stitcher.Placed] = []
 var ready_to_play := false
+## Online, on a guest's machine: the host runs this level. This copy only shows what it sends.
+var mirror := false
+## What the host says the objective is, while mirroring.
+var net_objective := ""
 var went_loud := false
 
 var _rng := RandomNumberGenerator.new()
@@ -125,6 +129,8 @@ func _ready() -> void:
 	_spawn_packs()
 	_residents = packs.size()
 	_recall()
+	if mirror:
+		_become_a_mirror()
 	_seat_players()
 	_update_leaders()
 	Events.pack_alerted.connect(_on_pack_alerted)
@@ -136,7 +142,7 @@ func _ready() -> void:
 	Controls.seat_dropped.connect(_on_seat_dropped)
 	Controls.seat_returned.connect(_on_seat_returned)
 	Tension.tier_changed.connect(_on_tension_tier)
-	Tension.ticking = true
+	Tension.ticking = not mirror
 	ready_to_play = true
 	_announce()
 	_arrive()
@@ -162,6 +168,10 @@ func _exit_tree() -> void:
 
 func _physics_process(delta: float) -> void:
 	if not ready_to_play:
+		return
+	if mirror:
+		_environment.fog_light_color = Color("0b0c0f").lerp(Color("2a1238"), Tension.value / 100.0)
+		_environment.fog_density = 0.035 + Tension.value * 0.0004
 		return
 	clock += delta
 	if burns_light():
@@ -586,6 +596,9 @@ func objective() -> String:
 ## anyone left over watches until a hero comes free.
 func _seat_players() -> void:
 	for seat in Controls.seats:
+		# Online players play in the dungeons. The road and towns are the host's, for now.
+		if seat.is_remote() and (mirror or self is JourneyLevel):
+			continue
 		players.append(_new_player(seat))
 	player = players[0]
 	player.take(heroes[Run.lead] if heroes[Run.lead].is_up() else _other_hero(heroes[Run.lead], player))
@@ -598,6 +611,14 @@ func _seat_players() -> void:
 			p.take(next)
 		else:
 			p.watch(player.fighter)
+
+
+## Nothing in here thinks for itself: the host's fighters come in as puppets, and nothing ticks.
+func _become_a_mirror() -> void:
+	Tension.ticking = false
+	Net.mirror(self)
+	for thing in get_tree().get_nodes_in_group("interactables"):
+		thing.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 func _new_player(seat: Seat) -> PlayerController:
@@ -625,14 +646,16 @@ func reseat() -> void:
 	var next: Array[PlayerController] = []
 	var fresh: Array[Seat] = []
 	for seat in Controls.seats:
+		if seat.is_remote() and (mirror or self is JourneyLevel):
+			continue
 		var found: PlayerController = null
 		for p: PlayerController in left:
-			if p.seat.device == seat.device and seat.device != Seat.ANY:
+			if p.seat.same_as(seat):
 				found = p
 				break
-		if found == null:
+		if found == null and not seat.is_remote():
 			for p: PlayerController in left:
-				if p.seat.device == Seat.ANY or seat.device == Seat.ANY:
+				if not p.seat.is_remote() and (p.seat.device == Seat.ANY or seat.device == Seat.ANY):
 					found = p
 					break
 		if found:
@@ -859,7 +882,8 @@ func start_parley(pack: Pack, hero: Fighter) -> void:
 	var speaker := driver(hero) if driver(hero) else player
 	speaker.camera.look_target = pack.leader()
 	var session := ParleySession.new(pack, hero, _rng)
-	session.seat = speaker.seat
+	# The talk is on the host's screen: an online player's words wait for the next step.
+	session.seat = speaker.seat if not speaker.seat.is_remote() else player.seat
 	session.ended.connect(func(_how: String) -> void:
 		for p in players:
 			p.enabled = true)
@@ -1453,6 +1477,8 @@ func _other_hero(than: Fighter, who: PlayerController = null) -> Fighter:
 
 ## The AI follows the host, or whichever player is still on their feet.
 func _update_leaders() -> void:
+	if mirror:
+		return
 	var lead := player.fighter
 	if lead == null or player.watching or player.away or not lead.is_up():
 		for p in players:

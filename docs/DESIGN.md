@@ -449,3 +449,15 @@ Up to four play on one PC, joined on the title screen under **Players** (`Player
 - **A controller dropping out.** Its player is away (`PlayerController.away`): the AI has their hero, and it takes orders, until the controller is back. Then the player has their own hero back, or a free one, or watches.
 
 Not yet: online play.
+
+## Online: `scripts/core/net.gd`
+
+ENet by IP address, on port 24565 (`Net.PORT`); the host forwards it on their router. **Online** on the title screen hosts or joins. A machine can bring up to four players sharing its screen, so split screen and online mix.
+
+- **The host runs everything.** A guest's player is a `Seat` on `Seat.REMOTE`: the guest sends its buttons held as bits, and its presses as running counts, so a lost packet loses no press, with its sticks and camera angle (`Net._buttons`). The host's copy of that player's `PlayerController` reads them like any seat and does the rest: lock-on, interacting, orders. Its camera only aims for them and draws nothing here (`CameraRig.shown`).
+- **A guest's level is a mirror** (`NodeLevel.mirror`). It's built from the host's run (`Run.net_snapshot`) and the node's info, so the tiles and props match. What it spawned goes, and the host's fighters come in as **puppets** (`Fighter.puppet`), with no brains and no packs. Nothing in a mirror ticks.
+- **Snapshots.** Twenty times a second the host sends each fighter's place, state, guard, swing, health and conditions, four to a packet so none outgrows one network packet. With it go Tension, the phase, the objective, light and coin, and each guest player's own prompt, hero and who they could hit. Props follow three times a second: used or not, seen or not, and anything more a prop needs (`Interactable.net_extra`).
+- **Passed on.** Messages, words learned, hits, class features, Tension notes, sounds and rumble.
+- **Coming and going.** A guest who joins mid-dungeon gets the level as it is now, and takes a free hero. One who leaves hands theirs to the AI. Between dungeons, and on the road and in towns, guests wait: those are the host's, for now.
+
+Not yet: the road and towns online, guests' own backpacks, parleys and hero choice, the cards between places shown to guests, projectiles and dropped purses on a guest's screen.

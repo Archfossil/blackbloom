@@ -32,6 +32,8 @@ static var _wants_frame := -1
 var _subject: Fighter
 ## Following your own hero, not watching somebody else's.
 var driving := true
+## On this screen. An online player's camera on the host only aims for them, and draws nothing.
+var shown := true
 var _arm := SpringArm3D.new()
 var _shake := 0.0
 var _reach := LOCKED_DISTANCE    ## how far back the walls let it sit, smoothed
@@ -48,7 +50,8 @@ func _ready() -> void:
 	camera.fov = 68.0
 	camera.near = 0.08
 	_arm.add_child(camera)
-	camera.make_current()
+	if shown:
+		camera.make_current()
 	Events.hit_resolved.connect(_on_hit)
 	_rigs.append(self)
 
@@ -134,6 +137,8 @@ func _physics_process(delta: float) -> void:
 	_arm.spring_length = lerpf(_arm.spring_length, LOCKED_DISTANCE if locked else DISTANCE, 1.0 - exp(-5.0 * delta))
 	# Backed against a wall the camera ends up on top of you, then inside your head. Sharing the screen,
 	# the others still need to see you: see-through will have to do.
+	if not shown:
+		return
 	if driving:
 		_subject.rig.visible = _arm.get_hit_length() > 0.6 or _rigs.size() > 1
 		_subject.rig.see_through(move_toward(_subject.rig.faded(), FADE if _squeezed() else 0.0, delta * 4.0))

@@ -35,6 +35,8 @@ func rebuild() -> void:
 ## Down to one player: the camera goes back to the main screen, and the panes go.
 func dissolve() -> void:
 	for p in level.players:
+		if p.seat.is_remote():
+			continue
 		if is_instance_valid(p.camera) and p.camera.get_parent() != p:
 			p.camera.reparent(p)
 			p.camera.camera.make_current()
@@ -47,6 +49,8 @@ func _build() -> void:
 	huds.clear()
 	var root := get_viewport()
 	for p in level.players:
+		if p.seat.is_remote():
+			continue  # online players see their own screens
 		var box := SubViewportContainer.new()
 		box.stretch = true
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE

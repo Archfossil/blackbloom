@@ -81,13 +81,37 @@ func _ready() -> void:
 
 ## Several players on one screen, one device each: [Seat.KEYBOARD, 0] is the keyboard and the
 ## first controller. The first seat is the host: menus, cards and pausing answer to them alone.
+## Online players' seats stay where they are, after the local ones.
 func set_seats(devices: Array[int]) -> void:
+	var away := remote_seats()
 	seats.clear()
 	for device in devices:
 		seats.append(Seat.new(device if devices.size() > 1 else Seat.ANY))
 	if seats.is_empty():
 		seats.append(Seat.new())
+	seats.append_array(away)
 	hand_menus_to(seats[0].device)
+
+
+func local_seats() -> Array[Seat]:
+	var out: Array[Seat] = []
+	out.assign(seats.filter(func(s: Seat) -> bool: return not s.is_remote()))
+	return out
+
+
+func remote_seats() -> Array[Seat]:
+	var out: Array[Seat] = []
+	out.assign(seats.filter(func(s: Seat) -> bool: return s.is_remote()))
+	return out
+
+
+## Someone online brought these seats, or took them away.
+func set_remote_seats(peer: int, count: int) -> void:
+	var kept: Array[Seat] = []
+	kept.assign(seats.filter(func(s: Seat) -> bool: return not (s.is_remote() and s.peer == peer)))
+	seats = kept
+	for i in count:
+		seats.append(Seat.remote(peer, i))
 
 
 ## Only this device's controller drives the menus: the host's, or for a moment, whoever is
@@ -102,8 +126,9 @@ func hand_menus_to(device: int) -> void:
 					event.device = pads
 
 
+## More than one player on this screen.
 func sharing() -> bool:
-	return seats.size() > 1
+	return local_seats().size() > 1
 
 
 func _on_joy_connection(device: int, connected: bool) -> void:

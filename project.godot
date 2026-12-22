@@ -16,6 +16,7 @@ Controls="*res://scripts/core/controls.gd"
 Tension="*res://scripts/core/tension.gd"
 Run="*res://scripts/core/run_state.gd"
 Sfx="*res://scripts/core/sfx.gd"
+Net="*res://scripts/core/net.gd"
 
 [display]
 

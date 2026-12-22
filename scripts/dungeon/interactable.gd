@@ -6,11 +6,22 @@ var radius := 2.2
 var hold_seconds := 0.0
 var enabled := true
 var rng := RandomNumberGenerator.new()
+var net_id := -1
 
 
 func _ready() -> void:
 	add_to_group("interactables")
+	Net.register_prop(self)
 	_build()
+
+
+## Online: anything beyond used and seen that a guest's copy needs.
+func net_extra() -> Array:
+	return []
+
+
+func net_apply_extra(_extra: Array) -> void:
+	pass
 
 
 func can_use(_hero: Fighter) -> bool:

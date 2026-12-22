@@ -14,7 +14,7 @@ var devices: Array[int] = []
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for seat in Controls.seats:
+	for seat in Controls.local_seats():
 		if seat.device != Seat.ANY:
 			devices.append(seat.device)
 

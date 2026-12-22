@@ -102,6 +102,14 @@ var holds_torch := false:        ## the torch is in this hero's off hand
 var sprinting := false
 
 var rig: Rig
+## Online, on a guest's machine: a copy of the host's fighter, showing only what the host sends.
+var puppet := false
+var net_id := -1
+var net_to := Vector3.INF
+var net_yaw := 0.0
+## A puppet has no brain: how wary the host's brain was, for the HUD.
+var net_mood := 0
+var net_awareness := 0.0
 var lantern: OmniLight3D
 ## Whether this hero owns a lantern: set from their pack by the level.
 var carries_lantern := true
@@ -142,6 +150,7 @@ static func spawn(p_id: String, p_data: Dictionary, p_faction: Faction) -> Fight
 
 func _ready() -> void:
 	add_to_group("fighters")
+	Net.register_fighter(self)
 	collision_layer = 4
 	collision_mask = 1
 	var shape := CollisionShape3D.new()
@@ -165,6 +174,9 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if puppet:
+		_follow_the_host(delta)
+		return
 	_tick_timers(delta)
 	state_time += delta
 	if is_up():
@@ -197,6 +209,18 @@ func _physics_process(delta: float) -> void:
 				_die()
 	_consume_buffer()
 	_move(delta)
+	_update_lantern(delta)
+	rig.pose(self, delta)
+	intent.clear()
+
+
+## A puppet glides to where the host last had it. Everything else arrives as it is.
+func _follow_the_host(delta: float) -> void:
+	state_time += delta
+	if net_to != Vector3.INF:
+		var k := 1.0 - exp(-14.0 * delta)
+		global_position = net_to if global_position.distance_to(net_to) > 4.0 else global_position.lerp(net_to, k)
+		rotation.y = lerp_angle(rotation.y, net_yaw, k)
 	_update_lantern(delta)
 	rig.pose(self, delta)
 	intent.clear()

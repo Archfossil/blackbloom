@@ -17,6 +17,10 @@ var fighter: Fighter
 var watching: Fighter
 ## Your controller dropped out: the AI has your hero until it's back.
 var away := false
+## Online, on a guest's machine: presses counted per action, and mouse flicks, for the host.
+var presses := PackedInt32Array()
+var flicks := 0
+var flick_dir := -1
 var camera := CameraRig.new()
 var enabled := true              ## off while a menu or a conversation has the player's attention
 var locked := false
@@ -48,6 +52,8 @@ var _give_in := 0.0
 
 func _ready() -> void:
 	camera.seat = seat
+	camera.shown = not seat.is_remote()
+	presses.resize(Controls.BINDINGS.size())
 	add_child(camera)
 
 
@@ -98,6 +104,9 @@ func step_away() -> void:
 
 func _physics_process(delta: float) -> void:
 	seat.poll()
+	if level.mirror:
+		_mirror(delta)
+		return
 	prompt = ""
 	if away:
 		prompt = "%s is disconnected. The AI has your hero until it's back" % PlayersScreen.device_name(seat.device)
@@ -144,6 +153,31 @@ func _physics_process(delta: float) -> void:
 	if _claimed and seat.just_pressed("interact"):
 		fighter.intent.dodge = false
 	_orders(delta)
+
+
+## Online, on a guest's machine: the host runs the game. This steers your own camera and counts
+## your presses; Net sends them, and the host's copy of this controller acts on them.
+func _mirror(delta: float) -> void:
+	var i := 0
+	for action: String in Controls.BINDINGS:
+		if seat.just_pressed(action):
+			presses[i] += 1
+		i += 1
+	if watching or not is_instance_valid(fighter):
+		var aim := seat.aim_vector()
+		camera.turn(-aim.x * Controls.stick_sensitivity * delta, -aim.y * Controls.stick_sensitivity * 0.7 * delta)
+		return
+	locked = fighter.target != null
+	camera.look_target = fighter.target
+	if locked:
+		if _mouse_guard.length() > MOUSE_GUARD_FLICK:
+			flicks += 1
+			flick_dir = Dir.from_vector(_mouse_guard, MOUSE_GUARD_FLICK)
+			_mouse_guard = Vector2.ZERO
+		_mouse_guard = _mouse_guard.lerp(Vector2.ZERO, 1.0 - exp(-8.0 * delta))
+	else:
+		var aim := seat.aim_vector()
+		camera.turn(-aim.x * Controls.stick_sensitivity * delta, -aim.y * Controls.stick_sensitivity * 0.7 * delta)
 
 
 ## Watching: swap moves on to the next hero still in here.
@@ -209,11 +243,17 @@ func _guard(delta: float) -> void:
 	var aim := seat.aim_vector()
 	if locked:
 		var dir := Dir.from_vector(aim)
+		var flick := seat.take_flick() if seat.is_remote() else -1
+		if flick >= 0:
+			dir = flick
 		if _mouse_guard.length() > MOUSE_GUARD_FLICK:
 			dir = Dir.from_vector(_mouse_guard, MOUSE_GUARD_FLICK)
 			_mouse_guard = Vector2.ZERO
 		_mouse_guard = _mouse_guard.lerp(Vector2.ZERO, 1.0 - exp(-8.0 * delta))
 		fighter.intent.guard = dir
+	elif seat.is_remote():
+		camera.yaw = seat.yaw  # their camera, over there
+		camera.pitch = seat.pitch
 	else:
 		camera.turn(-aim.x * Controls.stick_sensitivity * delta, -aim.y * Controls.stick_sensitivity * 0.7 * delta)
 

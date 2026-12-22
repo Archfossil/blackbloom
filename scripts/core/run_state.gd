@@ -203,6 +203,41 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	_new_map()
 
 
+## Online: what a guest needs to build the same level as the host.
+func net_snapshot() -> Dictionary:
+	var members := party.map(func(m: Dictionary) -> Dictionary:
+		var d := m.duplicate()
+		d.case = (m.case as Backpack).to_net()
+		return d)
+	return {"contract": contract, "seed": seed_value, "depth": depth, "coins": coins, "lead": lead, "light": light,
+		"light_left": light_left, "bearer": bearer, "boons": boons, "omen": omen, "standing": standing, "nemesis": nemesis,
+		"approach": approach, "rumours": rumours, "job": job, "terms": terms, "party": members}
+
+
+func load_net_snapshot(d: Dictionary) -> void:
+	contract = d.contract
+	seed_value = d.seed
+	depth = d.depth
+	coins = d.coins
+	lead = d.lead
+	light = d.light
+	light_left.assign(d.light_left)
+	bearer = d.bearer
+	boons.assign(d.boons)
+	omen = d.omen
+	standing = d.standing
+	nemesis = d.nemesis
+	approach = d.approach
+	rumours.assign(d.rumours)
+	job = d.job
+	terms.assign(d.terms)
+	party.clear()
+	for m: Dictionary in d.party:
+		var member := m.duplicate()
+		member.case = Backpack.from_net(m.case)
+		party.append(member)
+
+
 func descend() -> void:
 	depth += 1
 	nemesis = {}  # a new dungeon: it can't follow you

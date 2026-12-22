@@ -43,6 +43,11 @@ func _ready() -> void:
 	_world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(_world)
 	add_child(_ui)
+	Net.enter_requested.connect(_net_enter)
+	Net.wait_requested.connect(_net_wait)
+	Net.left_game.connect(_net_left)
+	Net.joined_game.connect(func() -> void: _net_wait("Connected. You'll join the host in their next dungeon."))
+	Net.guests_changed.connect(_on_guests_changed)
 	show_title()
 
 
@@ -64,14 +69,103 @@ func _process(_delta: float) -> void:
 func show_title() -> void:
 	_clear()
 	_mouse(false)
-	_ui.add_child(MenuScreen.create("The Black Bloom", ["Something is flowering under the old road."], [
+	var lines: Array[String] = ["Something is flowering under the old road."]
+	if Net.is_host():
+		lines.append("Hosting online, port %d: %d guest machine%s, %d player%s." % [Net.PORT, Net.guests.size(), "" if Net.guests.size() == 1 else "s",
+			Controls.remote_seats().size(), "" if Controls.remote_seats().size() == 1 else "s"])
+	_ui.add_child(MenuScreen.create("The Black Bloom", lines, [
 		["The Harrow Barrow", take_contract.bind("barrow")],
 		["Fernhollow", take_contract.bind("fernhollow")],
 		["The endless dungeon", take_contract.bind("")],
-		["Players: %d" % Controls.seats.size(), show_players],
+		["Players: %d" % Controls.local_seats().size(), show_players],
+		["Online", show_online],
 		["Controls", show_controls],
 		["Quit", get_tree().quit],
 	]))
+
+
+# --- Online ---
+
+func show_online() -> void:
+	_clear()
+	var lines: Array[String] = [
+		"The host runs the game. Everyone else joins with the host's address, on port %d: the host forwards that port on their router." % Net.PORT,
+		"Each machine can bring up to four players, sharing its screen. Online players play in the dungeons; the road and towns are the host's, for now.",
+	]
+	var entries: Array = []
+	if Net.is_host():
+		lines.append("")
+		lines.append("Hosting: %d guest machine%s connected." % [Net.guests.size(), "" if Net.guests.size() == 1 else "s"])
+		entries.append(["Stop hosting", func() -> void:
+			Net.leave()
+			show_online()])
+	else:
+		entries.append(["Host a game", _host_game])
+		entries.append(["Join a game", show_join])
+	entries.append(["Back", show_title])
+	_ui.add_child(MenuScreen.create("Online", lines, entries, show_title))
+
+
+func _host_game() -> void:
+	var err := Net.host()
+	if err != OK:
+		_clear()
+		_ui.add_child(MenuScreen.create("Online", ["Couldn't host on port %d. Is another game already using it?" % Net.PORT] as Array[String],
+			[["Back", show_online]], show_online))
+		return
+	show_title()
+
+
+func show_join() -> void:
+	_clear()
+	var screen := JoinScreen.new()
+	screen.back.connect(show_online)
+	screen.joining.connect(func(address: String, port: int) -> void:
+		if Net.join(address, port) != OK:
+			_net_left("Couldn't start connecting to %s." % address)
+		else:
+			_net_wait("Connecting to %s..." % address))
+	_ui.add_child(screen)
+
+
+## A guest between dungeons.
+func _net_wait(text: String) -> void:
+	if not Net.is_guest():
+		return
+	_clear()
+	_mouse(false)
+	_ui.add_child(MenuScreen.create("Online", [text] as Array[String], [["Leave the game", _leave_online]], _leave_online))
+
+
+func _net_left(reason: String) -> void:
+	_clear()
+	_mouse(false)
+	_ui.add_child(MenuScreen.create("Online", [reason] as Array[String], [["Back", show_title]], show_title))
+
+
+func _leave_online() -> void:
+	Net.leave()
+	show_title()
+
+
+## A guest: the host has gone into a dungeon. Build the same one, and mirror it.
+func _net_enter(message: Dictionary) -> void:
+	_clear()
+	Run.load_net_snapshot(message.run)
+	Tension.value = message.tension
+	_level = NodeLevel.open(message.info)
+	_level.mirror = true
+	_level.phase = message.phase
+	_add_hud(_level)
+	_world.add_child(_level)
+	_mouse(true)
+
+
+## The host: a guest came or went. Mid-dungeon, they take a hero or hand theirs back.
+func _on_guests_changed() -> void:
+	if _level and _level.ready_to_play and not _level.mirror:
+		_level.reseat()
+		_fit_split()
 
 
 func take_contract(contract: String) -> void:
@@ -96,7 +190,7 @@ func choose_hero() -> void:
 func _choose_for() -> void:
 	_clear()
 	var i := _chosen.size()
-	Controls.hand_menus_to(Controls.seats[i].device)
+	Controls.hand_menus_to(Controls.local_seats()[i].device)
 	var taken := _chosen.map(func(s: CharacterSheet) -> String: return s.name)
 	var choices := (Roster.all() + HeroKits.companions()).filter(func(s: CharacterSheet) -> bool: return not s.name in taken)
 	var entries: Array = [["Create a character", create_character]]
@@ -109,13 +203,13 @@ func _choose_for() -> void:
 		lines.assign(Run.CONTRACTS[_contract].intro)
 	if Controls.sharing():
 		lines.push_front("")
-		lines.push_front("%s chooses." % PlayersScreen.device_name(Controls.seats[i].device))
+		lines.push_front("%s chooses." % PlayersScreen.device_name(Controls.local_seats()[i].device))
 	_ui.add_child(MenuScreen.create("Player %d: who are you?" % (i + 1) if Controls.sharing() else "Who are you?", lines, entries, _unpick))
 
 
 func _picked(sheet: CharacterSheet) -> void:
 	_chosen.append(sheet)
-	if _chosen.size() < Controls.seats.size():
+	if _chosen.size() < Controls.local_seats().size():
 		_choose_for()
 		return
 	Controls.hand_menus_to(Controls.seats[0].device)
@@ -223,8 +317,8 @@ func pause() -> void:
 			resume()
 			open_case(_level.player)],
 		["Lock-on: %s" % ("toggle" if Controls.lock_is_toggle else "hold"), _toggle_lock_mode],
-		["Players: %d" % Controls.seats.size(), _change_players],
-		["Abandon the run", _abandon],
+		["Players: %d" % Controls.local_seats().size(), _change_players],
+		["Leave the game" if Net.is_guest() else "Abandon the run", _abandon],
 	], resume, 0.88))
 
 
@@ -240,8 +334,8 @@ func _paused_with(menu: MenuScreen) -> void:
 func open_case(who: PlayerController = null) -> void:
 	if who == null:
 		who = _level.player
-	if who.watching:
-		return
+	if who.watching or who.seat.is_remote():
+		return  # an online player's backpack opens on their own screen: not yet
 	get_tree().paused = true
 	_mouse(false)
 	_case = CaseScreen.create(_level, _level.heroes.find(who.fighter), who.seat)
@@ -352,6 +446,8 @@ func _toggle_lock_mode() -> void:
 
 func _abandon() -> void:
 	resume()
+	if Net.is_guest():
+		Net.leave()
 	show_title()
 
 
@@ -671,6 +767,7 @@ func _play(level: JourneyLevel) -> void:
 
 ## The HUD, and sharing a screen, a pane for each player under it. Backpacks open from here too.
 func _add_hud(level: NodeLevel) -> void:
+	Net.begin_level(level)
 	level.case_requested.connect(func(who: PlayerController) -> void:
 		if _case == null and Engine.get_process_frames() != _case_shut and not get_tree().paused:
 			open_case(who))
@@ -1752,6 +1849,8 @@ func _end(heading: String, lines: Array[String]) -> void:
 
 
 func _clear() -> void:
+	if Net.is_host() and _level:
+		Net.end_level()
 	for child in _ui.get_children():
 		_ui.remove_child(child)
 		child.queue_free()

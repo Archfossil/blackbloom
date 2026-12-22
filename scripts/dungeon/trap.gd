@@ -27,6 +27,16 @@ var kind := Kind.TRIPWIRE
 var armed := true
 var spotted := false
 
+
+func net_extra() -> Array:
+	return [armed, spotted]
+
+
+func net_apply_extra(extra: Array) -> void:
+	if extra[1] and not spotted:
+		spot()
+	armed = extra[0]
+
 var _mesh := MeshInstance3D.new()
 var _mat := StandardMaterial3D.new()
 

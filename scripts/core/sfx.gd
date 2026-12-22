@@ -19,6 +19,8 @@ func _ready() -> void:
 
 
 func play(id: String, at: Node3D = null, volume_db := -8.0) -> void:
+	if Net.is_host():
+		Net.sound(id, at, volume_db)
 	if not _streams.has(id) or DisplayServer.get_name() == "headless":
 		return
 	var player: Node

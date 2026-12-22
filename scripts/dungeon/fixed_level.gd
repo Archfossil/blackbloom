@@ -69,7 +69,7 @@ func _spot(room: int, id: String) -> Transform3D:
 
 func _physics_process(delta: float) -> void:
 	super(delta)
-	if not ready_to_play or _done:
+	if not ready_to_play or _done or mirror:
 		return
 	_note_room()
 	_tick_rooms(delta)
