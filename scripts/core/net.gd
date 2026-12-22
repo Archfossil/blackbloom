@@ -20,6 +20,9 @@ signal case_opened(slot: int, me: int, ground: Backpack)
 signal hero_asked(slot: int, taken: Array, lines: Array)
 ## Host: a guest's player chose. Empty: they left it to the companions.
 signal hero_chosen(peer: int, slot: int, sheet: Dictionary)
+## Guest: the host's screen between places, to watch. Then where its focus moves.
+signal screen_shared(view: Dictionary)
+signal screen_focus(index: int)
 
 enum Role { OFFLINE, HOST, GUEST }
 
@@ -51,6 +54,10 @@ var _remote_talk: RemoteParley
 ## and whose they are. And when each last shut, so the press that shut it doesn't open it again.
 var _cases := {}
 var _case_closed := {}
+## Host: the menu or chart guests are watching, and where its focus last was.
+var _shown: Control
+var _shown_focus := -2
+var _view := {}
 
 
 func _ready() -> void:
@@ -122,6 +129,11 @@ func leave() -> void:
 	for id: int in guests:
 		Controls.set_remote_seats(id, 0)
 	guests.clear()
+	_shown = null
+	_view = {}
+	_cases.clear()
+	_talk = null
+	_remote_talk = null
 	role = Role.OFFLINE
 	level = null
 
@@ -164,6 +176,9 @@ func _hello(seats: int) -> void:
 		_send_enter(id)
 	else:
 		_wait.rpc_id(id, "The host is on their way. You'll join them in the next dungeon.")
+		if is_instance_valid(_shown):
+			_view.focus = _shown_focus
+			_screen.rpc_id(id, _view)
 
 
 # --- Levels ---
@@ -232,6 +247,8 @@ func _send_enter(peer := 0) -> void:
 		var f := fighter(id)
 		if f:
 			entries.append(_roster_entry(f))
+	_shown = null
+	_view = {}
 	var message := {"info": level.info, "run": Run.net_snapshot(), "tension": Tension.value, "phase": level.phase, "roster": entries}
 	if peer:
 		_enter.rpc_id(peer, message)
@@ -294,6 +311,59 @@ func _spawned(entry: Array) -> void:
 
 
 # --- Every frame ---
+
+## Host: a menu or the chart just went up. Guests out of the game watch it while the host chooses.
+func share_screen(screen: Control) -> void:
+	if not is_host() or not _guests_out():
+		return
+	var view := {}
+	if screen is MenuScreen:
+		var menu := screen as MenuScreen
+		view = {"kind": "menu", "heading": menu.heading, "lines": menu.lines, "dim": menu.dim, "focus": menu.focus,
+			"labels": menu.buttons.map(func(b: Array) -> String: return str(b[0]))}
+	elif screen is MapScreen:
+		view = {"kind": "map", "run": Run.net_snapshot(), "nodes": Run.map.nodes, "depth": Run.map.depth,
+			"current": Run.current_id, "tension": Tension.value}
+	else:
+		return
+	_shown = screen
+	_shown_focus = -2
+	_view = view
+	if not guests.is_empty():
+		_screen.rpc(view)
+
+
+## Guests aren't in a level with the host: between places, on the road or in town.
+func _guests_out() -> bool:
+	return level == null or not is_instance_valid(level) or not _mirrored(level)
+
+
+func _process(_delta: float) -> void:
+	if not is_host() or _view.is_empty():
+		return
+	if not is_instance_valid(_shown) or not _shown.is_inside_tree() or _shown.is_queued_for_deletion():
+		# Gone, and nothing new in its place: back to waiting, unless they're in the level now.
+		_shown = null
+		_view = {}
+		if _guests_out() and not guests.is_empty():
+			_wait.rpc("The host is on their way.")
+		return
+	var at := (_shown as MenuScreen).focused() if _shown is MenuScreen else (_shown as MapScreen).selected()
+	if at != _shown_focus and Engine.get_process_frames() % 6 == 0:
+		_shown_focus = at
+		if not guests.is_empty():
+			_screen_focus.rpc(at)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _screen(view: Dictionary) -> void:
+	screen_shared.emit(view)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _screen_focus(index: int) -> void:
+	screen_focus.emit(index)
+
 
 func _physics_process(_delta: float) -> void:
 	if not online() or level == null or not is_instance_valid(level) or not level.ready_to_play:

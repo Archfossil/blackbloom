@@ -38,6 +38,11 @@ var _contract := ""
 var _chosen: Array[CharacterSheet] = []
 ## Host: which online player is choosing their hero, counting the guests' seats, or -1.
 var _asking := -1
+## Host: a run is on, so the screens between places are shown to guests.
+var _in_run := false
+## Guest: the host's screen we're watching, to go back to after a "leave?".
+var _watched: Control
+var _watched_view := {}
 
 
 func _ready() -> void:
@@ -54,10 +59,18 @@ func _ready() -> void:
 	Net.case_opened.connect(_remote_case)
 	Net.hero_asked.connect(_guest_choose)
 	Net.hero_chosen.connect(_on_hero_chosen)
+	Net.screen_shared.connect(_watch_screen)
+	Net.screen_focus.connect(_watch_focus)
+	_ui.child_entered_tree.connect(func(node: Node) -> void:
+		if _in_run and _asking < 0 and node is Control:
+			Net.share_screen(node))
 	show_title()
 
 
 func _process(_delta: float) -> void:
+	if is_instance_valid(_watched) and _watched is MapScreen and _watched.is_inside_tree() and Input.is_action_just_pressed("ui_cancel"):
+		_ask_to_leave()
+		return
 	if _case or _seating or Engine.get_process_frames() == _case_shut:
 		return
 	if _shrine_menu:
@@ -73,6 +86,7 @@ func _process(_delta: float) -> void:
 
 
 func show_title() -> void:
+	_in_run = false
 	_clear()
 	_mouse(false)
 	var lines: Array[String] = ["Something is flowering under the old road."]
@@ -141,6 +155,62 @@ func _net_wait(text: String) -> void:
 	_clear()
 	_mouse(false)
 	_ui.add_child(MenuScreen.create("Online", [text] as Array[String], [["Leave the game", _leave_online]], _leave_online))
+
+
+## A guest: the host is choosing, between places. The same screen here, to watch.
+func _watch_screen(view: Dictionary) -> void:
+	if not Net.is_guest() or _level:
+		return
+	_clear()
+	_mouse(false)
+	_watched_view = view
+	if view.kind == "map":
+		Run.load_net_snapshot(view.run)
+		Run.map = DungeonMap.new()
+		Run.map.nodes.assign(view.nodes)
+		Run.map.depth = view.depth
+		Run.current_id = view.current
+		Tension.value = view.tension
+		var chart := MapScreen.new()
+		chart.watching = true
+		_watched = chart
+	else:
+		var lines: Array[String] = []
+		lines.assign(view.lines)
+		var entries: Array = view.labels.map(func(label: String) -> Array: return [label, func() -> void: pass])
+		var menu := MenuScreen.create(view.heading, lines, entries, _ask_to_leave, view.dim)
+		menu.focus = maxi(view.focus, 0)
+		_watched = menu
+	_ui.add_child(_watched)
+	_ui.add_child(_watching_note())
+
+
+func _watching_note() -> Control:
+	var note := Label.new()
+	note.text = "The host chooses.   [Esc / B] Leave the game"
+	note.add_theme_font_override("font", Ui.font())
+	note.add_theme_font_size_override("font_size", 18)
+	note.add_theme_color_override("font_color", Color(Ui.BONE, 0.6))
+	note.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	note.position -= Vector2(40, 40)
+	note.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	note.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	return note
+
+
+func _watch_focus(index: int) -> void:
+	if not is_instance_valid(_watched):
+		return
+	if _watched is MenuScreen:
+		(_watched as MenuScreen).show_focus(index)
+	elif _watched is MapScreen:
+		(_watched as MapScreen).show_selected(index)
+
+
+func _ask_to_leave() -> void:
+	_clear()
+	_ui.add_child(MenuScreen.create("Leave the game?", [] as Array[String],
+		[["Stay", _watch_screen.bind(_watched_view)], ["Leave the game", _leave_online]], _watch_screen.bind(_watched_view)))
 
 
 func _net_left(reason: String) -> void:
@@ -318,6 +388,7 @@ func create_character() -> void:
 
 ## in_town: false skips the town (tests): outfitted, on the client's opening term, straight to the road.
 func begin_with(lead: CharacterSheet, forced_seed := 0, in_town := true) -> void:
+	_in_run = true
 	var chosen: Array[CharacterSheet] = [lead]
 	if _chosen.size() > 1 and _chosen[0] == lead:
 		chosen = _chosen.duplicate()

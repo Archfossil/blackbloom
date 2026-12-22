@@ -47,6 +47,20 @@ func _ready() -> void:
 		(_column.get_child(mini(focus, _column.get_child_count() - 1)) as Button).grab_focus()
 
 
+## Which button has the focus, or -1.
+func focused() -> int:
+	if _column == null:
+		return -1
+	var owner := get_viewport().gui_get_focus_owner()
+	return owner.get_index() if owner and owner.get_parent() == _column else -1
+
+
+func show_focus(i: int) -> void:
+	focus = i
+	if _column and i >= 0 and i < _column.get_child_count():
+		(_column.get_child(i) as Button).grab_focus()
+
+
 func _process(_delta: float) -> void:
 	_scroll.position = Vector2(size.x * 0.12, size.y * 0.3 + lines.size() * 29.0)
 	_scroll.size = Vector2(460, size.y - _scroll.position.y - 70)

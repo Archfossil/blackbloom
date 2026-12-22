@@ -10,6 +10,8 @@ signal descend
 const KIND_MARK := {"surface": "^", "den": "D", "crossing": "X", "cache": "C", "camp": "R", "gate": "G", "barrow": "B", "cellar": "F"}
 
 var _selected := -1
+## Online, on a guest's screen: the host picks the way. This only shows it.
+var watching := false
 var _t := 0.0
 var _stick_ready := true
 
@@ -22,6 +24,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if watching:
+		queue_redraw()
+		return
 	_navigate()
 	if Input.is_action_just_pressed("interact"):
 		_confirm()
@@ -39,7 +44,18 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+func selected() -> int:
+	return _selected
+
+
+func show_selected(id: int) -> void:
+	if id >= 0 and id < Run.map.nodes.size():
+		_selected = id
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if watching:
+		return
 	if event is InputEventMouseMotion or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		for id: int in Run.current().links:
 			if _at(id).distance_to(event.position) < 44.0:

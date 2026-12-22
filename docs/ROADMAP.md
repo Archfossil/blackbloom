@@ -26,7 +26,7 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 - Parley wheel, Skritt, disposition and standing
 - Full controller support
 - Split screen for up to four, a controller each
-- Online play in the dungeons, by IP address, with guests' own hero choice, parleys and backpacks
+- Online play in the dungeons, by IP address, with guests' own hero choice, parleys and backpacks, and the host's screens between places shown to them
 
 ## Placeholder or missing
 
@@ -37,7 +37,7 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 ## Next, roughly in order
 
 1. Combat feel pass, from playtesting
-2. Online co-op: in the dungeons it's in; next the road, towns and the screens between places for guests
+2. Online co-op: in the dungeons it's in, and guests watch the screens between places; next the road and towns
 3. Parties larger than two
 4. Ranger: beasts, treats and bonding (beasts don't speak, so they need their own approach)
 5. More tiles, elevation, secret doors

@@ -6,7 +6,7 @@ extends Node
 const PORT := 24599
 const LIMIT := 90.0
 ## Everything the guest reports, in the order it does.
-const REPORTS := 14
+const REPORTS := 18
 const GUEST_LOG := "user://online_guest.log"
 
 var fails := 0
@@ -114,6 +114,23 @@ func _host() -> void:
 	check(await until(func() -> bool: return Net._cases.is_empty(), 15.0), "the backpack comes back shut")
 	check(Run.party[1].case.items().size() == had + 1 and guest.enabled, "with the gem in it, and the hero free to move")
 	check(level.piles_near(guest.fighter.global_position, 3.0).is_empty(), "and no pile left behind")
+	await until(func() -> bool: return _reports.size() >= 14, 5.0)
+	# Out of the level, the host's screens go to the guests to watch: a menu, then the chart.
+	Net.end_level()
+	await wait(0.5)
+	var nothing := func() -> void: pass
+	var menu := MenuScreen.create("The way on", ["Choose."] as Array[String], [["North", nothing], ["East", nothing], ["West", nothing]])
+	add_child(menu)
+	Net.share_screen(menu)
+	await wait(0.5)
+	menu.show_focus(2)
+	await until(func() -> bool: return _reports.size() >= 16, 8.0)
+	var chart := MapScreen.new()
+	add_child(chart)
+	Net.share_screen(chart)
+	menu.queue_free()
+	await until(func() -> bool: return _reports.size() >= 17, 8.0)
+	chart.queue_free()
 	await until(func() -> bool: return _reports.size() >= REPORTS, 5.0)
 	for report: Array in _reports:
 		check(report[1], "guest: " + str(report[0]))
@@ -170,6 +187,8 @@ func _guest() -> void:
 	Net.joined_game.connect(func() -> void: note("connected"))
 	Net.left_game.connect(func(why: String) -> void: note("left, ", why))
 	Net.enter_requested.connect(func(_m: Dictionary) -> void: note("entering"))
+	Net.wait_requested.connect(func(text: String) -> void: note("wait: ", text))
+	Net.screen_shared.connect(func(v: Dictionary) -> void: note("screen: ", v.kind))
 	var mates := HeroKits.companions()
 	var asked := await until(func() -> bool: return main._ui.get_child_count() > 0 and main._ui.get_child(0) is MenuScreen and main._ui.get_child(0).heading == "Who are you?", 30.0)
 	note("asked, ", asked)
@@ -231,6 +250,15 @@ func _guest() -> void:
 	else:
 		_say("no backpack to fill", false)
 		_say("no backpack to shut", false)
+	# Between places: watching the host choose.
+	var watched := func(kind: String) -> bool: return is_instance_valid(main._watched) and main._watched.is_inside_tree() and \
+		((kind == "menu" and main._watched is MenuScreen) or (kind == "map" and main._watched is MapScreen))
+	var menu_up := await until(func() -> bool: return watched.call("menu") and main._watched.heading == "The way on", 10.0)
+	_say("the host's menu shows here, to watch", menu_up and main._watched.buttons.size() == 3)
+	_say("and its focus follows the host's", await until(func() -> bool: return menu_up and is_instance_valid(main._watched) and main._watched is MenuScreen and main._watched.focused() == 2, 5.0))
+	var chart_up := await until(func() -> bool: return watched.call("map"), 10.0)
+	_say("then the chart, as the host has it", chart_up and main._watched.watching and Run.map.nodes.size() > 1 and Run.current_id == 0)
+	_say("and when it's gone, back to waiting", await until(func() -> bool: return main._ui.get_child_count() > 0 and main._ui.get_child(0) is MenuScreen and main._ui.get_child(0).heading == "Online", 10.0))
 	await until(func() -> bool: return false, LIMIT)
 
 
