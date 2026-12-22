@@ -128,6 +128,9 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	out.wits = _one_to_five(sheet, "INT")
 	out.charisma = _one_to_five(sheet, "CHA")
 	out.spot_traps = sheet.score("PER") * 0.5
+	out.case_cols = Backpack.cols_for(sheet.inventory_slots())
+	out.gear = sheet.gear().duplicate()
+	out.sheet = sheet.to_dict()  # for tests out of a fight: the road, the town
 	if sheet.trained("DEX (Stealth)"):
 		out.noise *= 0.8
 	if sheet.trained("DEX (Sleight of Hand)"):

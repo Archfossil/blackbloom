@@ -166,7 +166,7 @@ func _draw_status() -> void:
 			if member.alive and member[condition] >= 1.0:
 				worn.append("%s %d" % [condition.capitalize(), int(member[condition])])
 		Ui.text(self, at + Vector2(0, 34), "   ".join(worn), 14, Color("b98ad9"))
-	Ui.text(self, Vector2(60, size.y - 32), "%d coin   Treasure worth %d" % [Run.coins, Run.finds_value()] if Run.contract else "%d coin   %d relics   %s %d%%" % [Run.coins, Run.relics,
+	Ui.text(self, Vector2(60, size.y - 32), "%d coin   Treasure worth %d" % [Run.coins, Run.finds_value()] if Run.contract else "%d coin   Treasure worth %d   %s %d%%" % [Run.coins, Run.finds_value(),
 		Lexicon.TONGUE.goblin, roundi(Run.lexicon.fluency("goblin") * 100)], 18, Color(Ui.BONE, 0.7))
 
 

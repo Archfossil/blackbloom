@@ -22,6 +22,8 @@ const PARTS := {
 	"dead": ["_test_barrow_plan", "_test_damage_types", "_test_barrow_dead"],
 	"barrow": ["_test_barrow_rooms", "_test_barrow_puzzle", "_test_barrow_door"],
 	"king": ["_test_barrow_king", "_test_banishing", "_test_barrow_contract"],
+	"treasure": ["_test_treasure", "_test_selling", "_test_packs"],
+	"journey": ["_test_journey_rules", "_test_journey_road"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine"],
 }
 
@@ -2159,7 +2161,7 @@ func _test_light() -> void:
 	Run.switch_light()
 	check(Run.light_left[Run.Light.LANTERN] == 800.0 and Run.light_left[Run.Light.TORCH] == 500.0, "what you put away keeps what it had")
 	Run.burn(801.0)
-	check(Run.light == Run.Light.LANTERN and Run.spares[Run.Light.LANTERN] == 0, "an empty lantern is refilled")
+	check(Run.light == Run.Light.LANTERN and Run.spare(Run.Light.LANTERN) == 0, "an empty lantern is refilled")
 	Run.burn(1801.0)
 	check(Run.light == Run.Light.TORCH and Run.light_left[Run.Light.TORCH] == 500.0, "with no oil you fall back on the torch")
 	for i in 4:
@@ -2168,7 +2170,7 @@ func _test_light() -> void:
 	Run.switch_light()
 	check(Run.light == Run.Light.DARK, "with nothing to light")
 	Run.find_light(Run.Light.TORCH)
-	check(Run.light == Run.Light.TORCH and Run.spares[Run.Light.TORCH] == 0, "a torch you find is lit at once")
+	check(Run.light == Run.Light.TORCH and Run.spare(Run.Light.TORCH) == 0, "a torch you find is lit at once")
 	# What light does.
 	var arena := _arena()
 	var hero := Fighter.spawn("warrior", Characters.DATA.warrior, Fighter.Faction.PARTY)
@@ -2676,9 +2678,9 @@ func _test_nemesis_rules() -> void:
 	check(Run.light_left[Run.light] < torch or Run.light != Run.Light.LANTERN, "and ten minutes of light")
 	Run.light = Run.Light.TORCH
 	Run.light_left[Run.Light.TORCH] = 100.0
-	var spares: int = Run.spares[Run.Light.TORCH]
+	var spares: int = Run.spare(Run.Light.TORCH)
 	Run.pass_time(Nemeses.RITUAL_TIME)
-	check(Run.spares[Run.Light.TORCH] == spares - 1 and is_equal_approx(Run.light_left[Run.Light.TORCH], Run.BURN[Run.Light.TORCH] - 500.0), "torch after torch, if it takes that")
+	check(Run.spare(Run.Light.TORCH) == spares - 1 and is_equal_approx(Run.light_left[Run.Light.TORCH], Run.BURN[Run.Light.TORCH] - 500.0), "torch after torch, if it takes that")
 	Run.call_nemesis("hound", 2)
 	check(is_equal_approx(Tension.value, 10.0) and Run.nemesis.charge == 6, "a second ritual feeds the one that walks")
 	Run.descend()
@@ -2784,3 +2786,293 @@ func _test_nemesis_shrine() -> void:
 	main.queue_free()
 	await ticks(2)
 	Tension.reset()
+
+
+# --- Treasure and Factions ---
+
+func _test_treasure() -> void:
+	section("treasure and who buys it")
+	check(Factions.DATA.size() == 30, "thirty Factions")
+	for type in Treasure.TYPES:
+		for how: String in ["favours", "reduced", "rejects"]:
+			var count := Factions.DATA.values().filter(func(f: Dictionary) -> bool: return f[how] == type).size()
+			check(count == 3, "%s: three Factions %s it (%d)" % [type, how, count])
+	var seed_pouch := {"name": "x", "type": "Flora", "quality": "Good"}
+	check(Factions.price("hearthroot_granges", seed_pouch) == 100, "the Granges pay double for Flora")
+	check(Factions.price("saltway_company", seed_pouch) == 25, "the Saltway Company pays half")
+	check(Factions.price("hearthroot_granges", {"name": "x", "type": "Vestiges", "quality": "Good"}) == -1, "the Granges won't touch Vestiges")
+	check(Factions.price(Factions.MARKET, {"name": "x", "type": "Vestiges", "quality": "High"}) == 100, "the market pays Base Price for anything")
+	check(Factions.best_offer(seed_pouch, ["saltway_company", "hearthroot_granges"]) == ["hearthroot_granges", 100], "the best offer wins")
+	check(Factions.offers({"name": "x", "type": "Vestiges", "quality": "Good"}, ["hearthroot_granges", "saltway_company"]) == ([Factions.MARKET, "saltway_company"] as Array[String]),
+		"those who reject a type aren't asked")
+	check(Factions.best_offer({"name": "x", "type": "Stones", "quality": "Good"}, ["saltway_company"]) == [Factions.MARKET, 50], "a rejected piece still sells at the market")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var calm := 0
+	var angry := 0
+	var types := {}
+	for i in 400:
+		var low := Treasure.roll(rng, 0.0)
+		var high := Treasure.roll(rng, 100.0)
+		calm += Treasure.base_price(low[2])
+		angry += Treasure.base_price(high[2])
+		types[low[1]] = true
+		check(low[0].length() > 3 and low[0].substr(0, 1) == low[0].substr(0, 1).to_upper(), "'%s' is a name" % low[0])
+	check(angry > calm * 2, "an angry dungeon's Treasure is finer (%d to %d)" % [angry, calm])
+	check(types.size() == 10, "all ten types turn up")
+	Run.start("warrior", 5)
+	check(Run.buyers.size() == 2 and Run.buyers[0] != Run.buyers[1], "two Factions buy in the endless dungeon's town")
+	Run.start_party(HeroKits.companions(), 5, "barrow")
+	check(Run.buyers == ["hearthroot_granges", "saltway_company"], "the Granges and the Saltway Company in Harrow's Ford")
+	Run.start("warrior", 5)
+
+
+func _test_packs() -> void:
+	section("the backpack grid")
+	check(Backpack.cols_for(7) == 4 and Backpack.cols_for(16) == 8 and Backpack.cols_for(2) == 3, "half the STR score wide, at least 3")
+	var tamsin: CharacterSheet = HeroKits.companions()[1]
+	var case := Backpack.for_hero(HeroKits.fighter_data(tamsin))
+	check(case.cols == Backpack.cols_for(tamsin.score("STR")) and case.rows == 5, "a Paladin's pack is %dx5" % case.cols)
+	check(case.worn.get("body", {}).get("name") == "Splint" and case.worn.get("off", {}).get("name") == "Heater Shield"
+		and case.worn.get("main", {}).get("name") == "Arming Sword" and case.worn.get("holster_1", {}).get("name") == "Javelin",
+		"the kit is worn: armour, shield, sword, and the javelin holstered")
+	check(case.items().size() == 1 and case.items()[0].name == "Oath Tabard", "what can't be worn is packed")
+	check(case.armour_share() == 1.0, "all the armour counts")
+	var shield: Dictionary = case.worn.off
+	case.remove(shield)
+	check(is_equal_approx(case.armour_share(), Backpack.BODY_SHARE), "without the shield, only the body armour")
+	check(not case.wear(shield, "head").is_empty() and case.wear(shield, "off").is_empty(), "a shield goes on the arm, not the head")
+	check(Items.cells(Items.gear("Spatha"), 1).has(Vector2i(2, 0)), "a sword turned lies flat")
+	var grid := Backpack.grid(4, 5)
+	var silk := Items.treasure(["silk", "Luxuries", "Good"])
+	var gem := Items.treasure(["gem", "Stones", "High"])
+	check(grid.place(silk, Vector2i(0, 0), 0) and not grid.place(gem, Vector2i(1, 2), 0) and grid.place(gem, Vector2i(2, 0), 0), "nothing overlaps")
+	check(not grid.place(Items.gear("Quarterstaff"), Vector2i(3, 0), 1) and grid.place(Items.gear("Quarterstaff"), Vector2i(3, 0), 0), "a staff only fits standing up")
+	grid.remove(silk)
+	grid.place(silk, Vector2i(1, 2), 0)
+	var used := grid.used()
+	check(grid.organise() and grid.used() == used and is_same(grid.occupant(Vector2i(0, 0)).item, silk), "packing it tight puts the biggest first")
+	var pack := Backpack.new()
+	for i in Backpack.TORCH_ROOM:
+		pack.stow({"kind": "torch"})
+	check(pack.torches == Backpack.TORCH_ROOM and not pack.stow({"kind": "torch"}) and not pack.place({"kind": "torch"}, Vector2i.ZERO, 0),
+		"torches only go in their tubes, and there are %d" % Backpack.TORCH_ROOM)
+
+	section("carrying it out")
+	var level := await _level(102, "cache", Run.Approach.CASE)
+	_clear_out(level)
+	var a := level.heroes[0]
+	var b := level.heroes[1]
+	b.global_position = a.global_position + Vector3(2, 0, 0)
+	var room: int = Run.party[0].case.size() / 6  # bolts of silk: six squares each
+	for i in room:
+		level.stow(Items.treasure(["silk %d" % i, "Luxuries", "Low"]), a, a.global_position)
+	check(Run.carried_by(0).size() == room, "the finder packs what they find (%d bolts of silk)" % room)
+	level.stow(Items.treasure(["one more", "Luxuries", "Low"]), a, a.global_position)
+	check(Run.carried_by(1).size() == 1, "when it won't fit, a friend takes it")
+	level.stow(Items.treasure(["gem", "Stones", "Good"]), a, a.global_position)
+	check(Run.carried_by(0).size() == room + 1, "a small thing still fits in a gap")
+	for i in 3:
+		level.stow(Items.treasure(["more", "Luxuries", "Low"]), a, a.global_position)
+	check(level._piles.size() == 1 and Run.finds.size() == room * 2 + 1, "with nowhere for it, it stays on the floor")
+	var pile := level._piles[0]
+	pile.use(a)
+	check(pile.pieces.size() == 1, "and can't be picked up into a full pack")
+
+	section("the open pack")
+	var screen := CaseScreen.create(level, 0)
+	add_child(screen)
+	await ticks(1)
+	check(screen.ground.items().size() == 1 and not pile.enabled, "a pile beside you is laid out on the ground")
+	screen.lift("c:0:0")
+	check(screen.held.kind == "treasure" and Run.carried_by(0).size() == room, "picked up, it's in hand")
+	screen.put("s:head")
+	check(not screen.held.is_empty() and screen._note != "", "silk isn't worn")
+	screen.drop()
+	check(screen.ground.items().size() == 2 and screen.held.is_empty(), "dropped, it's on the ground")
+	screen.lift("g:0:0")
+	var picked: Dictionary = screen.held
+	screen.put_back()
+	check(screen.ground.holds(picked), "B puts it back where it was")
+	screen.who = 1
+	check(screen.reaches(1), "a friend two steps away can be reached into")
+	screen.close()
+	await ticks(1)
+	var on_floor := 0
+	for p in level._piles:
+		on_floor += p.pieces.size() if p.enabled else 0
+	check(on_floor == 2, "closed, what's on the ground is a pile at your feet (%d)" % on_floor)
+	screen.free()
+
+	b.state = Fighter.State.DEAD
+	level._on_fighter_died(b)
+	check(Run.carried_by(1).is_empty() and Run.party[1].case.torches == 0, "the dead spill their Treasure and spare light")
+	Run.party[1].alive = false
+	Run.party[1].case.stow(Items.treasure(["x", "Stones", "Low"]))
+	check(Run.lose_packs() == 1, "and what you leave with them is gone")
+	Run.to_wagon()
+	check(Run.carried_by(Run.WAGON).size() == Run.finds.size() and Run.party[0].case.treasure().is_empty(), "out at the entrance, it all goes on the wagon")
+	level.free()
+	Run.start("warrior", 5)
+
+
+func _test_journey_rules() -> void:
+	section("the river road")
+	Run.start_party(HeroKits.companions(), 11, "barrow")
+	var j := Journey.out_to("barrow", 11)
+	Run.journey = j
+	check(j.deck == (["waystone", "fellow_travellers", "rutted_road"] as Array[String]), "three cards to the barrow")
+	check(j.profile == 3 and j.low == 3, "four heroes and three crew: the Caravan's Profile is 3")
+	check(j.supplies == 200 and j.armor == 5 and j.mobility == 5, "a standard wagon, 50 Camp Supplies a hero")
+	check(Journey.tension_for(3) == 40.0 and Journey.face_for(40.0) == 3, "arriving at Profile 3 is Tension 40")
+	j.draw()
+	check(Run.party[0].exhaustion == 0.0 and j.now == Journey.Hour.DAY and j.time == Journey.Hour.TWILIGHT, "the first leg is free: drawn by day, done by twilight")
+	j.draw()
+	check(Run.party[0].exhaustion == 1.0 and j.time == Journey.Hour.NIGHT, "the second costs a point of Exhaustion")
+	check(j.stuck() == 2.0, "the third would cost two more")
+	j.profile = 4
+	var night := j.camp()
+	check(j.supplies == 130 and j.profile == 3, "camp: seven mouths eat 70, and the Profile drops by 1")
+	check(night.has("found") and night.roll >= 1 and night.roll <= 4, "and the Profile Die decides if anyone finds you")
+	j.rest()
+	check(j.legs == 0, "after a rest the legs start again")
+	j.profile = 3
+	j.camp()
+	check(j.profile == 3, "camping never takes it below the Caravan's Profile")
+	var hrodna: Dictionary = Run.party[0].data
+	check(Journey.bonus_text(hrodna, "INT (Medicine)").contains("+d4"), "a trained skill adds a d4: %s" % Journey.bonus_text(hrodna, "INT (Medicine)"))
+	check(Journey.bonus_text(Characters.DATA.warrior, "INT (Knowledge)") == "+0", "a ready-made hero rolls the bare d20")
+	for i in 30:
+		var r := j.hero_test(0, "INT (Medicine)", 12)
+		if r[1] < 1 or r[1] > 30:
+			check(false, "a test lands between 1 and 30 (%d)" % r[1])
+	j.behind.assign(["waystone", "fellow_travellers", "rutted_road"])
+	j.deck.clear()
+	j.way_home(75.0)
+	check(j.home and j.deck == (["rutted_road", "fellow_travellers", "waystone"] as Array[String]), "the way home is the same deck backwards")
+	check(j.profile == 4, "and it starts loud if the barrow was")
+	Run.journey = null
+
+
+func _test_journey_road() -> void:
+	section("walking the road")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("barrow")
+	main.begin_with(HeroKits.companions()[0], 9)
+	await ticks(2)
+	var screen: MenuScreen = main._ui.get_child(-1)
+	check(screen.heading == "The steward's wagon" and Run.journey != null, "the contract starts at the wagon")
+	screen.buttons[1][1].call()
+	await ticks(2)
+	check(Run.journey.posts.get("guide") == 0, "a hero takes the Guide's post")
+	main._ui.get_child(-1).buttons[0][1].call()
+	await ticks(2)
+	screen = main._ui.get_child(-1)
+	check(screen.heading == "The River Road" and screen.buttons.size() == 1, "then the road, and no camping before the first leg")
+	screen.buttons[0][1].call()
+	await ticks(2)
+	screen = main._ui.get_child(-1)
+	check(screen.heading == "Waystone", "the first card is turned over")
+	screen.buttons[0][1].call()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var level: JourneyLevel = main._level
+	check(level.outdoors() and level.packs.is_empty() and level.marks.has("read"), "the waystone is a place to walk up to")
+	check(not Tension.ticking and not level.burns_light(), "no Tension and no lamp oil burned by day")
+	main._read_stone(1)
+	check(Run.journey.done.has("read"), "one try at the marks")
+	main.resume()
+	level.travel_on()
+	await ticks(3)
+	screen = main._ui.get_child(-1)
+	check(screen.heading == "The River Road" and screen.buttons.size() == 2, "after the leg, camping is a choice")
+	screen.buttons[1][1].call()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	level = main._level
+	check(level.card == "camp" and level.marks.has("camp"), "the camp has a fire")
+	level.travel_on()
+	await ticks(2)
+	check(main._level == level, "you can't leave before you've camped")
+	level.heroes[0].exhaustion = 3.0
+	level.raid(false)
+	check(level.raiders.members.size() == 4 and level.raiders.state == Pack.State.HOSTILE, "something finds the camp: four rats")
+	for rat in level.raiders.members:
+		rat.take_damage(9999.0, level.heroes[0])
+	await ticks(3)
+	check(Run.journey.done.has("raided"), "when they're dead the night goes on")
+	main.resume()
+	Run.journey.done.append("camped")
+	main._after_the_night()
+	check(level.heroes[0].exhaustion == 0.0 and Run.journey.legs == 0, "and the morning finds everyone rested")
+	main.resume()
+	level.travel_on()
+	await ticks(3)
+	Run.journey.deck.clear()
+	main._next_leg()
+	await ticks(2)
+	check(Tension.value == 40.0 + 10.0 * (Run.journey.profile - 3), "at the barrow, Tension starts from the Profile (%d)" % Tension.value)
+	var paid := [false]
+	main._go_home(func() -> void: paid[0] = true)
+	check(Run.journey.home and Run.journey.deck.size() == 1, "the way home: back over the road you walked")
+	Run.journey.deck.clear()
+	main._next_leg()
+	check(paid[0] and Run.journey == null, "home, the steward pays")
+	main.free()
+	Run.start("warrior", 5)
+
+
+func _test_selling() -> void:
+	section("selling at the end")
+	var level := await _level(102, "cache", Run.Approach.CASE)
+	_clear_out(level)
+	var chest: Chest
+	for prop in level._props:
+		if prop is Chest:
+			chest = prop
+	chest.use(level.heroes[0])
+	check(Run.finds.size() == 1, "a chest holds a piece of Treasure")
+	level.free()
+
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("barrow")
+	main.begin_with(HeroKits.companions()[0], 9)
+	for find: Array in [["seed", "Flora", "Good"], ["torc", "Heirlooms", "Low"], ["cup", "Heirlooms", "Low"], ["garnet", "Stones", "Good"]]:
+		Run.take_find(find)
+	check(Run.cut_owed() == 75, "the steward is owed half of 150")
+	var coins := Run.coins
+	main._paid()
+	await ticks(2)
+	check(Run.coins == coins + 100, "he pays")
+	var screen: MenuScreen = main._ui.get_child(0)
+	check(screen.heading == "The steward's cut" and screen.buttons.size() == 4, "then asks for his cut, and nothing is handed over yet")
+	screen.buttons[1][1].call()   # the torc, the cup and the garnet: 100 at Base Price
+	await ticks(2)
+	main._ui.get_child(-1).buttons[2][1].call()
+	await ticks(2)
+	main._ui.get_child(-1).buttons[3][1].call()
+	await ticks(2)
+	screen = main._ui.get_child(-1)
+	check(screen.buttons[0][0].begins_with("Hand them over"), "enough chosen: '%s'" % screen.buttons[0][0])
+	screen.buttons[0][1].call()
+	await ticks(2)
+	screen = main._ui.get_child(-1)
+	check(screen.heading == "Selling the Treasure" and screen.buttons.size() == 2, "then you choose who buys what's left")
+	check(screen.buttons[0][0] == "Sell it all for 100", "the best offer first: the seed to the Granges at double ('%s')" % screen.buttons[0][0])
+	screen.buttons[1][1].call()
+	await ticks(2)
+	screen = main._ui.get_child(-1)
+	check(screen.buttons[0][0] == "Sell it all for 25" and screen.focus == 1, "the Saltway Company pays half, and the list keeps its place")
+	screen.buttons[1][1].call()
+	await ticks(2)
+	screen = main._ui.get_child(-1)
+	check(screen.buttons[0][0] == "Sell it all for 50", "the market pays Base Price")
+	screen.buttons[0][1].call()
+	await ticks(2)
+	check(Run.finds.is_empty() and Run.coins == coins + 100 + 50, "sold to the market (%d)" % (Run.coins - coins - 100))
+	main.free()
+	Run.start("warrior", 5)

@@ -1,6 +1,6 @@
 class_name Chest
 extends Interactable
-## Coins, and sometimes a relic. Pays better the angrier the dungeon is.
+## A piece of Treasure and a little coin. Finer the angrier the dungeon is.
 
 const LIGHT_CHANCE := 0.3
 
@@ -24,18 +24,16 @@ func restore_used() -> void:
 	_lid.rotation.x = -1.2
 
 
-func use(_hero: Fighter) -> void:
+func use(hero: Fighter) -> void:
 	restore_used()
-	var amount := int(rng.randi_range(8, 18) * Tension.loot_mult())
+	var amount := int(rng.randi_range(3, 8) * Tension.loot_mult())
 	Run.coins += amount
 	Sfx.play("coin", self)
 	Events.noise.emit(global_position, 4.0, null)
 	var found := "%d coin" % amount
-	if rng.randf() < 0.2 + Tension.value * 0.005:
-		Run.relics += 1
-		found += " and a relic"
+	Events.item_found.emit(Items.treasure(Treasure.roll(rng, Tension.value)), hero, global_position)
 	if rng.randf() < LIGHT_CHANCE:
 		var torch := rng.randf() < 0.65
-		Run.find_light(Run.Light.TORCH if torch else Run.Light.LANTERN)
+		Events.item_found.emit({"kind": "torch" if torch else "oil"}, hero, global_position)
 		found += ", with a torch" if torch else ", with a flask of oil"
 	Events.say("Found %s" % found, Color("d8b65a"))

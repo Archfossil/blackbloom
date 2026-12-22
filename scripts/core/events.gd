@@ -14,6 +14,8 @@ signal pack_challenged(pack: RefCounted)
 signal pack_alerted(pack: RefCounted)
 signal pack_resolved(pack: RefCounted, how: String)
 signal words_learned(race: String, words: Array)
+## item: see Items. The level finds it a pack, or leaves it on the floor.
+signal item_found(item: Dictionary, finder: Node3D, at: Vector3)
 @warning_ignore_restore("unused_signal")
 
 

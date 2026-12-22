@@ -12,7 +12,7 @@ Godot 4.7, GDScript with static types. Co-op dungeon crawler, currently a single
 
 Run the suite after any gameplay change. Tests are headless and draw nothing, so they can't judge how anything looks.
 
-Screenshots: `godot --path . res://tests/shots.tscn -- <existing folder>` plays chart, parley and a fight in a real window; `tests/shots_new.tscn` does doors, heroes, traps and ranged poses; `tests/shots_party.tscn` does character creation, shrines, the duel rings and party orders; `tests/shots_fallen.tscn` does light, falling, carrying and executions. `tests/shots_barrow.tscn` does the Harrow Barrow. Set `APPDATA` to a scratch folder so they don't use the real save. They're heavy on the user's PC: ask first.
+Screenshots: `godot --path . res://tests/shots.tscn -- <existing folder>` plays chart, parley and a fight in a real window; `tests/shots_new.tscn` does doors, heroes, traps and ranged poses; `tests/shots_party.tscn` does character creation, shrines, the duel rings and party orders; `tests/shots_fallen.tscn` does light, falling, carrying and executions. `tests/shots_barrow.tscn` does the Harrow Barrow, `tests/shots_case.tscn` the backpack and `tests/shots_road.tscn` the River Road. Set `APPDATA` to a scratch folder so they don't use the real save. They're heavy on the user's PC: ask first.
 
 ## Structure
 
@@ -20,7 +20,7 @@ Screenshots: `godot --path . res://tests/shots.tscn -- <existing folder>` plays 
 - `scripts/rules` tabletop characters, on data in `data/rules` (generated: never edit by hand)
 - `scripts/data` catalogues: balance changes usually belong here, not in logic
 - `scripts/combat` one fighter; `scripts/control` who drives it
-- `scripts/dungeon` chart, stitching, level, props; `scripts/parley` language and talks; `scripts/ui`
+- `scripts/dungeon` chart, stitching, level, props; `scripts/dungeon/road` the journey's areas; `scripts/parley` language and talks; `scripts/ui`
 
 ## Rules
 
@@ -29,4 +29,4 @@ Screenshots: `godot --path . res://tests/shots.tscn -- <existing folder>` plays 
 - Fighters are never freed mid-level; use `retire()`.
 - Generation uses the level's seeded RNG, never global random.
 - Input bindings live in `scripts/core/controls.gd`, not project.godot.
-- `scenes/tiles/*.tscn` are hand-edited. Don't re-run `tools/build_starter_tiles.gd` or `tools/build_barrow_tiles.gd` without asking.
+- `scenes/tiles/*.tscn` are hand-edited. Don't re-run `tools/build_starter_tiles.gd`, `tools/build_barrow_tiles.gd` or `tools/build_road_tiles.gd` without asking.

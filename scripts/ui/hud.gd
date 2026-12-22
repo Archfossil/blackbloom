@@ -239,7 +239,24 @@ func _project(cam: Camera3D, point: Vector3) -> Vector2:
 
 # --- Fixed HUD ---
 
+## On the road: the Profile Die as pips, and the time of day.
+func _draw_profile() -> void:
+	var j: Journey = Run.journey
+	if j == null:
+		return
+	Ui.text(self, Vector2(size.x / 2, 30), "PROFILE   %s" % Journey.TIME_NAME[j.now].to_upper(), 19, Color(Ui.BONE, 0.9), Ui.CENTER)
+	for i in j.die:
+		var at := Vector2(size.x / 2 + (i - (j.die - 1) / 2.0) * 30.0, 50)
+		draw_circle(at, 9.0, Color(0, 0, 0, 0.7))
+		draw_circle(at, 7.0, Color("d0a040") if i < j.profile else Color(Ui.BONE, 0.15))
+		if i == j.low - 1:
+			draw_line(at + Vector2(-10, 13), at + Vector2(10, 13), Color(Ui.BONE, 0.6), 2.0)
+
+
 func _draw_tension() -> void:
+	if level.outdoors():
+		_draw_profile()
+		return
 	var w := 560.0
 	var at := Vector2(size.x / 2 - w / 2, 42)
 	var share := _tension_shown / 100.0
@@ -272,7 +289,10 @@ func _draw_phase() -> void:
 	var names := ["CASING", "LOUD", "SECURED"]
 	var colors := [Color("7fa8c9"), Color("c2452d"), Color("9fc08a")]
 	var at := Vector2(40, 48)
-	Ui.text(self, at, names[level.phase], 28, colors[level.phase])
+	if level.outdoors():
+		Ui.text(self, at, "ON THE ROAD" if not Tension.fighting else "FIGHT", 28, Color("d0a040") if not Tension.fighting else colors[1])
+	else:
+		Ui.text(self, at, names[level.phase], 28, colors[level.phase])
 	Ui.text(self, at + Vector2(0, 26), str(level.info.name), 18, Color(Ui.BONE, 0.75))
 	Ui.text(self, at + Vector2(0, 52), level.objective(), 17, Color(Ui.BONE, 0.9))
 	var y := 78.0
@@ -280,14 +300,16 @@ func _draw_phase() -> void:
 		if not row[0].is_empty():
 			Ui.text(self, at + Vector2(0, y), ", ".join(row[0].map(func(id: String) -> String: return row[1][id].name)), 16, row[2])
 			y += 22.0
-	Ui.text(self, Vector2(size.x - 40, 48), "%d coin   %s" % [Run.coins, "%d treasure%s" % [Run.finds.size(), "" if Run.finds.size() == 1 else "s"] if Run.contract else "%d relic%s" % [Run.relics, "" if Run.relics == 1 else "s"]], 20, Color("d8b65a"), Ui.RIGHT)
+	var case: Backpack = Run.party[Run.lead].case
+	Ui.text(self, Vector2(size.x - 40, 48), "%d coin   %d treasure%s   pack %d/%d [%s]" % [Run.coins, Run.finds.size(), "" if Run.finds.size() == 1 else "s",
+		case.used(), case.size(), Controls.label("open_case")], 20, Color("d8b65a"), Ui.RIGHT)
 	var kind := Run.light
 	var fuel := "Darkness" if kind == Run.Light.DARK else "%s %d min" % [Run.LIGHT_NAME[kind], ceili(Run.light_left[kind] / 60.0)]
 	if kind == Run.Light.TORCH and level.heroes[Run.bearer] != level.player.fighter:
 		fuel += ", held by %s" % level.heroes[Run.bearer].display_name
 	Ui.text(self, Vector2(size.x - 40, 76), fuel, 18, Color("e0913a") if kind == Run.Light.DARK or Run.light_left[kind] < 60.0 else Color(Ui.BONE, 0.9), Ui.RIGHT)
-	Ui.text(self, Vector2(size.x - 40, 100), "%d spare torch%s   %d oil   [%s] switch" % [Run.spares[Run.Light.TORCH], "" if Run.spares[Run.Light.TORCH] == 1 else "es",
-		Run.spares[Run.Light.LANTERN], Controls.label("light_swap")], 16, Color(Ui.BONE, 0.6), Ui.RIGHT)
+	Ui.text(self, Vector2(size.x - 40, 100), "%d spare torch%s   %d oil   [%s] switch" % [Run.spare(Run.Light.TORCH), "" if Run.spare(Run.Light.TORCH) == 1 else "es",
+		Run.spare(Run.Light.LANTERN), Controls.label("light_swap")], 16, Color(Ui.BONE, 0.6), Ui.RIGHT)
 	if _banner_time > 0.0:
 		var a := clampf(_banner_time, 0.0, 1.0)
 		Ui.text(self, Vector2(size.x / 2, size.y * 0.3), _banner, 54, Color(colors[level.phase], a), Ui.CENTER)

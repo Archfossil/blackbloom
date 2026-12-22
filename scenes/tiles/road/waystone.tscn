@@ -1,0 +1,99 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/dungeon/map_tile.gd" id="1_5xnpx"]
+[ext_resource type="Material" path="res://materials/grass.tres" id="2_h8ya7"]
+[ext_resource type="Material" path="res://materials/hedge.tres" id="3_08lty"]
+[ext_resource type="Material" path="res://materials/wall.tres" id="4_qr872"]
+[ext_resource type="Material" path="res://materials/road.tres" id="5_0p6n8"]
+[ext_resource type="Script" path="res://scripts/dungeon/tile_connector.gd" id="6_argpy"]
+[ext_resource type="Script" path="res://scripts/dungeon/tile_marker.gd" id="7_uxrpt"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_e5fm1"]
+size = Vector3(2.8, 0.015, 30)
+
+[sub_resource type="BoxMesh" id="BoxMesh_63iwt"]
+size = Vector3(14, 0.02, 2.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pxj5a"]
+size = Vector3(1, 0.20000005, 0.8000001)
+
+[node name="Waystone" type="Node3D" unique_id=1043050686]
+script = ExtResource("1_5xnpx")
+tile_id = "waystone"
+bounds = AABB(-7, 0, -15, 14, 4.6, 30)
+
+[node name="Geometry" type="CSGCombiner3D" parent="." unique_id=95926050]
+use_collision = true
+
+[node name="Ground" type="CSGBox3D" parent="Geometry" unique_id=1077531600]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
+size = Vector3(14, 0.5, 30)
+material = ExtResource("2_h8ya7")
+
+[node name="BankW" type="CSGBox3D" parent="Geometry" unique_id=380020686]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.75, 1.3, 0)
+size = Vector3(0.5, 2.6, 30)
+material = ExtResource("3_08lty")
+
+[node name="BankE" type="CSGBox3D" parent="Geometry" unique_id=1338390694]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.75, 1.3, 0)
+size = Vector3(0.5, 2.6, 30)
+material = ExtResource("3_08lty")
+
+[node name="BankN" type="CSGBox3D" parent="Geometry" unique_id=1761783882]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.25, 1.3, -14.75)
+size = Vector3(5.5, 2.6, 0.5)
+material = ExtResource("3_08lty")
+
+[node name="BankN2" type="CSGBox3D" parent="Geometry" unique_id=1690438922]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.25, 1.3, -14.75)
+size = Vector3(5.5, 2.6, 0.5)
+material = ExtResource("3_08lty")
+
+[node name="BankS" type="CSGBox3D" parent="Geometry" unique_id=52123306]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.25, 1.3, 14.75)
+size = Vector3(5.5, 2.6, 0.5)
+material = ExtResource("3_08lty")
+
+[node name="BankS2" type="CSGBox3D" parent="Geometry" unique_id=938397582]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.25, 1.3, 14.75)
+size = Vector3(5.5, 2.6, 0.5)
+material = ExtResource("3_08lty")
+
+[node name="Stone" type="CSGBox3D" parent="Geometry" unique_id=52389121]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8000002, 1.3, -2.3)
+size = Vector3(0.79999995, 2.6, 0.5999999)
+material = ExtResource("4_qr872")
+
+[node name="Road" type="MeshInstance3D" parent="." unique_id=146408759]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.012499999, 0)
+material_override = ExtResource("5_0p6n8")
+mesh = SubResource("BoxMesh_e5fm1")
+
+[node name="DoorN" type="Marker3D" parent="." unique_id=297644510]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -15)
+script = ExtResource("6_argpy")
+
+[node name="DoorS" type="Marker3D" parent="." unique_id=1471657712]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 15)
+script = ExtResource("6_argpy")
+
+[node name="CrossRoad" type="MeshInstance3D" parent="." unique_id=949014616]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+material_override = ExtResource("5_0p6n8")
+mesh = SubResource("BoxMesh_63iwt")
+
+[node name="StoneCap" type="MeshInstance3D" parent="." unique_id=816108628]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 2.6999998, -2.3)
+material_override = ExtResource("4_qr872")
+mesh = SubResource("BoxMesh_pxj5a")
+
+[node name="Stone" type="Marker3D" parent="." unique_id=623801366]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 2.8, 0, -1.2)
+script = ExtResource("7_uxrpt")
+kind = 5
+
+[node name="Wagon" type="Marker3D" parent="." unique_id=648312655]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.8, 0, 8.5)
+script = ExtResource("7_uxrpt")
+kind = 5

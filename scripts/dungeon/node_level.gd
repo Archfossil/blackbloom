@@ -59,6 +59,8 @@ var _giving_up := false          ## nobody left worth handing the controls to
 var _passed := false             ## somebody has gone on through the far door
 var _door_in := Vector3.ZERO
 var _props: Array[Interactable] = []
+## Treasure on the floor. Not remembered: what you leave behind is gone.
+var _piles: Array[TreasurePile] = []
 var _traps: Array[Trap] = []
 var _rising: Array = []          ## [[fallen hero, seconds until Mending raises them]]
 var _residents := 0              ## packs that belong here, as opposed to hunters sent later
@@ -114,6 +116,7 @@ func _ready() -> void:
 	Events.pack_challenged.connect(_on_pack_challenged)
 	Events.pack_resolved.connect(_on_pack_resolved)
 	Events.fighter_died.connect(_on_fighter_died)
+	Events.item_found.connect(func(item: Dictionary, finder: Node3D, at: Vector3) -> void: stow(item, finder as Fighter, at))
 	Events.fighter_downed.connect(_on_fighter_downed)
 	Tension.tier_changed.connect(_on_tension_tier)
 	Tension.ticking = true
@@ -144,12 +147,14 @@ func _physics_process(delta: float) -> void:
 	if not ready_to_play:
 		return
 	clock += delta
-	Run.burn(delta)
+	if burns_light():
+		Run.burn(delta)
 	_mind_the_torch()
-	_wear_down(delta)
+	if not outdoors():
+		_wear_down(delta)
 	_watch_the_fallen()
 	_hunt(delta)
-	if phase != Phase.SECURED:
+	if phase != Phase.SECURED and not outdoors():
 		Run.patrol_in -= delta
 		if Run.patrol_in <= 0.0:
 			Run.patrol_in = Run.PATROL_EVERY
@@ -164,8 +169,9 @@ func _physics_process(delta: float) -> void:
 	Tension.only_the_nemesis = Tension.fighting and on_you.all(func(p: Pack) -> bool: return p.race == "nemesis")
 	squad.tick(delta)
 	# The Bloom thickens the air.
-	_environment.fog_light_color = Color("0b0c0f").lerp(Color("2a1238"), Tension.value / 100.0)
-	_environment.fog_density = 0.035 + Tension.value * 0.0004
+	if not outdoors():
+		_environment.fog_light_color = Color("0b0c0f").lerp(Color("2a1238"), Tension.value / 100.0)
+		_environment.fog_density = 0.035 + Tension.value * 0.0004
 	_raise_the_mended(delta)
 	if anyone_up():
 		_lost_timer = 0.0
@@ -261,6 +267,15 @@ func casualty_for(helper: Fighter) -> Fighter:
 
 
 ## Who would be abandoned if the party left now. Porters fetch the stable once a node is secured.
+## Out under the sky, on the road: no Bloom, no dread, no patrols.
+func outdoors() -> bool:
+	return false
+
+
+func burns_light() -> bool:
+	return true
+
+
 func left_behind() -> Array[Fighter]:
 	return heroes.filter(func(h: Fighter) -> bool: return h.needs_help() and not (h.stable and enemies_left() == 0))
 
@@ -317,6 +332,98 @@ func wake_nemesis() -> Fighter:
 	return beast
 
 
+## Can take a find: up, inside, and with hands free to take it.
+func can_carry(hero: Fighter) -> bool:
+	return hero.visible and not hero.escaped and hero.state != Fighter.State.DOWNED and hero.state != Fighter.State.DEAD
+
+
+## A find goes into the finder's pack, or the pack of the nearest friend it fits in.
+## If it fits nowhere, it stays on the floor. item: see Items.
+func stow(item: Dictionary, finder: Fighter, at: Vector3) -> void:
+	var order: Array[Fighter] = []
+	order.assign(heroes.filter(can_carry))
+	order.sort_custom(func(a: Fighter, b: Fighter) -> bool:
+		if a == finder:
+			return b != finder
+		if b == finder:
+			return false
+		return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
+	for hero in order:
+		var who := heroes.find(hero)
+		var taken := false
+		if item.kind == "torch" or item.kind == "oil":
+			taken = Run.find_light(Run.Light.TORCH if item.kind == "torch" else Run.Light.LANTERN, who)
+		elif item.kind == "treasure":
+			taken = Run.take_find([item.name, item.type, item.quality], who)
+		else:
+			taken = Run.give(item, who)
+		if taken:
+			if finder and hero != finder:
+				Events.say("No room in %s's pack: %s takes it" % [finder.display_name, hero.display_name], Color("d8b65a"))
+			return
+	drop_pile([item], at)
+	Events.say("No room in anyone's pack. %s stays on the floor" % Items.name_of(item), Color("d8b65a"))
+
+
+## Joins a pile already lying there.
+func drop_pile(pieces: Array, at: Vector3) -> TreasurePile:
+	var spot := _ground(at)
+	for pile in _piles:
+		if pile.enabled and pile.global_position.distance_to(spot) < 1.2:
+			pile.pieces.append_array(pieces)
+			return pile
+	var pile := TreasurePile.new()
+	pile.pieces.assign(pieces)
+	pile.pick_up = _pick_up
+	add_child(pile)
+	pile.global_position = spot
+	_piles.append(pile)
+	return pile
+
+
+## Piles within reach of a spot, nearest first.
+func piles_near(at: Vector3, reach: float) -> Array[TreasurePile]:
+	var out: Array[TreasurePile] = []
+	out.assign(_piles.filter(func(p: TreasurePile) -> bool: return p.enabled and p.global_position.distance_to(at) < reach))
+	out.sort_custom(func(a: TreasurePile, b: TreasurePile) -> bool: return a.global_position.distance_to(at) < b.global_position.distance_to(at))
+	return out
+
+
+## Whatever fits goes in, wherever it fits. Hands back the rest.
+func _pick_up(hero: Fighter, pieces: Array[Dictionary]) -> Array[Dictionary]:
+	var who := heroes.find(hero)
+	var left: Array[Dictionary] = []
+	for piece in pieces:
+		if not Run.give(piece, who):
+			left.append(piece)
+	if left.size() < pieces.size():
+		Sfx.play("coin", hero)
+	if not left.is_empty():
+		Events.say("No room in %s's pack" % hero.display_name, Color("d8b65a"))
+	return left
+
+
+## The dead drop their Treasure and spare light where they fall. Their kit stays on them.
+func _spill_pack(hero: Fighter) -> void:
+	var case: Backpack = Run.party[heroes.find(hero)].case
+	var held: Array = case.take_treasure()
+	for i in case.torches:
+		held.append({"kind": "torch"})
+	for i in case.oil:
+		held.append({"kind": "oil"})
+	case.torches = 0
+	case.oil = 0
+	if held.is_empty():
+		return
+	drop_pile(held, hero.global_position)
+	Events.say("%s's pack spills where they fell" % hero.display_name, Color("d8b65a"))
+
+
+## Armour counts in a duel only while it's worn.
+func dress(who: int) -> void:
+	heroes[who].data.armor = float(Run.party[who].data.get("armor", 0.0)) * Run.party[who].case.armour_share()
+
+
 ## Not destroyed: it falls apart and sinks into the floor, and the hunt starts over.
 func _put_down(beast: Fighter) -> void:
 	var hunter := Run.nemesis
@@ -329,7 +436,7 @@ func _put_down(beast: Fighter) -> void:
 	if relief > 0.0:
 		Tension.add(-minf(relief, Tension.value - Nemeses.PER_CHARGE), "It's put down")
 	for treasure: Array in Nemeses.spoils(hunter.shape, hunter.charge, hunter.downs):
-		Run.take_find(treasure)
+		stow(Items.treasure(treasure), null, beast.global_position)
 	create_tween().tween_property(beast, "position:y", -2.5, 2.0).set_delay(1.0)
 	for pack in packs:
 		if beast in pack.members:
@@ -603,6 +710,7 @@ func _pack_up() -> void:
 			member.hp = hero.max_hp * CARRIED_OUT if hero.state == Fighter.State.DOWNED else hero.hp
 	if not Run.party[Run.lead].alive and Run.anyone_alive():
 		Run.lead = Run.party.find_custom(func(m: Dictionary) -> bool: return m.alive)
+	Run.lose_packs()
 	_remember()
 
 
@@ -790,6 +898,7 @@ func _on_fighter_died(fighter: Fighter) -> void:
 		return
 	if fighter.faction == Fighter.Faction.PARTY:
 		Events.say("%s is dead" % fighter.display_name, Color("c2452d"))
+		_spill_pack(fighter)
 		if player and player.fighter == fighter:
 			_take_over_inside()
 		return
@@ -962,7 +1071,8 @@ func _spawn_heroes() -> void:
 	var entry := Stitcher.door(tiles[0], tiles[0].entry)
 	for i in Run.party.size():
 		var member := Run.party[i]
-		var hero := Fighter.spawn(member.id, member.data, Fighter.Faction.PARTY)
+		var hero := Fighter.spawn(member.id, member.data.duplicate(), Fighter.Faction.PARTY)
+		hero.data.armor = float(member.data.get("armor", 0.0)) * member.case.armour_share()
 		add_child(hero)
 		hero.global_position = _ground(entry * Vector3(-0.7 + 1.4 * (i % 2), 0, 2.2 + 1.3 * (i / 2))) + Vector3.UP * 0.05
 		hero.rotation.y = entry.basis.get_euler().y + PI

@@ -257,6 +257,30 @@ Taking a boon gives the dungeon Omen. When you first enter a new node the dungeo
 
 Tension is separate: it's how awake the dungeon is, and it moves with what you do. Omen only ever comes from a bargain. Tune in `data/boons.gd` and `data/omens.gd`.
 
+## Treasure and Factions: `scripts/data/treasure.gd`, `scripts/data/factions.gd`
+
+Loot is named pieces of Treasure (`Run.finds`), each of one of the wiki's ten types and five qualities. Coin is only what you spend in the dungeon: tribute and rituals.
+
+| Quality | Reduced | Base | Favoured |
+|---|---|---|---|
+| Junk | 0 | 5 | 10 |
+| Low | 10 | 25 | 50 |
+| Good | 25 | 50 | 100 |
+| High | 50 | 100 | 200 |
+| Amazing | 100 | 250 | 500 |
+
+- **Chests** hold one piece of a random type and a few coin. The quality climbs with Tension: mostly Junk and Low when the dungeon is quiet, with Good, High and now and then Amazing as it wakes (`Treasure.quality_for`). Denizens still drop coin.
+- **Backpacks** (`scripts/core/backpack.gd`, items in `scripts/data/items.gd`). Each hero has a grid 5 squares tall and half their STR score wide, rounded up, at least 3: Mott and Ysolde 4, Hrodna 7, Tamsin 8. Everything carried has a shape and must fit around everything else; it can be turned. Treasure's shape comes from its type (Stones and Coins one square, Heirlooms two, Flora a corner, Memento Mori an L, Enigmas an S, Anomalies a T, Vestiges a 2x2 block, Luxuries 2x3); quality never changes the size. Coin takes no room: it lives in the purse.
+- **The figure.** Kit that is worn sits on a figure beside the pack, not in the grid: head, neck, body, arms, hands, waist, feet, two rings, main hand, off hand and two holster places (the wiki's Gear Slots). A fresh kit puts itself on; the rest (tools, pellets, the tabard) goes in the grid. Body armour and shield only turn blows while worn: with a shield in the kit, the body armour is 70% of its armour and the shield 30% (`Backpack.armour_share`). Weapons on the figure don't change the duel yet.
+- **Light.** Spare torches sit in three tubes on the side of the pack, and flasks of oil in the lantern hanging under it (two). They go nowhere else. A torch or lantern burning out is refilled from the bearer's pack first, then anyone's (`Run.spare`, `Run._refill`). The party starts with three torches and a flask between them.
+- **Finding things.** A find goes wherever it fits in the finder's pack, or the pack of the nearest standing friend it fits in. If it fits nowhere it stays on the floor as a pile (`TreasurePile`, `NodeLevel.stow`). The downed can't take anything. Holding interact on a pile packs what fits.
+- **The open pack** (`CaseScreen`: I, or LB + View; also in the pause menu) pauses the game. Move with the stick, D-Pad or WASD (or the mouse); A picks up and places, Y turns, X drops on the ground, View packs it tight (biggest first), LB and RB look into the other heroes' packs, B puts back what's in hand or closes. Over exactly one thing, a placed piece swaps with it. A friend's pack can be reached into within 4 m. Beside the pack is a grid of ground: piles within 2.5 m are laid out on it when the pack opens, it's free space for sorting, and whatever is still on it when the pack closes is left as a pile at your feet.
+- **Losing it.** A hero who dies spills their Treasure and spare light where they fall; their kit stays on them. Piles left on the floor when the party leaves a node are gone, and so is whatever the dead or the abandoned carried out of it (`Run.lose_packs`).
+- **The wagon.** In a contract, walking out through the entrance hands every piece of Treasure to the porters: it's safe on the wagon (`Run.wagon`) and the packs have room again. `Run.finds` is everything on the wagon and in the packs.
+- **Selling** happens when the run ends well. You choose the buyer for each piece: a Faction that favours its type pays double, one that takes it reduced pays half, one that rejects it isn't asked, and the market pays Base Price for anything. Each piece starts on its best offer, and choosing it moves it to the next buyer. Once Faction Standing is in, who you sell to will matter beyond the price. The barrow's town has the Granges and the Saltway Company. The endless dungeon's town has two of the thirty Factions, picked by the run's seed.
+- What the screens and the HUD call "worth" is the Base Price.
+- If the party is lost, so is the Treasure.
+
 ## The Nemesis: `scripts/data/nemeses.gd`
 
 The dungeon's Tension given a body: one hunter that always knows where the party is and can't be killed for good. Only the Hound Below so far.
@@ -289,6 +313,20 @@ The dungeon's Tension given a body: one hunter that always knows where the party
 
 The quality is Good up to Charge 2, High to 5, Amazing from 6.
 
+## The Journey: `scripts/core/journey.gd`, `scripts/dungeon/road/`
+
+The road between town and a contract's dungeon: a deck of Overworld cards (`JourneyCards`), each one an 8-hour leg and a small open-air area to walk through (`JourneyLevel`, tiles in `scenes/tiles/road`). Only the barrow's River Road so far: Waystone, Fellow Travellers, Rutted Road, and the camp. Rolls on the road are hidden but real (no dice in a fight, and this isn't one): a hero's test is d20 + their attribute's modifier die + a d4 if trained (`Journey.hero_test`); the wagon's is d20 + Mobility, + the Guide.
+
+- **The wagon.** Before setting out, each hero can take one post: Guide (+1 Mobility), Warden (the camp is harder to find) or Wainwright (+1 Armor, mends the wagon each night). Steward Venn's wagon: Armor 5, Mobility 5, 3 crew, 50 Camp Supplies a hero.
+- **Between legs** a screen shows the time of day, the Profile, supplies and any cards you know of. Take the road (the card is turned over, then you walk it) or make camp. The second leg since camp costs everyone 1 Exhaustion, the third 2 more, and so on; each leg moves the clock Day, Twilight, Night.
+- **Profile** is the tabletop die's face, shown as pips on the HUD in place of the Tension bar: d4 for the barrow, starting at the Caravan's Profile (1, +1 for every 3 people, +1 carrying 250 of Treasure). It meets Tension at the dungeon's door: arriving at Profile *f* starts Tension at 10 + 10*f*, so the dungeon wakes as loud as the road was: there is no set starting Tension any more (`Journey.tension_for`). Leaving, the way home starts at the face for the Tension you left at.
+- **Out here** there is no Bloom: Tension doesn't tick, nothing patrols, dread doesn't grow, and the lamp burns only at night. Daylight lights the road by day and twilight. Nobody is left behind: the wagon takes the fallen.
+- **Waystone.** One hero reads the marks (INT Knowledge, DC 12): you see the next two cards and can swap them.
+- **Fellow Travellers.** Talk to them: d6 + Profile. Friendly, they share the road (the next card's tests have advantage) and sell torches and oil at 5 coin; wary, nothing; worse, word travels ahead (Profile +1).
+- **Rutted Road.** The wagon can't go on until you choose: go slow (eight hours, a leg's Exhaustion) or push on (Mobility against 12; failing breaks an axle, Armor -1, and loses the eight hours anyway). A Wainwright, or a hero who checks the axle first (INT Crafting), gives advantage. Crossed on the way out, it's passed with no test on the way home.
+- **Camp (Abeyance).** At the fire: everyone eats 10 Camp Supplies (crew too; the horses graze), the Profile drops by 1 (never below the Caravan's), and each hero picks a task: keep watch, forage (INT Survival: 10 supplies for every full 10 rolled), scout ahead (INT Survival, DC 15: see the next card) or repair (INT Crafting, DC 15: Armor +1). Then the Profile Die is rolled: under the Profile less the Warden, something finds the camp. On the River Road it's four giant rats, fought for real; without a watch they're at the fire before anyone is up. Then everyone who ate is rested: wounds and Exhaustion gone, the fallen back up.
+- **The way home** is the same deck backwards, after the barrow is banished or you walk out. The pay and the sale wait at the end of it.
+
 ## Language and parley: `scripts/parley/`
 
 Goblins speak **Skritt**, a street slang. Bandits speak Madaic: you always follow them, but good answers move them less (`STUBBORN` in `parley_lines.gd`). Orcs don't talk. Every Skritt word has one permanent foreign form. Words you've learned read as English, and they persist between runs.
@@ -316,7 +354,7 @@ Add lines in `parley_lines.gd`; new words join the vocabulary automatically.
 
 ## The Harrow Barrow: `scripts/dungeon/barrow/`
 
-A contract: one hand-made dungeon with its own chart (the wagon and the barrow), its own patrols and one goal. Steward Venn pays 100 to have it banished. It starts at Tension 40 (`Run.CONTRACTS`).
+A contract: one hand-made dungeon with its own chart (the wagon and the barrow), its own patrols and one goal. Steward Venn pays 100 to have it banished. Its starting Tension comes from the Profile you arrive with (see The Journey); runs that skip the road, such as tests and AI playthroughs, start at 40 (`Run.CONTRACTS`).
 
 `BarrowLevel` is a `NodeLevel` that lays eight fixed rooms with `Stitcher.fixed()` and overrides the hooks for arrival, patrols, camping and leaving. `NodeLevel.open()` picks the class.
 
@@ -335,4 +373,4 @@ A contract: one hand-made dungeon with its own chart (the wagon and the barrow),
 
 **The duel** (`Pack.begin_duel`). Talk to the king and offer to fight him alone; it's harder than getting passage out of a goblin. Studying his painting tells you his name, worth 30 disposition. While it lasts nobody else can hit or be hit by him. At half health he kneels, and he and his court stand aside. If the champion falls or goes more than 14 m away, or anyone else strikes his court, everyone fights.
 
-**Treasure** is named pieces with a type and a quality (`Run.finds`), worth 25, 50 or 100 each. Selling them waits for the town.
+**Treasure.** Steward Venn takes half the barrow's Treasure at Base Price, and you choose which pieces go. Give him what sells worst in Harrow's Ford: the Hearthroot Granges pay double for Flora and half for Coins, the Saltway Company double for Luxuries and half for Flora. See below.

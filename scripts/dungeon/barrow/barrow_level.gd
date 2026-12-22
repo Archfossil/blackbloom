@@ -271,7 +271,7 @@ func _on_fighter_died(fighter: Fighter) -> void:
 	if fighter.id == "bloom_ooze" and not info.get("garnet", false) \
 			and packs.all(func(p: Pack) -> bool: return p.race != "ooze" or p.active_members().is_empty()):
 		info.garnet = true
-		Run.take_find(["An uncut garnet the size of an egg", "Stones", "Good"])
+		stow(Items.treasure(["An uncut garnet the size of an egg", "Stones", "Good"]), null, fighter.global_position)
 	elif fighter.id == "barrow_king":
 		_take_the_kings_things()
 		for pack in packs:
@@ -282,8 +282,13 @@ func _on_fighter_died(fighter: Fighter) -> void:
 
 func _take_the_kings_things() -> void:
 	info.looted = true
-	Run.take_find(["Harrowmund's bronze death-mask", "Memento Mori", "High"])
-	Run.take_find(["Harrowmund's signet ring", "Heirlooms", "Good"])
+	var at := Vector3.ZERO
+	for pack in packs:
+		for member in pack.members:
+			if member.id == "barrow_king":
+				at = member.global_position
+	stow(Items.treasure(["Harrowmund's bronze death-mask", "Memento Mori", "High"]), null, at)
+	stow(Items.treasure(["Harrowmund's signet ring", "Heirlooms", "Good"]), null, at)
 
 
 func _place_torches() -> void:

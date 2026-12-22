@@ -9,6 +9,8 @@ var lines: Array[String] = []
 var buttons: Array = []
 var dim := 1.0
 var back := Callable()
+## The button that starts focused: a list rebuilt after a press keeps its place.
+var focus := 0
 var _column: VBoxContainer
 ## Long lists (your saved characters) scroll with the focus.
 var _scroll: ScrollContainer
@@ -42,7 +44,7 @@ func _ready() -> void:
 	for entry: Array in buttons:
 		_column.add_child(Ui.menu_button(entry[0], entry[1]))
 	if _column.get_child_count() > 0:
-		(_column.get_child(0) as Button).grab_focus()
+		(_column.get_child(mini(focus, _column.get_child_count() - 1)) as Button).grab_focus()
 
 
 func _process(_delta: float) -> void:

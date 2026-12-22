@@ -39,6 +39,19 @@ const BINDINGS := {
 	"light_swap": [[KEY_G], -1, [], "G", "LB+R3"],  # on a pad, crouch with the modifier held
 	"swap_hero": [[KEY_V], JOY_BUTTON_BACK, [], "V", "View"],
 	"pause": [[KEY_ESCAPE], JOY_BUTTON_START, [], "Esc", "Menu"],
+	"open_case": [[KEY_I], -1, [], "I", "LB+View"],  # on a pad, swap heroes with the modifier held
+	# In an open backpack.
+	"case_up": [[KEY_W, KEY_UP], JOY_BUTTON_DPAD_UP, [JOY_AXIS_LEFT_Y, -1.0], "W", "LS"],
+	"case_down": [[KEY_S, KEY_DOWN], JOY_BUTTON_DPAD_DOWN, [JOY_AXIS_LEFT_Y, 1.0], "S", "LS"],
+	"case_left": [[KEY_A, KEY_LEFT], JOY_BUTTON_DPAD_LEFT, [JOY_AXIS_LEFT_X, -1.0], "A", "LS"],
+	"case_right": [[KEY_D, KEY_RIGHT], JOY_BUTTON_DPAD_RIGHT, [JOY_AXIS_LEFT_X, 1.0], "D", "LS"],
+	"case_grab": [[KEY_E, KEY_ENTER, -MOUSE_BUTTON_LEFT], JOY_BUTTON_A, [], "E", "A"],
+	"case_turn": [[KEY_R, -MOUSE_BUTTON_RIGHT], JOY_BUTTON_Y, [], "R", "Y"],
+	"case_drop": [[KEY_Q], JOY_BUTTON_X, [], "Q", "X"],
+	"case_sort": [[KEY_V], JOY_BUTTON_BACK, [], "V", "View"],
+	"case_prev": [[KEY_Z], JOY_BUTTON_LEFT_SHOULDER, [], "Z", "LB"],
+	"case_next": [[KEY_C], JOY_BUTTON_RIGHT_SHOULDER, [], "C", "RB"],
+	"case_close": [[KEY_ESCAPE, KEY_I], JOY_BUTTON_B, [], "Esc", "B"],
 }
 const DEADZONES := {"lock_on": 0.35, "heavy": 0.4}
 const ABILITY_ACTIONS: Array[String] = ["ability_up", "ability_right", "ability_down", "ability_left"]

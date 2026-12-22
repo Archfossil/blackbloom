@@ -26,10 +26,10 @@ func prompt_for(_hero: Fighter) -> String:
 	return words
 
 
-func use(_hero: Fighter) -> void:
+func use(hero: Fighter) -> void:
 	restore_used()
 	for treasure: Array in treasures:
-		Run.take_find(treasure)
+		Events.item_found.emit(Items.treasure(treasure), hero, global_position)
 	Events.noise.emit(global_position, 5.0, null)
 	if disturbed.is_valid():
 		disturbed.call()

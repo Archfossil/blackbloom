@@ -15,12 +15,14 @@ const BURN: Array[float] = [0.0, 1800.0, 600.0]        ## seconds a filling or a
 const TRAP_SIGHT: Array[float] = [0.3, 0.85, 1.6]       ## times a hero's own eye for traps
 const STARTING_SPARES: Array[int] = [0, 1, 3]
 const PATROL_EVERY := 300.0
+## Who carries a piece of Treasure that's safe outside: the porters' wagon.
+const WAGON := -1
 
-## What each quality of Treasure is worth at Base Price.
-const PRICE := {"Low": 25, "Good": 50, "High": 100, "Amazing": 250}
-## Jobs with a dungeon of their own. tension: how awake it is when you arrive.
+## Jobs with a dungeon of their own. tension: how awake it is if you skip the road (tests, AI runs).
+## Played properly, the journey's Profile sets it on arrival.
 const CONTRACTS := {
-	"barrow": {"name": "The Harrow Barrow", "pay": 100, "tension": 40.0},
+	"barrow": {"name": "The Harrow Barrow", "pay": 100, "tension": 40.0, "cut": 0.5,
+		"buyers": ["hearthroot_granges", "saltway_company"]},
 }
 
 var seed_value := 0
@@ -28,16 +30,28 @@ var depth := 1
 var map: DungeonMap
 var current_id := 0
 var coins := 0
-var relics := 0
-## [{name, type, quality}]: named pieces of Treasure.
-var finds: Array[Dictionary] = []
+## Treasure the porters hold outside. Only a contract has a wagon.
+var wagon: Array[Dictionary] = []
+## Every piece of Treasure the party has, on the wagon and in the packs: Items of kind "treasure".
+## Read only. Change it with give, remove_find and sell_to.
+var finds: Array[Dictionary]:
+	get:
+		var out: Array[Dictionary] = wagon.duplicate()
+		for member in party:
+			out.append_array(member.case.treasure())
+		return out
 ## A key of CONTRACTS, or "" for the endless dungeon.
 var contract := ""
+## The Factions in town who buy Treasure, besides the market.
+var buyers: Array[String] = []
 ## The dungeon's Nemesis, if one walks: {shape, charge, downs, checks, health (share of full)}. Empty if none.
 var nemesis := {}
+## The road to and from a contract, while you're on it. null in the endless dungeon.
+var journey: Journey = null
 var hunt_in := PATROL_EVERY      ## seconds to its next chance to find you
 var approach := Approach.CASE
-## [{id, data, hp, alive, exhaustion, dread, dread_meter, stood, spent, drained}] in party order.
+## [{id, data, case, hp, alive, exhaustion, dread, dread_meter, stood, spent, drained}] in party order.
+## case: their Backpack.
 ## stood, spent: the last stand and class abilities used since camping.
 ## id = the body in Characters, data = this hero's numbers.
 var party: Array[Dictionary] = []
@@ -50,10 +64,10 @@ var lexicon := Lexicon.new()
 var boons: Array[String] = []
 ## What the dungeon was paid for them and hasn't spent yet.
 var omen := 0
-## One light for the whole party, and what's left of each kind: seconds in use, and spares.
+## One light for the whole party, and the seconds left in the one in use of each kind.
+## Spares are in the packs: torches in their tubes, oil in the lanterns.
 var light := Light.LANTERN
 var light_left: Array[float] = BURN.duplicate()
-var spares: Array[int] = STARTING_SPARES.duplicate()
 ## Who holds the torch, as an index into the party. Everyone has a lantern on their belt.
 var bearer := 0
 ## Counts down only while the party is somewhere dangerous.
@@ -78,13 +92,12 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "") -> void:
 	seed_value = forced_seed if forced_seed != 0 else randi_range(1, 999999999)
 	depth = 1
 	coins = 30
-	relics = 0
-	finds.clear()
+	wagon.clear()
 	approach = Approach.CASE
 	standing = START_STANDING.duplicate()
 	party.clear()
 	for hero: Array in heroes:
-		party.append({"id": hero[0], "data": hero[1], "hp": float(hero[1].hp), "alive": true,
+		party.append({"id": hero[0], "data": hero[1], "case": Backpack.for_hero(hero[1]), "hp": float(hero[1].hp), "alive": true,
 			"exhaustion": 0.0, "dread": 0.0, "dread_meter": 0.0, "stood": false, "spent": {}, "drained": 0.0})
 	lead = 0
 	lexicon.load_from(LEXICON_PATH)
@@ -93,10 +106,14 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "") -> void:
 	light = Light.LANTERN
 	bearer = 0
 	light_left = BURN.duplicate()
-	spares = STARTING_SPARES.duplicate()
+	for kind in [Light.TORCH, Light.LANTERN]:
+		for i in STARTING_SPARES[kind]:
+			party[i % party.size()].case.stow({"kind": "torch" if kind == Light.TORCH else "oil"})
 	patrol_in = PATROL_EVERY
 	hunt_in = PATROL_EVERY
 	nemesis = {}
+	journey = null
+	buyers.assign(CONTRACTS[contract].buyers if contract else _two_buyers())
 	if contract.is_empty():
 		Tension.reset()
 	else:
@@ -168,7 +185,16 @@ func pass_time(seconds: float) -> void:
 
 
 func has_light(kind: Light) -> bool:
-	return light_left[kind] > 0.0 or spares[kind] > 0
+	return light_left[kind] > 0.0 or spare(kind) > 0
+
+
+## Spare torches, or flasks of oil, in the packs of the living.
+func spare(kind: Light) -> int:
+	var total := 0
+	for member in party:
+		if member.alive:
+			total += member.case.torches if kind == Light.TORCH else member.case.oil
+	return total
 
 
 ## Torch to lantern and back. What you put away keeps what it had left. who: takes the torch in hand.
@@ -190,21 +216,35 @@ func switch_light(who := lead) -> void:
 		Events.say("Lanterns lit, both hands free", Color("e0913a"))
 
 
-func find_light(kind: Light) -> void:
-	spares[kind] += 1
+## Into who's compartment, if there's room. Lit at once if you were in the dark.
+func find_light(kind: Light, who := lead) -> bool:
+	if not give({"kind": "torch" if kind == Light.TORCH else "oil"}, who):
+		return false
 	if light == Light.DARK:
 		light = kind
 		bearer = lead
 		if light_left[kind] <= 0.0:
 			_refill(kind)
-
-
-func _refill(kind: Light) -> bool:
-	if spares[kind] <= 0:
-		return false
-	spares[kind] -= 1
-	light_left[kind] = BURN[kind]
 	return true
+
+
+## The bearer's own spares first, then anyone's.
+func _refill(kind: Light) -> bool:
+	var order: Array = [bearer]
+	order.append_array(range(party.size()).filter(func(i: int) -> bool: return i != bearer))
+	for i: int in order:
+		var case: Backpack = party[i].case
+		if not party[i].alive:
+			continue
+		if kind == Light.TORCH and case.torches > 0:
+			case.torches -= 1
+		elif kind == Light.LANTERN and case.oil > 0:
+			case.oil -= 1
+		else:
+			continue
+		light_left[kind] = BURN[kind]
+		return true
+	return false
 
 
 ## Camping: wounds and exhaustion go. Dread stays until you leave the dungeon.
@@ -225,21 +265,93 @@ func anyone_alive() -> bool:
 
 
 func haul_value() -> int:
-	return coins + relics * 50 + finds_value()
+	return coins + finds_value()
 
 
+## At Base Price.
 func finds_value() -> int:
 	var total := 0
 	for find in finds:
-		total += int(PRICE[find.quality])
+		total += Treasure.base_price(find.quality)
 	return total
 
 
-## treasure: [name, type, quality]
-func take_find(treasure: Array) -> void:
-	finds.append({"name": treasure[0], "type": treasure[1], "quality": treasure[2]})
+## The endless dungeon's town has two Factions buying, picked by the run's seed.
+func _two_buyers() -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, "buyers"])
+	var all := Factions.DATA.keys()
+	var first: String = all[rng.randi_range(0, all.size() - 1)]
+	all.erase(first)
+	return [first, all[rng.randi_range(0, all.size() - 1)]]
+
+
+## Each piece to the buyer chosen for it, in the same order as finds. The coin is yours.
+func sell_to(choice: Array) -> int:
+	var total := 0
+	var all := finds
+	for i in all.size():
+		total += maxi(Factions.price(choice[i], all[i]), 0)
+	coins += total
+	wagon.clear()
+	for member in party:
+		member.case.take_treasure()
+	return total
+
+
+func carried_by(who: int) -> Array[Dictionary]:
+	return wagon.duplicate() if who == WAGON else party[who].case.treasure()
+
+
+## Into who's pack wherever it fits, or onto the wagon. False, and not taken, if there's no room.
+func give(item: Dictionary, who: int) -> bool:
+	if who == WAGON:
+		wagon.append(item)
+		return true
+	return party[who].case.stow(item)
+
+
+## Out of wherever it is: the wagon or a pack.
+func remove_find(item: Dictionary) -> void:
+	for i in wagon.size():
+		if is_same(wagon[i], item):
+			wagon.remove_at(i)
+			return
+	for member in party:
+		if member.case.remove(item):
+			return
+
+
+## Out at the entrance, the porters load the Treasure you carried onto the wagon.
+func to_wagon() -> void:
+	for member in party:
+		wagon.append_array(member.case.take_treasure())
+
+
+## Whatever the dead and the abandoned carried stays in the dark: Treasure and spare light.
+## Their kit stays with them, for the church.
+func lose_packs() -> int:
+	var lost := 0
+	for member in party:
+		if not member.alive:
+			lost += member.case.take_treasure().size()
+			member.case.torches = 0
+			member.case.oil = 0
+	return lost
+
+
+## The client's share of the job's Treasure, at Base Price.
+func cut_owed() -> int:
+	return ceili(finds_value() * float(CONTRACTS[contract].get("cut", 0.0))) if contract else 0
+
+
+## treasure: [name, type, quality]. Into who's pack if it fits, or straight to the wagon.
+func take_find(treasure: Array, who := WAGON) -> bool:
+	if not give(Items.treasure(treasure), who):
+		return false
 	Sfx.play("coin")
-	Events.say("Found: %s (%s %s, %d)" % [treasure[0], treasure[2], treasure[1], PRICE[treasure[2]]], Color("d8b65a"))
+	Events.say("Found: %s (%s %s, %d)" % [treasure[0], treasure[2], treasure[1], Treasure.base_price(treasure[2])], Color("d8b65a"))
+	return true
 
 
 ## A Nemesis ritual: Tension poured into one hunter. A second ritual feeds the one that walks.

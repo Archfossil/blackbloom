@@ -1,0 +1,155 @@
+class_name Items
+## What goes in a backpack, and its shape on the grid. An item is a Dictionary with a kind:
+##   {kind: "treasure", name, type, quality}   a find, sold in town
+##   {kind: "gear", name}                       a piece of a class kit, worn or packed
+##   {kind: "torch"} and {kind: "oil"}          spare light, kept in their own compartments
+## A shape is the squares it covers, from its top-left corner, before turning.
+
+const SQUARE: Array[Vector2i] = [Vector2i(0, 0)]
+const PAIR: Array[Vector2i] = [Vector2i(0, 0), Vector2i(0, 1)]
+const ROD: Array[Vector2i] = [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)]
+const POLE: Array[Vector2i] = [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(0, 3)]
+const STAFF: Array[Vector2i] = [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(0, 3), Vector2i(0, 4)]
+const BLOCK: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]
+const SLAB: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, 2), Vector2i(1, 2)]
+const CORNER: Array[Vector2i] = [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]
+const ELL: Array[Vector2i] = [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(1, 2)]
+const TEE: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1)]
+const ESS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(2, 0), Vector2i(0, 1), Vector2i(1, 1)]
+const BOW: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1), Vector2i(1, 2)]
+
+## Each type of Treasure has its own awkwardness. Quality doesn't change the size.
+const TREASURE_SHAPE := {
+	"Anomalies": TEE, "Coins": SQUARE, "Enigmas": ESS, "Flora": CORNER, "Heirlooms": PAIR,
+	"Luxuries": SLAB, "Memento Mori": ELL, "Ornaments": ROD, "Stones": SQUARE, "Vestiges": BLOCK,
+}
+const TREASURE_COLOR := {
+	"Anomalies": Color("6fa8a0"), "Coins": Color("c9a24a"), "Enigmas": Color("8a6fb0"), "Flora": Color("6c9a4a"),
+	"Heirlooms": Color("b8b0a0"), "Luxuries": Color("b0573f"), "Memento Mori": Color("d8d0bc"),
+	"Ornaments": Color("c98a3a"), "Stones": Color("5f8fc0"), "Vestiges": Color("7d7f86"),
+}
+
+## Where a hero wears things, laid out on the figure. "holster" and "ring" each have two places.
+const SLOTS: Array[String] = ["head", "neck", "body", "arms", "hands", "waist", "feet",
+	"ring_1", "ring_2", "main", "off", "holster_1", "holster_2"]
+const SLOT_NAME := {"head": "Head", "neck": "Neck", "body": "Body", "arms": "Arms", "hands": "Hands",
+	"waist": "Waist", "feet": "Feet", "ring_1": "Ring", "ring_2": "Ring", "main": "Main hand",
+	"off": "Off hand", "holster_1": "Holster", "holster_2": "Holster"}
+
+## shape, slots: where it can be worn, in the order a fresh kit fills them. armour: body or shield,
+## the two that turn blows, so the duel only counts them while they're worn.
+const GEAR := {
+	"Splint": {"shape": SLAB, "slots": ["body"], "armour": "body"},
+	"Bronze Cuirass": {"shape": SLAB, "slots": ["body"], "armour": "body"},
+	"Ringmail": {"shape": SLAB, "slots": ["body"], "armour": "body"},
+	"Leather Jack": {"shape": BLOCK, "slots": ["body"], "armour": "body"},
+	"Studded Jerkin": {"shape": BLOCK, "slots": ["body"], "armour": "body"},
+	"Heater Shield": {"shape": SLAB, "slots": ["off"], "armour": "shield"},
+	"Clipeus": {"shape": SLAB, "slots": ["off"], "armour": "shield"},
+	"Round Shield": {"shape": BLOCK, "slots": ["off"], "armour": "shield"},
+	"Arming Sword": {"shape": ROD, "slots": ["main", "holster"]},
+	"Spatha": {"shape": ROD, "slots": ["main", "holster"]},
+	"Mace": {"shape": ROD, "slots": ["main", "holster"]},
+	"Shortsword": {"shape": PAIR, "slots": ["main", "holster", "off"]},
+	"Dagger": {"shape": PAIR, "slots": ["off", "holster", "main"]},
+	"Hunting Knife": {"shape": SQUARE, "slots": ["holster", "off", "main"]},
+	"Javelin": {"shape": POLE, "slots": ["holster", "main"]},
+	"Shortbow": {"shape": POLE, "slots": ["main", "holster"]},
+	"Quarterstaff": {"shape": STAFF, "slots": ["main", "holster"]},
+	"Yew Wand": {"shape": PAIR, "slots": ["off", "holster", "main"]},
+	"Light Crossbow": {"shape": BOW, "slots": ["holster", "main"]},
+	"Arrow quiver": {"shape": ROD, "slots": ["waist"]},
+	"Bolt case": {"shape": PAIR, "slots": ["waist"]},
+	"Basic Holy Symbol": {"shape": SQUARE, "slots": ["neck"]},
+	"Healer's Satchel": {"shape": BLOCK, "slots": ["waist"]},
+	"Oath Tabard": {"shape": BLOCK, "slots": []},
+	"Thieves' Tools": {"shape": [Vector2i(0, 0), Vector2i(1, 0)], "slots": []},
+	"Smoke Pellet": {"shape": SQUARE, "slots": []},
+	"Caltrops": {"shape": SQUARE, "slots": []},
+	"Snare Kit": {"shape": CORNER, "slots": []},
+}
+const GEAR_COLOR := {"body": Color("8a6a48"), "shield": Color("7a5a3a"), "": Color("9aa0a6")}
+
+
+static func treasure(t: Array) -> Dictionary:
+	return {"kind": "treasure", "name": t[0], "type": t[1], "quality": t[2]}
+
+
+static func gear(name: String) -> Dictionary:
+	return {"kind": "gear", "name": name}
+
+
+static func shape(item: Dictionary) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	match item.kind:
+		"treasure":
+			out.assign(TREASURE_SHAPE[item.type])
+		"gear":
+			out.assign(GEAR.get(item.name, {"shape": SQUARE}).shape)
+		"torch":
+			out.assign(PAIR)
+		_:
+			out.assign(SQUARE)
+	return out
+
+
+## The squares it covers turned a quarter clockwise `turns` times, moved back to the top-left.
+static func cells(item: Dictionary, turns: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var low := Vector2i(1000, 1000)
+	for c in shape(item):
+		var p := c
+		for i in posmod(turns, 4):
+			p = Vector2i(-p.y, p.x)
+		out.append(p)
+		low = Vector2i(mini(low.x, p.x), mini(low.y, p.y))
+	for i in out.size():
+		out[i] -= low
+	return out
+
+
+## A slot such as "holster_2" takes what's listed for "holster".
+static func fits_slot(item: Dictionary, slot: String) -> bool:
+	if item.kind != "gear":
+		return false
+	var kind := slot.trim_suffix("_1").trim_suffix("_2")
+	return kind in GEAR.get(item.name, {"slots": []}).slots
+
+
+static func name_of(item: Dictionary) -> String:
+	match item.kind:
+		"torch":
+			return "Torch"
+		"oil":
+			return "Flask of oil"
+	return item.name
+
+
+## A line about it for the screen.
+static func describe(item: Dictionary) -> String:
+	match item.kind:
+		"treasure":
+			return "%s %s, worth %d at Base Price" % [item.quality, item.type, Treasure.base_price(item.quality)]
+		"gear":
+			var slots: Array = GEAR.get(item.name, {"slots": []}).slots
+			if slots.is_empty():
+				return "Kit, carried in the pack"
+			return "Worn: " + ", ".join(slots.map(func(s: String) -> String: return SLOT_NAME.get(s, s.capitalize()).to_lower()))
+		"torch":
+			return "Ten minutes of bright light. Goes in the torch tubes"
+		"oil":
+			return "Half an hour of lantern light. Goes in the lantern"
+	return ""
+
+
+static func color(item: Dictionary) -> Color:
+	match item.kind:
+		"treasure":
+			return TREASURE_COLOR[item.type]
+		"gear":
+			return GEAR_COLOR[GEAR.get(item.name, {}).get("armour", "")]
+		"torch":
+			return Color("c0702a")
+		"oil":
+			return Color("d8a440")
+	return Color.GRAY

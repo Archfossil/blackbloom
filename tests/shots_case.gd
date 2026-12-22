@@ -1,0 +1,72 @@
+extends Node
+## Screenshots of the backpack screen in a real window: a full pack, an item in hand, a friend's
+## pack, the ground, and the HUD after.
+##   godot --path . res://tests/shots_case.tscn -- <existing folder>
+## Point APPDATA somewhere else first, or it uses the real save. Heavy on the PC: ask first.
+
+var out := ""
+var main: Node
+var level: NodeLevel
+
+
+func _ready() -> void:
+	out = OS.get_cmdline_user_args()[0]
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await wait(0.5)
+	main.take_contract("barrow")
+	main.begin_with(HeroKits.companions()[1], 7)  # Tamsin leads: the widest pack
+	await wait(0.3)
+	main.enter_node(1)
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	level = main._level
+	for hero in level.squad.members():
+		hero.brain.process_mode = Node.PROCESS_MODE_DISABLED
+	for i in level.heroes.size():  # everyone close, so their packs can be reached
+		level.heroes[i].global_position = level.heroes[0].global_position + Vector3(1.2 * i, 0, 0)
+	var a := level.heroes[0]
+	for t: Array in [["a bolt of dyed silk", "Luxuries", "Good"], ["a carved skull", "Memento Mori", "High"],
+			["a puzzle box", "Enigmas", "Low"], ["a humming brass sphere", "Anomalies", "Good"],
+			["an uncut gem", "Stones", "Amazing"], ["a silver goblet", "Heirlooms", "Low"],
+			["a jar of black seed", "Flora", "Junk"], ["a bronze icon", "Ornaments", "Good"]]:
+		level.stow(Items.treasure(t), a, a.global_position)
+	level.drop_pile([Items.treasure(["a rune-scored plate", "Vestiges", "High"]), {"kind": "torch"},
+		Items.treasure(["a purse of old square coins", "Coins", "Low"])], a.global_position)
+	await wait(1.0)
+	await shot("01_hud")
+	main.open_case()
+	await wait(0.4)
+	await shot("02_tamsin_pack")
+	var screen: CaseScreen = main._case
+	screen.lift("s:off")
+	screen._cursor = "c:2:2"
+	await wait(0.2)
+	await shot("03_shield_in_hand_blocked")
+	screen.held_turns = 1
+	screen._cursor = "g:2:2"
+	await wait(0.2)
+	await shot("04_shield_over_ground")
+	screen.put_back()
+	screen.switch(1)
+	screen.switch(1)
+	await wait(0.2)
+	await shot("05_friend_pack")
+	screen.switch(1)
+	screen._cursor = "t:0"
+	await wait(0.2)
+	await shot("06_rogue_pack_tubes")
+	screen.close()
+	await wait(0.6)
+	await shot("07_after_close")
+	get_tree().quit()
+
+
+func wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func shot(id: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, id])
+	print("shot ", id)

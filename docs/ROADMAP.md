@@ -27,7 +27,7 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 ## Placeholder or missing
 
 - **Art, animation, sound.** Bodies are posed boxes. `Rig` is the one class to replace.
-- **Inventory, gear, levelling.** Loot is coin and relics only, and they don't buy anything yet.
+- **Inventory, gear, levelling.** Treasure is carried in packs and sold at the end of a run, and coin only pays for tribute and rituals so far.
 - **Town.** Nowhere to raise the dead, buy oil or leave Dread behind except by ending the run.
 
 ## Next, roughly in order

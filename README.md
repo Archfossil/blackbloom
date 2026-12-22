@@ -53,7 +53,7 @@ Their ring is on them, yours is on you: light the same side. **Flanks:** while l
 1. Create a character by the *Silver Moons & Golden Suns* rules, or pick one of four companions. Three more go with you, played by the AI until co-op arrives. Swap between them at any time.
 2. On the node chart, pick an adjacent node and an approach: **Case it** (go in quietly, the others wait) or **Breach** (go in together, foes off balance, Tension up).
 3. Fight, sneak or talk your way to the far door, the one with the glowing bloom. In trouble? The lantern-lit door you came in by lets you **retreat**, even mid-fight, for +10 Tension. Leave while others are in trouble and you play on as one of them. Deal with every denizen and the node is **secured**: safe to camp in.
-4. Past the gate, extract with the haul or descend.
+4. Past the gate, extract with the haul or descend. Everything you carry has a shape and must fit in your backpack grid (I, or LB + View); walking out, you choose who in town buys each piece.
 
 **The Harrow Barrow**, on the title screen, is a single hand-made dungeon instead. Find the black flower at the bottom, hold interact to cut it down, and walk out paid.
 
