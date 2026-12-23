@@ -39,7 +39,7 @@ static func extra_damage(f: Fighter, victim: Fighter, heavy: bool, unaware: bool
 		extra += f.feature("retribution")  # the Avenger's Retribution
 		Events.feature_used.emit(f, victim, "RETRIBUTION", HOLY)
 	if f.feature("quarry") > 0.0 and f.singled_out == victim:
-		extra += f.feature("quarry") * (1.0 if heavy else LIGHT_SHARE)
+		extra += quarry_die(f, victim) * (1.0 if heavy or ranged else LIGHT_SHARE)
 	if f.feature("sneak_attack") > 0.0 and f.sneak_wait <= 0.0 and (ranged or f.gear_tags.get("sneaky", false)) \
 			and (unaware or victim.has_effect("guided") or victim.has_effect("blinded") or _beset(f, victim)):
 		f.sneak_wait = SNEAK_EVERY  # a Finesse, Precision or ranged weapon only
@@ -131,7 +131,35 @@ static func quarry(f: Fighter) -> String:
 		return "Nobody there to hunt"
 	single_out(f, foe, "quarry")
 	Events.say("%s hunts the %s" % [f.display_name, foe.display_name], HUNT)
+	if f.feature("slayer") > 0.0:
+		Events.say(lore(foe), HUNT)  # Monster Lore
 	return ""
+
+
+## The Quarry Die, and a size larger for a Monster Slayer against what they hunt.
+static func quarry_die(f: Fighter, victim: Fighter) -> float:
+	return f.feature("quarry") + (HeroKits.HP_SCALE if slays(f, victim) else 0.0)
+
+
+## Slayer's Mark: the Monster Slayer's quarry is a Bloomspawn, Demon, Dragon, Spirit or Undead.
+static func slays(f: Fighter, victim: Fighter) -> bool:
+	return f.feature("slayer") > 0.0 and kind_of(victim.data) in Spells.SLAYS
+
+
+## Beast, Bloomspawn, Person, Undead and so on, from the monster's entry; "" for a hero.
+static func kind_of(data: Dictionary) -> String:
+	return String(Rulebook.monsters().get(String(data.get("monster", "")), {}).get("type", ""))
+
+
+## Monster Lore: what a marked foe resists, and what it fears.
+static func lore(foe: Fighter) -> String:
+	var parts: Array[String] = []
+	for pair: Array in [["immune", "unharmed by"], ["resists", "resists"], ["vulnerable", "weak to"]]:
+		var types: Array = foe.data.get(pair[0], [])
+		if not types.is_empty():
+			parts.append("%s %s" % [pair[1], ", ".join(types)])
+	var kind := kind_of(foe.data)
+	return "%s%s: %s." % [foe.display_name, " (%s)" % kind if kind else "", "; ".join(parts) if parts else "nothing it shrugs off, nothing it fears"]
 
 
 ## The fallen first, then whoever has lost the most, then whoever is poisoned, bleeding or burning.

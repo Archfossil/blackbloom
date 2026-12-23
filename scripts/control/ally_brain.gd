@@ -333,6 +333,10 @@ func _use_abilities(foe: Fighter) -> void:
 		_fight_like_a_rogue(foe, distance, crowd, hurt)
 		_ability_wait = rng.randf_range(0.8, 1.6)
 		return
+	if fighter.data.get("job", "") == "Ranger":
+		_fight_like_a_ranger(foe, distance, crowd, hurt)
+		_ability_wait = rng.randf_range(0.8, 1.6)
+		return
 	match fighter.id:
 		"warrior":
 			if fighter.hp < fighter.max_hp * 0.45:
@@ -401,6 +405,34 @@ func _fight_like_a_fighter(foe: Fighter, distance: float, crowd: int) -> void:
 			_try(strikes[rng.randi_range(0, strikes.size() - 1)])
 	elif has.call("crushing_blow") and fighter.has_feat("crushing_blow") and distance < 3.0:
 		_try("crushing_blow")
+
+
+## A Ranger's spells: mend the hurt, hold a crowd in roots or spikes, throw back what gets close.
+## Mana is short, so the bow does most of the work.
+func _fight_like_a_ranger(foe: Fighter, distance: float, crowd: int, hurt: bool) -> void:
+	var can := func(id: String) -> bool:
+		return id in fighter.abilities and fighter.cooldown_left(id) <= 0.0 and Spells.affordable(fighter, id)
+	var held := not fighter.concentrating.is_empty()
+	if hurt and can.call("natural_healing") and not AbilityRunner.to_heal(fighter, ClassFeatures.TOUCH).is_empty():
+		_try("natural_healing")
+	elif fighter.mana_tapped > 0 and Spells.ready_dice(fighter) == 0 and distance > 6.0 and can.call("refocus"):
+		_try("refocus")
+	elif distance < 3.0 and crowd >= 2 and can.call("ground_tremor"):
+		_try("ground_tremor")
+	elif distance < 4.0 and crowd >= 1 and can.call("gale_burst") and rng.randf() < 0.5:
+		_try("gale_burst")
+	elif not held and crowd >= 2 and can.call("grasping_roots"):
+		_try("grasping_roots")
+	elif not held and crowd >= 2 and can.call("spike_growth"):
+		_try("spike_growth")
+	elif not held and foe.data.get("elite", false) and can.call("glowmoss_dust"):
+		_try("glowmoss_dust")
+	elif not held and can.call("natures_resilience") and fighter.hp < fighter.max_hp * 0.6:
+		_try("natures_resilience")
+	elif distance < 4.0 and can.call("mold_earth") and rng.randf() < 0.3:
+		_try("mold_earth")
+	elif can.call("guidance") and distance < 2.4 and rng.randf() < 0.3:
+		_try("guidance")
 
 
 ## A Rogue's tricks: out of a crowd when it's going badly, grit and feints up close, a dagger

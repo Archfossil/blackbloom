@@ -119,7 +119,7 @@ static func features(sheet: CharacterSheet) -> Dictionary:
 		"Rogue":
 			out.merge(rogue_features(sheet), true)
 		"Ranger":
-			out.quarry = (2.5 if level < 5 else 3.5) * HP_SCALE  # the Quarry Die: d4, then d6
+			out.merge(ranger_features(sheet), true)
 	return out
 
 
@@ -216,9 +216,41 @@ static func rogue_moves(sheet: CharacterSheet, kit: Array[String]) -> Dictionary
 	return {"specials": strikes.slice(0, 2), "abilities": others.slice(0, 8)}
 
 
-## Buttons for anyone who casts: the Paladin's or the Cleric's.
+## The Ranger's numbers in a duel, and the Monster Slayer's.
+static func ranger_features(sheet: CharacterSheet) -> Dictionary:
+	var level := sheet.level
+	var out := {"quarry": (2.5 if level < 5 else 3.5) * HP_SCALE}  # the Quarry Die: d4, then d6
+	if level >= 3:
+		out.primeval = 1.0
+	if level >= 5:
+		out.multi_attack = 1.0
+	if sheet.calling_choice == "Monster Slayer" and level >= 2:
+		out.slayer = 1.0
+		if level >= 4:
+			out.supernatural_defense = 1.0
+	return out
+
+
+## Buttons for anyone who casts: the Paladin's, the Cleric's or the Ranger's.
 static func caster_moves(sheet: CharacterSheet) -> Dictionary:
-	return paladin_moves(sheet) if sheet.job == "Paladin" else cleric_moves(sheet)
+	match sheet.job:
+		"Paladin":
+			return paladin_moves(sheet)
+		"Ranger":
+			return ranger_moves(sheet)
+	return cleric_moves(sheet)
+
+
+## A Ranger's buttons: Ready Bow on X and Favoured Quarry on Y; Refocus, Primeval Awareness, then
+## the spells in the order the Ranger keeps them.
+static func ranger_moves(sheet: CharacterSheet) -> Dictionary:
+	var abilities: Array[String] = []
+	if sheet.level >= 2:
+		abilities.append("refocus")
+	if sheet.level >= 3:
+		abilities.append("primeval_awareness")
+	abilities.append_array(sheet.spells)
+	return {"specials": ["draw_bow", "quarry"], "abilities": abilities.slice(0, 8)}
 
 
 ## A Cleric's buttons: the first two spells on X and Y; Refocus, Channel Divinity, then the rest.
@@ -271,7 +303,6 @@ static func fighter_moves(sheet: CharacterSheet) -> Dictionary:
 
 ## Class abilities that take the place of the body's own.
 const SWAPS := {
-	"Ranger": {"barbed_arrow": "quarry"},
 	"Wizard": {"hush": "arcane_recovery"},
 }
 ## The same in words, for the creation screen.
@@ -302,7 +333,13 @@ const FEATURE_TEXT := {
 		["Thief", "From level 2. Fast Hands: locks, traps and searching take two thirds the time. Fence: a tavern's back room buys Treasure at Base Price. From level 4, Magpie: Simple gear of any class; and Supreme Sneak: crouched, you're harder to see."],
 		["Uncanny Dodge", "From level 3, the first blow that lands on you every few seconds does half."],
 		["Evasion", "From level 5, bursts and traps do half, and nothing at all if you're mid-dodge."]],
-	"Ranger": [["Favoured Quarry", "Name one foe. Your weapons hurt it more, and you can see where it is through walls, until it dies or you name another."]],
+	"Ranger": [["Favoured Quarry", "Name one foe. Your weapons hurt it more, and you can see where it is through walls, until it dies, you name another or you camp."],
+		["Wilderness Explorer", "On the wagon, as Guide, Quartermaster or Warden, you count as two levels higher. Foraging and scouting ahead, you roll twice and keep the better."],
+		["Fighting Style", "From level 2: Archery, Duelling or Two-Weapon Fighting."],
+		["Spells", "From level 2: Primordial spells, cast with mana dice from WIS. They go on the ability bar."],
+		["Subclass", "The Monster Slayer: see Subclass."],
+		["Primeval Awareness", "From level 3, a mana die tells you which kinds of creature haunt the dungeon. On the road, once a day, it tells you what kind of card comes next."],
+		["Multi-Attack", "From level 5, one more light blow in a chain."]],
 	"Wizard": [["Arcane Recovery", "Once between camps, every spell you've used is ready again."]],
 }
 
@@ -396,6 +433,8 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 		"bash": Catalog.is_shield(off) and Catalog.has_quality(off, "Bash"),
 		"style_damage": style.damage,
 		"protects": style.protects,
+		"shot_mult": style.shot_mult,
+		"twin_damage": style.twin_damage,
 		"tags": {"types": types, "defensive": Catalog.has_quality(main, "Defensive"), "shield": Catalog.is_shield(off),
 			"finesse": Catalog.has_quality(main, "Finesse") or group in ["Spear", "Flail"],
 			"sneaky": Catalog.has_quality(main, "Finesse") or Catalog.has_quality(main, "Precision") or Catalog.has_quality(main, "Ranged"),
@@ -405,7 +444,7 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 
 ## The Paladin's Fighting Style with this in hand: {defense, damage, protects}.
 static func style_numbers(sheet: CharacterSheet, main: Dictionary, off: Dictionary, worn: Array) -> Dictionary:
-	var out := {"defense": 0.0, "damage": 0.0, "protects": false}
+	var out := {"defense": 0.0, "damage": 0.0, "protects": false, "shot_mult": 1.0, "twin_damage": 0.0}
 	match sheet.style:
 		"Defence":
 			if Catalog.is_armour(sheet.armour(worn)):
@@ -418,6 +457,13 @@ static func style_numbers(sheet: CharacterSheet, main: Dictionary, off: Dictiona
 				out.damage = rerolled_gain(String(main.get("damage", ""))) * HP_SCALE
 		"Protection":
 			out.protects = Catalog.is_shield(off)
+		"Archery":
+			out.shot_mult = Spells.ARCHERY
+		"Two-Weapon Fighting":
+			var light := func(e: Dictionary) -> bool: return Catalog.is_weapon(e) and Catalog.has_quality(e, "Light") and not Catalog.has_quality(e, "Ranged")
+			if light.call(main) and light.call(off):
+				var dex := sheet.value("DEX")
+				out.twin_damage = maxf(dex + 0.5, 0.0) * HP_SCALE if dex > 0 else 0.0  # the DEX die's average
 	return out
 
 

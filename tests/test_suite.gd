@@ -35,6 +35,7 @@ const PARTS := {
 	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens"],
 	"cleric": ["_test_cleric_sheet", "_test_cleric_duel", "_test_cleric_camp"],
 	"rogue": ["_test_rogue_sheet", "_test_rogue_duel", "_test_rogue_kit", "_test_rogue_cant"],
+	"ranger": ["_test_ranger_sheet", "_test_ranger_duel"],
 }
 
 var fails := 0
@@ -5210,3 +5211,168 @@ func _test_rogue_cant() -> void:
 	check(is_equal_approx(again.disposition, ParleySession.CANT), "once, not every time they talk")
 	hero.free()
 	foe.free()
+
+
+# --- The Ranger ---
+
+func _ranger(level := 1) -> CharacterSheet:
+	var sheet: CharacterSheet = HeroKits.companions()[2]
+	sheet.name = "Wren"
+	sheet.job = "Ranger"
+	sheet.tidy()
+	sheet.at_level(level)
+	return sheet
+
+
+func _test_ranger_sheet() -> void:
+	section("the Ranger on paper")
+	var r1 := _ranger()
+	check(r1.calling_choice == "Monster Slayer" and r1.spells.is_empty() and r1.style == "", "level 1: the Monster Slayer waiting, no spells, no style")
+	var d1 := HeroKits.fighter_data(r1)
+	check(d1.specials == ["draw_bow", "quarry"] and d1.abilities.is_empty(), "Ready Bow on X, Favoured Quarry on Y (%s)" % str(d1.abilities))
+	var old := ["piercing_shot", "read_tracks", "field_dressing", "camouflage", "volley", "whistler", "snare", "barbed_arrow", "pinning_shot"]
+	check(not (d1.specials + d1.abilities).any(func(id: String) -> bool: return id in old), "the old powers are gone")
+	check(not d1.features.has("slayer") and is_equal_approx(d1.features.quarry, 2.5 * HeroKits.HP_SCALE), "a d4 Quarry Die, no Slayer's Mark yet")
+	var r2 := _ranger(2)
+	check(r2.style == "Archery" and r2.chosen_spells(true).size() == 1 and r2.chosen_spells(false).size() == 2, "level 2: a Fighting Style, a cantrip and two spells (%s)" % str(r2.spells))
+	check(r2.spells.all(func(id: String) -> bool: return Spells.DIVINE[id].get("source", "") == "Primordial"), "all of them Primordial")
+	check("natural_healing" in Spells.open_to("Ranger", "Monster Slayer", 2, false) and not "bless" in Spells.open_to("Ranger", "Monster Slayer", 2, false)
+		and not "natural_healing" in Spells.open_to("Paladin", "Avenger", 2, false), "Green and Primordial only; the Paladin doesn't get Natural Healing")
+	check(not "spike_growth" in Spells.open_to("Ranger", "Monster Slayer", 4, false) and "spike_growth" in Spells.open_to("Ranger", "Monster Slayer", 5, false), "level 2 spells at level 5")
+	var d2 := HeroKits.fighter_data(r2)
+	check(d2.abilities[0] == "refocus" and d2.features.slayer == 1.0 and is_equal_approx(d2.shot_mult, Spells.ARCHERY), "Refocus first on the bar, Slayer's Mark, Archery")
+	check(not d2.mana.is_empty(), "a mana pool from level 2")
+	var d5 := HeroKits.fighter_data(_ranger(5))
+	check(d5.abilities[1] == "primeval_awareness" and d5.features.has("supernatural_defense") and d5.features.has("multi_attack")
+		and is_equal_approx(d5.features.quarry, 3.5 * HeroKits.HP_SCALE), "level 5: Primeval Awareness, Supernatural Defense, Multi-Attack, a d6")
+	var back := CharacterSheet.from_dict(r2.to_dict())
+	check(back.spells == r2.spells and back.style == "Archery" and back.calling_choice == "Monster Slayer", "kept on the sheet")
+	# Two-Weapon Fighting: a Light blade in each hand.
+	r2.style = "Two-Weapon Fighting"
+	var sabre := Catalog.entry("Twin Sabres", "Ranger")
+	var twin := HeroKits.style_numbers(r2, sabre, sabre, [])
+	check(twin.twin_damage > 0.0 and HeroKits.style_numbers(r2, sabre, {}, []).twin_damage == 0.0, "Two-Weapon Fighting wants a Light weapon in each hand (%.0f)" % twin.twin_damage)
+	# Fighting Styles stay with those who have them.
+	var cleric := _cleric(3)
+	check(cleric.style == "" and Spells.styles("Cleric").is_empty(), "no Fighting Style for a Cleric")
+	# Wilderness Explorer.
+	Run.start_party(HeroKits.fill_party(_ranger(3)), 43, "barrow", true)
+	var j := Journey.new()
+	Run.journey = j
+	j.posts["guide"] = 0
+	j.posts["wainwright"] = 1
+	check(j.level_of("guide") == 5 and j.level_of("wainwright") == int(Run.party[1].data.level), "posts work at the hero's level, a Ranger's two higher as Guide")
+	check(Journey.explorer(0) and Journey.has_snares(0), "a Ranger forages with advantage, and carries snares")
+	Run.journey = null
+
+
+func _test_ranger_duel() -> void:
+	section("the Ranger in a duel")
+	var arena := _arena()
+	var ranger := Fighter.spawn("ranger", HeroKits.fighter_data(_ranger(5)), Fighter.Faction.PARTY)
+	var friend := Fighter.spawn("warrior", HeroKits.fighter_data(_paladin(1)), Fighter.Faction.PARTY)
+	arena.add_child(ranger)
+	arena.add_child(friend)
+	ranger.global_position = Vector3(0, 0.02, 0)
+	friend.global_position = Vector3(1.2, 0.02, 0)
+	ranger.mana_dice = 10
+	ranger.rng.seed = 7
+	var orc := _dummy(arena, Vector3(0, 0, -2.0))
+	orc.rotation.y = PI
+	ranger.target = orc
+	await ticks(2)
+	# Favoured Quarry.
+	check(ClassFeatures.quarry(ranger) == "" and ranger.singled_out == orc, "Favoured Quarry")
+	var die := 4.5 * HeroKits.HP_SCALE  # an orc is Bloomspawn: Slayer's Mark makes the d6 a d8
+	check(is_equal_approx(ClassFeatures.extra_damage(ranger, orc, true, false), die) and is_equal_approx(ClassFeatures.extra_damage(ranger, orc, false, false), die * 0.5)
+		and is_equal_approx(ClassFeatures.extra_damage(ranger, orc, false, false, true), die), "the Quarry Die: heavies and shots in full, light blows half")
+	# Slayer's Mark on the undead.
+	var skel := Fighter.spawn("skeleton", Enemies.data("skeleton"), Fighter.Faction.DENIZEN)
+	arena.add_child(skel)
+	skel.global_position = Vector3(-6, 0.02, -2)
+	skel.data.resists = ["Pierce"]
+	await ticks(1)
+	check(ClassFeatures.kind_of(skel.data) == "Undead" and ClassFeatures.kind_of(orc.data) == "Bloomspawn", "monster kinds from the monster data")
+	ClassFeatures.single_out(ranger, skel, "quarry")
+	check(is_equal_approx(ClassFeatures.extra_damage(ranger, skel, true, false), die), "Slayer's Mark: a d8 against the undead too")
+	ranger.data.features.slayer = 0.0
+	check(is_equal_approx(ClassFeatures.quarry_die(ranger, skel), 3.5 * HeroKits.HP_SCALE), "a d6 without it")
+	ranger.data.features.slayer = 1.0
+	check(is_equal_approx(skel._taken_from("Pierce", ranger), 1.0) and is_equal_approx(skel._taken_from("Pierce", friend), 0.5), "and its resistance doesn't count against you")
+	check(ClassFeatures.lore(skel).contains("resists Pierce"), "Monster Lore: %s" % ClassFeatures.lore(skel))
+	# Supernatural Defense: what the quarry does wears off twice as fast.
+	ranger.take_damage(1.0, skel)
+	ranger.add_effect("slowed", 4.0)
+	check(is_equal_approx(ranger.effects.slowed, 2.0), "Supernatural Defense")
+	ranger.effects.erase("slowed")
+	skel.retire()
+	ClassFeatures.single_out(ranger, orc, "quarry")
+	# Guidance: a friend's next blow can't be parried.
+	check(Spells.cast(ranger, "guidance") == "" and friend.has_effect("guidance"), "Guidance on the friend beside you")
+	friend.global_position = Vector3(0, 0.02, 0.0)
+	ranger.global_position = Vector3(1.2, 0.02, 0)
+	friend.rotation.y = 0.0
+	orc.guard = Dir.TOP
+	orc._enter(Fighter.State.PARRY)
+	var light := Attack.from_weapon(friend.weapon, Dir.TOP, false)
+	light.dir = Dir.TOP
+	check(orc.receive_attack(friend, light) == Fighter.Result.HIT, "the guided blow can't be parried")
+	orc._enter(Fighter.State.FREE)
+	friend.effects.erase("guidance")
+	friend.global_position = Vector3(8, 0.02, 4)
+	ranger.global_position = Vector3(0, 0.02, 0)
+	ranger.rotation.y = 0.0
+	await ticks(2)
+	# Gale Burst and Ground Tremor.
+	var hp := orc.hp
+	check(Spells.cast(ranger, "gale_burst") == "", "Gale Burst")
+	await ticks(45)
+	check(orc.hp < hp, "blasts the foe ahead")
+	orc.global_position = Vector3(0, 0.02, -2.0)
+	orc.velocity = Vector3.ZERO
+	await ticks(2)
+	hp = orc.hp
+	check(Spells.cast(ranger, "ground_tremor") == "", "Ground Tremor")
+	await ticks(45)
+	check(orc.hp < hp and orc.state == Fighter.State.STAGGER, "the ground throws it off its feet")
+	# Natural Healing.
+	ranger.hp = ranger.max_hp * 0.4
+	hp = ranger.hp
+	check(Spells.cast(ranger, "natural_healing") == "" and ranger.hp > hp, "Natural Healing")
+	# Mold Earth: churned ground slows.
+	orc._enter(Fighter.State.FREE)
+	orc.global_position = Vector3(0, 0.02, -5.0)
+	await ticks(2)
+	check(Spells.cast(ranger, "mold_earth") == "", "Mold Earth")
+	await ticks(3)
+	check(orc.has_effect("slowed"), "churned ground slows the foe on it")
+	# Grasping Roots, held.
+	check(Spells.cast(ranger, "grasping_roots") == "" and Spells.holding(ranger, "grasping_roots"), "Grasping Roots")
+	await ticks(45)
+	check(orc.has_effect("rooted"), "the foe is rooted")
+	Spells.lose_focus(ranger)
+	await ticks(20)
+	check(not orc.has_effect("rooted") and get_tree().get_nodes_in_group("wild_patches").filter(func(p: Node) -> bool: return (p as WildPatch).kind == "roots").is_empty(), "letting go frees it")
+	# Spike Growth: wounds for walking.
+	check(Spells.cast(ranger, "spike_growth") == "", "Spike Growth")
+	await ticks(2)
+	hp = orc.hp
+	for step in 12:
+		orc.global_position = Vector3(-2.0 + step * 0.35, 0.02, -5.0)
+		await ticks(1)
+	check(orc.hp < hp, "a foe walking through the spikes is cut (%.0f)" % (hp - orc.hp))
+	# Glowmoss Dust.
+	var plain := orc._soaked(100.0, ranger, "Slash")
+	check(Spells.cast(ranger, "glowmoss_dust") == "", "Glowmoss Dust")
+	await ticks(45)
+	check(orc.has_effect("glowmoss") and orc._soaked(100.0, ranger, "Slash") > plain, "the lit foe takes more")
+	# Nature's Resilience.
+	var bare := ranger._soaked(100.0, orc, "Slash")
+	check(Spells.cast(ranger, "natures_resilience") == "" and ranger.has_effect("resilient"), "Nature's Resilience")
+	check(is_equal_approx(ranger._soaked(100.0, orc, "Slash"), bare - Spells.RESILIENT * HeroKits.HP_SCALE) and is_equal_approx(ranger._soaked(100.0, orc, "Heat"), bare), "16 less from weapons, not fire")
+	# Primeval Awareness.
+	var ready := Spells.ready_dice(ranger)
+	check(Spells.primeval_awareness(ranger) == "" and Spells.ready_dice(ranger) < ready, "Primeval Awareness spends a mana die")
+	# Archery.
+	check(is_equal_approx(ranger.shot_mult, Spells.ARCHERY), "Archery: shots do 10% more")
+	arena.queue_free()

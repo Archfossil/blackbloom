@@ -18,6 +18,8 @@ static func fire(f: Fighter, id: String) -> void:
 			_or_refund(f, id, ClassFeatures.lay_on_hands(f))
 		"quarry":
 			_or_refund(f, id, ClassFeatures.quarry(f))
+		"primeval_awareness":
+			_or_refund(f, id, Spells.primeval_awareness(f))
 		"arcane_recovery":
 			_or_refund(f, id, ClassFeatures.arcane_recovery(f))
 		"action_surge":

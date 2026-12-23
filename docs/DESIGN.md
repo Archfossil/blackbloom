@@ -76,7 +76,7 @@ Strength is in `HeroKits.FEATURES`: dice become their average, and a tabletop po
 | Fighter | Battle Stamina | Second Wind in two thirds of the time, for 48 instead of 40 |
 | Cleric | Divine Healer | Mend restores 44 instead of 28 |
 | Rogue | Sneak Attack | +28 a die on a hit with a Finesse, Precision or ranged weapon, at most every 4 s, if the foe hasn't noticed them, is guided or blinded, or a friend stands within 2.5 m of it |
-| Ranger | Favoured Quarry (for Barbed Arrow) | One foe, seen through walls: +20 from heavies, +10 from light blows, arrows and thrown weapons |
+| Ranger | Favoured Quarry (on Y) | One foe, seen through walls: +20 from heavies and shots, +10 from light blows; a d8's worth for a Monster Slayer on what they hunt |
 | Wizard | Arcane Recovery (for Hush) | Once per camp, clears every cooldown and refills stamina |
 
 What's been used is in `Fighter.spent`, carried between nodes and cleared by camping. AI heroes use all of them, and don't waste a challenge or quarry on minions.
@@ -175,7 +175,7 @@ Tune: stats and AI skill in `data/enemies.gd`, senses at the top of `enemy_brain
 
 | Phase | What it's for |
 |---|---|
-| Casing | Scout marks foes and disarms traps from a distance; Mage dispels wards; Ranger reads tracks; Warrior can smash traps, or charge in to cover with To My Side. Useful abilities get a blue frame. |
+| Casing | Scout marks foes and disarms traps from a distance; Mage dispels wards; Warrior can smash traps, or charge in to cover with To My Side. Useful abilities get a blue frame. |
 | Loud | The alarm is up. Everyone you marked takes +25% damage for 25s. |
 | Secured | All dead, gone or bought. Camp here from the chart: health and Exhaustion recover, Dread doesn't. |
 
@@ -534,3 +534,12 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - **Kit buttons:** `Exploits.kit_buttons(pack)`, and `Exploits.refit` when a level spawns or dresses a hero (`Fighter.pack`). `_use_up` takes from the grid only.
 - **Out of a fight:** Specialist's d4 and Patter or Practised Hands (`Exploits.town_die`, peeked by `Journey.bonus_dice`, used by `roll_bonus`); Fast Hands in `PlayerController` (`seconds_for` times `fast_hands`); Magpie in `Catalog.usable` (`proficiency.magpie`); the Fence is `main._fence` from the den; Rogue's Cant is `ParleySession.CANT`, once a band (`cant` meta on the pack).
 - **AI:** `AllyBrain._fight_like_a_rogue`.
+
+## The Ranger: `Spells` (Primordial section), `scripts/combat/wild_patch.gd`, `HeroKits.ranger_features`, `HeroKits.ranger_moves`
+
+- **Spells:** Primordial spells sit in `Spells.DIVINE` with `source: "Primordial"`; `open_to` keeps each class to its `SOURCES` and `COLOURS`. `Spells.styles(job)` gives the Paladin's or the Ranger's Fighting Styles; `CharacterSheet.tidy_spells` and `main._caster_growth` use it. The Monster Slayer is `calling_choice` (`Spells.HUNTS`), working from level 2.
+- **Ground:** `WildPatch` is Mold Earth (timed), Grasping Roots, Spike Growth and Glowmoss Dust (while the spell is held). `Spells._spot` puts it on the target if in reach. `Spells.glow` takes a second callable for a foe that dodged: half, for Gale Burst and Ground Tremor.
+- **Hooks in `Fighter`:** `guidance` stops a parry and spends itself on a hit; `glowmoss` and `resilient` in `_soaked`; `shot_mult` (Archery) on shots in `_start`; `twin_damage` on every second light blow in `begin_attack`; Slayer's Mark skips resistance in `_taken_from`; `_quarry_touch` halves harmful effects just after the quarry hurts you.
+- **Quarry:** `ClassFeatures.quarry_die`, `slays`, `kind_of` (the monster's type) and `lore`.
+- **Road:** `Journey.level_of` is the post holder's level, plus `EXPLORER` for a Ranger; `Journey.explorer` and `has_snares` for foraging; `main._land_reader` and `Journey.land_read` for Primeval Awareness.
+- **AI:** `AllyBrain._fight_like_a_ranger`. **Playthrough:** `ranger` puts a Ranger in the Rogue's place.

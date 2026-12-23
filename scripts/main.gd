@@ -853,9 +853,10 @@ func _on_extract() -> void:
 
 # --- The road ---
 
-const POSTS := {"guide": "Guide: +1 Mobility, and you can't get lost", "warden": "Warden: the camp is harder to find",
-	"wainwright": "Wainwright: +1 Armor, and mends the wagon each night",
-	"quartermaster": "Quartermaster: everyone eats half, and their foraging finds more"}
+## Each post works at its holder's level: a Ranger counts two higher as Guide, Quartermaster or Warden.
+const POSTS := {"guide": "Guide: their level on Mobility, and you can't get lost", "warden": "Warden: the camp is harder to find, by their level",
+	"wainwright": "Wainwright: mends the wagon each night",
+	"quartermaster": "Quartermaster: everyone eats half, and they forage a d6 for each level"}
 const CAMP_WORK: Array[String] = ["Keep watch", "Forage", "Scout ahead", "Repair"]
 
 ## What happens when the road home ends: the pay, or the sale.
@@ -914,14 +915,33 @@ func _next_leg() -> void:
 	for i in j.known:
 		var card: Dictionary = JourneyCards.DATA[j.deck[i]]
 		lines.append("%s: %s (%s, Rank %d)" % ["Next" if i == 0 else "Then", card.name, card.suit, card.rank])
+	if j.known == 0 and not j.deck.is_empty() and j.land_read == j.deck[0] and j.land_read_on == Run.day():
+		lines.append("Next: a %s card. The land says so." % JourneyCards.DATA[j.deck[0]].suit)
 	if j.legs > 0:
 		lines.append("Another leg before camp costs everyone %d Exhaustion." % j.next_cost())
 	var entries: Array = [["Take the road", func() -> void: _show_card(j.draw())]]
+	var reader := _land_reader()
+	if reader >= 0:
+		entries.append(["%s reads the land (Primeval Awareness, once a day)" % Run.party[reader].data.name, func() -> void:
+			j.land_read_on = Run.day()
+			j.land_read = j.deck[0]
+			_next_leg()])
 	if j.legs > 0:
 		entries.append(["Make camp", func() -> void: _enter_road("camp")])
 	if j.can_take_side_path():
 		entries.append(["Take a side path", _side_path])
 	_ui.add_child(MenuScreen.create("The way home" if j.home else _job("road"), lines, entries))
+
+
+## A Ranger of level 3 who could read the land now, or -1: once a day, with the next card unknown.
+func _land_reader() -> int:
+	var j := Run.journey
+	if j.deck.is_empty() or j.known > 0 or j.land_read_on == Run.day():
+		return -1
+	for i in Run.party.size():
+		if Run.party[i].alive and Run.party[i].data.get("job", "") == "Ranger" and int(Run.party[i].data.get("level", 1)) >= 3:
+			return i
+	return -1
 
 
 ## Off the road: the next card is set aside, and you choose which way through the trees.
@@ -1285,16 +1305,19 @@ func _after_the_night() -> void:
 		match _work[key]:
 			"Forage":
 				if j.posts.get("quartermaster", -1) == i:
-					var found := j.rng.randi_range(1, 6) * 10
+					var found := 0
+					for d in j.level_of("quartermaster"):
+						found += j.rng.randi_range(1, 6) * 10
 					j.supplies += found
 					lines.append("%s knows where to look, and forages %d Camp Supplies." % [name, found])
 					continue
-				var r := j.hero_test(i, "INT (Survival)", 0)
+				var r := j.hero_test(i, "INT (Survival)", 0, Journey.explorer(i))
 				var found := int(r[1]) / 10 * 10
-				j.supplies += found
-				lines.append("%s forages %d Camp Supplies (%d)." % [name, found, r[1]])
+				var snared := int(r[1]) / 5 * 5 if Journey.has_snares(i) else 0
+				j.supplies += found + snared
+				lines.append("%s forages %d Camp Supplies (%d)%s." % [name, found + snared, r[1], ", %d of it from the snares" % snared if snared else ""])
 			"Scout ahead":
-				var r := j.hero_test(i, "INT (Survival)", 15)
+				var r := j.hero_test(i, "INT (Survival)", 15, Journey.explorer(i))
 				if r[0] and j.known < j.deck.size():
 					j.known += 1
 					lines.append("%s scouts ahead (%d) and sees what's coming." % [name, r[1]])
@@ -2580,10 +2603,10 @@ func _swap_exploit(i: int, k: int) -> void:
 ## then the Oath's or Domain's.
 func _caster_growth(i: int) -> void:
 	var sheet := _sheet_of(i)
-	if sheet.level >= 2 and sheet.style.is_empty():
+	if sheet.level >= 2 and sheet.style.is_empty() and not Spells.styles(sheet.job).is_empty():
 		var styles: Array = []
-		for style: String in Spells.STYLES:
-			styles.append(["%s: %s" % [style, Spells.STYLES[style]], func() -> void:
+		for style: String in Spells.styles(sheet.job):
+			styles.append(["%s: %s" % [style, Spells.styles(sheet.job)[style]], func() -> void:
 				sheet.style = style
 				_set_sheet(i, sheet)
 				_trained_lines.append("%s fights in the %s style." % [sheet.name, style])

@@ -144,6 +144,10 @@ var feint_die := 0                 ## Feint: the die waiting for the next blow
 var weakness := 0.0                ## Expose Weakness: what the next friend's hit adds
 var weakness_from: Fighter
 var uncanny_wait := 0.0            ## Uncanny Dodge: seconds until it can halve a blow again
+## The Ranger: Archery on shots, Two-Weapon Fighting's off-hand die on every second light blow.
+var shot_mult := 1.0
+var twin_damage := 0.0
+var _quarry_touch := 0.0           ## Supernatural Defense: just hurt by this hero's quarry
 var _pure := false                 ## the damage being taken ignores armour and resistance
 var _blasted := false              ## the damage being taken is a burst
 var _landed := false               ## the last swing hit someone
@@ -193,7 +197,8 @@ static func spawn(p_id: String, p_data: Dictionary, p_faction: Faction) -> Fight
 	f.stamina = f.max_stamina
 	f.damage_mult = p_data.get("damage", 1.0)
 	f.put_on({"hand": p_data.get("hand", f.hand), "shield": p_data.get("shield", {}), "bash": p_data.get("bash", false),
-		"tags": p_data.get("tags", {}), "style_damage": p_data.get("style_damage", 0.0), "protects": p_data.get("protects", false)})  # armor is read from data
+		"tags": p_data.get("tags", {}), "style_damage": p_data.get("style_damage", 0.0), "protects": p_data.get("protects", false),
+		"shot_mult": p_data.get("shot_mult", 1.0), "twin_damage": p_data.get("twin_damage", 0.0)})  # armor is read from data
 	var mana: Array = p_data.get("mana", [])
 	if not mana.is_empty():
 		f.mana_dice = int(mana[0])
@@ -549,6 +554,8 @@ func begin_attack(heavy: bool) -> void:
 	_chain += 1
 	if _chain > 1 and not really_heavy:
 		next.windup *= 0.88
+	if twin_damage > 0.0 and not really_heavy and not ranged_mode and _chain % 2 == 0:
+		next.damage += twin_damage  # Two-Weapon Fighting: the off hand's blow
 	if _chain > MAX_CHAIN:
 		next.windup *= 0.9  # Multi-Attack, Rain of Blows: the extra swings come quicker...
 		if _chain > MAX_CHAIN + int(feature("multi_attack")):
@@ -646,7 +653,9 @@ func _start(next: Attack) -> void:
 	if has_effect("cheap_shot"):
 		effects.erase("cheap_shot")
 		attack.damage *= 0.5  # Cheap Shot: the next blow
-	if not attack.ranged:
+	if attack.ranged:
+		attack.damage *= shot_mult  # the Ranger's Archery
+	else:
 		attack.damage *= float(hand.damage)
 		attack.windup *= float(hand.windup)
 		attack.damage += style_damage * vigour()  # the Paladin's Duelling or Great Weapon Fighting
@@ -723,6 +732,7 @@ func _land_attack() -> void:
 				Feats.on_hit(self, victim, swing)
 			Spells.on_hit(self, victim, swing)
 			Exploits.on_hit(self, victim, swing)
+			effects.erase("guidance")
 		if result == Result.PARRIED:
 			stagger(PARRY_STAGGER)
 			return
@@ -790,7 +800,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	if guided:
 		effects.erase("guided")
 	if state == State.PARRY and matches and not swing.unblockable and not swing.sure and not guided and not blind \
-			and not source.has_effect("feinting") and is_hostile_to(source):
+			and not source.has_effect("feinting") and not source.has_effect("guidance") and is_hostile_to(source):
 		stamina = minf(stamina + 20.0, max_stamina)
 		if has_feat("riposte"):
 			add_effect("riposte", Feats.RIPOSTE_FOR)
@@ -873,6 +883,10 @@ func put_on(numbers: Dictionary) -> void:
 		style_damage = numbers.style_damage
 	if numbers.has("protects"):
 		protects = numbers.protects
+	if numbers.has("shot_mult"):
+		shot_mult = numbers.shot_mult
+	if numbers.has("twin_damage"):
+		twin_damage = numbers.twin_damage
 	if numbers.has("shield"):
 		var had := shield.duplicate()
 		shield = numbers.shield
@@ -979,6 +993,8 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 	last_type = type
 	if source and has_effect("frightened"):
 		effects.erase("frightened")  # Destroy the Profane ends when it's hurt
+	if source and source == singled_out and feature("supernatural_defense") > 0.0:
+		_quarry_touch = 0.3
 	if _pure:
 		_pure = false
 	else:
@@ -1032,6 +1048,10 @@ func _soaked(amount: float, source: Fighter, type: String) -> float:
 		amount *= 0.67
 	if has_effect("exposed"):
 		amount *= 1.25
+	if has_effect("glowmoss"):
+		amount *= Spells.GLOWMOSS
+	if has_effect("resilient") and source and type in ["Crush", "Pierce", "Slash"]:
+		amount = maxf(amount - Spells.RESILIENT * HeroKits.HP_SCALE, 0.0)  # Nature's Resilience
 	amount *= _taken_from(type, source)
 	if source and source.data.get("pack_leader", false) and state == State.STAGGER:
 		amount *= Nemeses.PACK_LEADER  # the Hound goes for whoever is off their feet
@@ -1061,8 +1081,8 @@ func _taken_from(type: String, source: Fighter) -> float:
 	elif type in data.get("vulnerable", []):
 		share = 2.0
 		word = "WEAK TO %s"
-	elif type in data.get("resists", []):
-		share = 0.5
+	elif type in data.get("resists", []) and not (source and source.singled_out == self and ClassFeatures.slays(source, self)):
+		share = 0.5  # the Monster Slayer's mark ignores it
 		word = "RESISTS %s"
 	if source and not word.is_empty():
 		Events.feature_used.emit(source, self, word % type.to_upper(), Color("ffd070") if share > 1.0 else Color("8d8a80"))
@@ -1171,6 +1191,8 @@ func heal(amount: float) -> void:
 
 
 func add_effect(effect: String, seconds: float) -> void:
+	if _quarry_touch > 0.0 and effect in Spells.HARMFUL:
+		seconds *= 0.5  # Supernatural Defense: the quarry's doing
 	if effect in ["root", "rooted", "held"] and not has_effect(effect) and Exploits.escapes(self):
 		return  # Sudden Escape
 	effects[effect] = maxf(effects.get(effect, 0.0), seconds)
@@ -1263,6 +1285,7 @@ func _tick_timers(delta: float) -> void:
 	protect_wait -= delta
 	sacred_wait -= delta
 	uncanny_wait -= delta
+	_quarry_touch -= delta
 	if has_effect("guardian_spirits") and is_up():
 		Spells.tend_spirits(self, delta)
 	if mana_tapped > 0:

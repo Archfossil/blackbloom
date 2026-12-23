@@ -147,7 +147,7 @@ func tidy() -> void:
 func tidy_feats() -> void:
 	if not Spells.casts_spells(job):
 		spells.clear()
-	if job != "Paladin":
+	if Spells.styles(job).is_empty():
 		style = ""
 	if Spells.casts_spells(job):
 		feats.clear()
@@ -184,10 +184,10 @@ func tidy_spells() -> void:
 	var callings: Dictionary = Spells.CALLINGS[job]
 	if not calling_choice in callings:
 		calling_choice = callings.keys()[0]
-	if job != "Paladin" or level < 2:
+	if Spells.styles(job).is_empty() or level < 2:
 		style = ""
-	elif not style in Spells.STYLES:
-		style = Spells.STYLES.keys()[0]
+	elif not style in Spells.styles(job):
+		style = Spells.styles(job).keys()[0]
 	var kept: Array[String] = []
 	for cantrips: bool in [true, false]:
 		var open := Spells.open_to(job, calling_choice, level, cantrips)

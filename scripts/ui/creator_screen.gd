@@ -257,7 +257,7 @@ const _ABOUT_SPECIALIST := "[color=#d8b65a]Specialist[/color]\nA d4 more on chec
 
 
 func _calling_label() -> String:
-	return {"Paladin": "Oath", "Cleric": "Domain"}.get(sheet.job, "Calling")
+	return {"Paladin": "Oath", "Cleric": "Domain", "Ranger": "Subclass"}.get(sheet.job, "Calling")
 
 
 ## A caster's chosen spells at creation, one row each: "Cantrip 1", "Spell 1".
@@ -304,6 +304,8 @@ func _about_calling() -> String:
 		var domain: Dictionary = Spells.DOMAINS[sheet.calling_choice]
 		return "[color=#d8b65a]%s Domain[/color]  (%s)\n%s\nGives: %s.\nMore Domains come later." % [sheet.calling_choice, domain.colour, domain.text,
 			", ".join(Spells.granted("Cleric", sheet.calling_choice, 5).map(Spells.spell_name))]
+	if sheet.job == "Ranger":
+		return "[color=#d8b65a]%s[/color]\n%s\nMore subclasses come later." % [sheet.calling_choice, Spells.HUNTS[sheet.calling_choice].text]
 	if sheet.job == "Paladin":
 		var oath: Dictionary = Spells.OATHS[sheet.calling_choice]
 		return "[color=#d8b65a]Oath of the %s[/color]  (%s)\n%s\nMore Oaths come later." % [sheet.calling_choice, oath.colour, oath.text]

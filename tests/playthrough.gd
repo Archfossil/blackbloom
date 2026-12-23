@@ -238,6 +238,9 @@ func _party() -> Array[CharacterSheet]:
 	if "fighter" in OS.get_cmdline_user_args():
 		party[1].job = "Fighter"
 		party[1].tidy()
+	if "ranger" in OS.get_cmdline_user_args():
+		party[2].job = "Ranger"  # the Rogue's place
+		party[2].tidy()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("level"):
 			for sheet in party:

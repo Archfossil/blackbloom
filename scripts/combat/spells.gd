@@ -1,5 +1,6 @@
 class_name Spells
-## Divine spells and the mana pool, as duel moves, for the Paladin and the Cleric.
+## Divine and Primordial spells and the mana pool, as duel moves, for the Paladin, the Cleric and
+## the Ranger. Every spell is in DIVINE; a Primordial one says so in `source`.
 ##
 ## Mana: a hero's pool is dice (CharacterSheet.mana_pool). Casting rolls the dice it costs, and the
 ## total, the Mana Roll, adds to what the spell does. A die that rolls a 1 turns Corrupt. Casting
@@ -41,6 +42,7 @@ const UNHOLY := ["undead", "wight"]
 
 const WHITE := Color("fff2c2")
 const RED := Color("ff8a3d")
+const GREEN := Color("9fdc6a")
 const MANA := Color("9fb4ff")
 
 ## level 0 is a cantrip. range in metres. focus: Concentration. calm: only with no foe aware of you.
@@ -84,11 +86,31 @@ const DIVINE := {
 		"text": "Daylight shines from you for the rest of the level: it lights the way and holds off dread, and the undead in it hit softer."},
 	"wall_of_hearthfire": {"name": "Wall of Hearthfire", "level": 3, "colour": "Red", "range": 10.0, "focus": true,
 		"text": "A wall of fire across your way for 30s: foes in it burn for 108 and the Mana Roll, friends passing through heal."},
+	# --- Primordial, for the Ranger ---
+	"mold_earth": {"name": "Mold Earth", "level": 0, "colour": "Green", "source": "Primordial", "range": 18.0,
+		"text": "Churn up the ground where you aim, 3m across: foes in it are slowed, for 30s."},
+	"guidance": {"name": "Guidance", "level": 0, "colour": "Green", "source": "Primordial", "range": 2.2,
+		"text": "A friend beside you, or you: the next blow within 4s can't be parried."},
+	"gale_burst": {"name": "Gale Burst", "level": 1, "colour": "Green", "source": "Primordial", "range": 4.5,
+		"text": "A blast of wind ahead of you: 56 and the Mana Roll, and pushed back. Half, and no push, if they dodge."},
+	"glowmoss_dust": {"name": "Glowmoss Dust", "level": 1, "colour": "Green", "source": "Primordial", "range": 18.0, "focus": true,
+		"text": "Glowing spores over a patch 6m across: foes in it that don't dodge can't hide, and every blow on them does 20% more, for 30s."},
+	"grasping_roots": {"name": "Grasping Roots", "level": 1, "colour": "Green", "source": "Primordial", "range": 27.0, "focus": true,
+		"text": "Roots burst up over a patch 6m across for 30s: foes in it that don't dodge are rooted, and may break free every 2s. The rest are slowed."},
+	"ground_tremor": {"name": "Ground Tremor", "level": 1, "colour": "Green", "source": "Primordial", "range": 3.0,
+		"text": "The ground heaves around you: 28 and the Mana Roll, and foes are thrown off their feet. Half if they dodge."},
+	"natural_healing": {"name": "Natural Healing", "level": 1, "colour": "White or Green", "source": "Primordial", "range": 2.2,
+		"text": "Heal a friend beside you, or yourself: 9 and the Mana Roll, eight times over."},
+	"spike_growth": {"name": "Spike Growth", "level": 2, "colour": "Green", "source": "Primordial", "range": 27.0, "focus": true, "lasts": INF,
+		"text": "Hidden spikes over a patch 6m across, while you hold it: foes moving through it are slowed, and take 40 every 1.5m."},
+	"natures_resilience": {"name": "Nature's Resilience", "level": 2, "colour": "Green", "source": "Primordial", "range": 2.2, "focus": true, "lasts": INF,
+		"text": "A friend beside you, or you: Crush, Pierce and Slash blows do 16 less, while you hold it."},
 }
 ## The order a new or AI Paladin learns them.
 const PREFERRED: Array[String] = ["holy_flame", "bless", "guiding_bolt", "mend_wounds", "word_of_radiance",
 	"shield_of_faith", "spirit_weapon", "guardian_spirits", "command", "hearthflame", "sanctuary", "warding_bond",
-	"prayer_of_mending", "searing_daylight", "searing_smite", "hold_fast", "lesser_wonder", "wall_of_hearthfire", "hearths_welcome"]
+	"prayer_of_mending", "searing_daylight", "searing_smite", "hold_fast", "lesser_wonder", "wall_of_hearthfire", "hearths_welcome",
+	"mold_earth", "guidance", "grasping_roots", "natural_healing", "ground_tremor", "gale_burst", "glowmoss_dust", "spike_growth", "natures_resilience"]
 
 ## Oaths: colour, text, and their spells by Paladin level. Only the Avenger so far.
 const OATHS := {
@@ -101,7 +123,21 @@ const DOMAINS := {
 	"Hearth": {"colour": "Red", "spells": {1: ["hearthflame", "sanctuary", "mend_wounds"], 3: ["hearths_welcome"], 5: ["wall_of_hearthfire"]},
 		"text": "Keeper of the Hearth: your road camps lower the Profile 1 more, past the Caravan's floor, and you take a second camp task. Warmth of Home: Channel Divinity heals every friend near you. Hearthguard (level 4): Cold hurts you half, and friends near you fill with dread slower."},
 }
-const CALLINGS := {"Paladin": OATHS, "Cleric": DOMAINS}
+## The Ranger's subclasses: only the Monster Slayer so far, from level 2. No spells of its own.
+const HUNTS := {
+	"Monster Slayer": {"colour": "", "spells": {},
+		"text": "From level 2. Monster Lore: marking a quarry tells you what it resists and what it fears. Slayer's Mark: against a Bloomspawn, Demon, Dragon, Spirit or Undead quarry, your Quarry Die is a size larger and your hits ignore its resistances. Supernatural Defense (level 4): what your quarry puts on you wears off twice as fast."},
+}
+const CALLINGS := {"Paladin": OATHS, "Cleric": DOMAINS, "Ranger": HUNTS}
+## Which spells each class draws on, and the colours it always has.
+const SOURCES := {"Paladin": "Divine", "Cleric": "Divine", "Ranger": "Primordial"}
+const COLOURS := {"Paladin": ["White"], "Cleric": ["White"], "Ranger": ["Green"]}
+const RANGER_STYLES := {
+	"Archery": "Your arrows and bolts do 10% more.",
+	"Duelling": "+16 damage a blow with a one-handed weapon and no weapon in the other hand. A shield is fine.",
+	"Two-Weapon Fighting": "With a Light weapon in each hand, every second light blow is your off hand's, and adds your DEX die.",
+}
+const ARCHERY := 1.1
 const STYLES := {
 	"Defence": "+1 Defense while you wear armour.",
 	"Duelling": "+16 damage a blow with a one-handed weapon and no weapon in the other hand. A shield is fine.",
@@ -120,7 +156,14 @@ const AURA_PER := 0.1               ## per ATT Mod Value, at least 1
 const TABLES := {
 	"Paladin": {"mana": [0, 1, 1, 1, 2], "level": [0, 1, 1, 1, 2], "cantrips": [0, 1, 1, 2, 2], "spells": [0, 2, 3, 3, 4]},
 	"Cleric": {"mana": [2, 2, 3, 3, 4], "level": [1, 1, 2, 2, 3], "cantrips": [3, 3, 3, 4, 4], "spells": [2, 3, 4, 5, 6]},
+	"Ranger": {"mana": [0, 1, 1, 1, 2], "level": [0, 1, 1, 1, 2], "cantrips": [0, 1, 1, 2, 2], "spells": [0, 2, 3, 3, 4]},
 }
+const GLOWMOSS := 1.2                    ## Glowmoss Dust: what blows on a lit foe do
+const RESILIENT := 2.0                   ## Nature's Resilience: DR
+const GALE_PUSH := 7.0
+const SLAYS: Array[String] = ["Bloomspawn", "Demon", "Dragon", "Spirit", "Undead"]
+## What Primeval Awareness tells of.
+const PRIMEVAL: Array[String] = ["Beast", "Bloomspawn", "Demon", "Dragon", "Spirit", "Undead"]
 const CHANNEL_USES := [0, 1, 1, 1, 2]   ## the Cleric's Channel Divinity, by level
 const SACRED_EVERY := TURN               ## Sacred Strike: once a turn
 const FRIGHTENED := MINUTE               ## Destroy the Profane
@@ -151,14 +194,21 @@ static func casts_spells(job: String) -> bool:
 	return TABLES.has(job)
 
 
+## A class's Fighting Styles: the Paladin's or the Ranger's. Empty for anyone else.
+static func styles(job: String) -> Dictionary:
+	return {"Paladin": STYLES, "Ranger": RANGER_STYLES}.get(job, {})
+
+
 ## The spells a caster of this class, Oath or Domain and level could choose, best first: cantrips or
 ## levelled spells. What the Oath or Domain gives isn't chosen.
 static func open_to(job: String, calling: String, level: int, cantrips: bool) -> Array[String]:
-	var colours := ["White", String(CALLINGS[job].get(calling, {}).get("colour", ""))]
+	var colours: Array = COLOURS.get(job, ["White"]) + [String(CALLINGS[job].get(calling, {}).get("colour", ""))]
 	var gifts := granted(job, calling, 5)
 	var out: Array[String] = []
 	for id in PREFERRED:
 		var spell: Dictionary = DIVINE[id]
+		if String(spell.get("source", "Divine")) != SOURCES.get(job, "Divine"):
+			continue
 		if id in gifts or not Array(String(spell.colour).split(" or ")).any(func(c: String) -> bool: return c in colours):
 			continue
 		if (int(spell.level) == 0) == cantrips and int(spell.level) <= table(job, "level", level):
@@ -398,6 +448,80 @@ static func cast(f: Fighter, id: String) -> String:
 				return "Nobody there to fight"
 			SpiritWeapon.summon(f, foe, spend(f, 2))
 			Events.feature_used.emit(f, foe, "SPIRIT WEAPON", WHITE)
+		"mold_earth":
+			WildPatch.lay(f, "mold", _spot(f, spell.range), "")
+			Events.feature_used.emit(f, f, "MOLD EARTH", GREEN)
+		"guidance":
+			var friend := f
+			for other in AbilityRunner.friends_within(f, spell.range):
+				if other != f and (friend == f or f.flat_distance(other) < f.flat_distance(friend)):
+					friend = other
+			friend.add_effect("guidance", TURN)
+			Events.feature_used.emit(f, friend, "GUIDANCE", GREEN)
+		"gale_burst":
+			var foes := AbilityRunner.foes_within(f, spell.range).filter(func(foe: Fighter) -> bool:
+				return f.forward().dot(f.global_position.direction_to(foe.global_position) * Vector3(1, 0, 1)) > 0.5)
+			if foes.is_empty():
+				return "Nobody in front of you"
+			var roll := spend(f, 1)
+			var hurt := (7.0 + roll) * HeroKits.HP_SCALE * f.vigour()
+			for foe: Fighter in foes:
+				glow(f, foe, func(victim: Fighter) -> void:
+					victim.take_damage(hurt, f, "Crush")
+					victim.velocity += f.global_position.direction_to(victim.global_position) * Vector3(1, 0, 1) * GALE_PUSH * control_share(victim)
+					victim.stagger(0.6 * control_share(victim)),
+					func(victim: Fighter) -> void: victim.take_damage(hurt * 0.5, f, "Crush"))
+		"ground_tremor":
+			var foes := AbilityRunner.foes_within(f, spell.range)
+			if foes.is_empty():
+				return "Nobody close enough"
+			var roll := spend(f, 1)
+			var hurt := (3.5 + roll) * HeroKits.HP_SCALE * f.vigour()
+			for foe: Fighter in foes:
+				glow(f, foe, func(victim: Fighter) -> void:
+					victim.take_damage(hurt, f, "Crush")
+					if victim.is_up():
+						victim.stagger(1.5 * control_share(victim)),
+					func(victim: Fighter) -> void: victim.take_damage(hurt * 0.5, f, "Crush"))
+			Events.feature_used.emit(f, f, "GROUND TREMOR", GREEN)
+		"glowmoss_dust":
+			var spot := _spot(f, spell.range)
+			var foes := AbilityRunner.foes_within(f, spell.range + WildPatch.RADIUS).filter(func(foe: Fighter) -> bool:
+				return foe.global_position.distance_to(spot) <= WildPatch.RADIUS + 0.5)
+			spend(f, 1)
+			focus(f, id, [] as Array[Fighter], "glowmoss")
+			WildPatch.lay(f, "glowmoss", spot, id)
+			for foe: Fighter in foes:
+				glow(f, foe, func(victim: Fighter) -> void:
+					if holding(f, id):
+						victim.add_effect("glowmoss", MINUTE)
+						victim.lurking = false
+						f.focus_on.append(victim))
+		"grasping_roots":
+			var spot := _spot(f, spell.range)
+			spend(f, 1)
+			focus(f, id, [] as Array[Fighter], "")
+			var patch := WildPatch.lay(f, "roots", spot, id)
+			for foe: Fighter in AbilityRunner.foes_within(f, spell.range + WildPatch.RADIUS):
+				if foe.global_position.distance_to(spot) <= WildPatch.RADIUS + 0.5:
+					glow(f, foe, func(victim: Fighter) -> void: patch.hold(victim))
+		"spike_growth":
+			spend(f, 2)
+			focus(f, id, [] as Array[Fighter], "")
+			WildPatch.lay(f, "spikes", _spot(f, spell.range), id)
+		"natural_healing":
+			var patient := _patient(f, spell.range, false)
+			if patient == null:
+				return "Nobody beside you is hurt"
+			var amount := (9.0 + spend(f, 1)) * HeroKits.HP_SCALE
+			patient.heal(amount)
+			Events.feature_used.emit(f, patient, "+%d" % roundi(amount), GREEN)
+		"natures_resilience":
+			var ward := _patient(f, spell.range, true)
+			spend(f, 2)
+			ward.add_effect("resilient", INF)
+			focus(f, id, [ward] as Array[Fighter], "resilient")
+			Events.feature_used.emit(f, ward, "NATURE'S RESILIENCE", GREEN)
 		"warding_bond":
 			var friend: Fighter = null
 			for other in AbilityRunner.friends_within(f, spell.range):
@@ -409,9 +533,17 @@ static func cast(f: Fighter, id: String) -> String:
 			friend.bonded_to = f
 			friend.add_effect("warded", INF)
 			Events.feature_used.emit(f, friend, "WARDING BOND", WHITE)
-	if id in ["holy_flame", "word_of_radiance", "hearthflame", "guiding_bolt", "command", "hold_fast", "spirit_weapon"]:
+	if id in ["holy_flame", "word_of_radiance", "hearthflame", "guiding_bolt", "command", "hold_fast", "spirit_weapon",
+			"gale_burst", "ground_tremor", "glowmoss_dust", "grasping_roots", "spike_growth", "mold_earth"]:
 		f.effects.erase("sanctuary")  # a harmful spell ends your own
 	return ""
+
+
+## Where a patch of ground goes: on the target, if it's in reach, else where the caster aims.
+static func _spot(f: Fighter, reach: float) -> Vector3:
+	if is_instance_valid(f.target) and f.flat_distance(f.target) <= reach:
+		return f.target.global_position
+	return AbilityRunner._aim_spot(f, reach)
 
 
 ## Is any foe near enough aware of this hero? Some spells want a quiet moment.
@@ -466,20 +598,23 @@ static func _patient(f: Fighter, reach: float, anyone: bool) -> Fighter:
 	return f if anyone else null
 
 
-## A save: the foe glows, and lands it unless it dodges first.
-static func glow(f: Fighter, foe: Fighter, then: Callable) -> void:
+## A save: the foe glows, and lands it unless it dodges first. `slipped`, if given, is what
+## happens to one that dodged: half, for most.
+static func glow(f: Fighter, foe: Fighter, then: Callable, slipped := Callable()) -> void:
 	foe.add_effect("glowing", GLOW + 0.1)
 	foe.effects.erase("slipped")
 	foe.rig.flash()
-	foe.get_tree().create_timer(GLOW, false, true).timeout.connect(func() -> void: land(f, foe, then))
+	foe.get_tree().create_timer(GLOW, false, true).timeout.connect(func() -> void: land(f, foe, then, slipped))
 
 
-static func land(f: Fighter, foe: Fighter, then: Callable) -> void:
+static func land(f: Fighter, foe: Fighter, then: Callable, slipped := Callable()) -> void:
 	if not is_instance_valid(foe) or not foe.is_up() or not is_instance_valid(f):
 		return
 	foe.effects.erase("glowing")
 	if foe.has_effect("slipped"):
 		Events.feature_used.emit(f, foe, "SLIPS IT", Color("8d8a80"))
+		if slipped.is_valid():
+			slipped.call(foe)
 		return
 	then.call(foe)
 
@@ -661,3 +796,31 @@ static func hearthguarded(f: Fighter) -> bool:
 				and other.flat_distance(f) <= HEARTH_REACH:
 			return true
 	return false
+
+
+# --- The Ranger ---
+
+## Primeval Awareness: a mana die, and the land says which kinds of creature are in this dungeon,
+## but not where or how many.
+static func primeval_awareness(f: Fighter) -> String:
+	if ready_dice(f) < 1:
+		return "Not enough mana to read the land"
+	var kinds: Array[String] = []
+	for other: Fighter in f.get_tree().get_nodes_in_group("fighters"):
+		if other.faction != f.faction and other.state != Fighter.State.DEAD:
+			_note_kind(kinds, ClassFeatures.kind_of(other.data))
+	if Run.map != null:
+		for node: Dictionary in Run.map.nodes:
+			if node.get("status", 0) != DungeonMap.Status.SECURED:
+				for id: String in Enemies.DATA:
+					if String(Enemies.DATA[id].get("race", "")) == String(node.get("race", "")):
+						_note_kind(kinds, ClassFeatures.kind_of(Enemies.DATA[id]))
+	spend(f, 1)
+	var said := "nothing but people" if kinds.is_empty() else ", ".join(kinds.map(func(k: String) -> String: return k if k in ["Bloomspawn", "Undead"] else k + "s"))
+	Events.say("The land speaks of %s" % said, GREEN)
+	return ""
+
+
+static func _note_kind(kinds: Array[String], kind: String) -> void:
+	if kind in PRIMEVAL and not kind in kinds:
+		kinds.append(kind)

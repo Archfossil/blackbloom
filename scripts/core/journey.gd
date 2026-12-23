@@ -38,7 +38,7 @@ var armor := 5
 var mobility := 5
 var crew := 3
 var supplies := 0
-## post: party index. guide, warden, wainwright, quartermaster: each filled by a hero at their level (1).
+## post: party index. guide, warden, wainwright, quartermaster: each filled by a hero, working at level_of().
 var posts := {}
 ## The next card's tests have advantage: friendly travellers sharing the road.
 var helped := false
@@ -134,8 +134,30 @@ func raise(by: int) -> void:
 	profile = clampi(profile + by, 1, die)
 
 
+## The level a post is held at: the hero's own, and two more for a Ranger as Guide, Quartermaster
+## or Warden (Wilderness Explorer). 0 if nobody holds it.
 func level_of(post: String) -> int:
-	return 1 if posts.has(post) and Run.party[posts[post]].alive else 0
+	if not posts.has(post) or not Run.party[posts[post]].alive:
+		return 0
+	var data: Dictionary = Run.party[posts[post]].data
+	return int(data.get("level", 1)) + (EXPLORER if data.get("job", "") == "Ranger" and post in EXPLORER_POSTS else 0)
+
+
+const EXPLORER := 2
+const EXPLORER_POSTS: Array[String] = ["guide", "quartermaster", "warden"]
+## Primeval Awareness on the road: the day it was used, and the card it read.
+var land_read_on := -1
+var land_read := ""
+
+
+## Is this hero a Ranger? They forage and scout ahead with advantage.
+static func explorer(i: int) -> bool:
+	return Run.party[i].data.get("job", "") == "Ranger"
+
+
+## Does this hero carry a Snare Kit? Their foraging finds more.
+static func has_snares(i: int) -> bool:
+	return (Run.party[i].case as Backpack).items().any(func(item: Dictionary) -> bool: return item.name == "Snare Kit")
 
 
 ## Camp Supplies each person eats at a camp.
