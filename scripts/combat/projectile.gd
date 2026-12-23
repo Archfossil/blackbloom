@@ -56,6 +56,7 @@ func _magic() -> bool:
 
 
 func _ready() -> void:
+	add_to_group("projectiles")
 	if spec.has("range"):
 		_life = float(spec.range) / float(spec.speed)
 	var magic := _magic()

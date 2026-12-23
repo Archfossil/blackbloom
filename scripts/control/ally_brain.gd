@@ -4,6 +4,9 @@ extends Brain
 
 const MAX_LEAD := 11.0            ## metres ahead of the player before the front stops to wait
 const ACT_RANGE := 6.5            ## how near the front gets before it talks, or charges
+const SHIELD_KEEP := 0.4          ## seconds the shield stays up after the danger passes
+const SHIELD_LOW := 0.25          ## below this share of its guard, the shield comes down to mend
+const SHOT_SEEN := 9.0            ## metres off an incoming shot is seen
 
 var active := true
 var leader: Fighter
@@ -17,6 +20,7 @@ var _ability_wait := 2.0
 var _heeding: Object            ## the friend or falling volley being avoided
 var _heed_in := 0.0              ## seconds before noticing it
 var _heed_roll := false          ## whether to dive clear at the last moment
+var _shield_for := 0.0           ## seconds left behind the raised shield
 
 
 func _init(p_fighter: Fighter, p_level: NodeLevel) -> void:
@@ -58,6 +62,37 @@ func _physics_process(delta: float) -> void:
 		Squad.Order.RETREAT: _fall_back(delta)
 		_: _follow(delta)
 	_heed_friends(delta)
+	_raise_shield(delta)
+
+
+## A hero with a shield raises it when a blow is coming at them, or a shot, and lowers it to swing,
+## cast or dodge, or when the guard is nearly spent and wants mending.
+func _raise_shield(delta: float) -> void:
+	_shield_for -= delta
+	if fighter.shield.is_empty() or fighter.ranged_mode or fighter.holds_torch or fighter.carrying:
+		return
+	var intent := fighter.intent
+	if intent.light or intent.heavy or intent.dodge or intent.special >= 0 or intent.ability >= 0 or intent.sprint:
+		_shield_for = 0.0
+		return
+	if fighter.shield_guard < float(fighter.shield.capacity) * SHIELD_LOW:
+		return
+	if _in_danger():
+		_shield_for = SHIELD_KEEP
+	intent.shield = _shield_for > 0.0
+
+
+func _in_danger() -> bool:
+	for foe: Fighter in fighter.get_tree().get_nodes_in_group("fighters"):
+		if foe.state == Fighter.State.WINDUP and not foe.attack.ranged and foe.is_hostile_to(fighter) \
+				and fighter.flat_distance(foe) < foe.attack.reach + 1.2 and foe._faces(fighter, 60.0):
+			return true
+	for shot: Projectile in fighter.get_tree().get_nodes_in_group("projectiles"):
+		if is_instance_valid(shot.source) and shot.source.is_hostile_to(fighter) and not shot.ghost:
+			var to_me := fighter.chest() - shot.global_position
+			if to_me.length() < SHOT_SEEN and shot.direction.dot(to_me.normalized()) > 0.9:
+				return true
+	return false
 
 
 ## Away from whoever is close. With nobody left to help, for the nearest way out.

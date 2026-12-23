@@ -247,6 +247,16 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Every hero,** AI companions too. The AI uses what has a button, wherever it is. Each hero's layout is their own in split screen and online.
 - **"Put this spell on the bar"** is gone; preparing and swapping spells stay where they were.
 
+## Rulings (2026-12-23, gear follow-ups)
+
+- **Ranged weapons in hand:** a Ranged weapon in the main hand gives any hero a Ready move to shoot, shots scaled from its damage and range from the catalogue. A melee weapon in hand takes shooting away, from a Ranger too. The Wizard's crossbow stays. Ammunition isn't counted.
+- **Thrown weapons:** a Thrown weapon in the main hand gives a Throw move, a quick shot scaled from its damage. Spares in the pack go first, then the one in hand (bare-handed until it's picked up). They land as a pile to pick up, and come back when the node is secured.
+- **Companions raise shields** when a blow is wound up at them or a shot is coming, and lower them to swing, cast or dodge, or when the guard is nearly spent.
+- **Elite is Masterwork armour and shields,** from the wiki's materials: +1 AR (a shield +1 Defense) and the material's property, mapped to resistances, noise, speed, DR, knockback, rest and slots. Worn without Expert Armory, it's the plain base piece. Elite weapons wait to be written.
+- **Getting Masterwork:** commissioned at the Workshops (a piece you own and a material, the material's price, ready after 3 days), or rarely found in each contract dungeon's last hoard.
+- **Buying gear at creation:** take the class kit as now, or shop Simple pieces from your own class's catalogues with the 100 gp, the rest kept as coin. Companions keep their kits.
+- **One at a time:** shields, then ranged and thrown, then creation, then Masterwork, each committed on its own.
+
 ## Rulings (2026-12-23, swapping a Talent)
 
 - **One Talent for another** the hero could take without it, or the same Talent with another choice (weapon, colour, damage type, class, attribute). Skill Advances and gear steps stay as chosen.

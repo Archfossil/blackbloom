@@ -29,7 +29,7 @@ const PARTS := {
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_cellar"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
-	"gear": ["_test_gear", "_test_shield", "_test_gear_trade"],
+	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_gear_trade"],
 	"repute": ["_test_repute", "_test_law"],
 	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens", "_test_fighter_paths_sheet", "_test_fighter_paths_duel"],
 	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens", "_test_oaths_sheet", "_test_oaths_duel"],
@@ -4162,6 +4162,45 @@ func _test_shield() -> void:
 	hero.put_on({"hand": {"damage": 1.5, "windup": 1.2, "block": 1.0}})
 	hero.begin_attack(false)
 	check(is_equal_approx(hero.attack.damage, plain[0] * 1.5) and is_equal_approx(hero.attack.windup, plain[1] * 1.2), "the weapon in hand sets the blow")
+	arena.free()
+
+
+func _test_ai_shield() -> void:
+	section("companions raise their shields")
+	get_tree().paused = false
+	var arena := _arena()
+	var hero := Fighter.spawn("paladin", HeroKits.fighter_data(HeroKits.companions()[1]), Fighter.Faction.PARTY)
+	var orc := Fighter.spawn("orc_raider", Enemies.data("orc_raider"), Fighter.Faction.DENIZEN)
+	arena.add_child(hero)
+	arena.add_child(orc)
+	hero.global_position = Vector3(0, 0.02, 0)
+	orc.global_position = Vector3(0, 0.02, -1.8)
+	orc.rotation.y = PI
+	await ticks(2)
+	var brain := AllyBrain.new(hero, null)
+	brain._raise_shield(0.1)
+	check(not hero.intent.shield, "nothing coming: the shield stays down")
+	orc.attack = Attack.from_weapon(orc.weapon, Dir.TOP, true)
+	orc._enter(Fighter.State.WINDUP)
+	brain._raise_shield(0.1)
+	check(hero.intent.shield, "a blow wound up at them: up it goes")
+	hero.intent.shield = false
+	hero.intent.light = true
+	brain._raise_shield(0.1)
+	check(not hero.intent.shield, "but not when they want to swing")
+	hero.intent.light = false
+	hero.shield_guard = float(hero.shield.capacity) * 0.1
+	brain._raise_shield(0.1)
+	check(not hero.intent.shield, "nor with the guard nearly spent")
+	hero.shield_guard = float(hero.shield.capacity)
+	orc._enter(Fighter.State.FREE)
+	orc.global_position = Vector3(0, 0.02, -7.0)
+	brain._shield_for = 0.0
+	orc.target = hero
+	Projectile.launch(orc, {"speed": 20.0, "color": Color.WHITE, "damage": 1.0, "stagger": 0.1})
+	brain._raise_shield(0.1)
+	check(hero.intent.shield, "and against a shot coming at them")
+	brain.free()
 	arena.free()
 
 
