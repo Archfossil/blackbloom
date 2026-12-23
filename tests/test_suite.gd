@@ -33,6 +33,7 @@ const PARTS := {
 	"repute": ["_test_repute", "_test_law"],
 	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens"],
 	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens"],
+	"cleric": ["_test_cleric_sheet", "_test_cleric_duel", "_test_cleric_camp"],
 }
 
 var fails := 0
@@ -4596,7 +4597,7 @@ func _test_paladin_sheet() -> void:
 	var p5 := _paladin(5)
 	check(p5.chosen_spells(true).size() == 2 and p5.chosen_spells(false).size() == 4 and "hold_fast" in p5.spells, "level 5: two cantrips, four spells, and Hold Fast")
 	check(p5.spells.all(func(id: String) -> bool: return Spells.DIVINE[id].colour in ["White", "Red"]), "only White and the Avenger's Red")
-	check(Spells.open_to("Avenger", 4, false).all(func(id: String) -> bool: return Spells.cost(id) <= 1) and "spirit_weapon" in Spells.open_to("Avenger", 5, false), "level 2 spells open at level 5")
+	check(Spells.open_to("Paladin", "Avenger", 4, false).all(func(id: String) -> bool: return Spells.cost(id) <= 1) and "spirit_weapon" in Spells.open_to("Paladin", "Avenger", 5, false), "level 2 spells open at level 5")
 	var back := CharacterSheet.from_dict(p5.to_dict())
 	check(back.spells == p5.spells and back.style == p5.style and back.calling_choice == "Avenger", "kept on the sheet")
 	var d1 := HeroKits.fighter_data(p1)
@@ -4789,7 +4790,7 @@ func _test_paladin_screens() -> void:
 	check(sheet.spells.size() == 4 and "searing_smite" in sheet.spells and main._pause_menu.heading == "Training", "two spells, and the Oath's Searing Smite (%s)" % str(sheet.spells))
 	check("refocus" in Run.party[0].data.abilities and Run.party[0].data.specials == ["divine_smite", "searing_smite"], "on the bar and on X and Y")
 	main._pause_menu.queue_free()
-	main._paladin_spells(0, "")
+	main._caster_spells(0, "")
 	await ticks(1)
 	var swap: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Swap"))
 	var was: String = main._sheet_of(0).chosen_spells(false)[0]
@@ -4801,4 +4802,179 @@ func _test_paladin_screens() -> void:
 	for c in main._ui.get_children():
 		if c is DiceTray:
 			c.free()
+	main.free()
+
+
+func _cleric(level := 1) -> CharacterSheet:
+	var sheet: CharacterSheet = HeroKits.companions()[0]
+	sheet.tidy()
+	sheet.at_level(level)
+	return sheet
+
+
+func _test_cleric_sheet() -> void:
+	section("the Cleric on paper")
+	var c1 := _cleric()
+	check(c1.calling_choice == "Hearth" and c1.chosen_spells(true).size() == 3 and c1.chosen_spells(false).size() == 2, "level 1: the Hearth, three cantrips and two spells prepared (%s)" % str(c1.spells))
+	check(["hearthflame", "sanctuary", "mend_wounds"].all(func(id: String) -> bool: return id in c1.spells), "and the Hearth's own: Hearthflame, Sanctuary and Mend Wounds")
+	check(c1.mana_pool()[0] >= 2, "two class mana dice at least")
+	var c4 := _cleric(4)
+	var c5 := _cleric(5)
+	check(c4.chosen_spells(true).size() == 3, "a fourth cantrip waits: White and Red have only three to choose")
+	check(c5.chosen_spells(false).size() == 6 and "wall_of_hearthfire" in c5.spells and "hearths_welcome" in c5.spells, "level 5: six prepared, and the Domain's Hearth's Welcome and Wall of Hearthfire")
+	check("guardian_spirits" in Spells.open_to("Cleric", "Hearth", 5, false) and not "guardian_spirits" in Spells.open_to("Cleric", "Hearth", 4, false), "level 3 spells at level 5")
+	check(not "hearthflame" in Spells.open_to("Cleric", "Hearth", 1, true) and "hearthflame" in Spells.open_to("Paladin", "Avenger", 2, true), "what the Domain gives isn't chosen")
+	var back := CharacterSheet.from_dict(c5.to_dict())
+	check(back.spells == c5.spells and back.calling_choice == "Hearth", "kept on the sheet")
+	var d1 := HeroKits.fighter_data(c1)
+	var d2 := HeroKits.fighter_data(_cleric(2))
+	var d5 := HeroKits.fighter_data(c5)
+	check(d1.specials.size() == 2 and Spells.known(d1.specials[0]) and d1.abilities[0] == "refocus", "level 1: spells on X and Y, Refocus first on the bar")
+	var old := ["shield_bash", "force_wave", "dispel", "mend", "brace", "war_cry", "tongues", "rescue", "hush", "second_wind"]
+	check(not old.any(func(id: String) -> bool: return id in d1.specials or id in d5.abilities), "the old powers are gone")
+	check("destroy_the_profane" in d2.abilities and "warmth_of_home" in d2.abilities and not "destroy_the_profane" in d1.abilities, "Channel Divinity from level 2")
+	check(not "hearths_welcome" in d5.abilities and not "hearths_welcome" in d5.specials and d5.abilities.size() <= 8, "camp spells take no button")
+	check(d2.features.channel == 1.0 and d5.features.channel == 2.0 and HeroKits.fighter_data(_cleric(3)).features.sacred_strike == 28.0
+		and d5.features.destroys == 1.0 and not d2.features.has("sacred_strike"), "Channel Divinity once, twice at 5; Sacred Strike at 3; destroying at 5")
+	var d4 := HeroKits.fighter_data(c4)
+	check(d4.features.hearthguard == 1.0 and "Cold" in d4.resists and not d2.features.has("hearthguard"), "Hearthguard at 4")
+	check(d1.steady == c1.trained("CON (Concentration)"), "steady with CON (Concentration)")
+
+
+func _test_cleric_duel() -> void:
+	section("the Cleric in a duel")
+	var arena := _arena()
+	var hero := Fighter.spawn("cleric", HeroKits.fighter_data(_cleric(5)), Fighter.Faction.PARTY)
+	var friend := Fighter.spawn("warrior", HeroKits.fighter_data(_paladin(1)), Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	arena.add_child(friend)
+	hero.global_position = Vector3(0, 0.02, 0)
+	friend.global_position = Vector3(1.5, 0.02, 0)
+	hero.mana_dice = 8
+	hero.rng.seed = 3
+	var skel := Fighter.spawn("skeleton", Enemies.data("skeleton"), Fighter.Faction.DENIZEN)
+	arena.add_child(skel)
+	skel.global_position = Vector3(0, 0.02, -4)
+	await ticks(2)
+	# Destroy the Profane: at level 5 an ordinary undead falls.
+	check(Spells.destroy_the_profane(hero) == "" and not Spells.channel_left(hero) == false, "Destroy the Profane, one use of two")
+	await ticks(45)
+	check(skel.state == Fighter.State.DEAD, "the skeleton is destroyed")
+	# At level 2 it's frightened instead, until something hurts it.
+	var low := Fighter.spawn("cleric", HeroKits.fighter_data(_cleric(2)), Fighter.Faction.PARTY)
+	arena.add_child(low)
+	low.global_position = Vector3(10, 0.02, 0)
+	var zombie := Fighter.spawn("zombie", Enemies.data("zombie"), Fighter.Faction.DENIZEN)
+	arena.add_child(zombie)
+	zombie.global_position = Vector3(10, 0.02, -4)
+	await ticks(2)
+	check(Spells.destroy_the_profane(low) == "" and not Spells.channel_left(low), "a level 2 Cleric's only use")
+	await ticks(45)
+	check(zombie.has_effect("frightened") and zombie.commanded_by == low, "the zombie is frightened of them")
+	zombie.take_damage(5.0, friend)
+	check(not zombie.has_effect("frightened"), "until it's hurt")
+	low.spent["mana_corrupt"] = 1
+	Spells.short_rest(low)
+	check(Spells.channel_left(low) and Spells.corrupt(low) == 0, "securing a node is a short rest: Channel Divinity back, Corrupt dice clean")
+	zombie.retire()
+	low.retire()
+	# Warmth of Home, Mend Wounds, Divine Healer.
+	friend.hp = friend.max_hp * 0.3
+	var was := friend.hp
+	check(Spells.warmth_of_home(hero) == "" and friend.hp >= minf(was + hero.feature("warmth"), friend.max_hp) - 0.1, "Warmth of Home heals a friend near you")
+	friend.global_position = Vector3(1.0, 0.02, 0)
+	friend.hp = friend.max_hp * 0.3
+	was = friend.hp
+	check(Spells.cast(hero, "mend_wounds") == "" and friend.hp >= was + 3.0 * 8.0 + hero.feature("divine_healer") - 0.1, "Mend Wounds, with Divine Healer")
+	# Sacred Strike, once a turn.
+	var orc := _dummy(arena, Vector3(0, 0, -1.8))
+	await ticks(1)
+	var first := ClassFeatures.extra_damage(hero, orc, false, false)
+	var second := ClassFeatures.extra_damage(hero, orc, false, false)
+	check(first >= 28.0 and second < 28.0, "Sacred Strike: 1d6 once every few seconds")
+	# Prayer of Mending wants a quiet moment.
+	check(Spells.cast(hero, "prayer_of_mending") != "", "no Prayer of Mending with a foe aware of you")
+	orc.pacified = true
+	friend.hp = friend.max_hp * 0.3
+	was = friend.hp
+	check(Spells.cast(hero, "prayer_of_mending") == "" and friend.hp > was, "with none, it heals")
+	orc.pacified = false
+	# Guardian Spirits.
+	var hp := orc.hp
+	check(Spells.cast(hero, "guardian_spirits") == "" and hero.has_effect("guardian_spirits"), "Guardian Spirits circle you")
+	Spells.tend_spirits(hero, 0.1)
+	check(orc.hp < hp and orc.has_effect("slowed"), "and burn and slow a foe close by")
+	hp = orc.hp
+	Spells.tend_spirits(hero, 0.1)
+	check(is_equal_approx(orc.hp, hp), "every few seconds, not every moment")
+	# Searing Daylight.
+	hero.mana_tapped = 0
+	hero.spent.erase("mana_corrupt")
+	check(Spells.cast(hero, "searing_daylight") == "" and is_equal_approx(hero.brightness(), 1.0) and Spells.in_daylight(friend), "Searing Daylight lights you and those near you")
+	# Wall of Hearthfire.
+	hero.mana_tapped = 0
+	hero.spent.erase("mana_corrupt")
+	hero.rotation.y = 0.0
+	check(Spells.cast(hero, "wall_of_hearthfire") == "" and Spells.holding(hero, "wall_of_hearthfire"), "a Wall of Hearthfire, held")
+	await ticks(1)
+	var walls := get_tree().get_nodes_in_group("hearth_walls")
+	check(walls.size() == 1 and (walls[0] as HearthWall).touches(hero.global_position + hero.forward() * HearthWall.AHEAD + hero.global_basis.x * 3.0)
+		and not (walls[0] as HearthWall).touches(hero.global_position), "across your way, ahead of you")
+	Spells.lose_focus(hero)
+	await ticks(2)
+	check(get_tree().get_nodes_in_group("hearth_walls").is_empty(), "and gone when you let go")
+	# Hearthguard: dread comes slower near a Hearth Cleric of level 4.
+	friend.dread_meter = 0.0
+	friend.add_dread_meter(0.5)
+	check(is_equal_approx(friend.dread_meter, 0.5 * Spells.HEARTH_DREAD), "Hearthguard: dread comes slower close by")
+	# Trained in CON (Concentration): a heavy blow doesn't break it.
+	hero.data.steady = true
+	hero.mana_tapped = 0
+	hero.spent.erase("mana_corrupt")
+	Spells.cast(hero, "bless")
+	hero._enter(Fighter.State.FREE)
+	hero.guard = Dir.LEFT
+	orc.rotation.y = PI
+	hero.receive_attack(orc, Attack.from_weapon(orc.weapon, Dir.TOP, true))
+	check(Spells.holding(hero, "bless"), "steady: a heavy blow doesn't end Concentration")
+	arena.queue_free()
+
+
+func _test_cleric_camp() -> void:
+	section("the Cleric at camp")
+	Run.start_party(HeroKits.fill_party(_cleric(3)), 37, "barrow", true)
+	var j := Journey.new()
+	j.supplies = 500
+	j.profile = 3
+	j.low = 2
+	var plain := j.camp()
+	check(j.profile == 2 and 500 - j.supplies == j.mouths() * j.eats(), "a plain camp: the Profile to the floor, 10 each")
+	j.profile = 3
+	j.supplies = 500
+	var kept := j.camp(false, true, true)
+	check(j.profile == 1 and 500 - j.supplies == j.mouths() * 5 and not kept.found, "a Hearth camp with Hearth's Welcome: past the floor, 5 each, nobody gets in")
+	check(plain.has("found"), "")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.coins = 500
+	main.enter_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	main._caster_spells(0, "")
+	await ticks(1)
+	check(main._pause_menu.heading.begins_with("Spells") and main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Prepare")), "a Cleric prepares spells in town")
+	var hp: float = Run.party[0].hp
+	var was: String = main._sheet_of(0).chosen_spells(false)[0]
+	var prepare: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Prepare %s" % Spells.spell_name(was)))
+	prepare[0][1].call()
+	await ticks(1)
+	main._pause_menu.buttons[0][1].call()
+	await ticks(1)
+	check(not was in main._sheet_of(0).spells and Run.party[0].hp == hp, "another spell prepared, and nobody healed by it")
+	check(main._level.heroes[0].abilities == Run.party[0].data.abilities, "the hero in front of you has it now")
+	main._pause_menu.queue_free()
+	main._on_camped()
+	await ticks(1)
+	check(main._pause_menu.heading == "The camp" and str(main._pause_menu.buttons[0][0]).begins_with("Prepare spells"), "after a campfire, a Cleric may prepare others")
 	main.free()

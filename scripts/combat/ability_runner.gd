@@ -28,6 +28,10 @@ static func fire(f: Fighter, id: String) -> void:
 			_or_refund(f, id, ClassFeatures.get_over_here(f))
 		"refocus":
 			_or_refund(f, id, Spells.refocus(f))
+		"destroy_the_profane":
+			_or_refund(f, id, Spells.destroy_the_profane(f))
+		"warmth_of_home":
+			_or_refund(f, id, Spells.warmth_of_home(f))
 		"crushing_blow":
 			f.add_effect("crushing", 6.0)
 		"rain_of_steel":

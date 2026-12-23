@@ -203,11 +203,11 @@ func _build_skills() -> void:
 	_build_feats()
 
 
-## A Fighter's Calling and Feats, or a Paladin's Oath, after the skills.
+## A Fighter's Calling and Feats, a Paladin's Oath, or a Cleric's Domain and spells, after the skills.
 func _build_feats() -> void:
-	if not sheet.job in ["Fighter", "Paladin"]:
+	if not sheet.job == "Fighter" and not Spells.casts_spells(sheet.job):
 		return
-	var callings: Array = (Feats.CALLINGS if sheet.job == "Fighter" else Spells.OATHS).keys()
+	var callings: Array = (Feats.CALLINGS if sheet.job == "Fighter" else Spells.CALLINGS[sheet.job]).keys()
 	var calling_row := _row(_calling_label(), func() -> String: return sheet.calling_choice)
 	calling_row.stepped.connect(func(by: int) -> void:
 		sheet.calling_choice = callings[wrapi(callings.find(sheet.calling_choice) + by, 0, callings.size())]
@@ -218,6 +218,8 @@ func _build_feats() -> void:
 		_about = _about_calling()
 		_write_summary())
 	_skills.add_child(calling_row)
+	for row in _spell_rows():
+		_skills.add_child(row)
 	for i in sheet.feats.size():
 		var row := _row("Feat %d" % (i + 1), func() -> String: return Feats.feat_name(sheet.feats[i]))
 		row.stepped.connect(func(by: int) -> void:
@@ -233,10 +235,53 @@ func _build_feats() -> void:
 
 
 func _calling_label() -> String:
-	return "Oath" if sheet.job == "Paladin" else "Calling"
+	return {"Paladin": "Oath", "Cleric": "Domain"}.get(sheet.job, "Calling")
+
+
+## A caster's chosen spells at creation, one row each: "Cantrip 1", "Spell 1".
+func _spell_rows() -> Array[OptionRow]:
+	var out: Array[OptionRow] = []
+	for cantrips: bool in [true, false]:
+		var chosen := sheet.chosen_spells(cantrips)
+		for i in chosen.size():
+			var label := "%s %d" % ["Cantrip" if cantrips else "Spell", i + 1]
+			var row := _row(label, func() -> String:
+				var now := sheet.chosen_spells(cantrips)
+				return Spells.spell_name(now[i]) if i < now.size() else "")
+			row.stepped.connect(func(by: int) -> void:
+				var now := sheet.chosen_spells(cantrips)
+				var options: Array = Spells.open_to(sheet.job, sheet.calling_choice, sheet.level, cantrips).filter(func(id: String) -> bool:
+					return id == now[i] or not id in sheet.spells)
+				var next: String = options[wrapi(options.find(now[i]) + by, 0, options.size())]
+				sheet.spells[sheet.spells.find(now[i])] = next
+				_about = _about_spell(next)
+				Sfx.play("tick")
+				_refresh())
+			row.focus_entered.connect(func() -> void:
+				_about = _about_spell(sheet.chosen_spells(cantrips)[i])
+				_write_summary())
+			out.append(row)
+	return out
+
+
+func _about_spell(id: String) -> String:
+	var spell: Dictionary = Spells.DIVINE[id]
+	return "[color=#d8b65a]%s[/color]  (%s, %s)\n%s" % [spell.name, "cantrip" if int(spell.level) == 0 else "level %d" % spell.level, spell.colour, spell.text]
+
+
+func _spell_labels() -> Array[String]:
+	var out: Array[String] = []
+	for cantrips: bool in [true, false]:
+		for i in sheet.chosen_spells(cantrips).size():
+			out.append("%s %d" % ["Cantrip" if cantrips else "Spell", i + 1])
+	return out
 
 
 func _about_calling() -> String:
+	if sheet.job == "Cleric":
+		var domain: Dictionary = Spells.DOMAINS[sheet.calling_choice]
+		return "[color=#d8b65a]%s Domain[/color]  (%s)\n%s\nGives: %s.\nMore Domains come later." % [sheet.calling_choice, domain.colour, domain.text,
+			", ".join(Spells.granted("Cleric", sheet.calling_choice, 5).map(Spells.spell_name))]
 	if sheet.job == "Paladin":
 		var oath: Dictionary = Spells.OATHS[sheet.calling_choice]
 		return "[color=#d8b65a]Oath of the %s[/color]  (%s)\n%s\nMore Oaths come later." % [sheet.calling_choice, oath.colour, oath.text]
@@ -286,8 +331,9 @@ func finish() -> void:
 
 func _refresh() -> void:
 	var wanted: Array = sheet.skill_slots().map(func(s: Dictionary) -> String: return "Skill (%s)" % s.from)
-	if sheet.job == "Paladin":
-		wanted.append("Oath")
+	if Spells.casts_spells(sheet.job):
+		wanted.append(_calling_label())
+		wanted.append_array(_spell_labels())
 	if sheet.job == "Fighter":
 		wanted.append("Calling")
 		for i in sheet.feats.size():

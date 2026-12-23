@@ -29,6 +29,10 @@ static func extra_damage(f: Fighter, victim: Fighter, heavy: bool, unaware: bool
 		extra += f.feature("superiority")  # Villain's Menace
 	if f.has_effect("crushing"):
 		extra += f.feature("crushing")  # Crushing Blow: the CON die and the Superiority Die
+	if f.feature("sacred_strike") > 0.0 and f.sacred_wait <= 0.0:
+		f.sacred_wait = Spells.SACRED_EVERY
+		extra += f.feature("sacred_strike")  # the Cleric's Sacred Strike
+		Events.feature_used.emit(f, victim, "SACRED STRIKE", HOLY)
 	if f.has_effect("retribution") and f.singled_out == victim:
 		f.effects.erase("retribution")
 		extra += f.feature("retribution")  # the Avenger's Retribution
@@ -216,6 +220,7 @@ static func has_left(f: Fighter, id: String) -> bool:
 		"lay_on_hands": return pool(f) >= 1.0
 		"arcane_recovery", "action_surge": return not f.spent.has(id)
 		"rally": return float(f.spent.get(id, 0.0)) < f.feature("rally_uses")
+		"destroy_the_profane", "warmth_of_home": return Spells.channel_left(f)
 	return true
 
 

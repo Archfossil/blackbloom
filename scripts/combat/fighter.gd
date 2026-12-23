@@ -134,6 +134,9 @@ var focus_on: Array[Fighter] = []
 var seared := 0                    ## Searing Smite's Mana Roll, for the hit it waits for
 var bonded_to: Fighter             ## Warding Bond: who takes what this hero takes
 var commanded_by: Fighter          ## Command, Flee: who it runs from
+var sacred_wait := 0.0             ## Sacred Strike: seconds until it can burn again
+var spirit_roll := 0               ## Guardian Spirits: its Mana Roll
+var spirit_waits := {}             ## Guardian Spirits: foe -> seconds before it burns them again
 var _pure := false                 ## the damage being taken ignores armour and resistance
 var _blasted := false              ## the damage being taken is a burst
 var _landed := false               ## the last swing hit someone
@@ -364,8 +367,8 @@ func visibility() -> float:
 	if has_effect("vanish") or has_effect("smoked"):
 		return 0.0
 	var hidden := 0.45 if has_effect("camouflage") else 1.0
-	if holds_torch:
-		return clampf(hidden, 0.08, 1.0)  # a torch can't be hooded: no hiding with one
+	if holds_torch or has_effect("daylight"):
+		return clampf(hidden, 0.08, 1.0)  # a torch can't be hooded: no hiding with one, nor with daylight
 	var light := maxf(0.3, _other_light())
 	if lit_lantern() and not crouched:
 		light = maxf(light, 0.75)
@@ -376,7 +379,7 @@ func visibility() -> float:
 
 ## How well lit this hero is, 0 to 1, whether or not anyone could see them. Dread follows this.
 func brightness() -> float:
-	if holds_torch:
+	if holds_torch or has_effect("daylight"):
 		return 1.0
 	var own := 0.0
 	if lit_lantern():
@@ -394,6 +397,8 @@ func _other_light() -> float:
 	for other: Fighter in get_tree().get_nodes_in_group("fighters"):
 		if other.holds_torch and other != self:
 			light = maxf(light, 1.0 - flat_distance(other) / TORCH_REACH)
+		if other.has_effect("daylight") and other != self:
+			light = maxf(light, 1.0 - flat_distance(other) / Spells.DIVINE.searing_daylight.range * 0.6)
 	return light
 
 
@@ -408,6 +413,8 @@ func sees_by() -> Run.Light:
 
 ## fill: what a second of pitch darkness adds to the meter. ease: what a second of full light takes off.
 func add_dread_meter(amount: float) -> void:
+	if amount > 0.0 and Spells.hearthguarded(self):
+		amount *= Spells.HEARTH_DREAD  # Hearthguard
 	dread_meter += amount
 	while dread_meter >= 1.0:
 		dread_meter -= 1.0
@@ -623,6 +630,8 @@ func _start(next: Attack) -> void:
 	attack.damage *= damage_mult * vigour() * (Omens.FRENZY_DAMAGE if has_effect("frenzied") else 1.0)
 	if has_effect("blessed"):
 		attack.damage *= Spells.BLESS_DAMAGE
+	if String(data.get("race", "")) in Spells.UNHOLY and Spells.in_daylight(self):
+		attack.damage *= Spells.SOFTER  # Searing Daylight
 	if has_effect("dropped"):
 		attack.damage *= Spells.DROPPED
 	if not attack.ranged:
@@ -807,8 +816,8 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		_drain(source, swing, before - hp)
 	Sfx.play("hit", self)
 	ClassFeatures.wronged(source, self)
-	if swing.heavy:
-		Spells.lose_focus(self)
+	if swing.heavy and not data.get("steady", false):
+		Spells.lose_focus(self)  # trained in CON (Concentration), only a broken guard or going down ends it
 	if is_up() and not (state == State.WINDUP and attack.armored):
 		stagger(swing.stagger * part)
 	if swing.knockback > 0.0:
@@ -949,6 +958,8 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 	if not is_up():
 		return
 	last_type = type
+	if source and has_effect("frightened"):
+		effects.erase("frightened")  # Destroy the Profane ends when it's hurt
 	if _pure:
 		_pure = false
 	else:
@@ -1227,6 +1238,9 @@ func _tick_timers(delta: float) -> void:
 		effects.erase("warded")
 		bonded_to = null
 	protect_wait -= delta
+	sacred_wait -= delta
+	if has_effect("guardian_spirits") and is_up():
+		Spells.tend_spirits(self, delta)
 	if mana_tapped > 0:
 		Spells.settle(self, delta)
 	if standing and not has_effect("last_stand") and is_up() and hp <= 1.0:
@@ -1378,6 +1392,9 @@ func _update_lantern(delta: float) -> void:
 	if holds_torch:
 		energy = 2.8
 		reach = 16.0
+	if has_effect("daylight"):
+		energy = 4.0
+		reach = 20.0
 	elif not lit_lantern():
 		energy = 0.0
 	energy *= 1.0 - Tension.value * 0.004

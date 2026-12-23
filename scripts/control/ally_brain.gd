@@ -325,6 +325,10 @@ func _use_abilities(foe: Fighter) -> void:
 		_fight_like_a_paladin(foe, distance, crowd, hurt)
 		_ability_wait = rng.randf_range(0.8, 1.6)
 		return
+	if fighter.data.get("job", "") == "Cleric":
+		_fight_like_a_cleric(foe, distance, crowd)
+		_ability_wait = rng.randf_range(0.8, 1.6)
+		return
 	match fighter.id:
 		"warrior":
 			if fighter.hp < fighter.max_hp * 0.45:
@@ -414,6 +418,36 @@ func _fight_like_a_paladin(foe: Fighter, distance: float, crowd: int, hurt: bool
 		_try("word_of_radiance")
 	elif distance < 2.4 and mana > 0 and can.call("divine_smite") and rng.randf() < 0.5:
 		_try("divine_smite")
+	elif distance > 4.0 and fighter.can_see(foe.chest()):
+		for id: String in ["spirit_weapon", "guiding_bolt", "holy_flame", "hearthflame"]:
+			if can.call(id) and (Spells.cost(id) == 0 or rng.randf() < 0.35):
+				_try(id)
+				break
+
+
+## A Cleric keeps everyone standing first, turns the dead, and lights up whoever's further off.
+func _fight_like_a_cleric(foe: Fighter, distance: float, crowd: int) -> void:
+	var can := func(id: String) -> bool:
+		return (id in fighter.abilities or id in fighter.special_list()) and fighter.cooldown_left(id) <= 0.0 \
+			and Spells.affordable(fighter, id) and ClassFeatures.has_left(fighter, id)
+	var near := AbilityRunner.to_heal(fighter, 9.0)
+	var hurt := near.filter(func(h: Fighter) -> bool: return h.hp < h.max_hp * 0.5 or h.needs_help())
+	var touch := AbilityRunner.to_heal(fighter, ClassFeatures.TOUCH).filter(func(h: Fighter) -> bool: return h.hp < h.max_hp * 0.5 or h.needs_help())
+	var dead := AbilityRunner.foes_within(fighter, 9.0).filter(func(f: Fighter) -> bool: return String(f.data.get("race", "")) in Spells.UNHOLY)
+	if hurt.size() >= 2 and can.call("warmth_of_home"):
+		_try("warmth_of_home")
+	elif not touch.is_empty() and can.call("mend_wounds"):
+		_try("mend_wounds")
+	elif dead.size() >= 2 and can.call("destroy_the_profane"):
+		_try("destroy_the_profane")
+	elif fighter.mana_tapped > 0 and Spells.ready_dice(fighter) == 0 and distance > 6.0 and can.call("refocus"):
+		_try("refocus")
+	elif fighter.concentrating.is_empty() and crowd >= 2 and can.call("guardian_spirits"):
+		_try("guardian_spirits")
+	elif fighter.concentrating.is_empty() and crowd >= 1 and can.call("bless") and rng.randf() < 0.5:
+		_try("bless")
+	elif distance < 2.4 and crowd >= 2 and can.call("word_of_radiance"):
+		_try("word_of_radiance")
 	elif distance > 4.0 and fighter.can_see(foe.chest()):
 		for id: String in ["spirit_weapon", "guiding_bolt", "holy_flame", "hearthflame"]:
 			if can.call(id) and (Spells.cost(id) == 0 or rng.randf() < 0.35):

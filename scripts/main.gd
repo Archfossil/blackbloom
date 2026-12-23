@@ -490,6 +490,7 @@ func enter_node(id: int) -> void:
 	_level.party_lost.connect(_on_party_lost)
 	_level.parley_requested.connect(_on_parley)
 	_level.shrine_requested.connect(_on_shrine)
+	_level.camped.connect(_on_camped)
 	_level.rout_requested.connect(_on_rout)
 	_level.stranded.connect(_on_stranded)
 	_add_hud(_level)
@@ -864,6 +865,7 @@ var _work := {}
 var _axle_checked := false
 ## Resting in the Grove instead of an ordinary camp.
 var _grove_rest := false
+var _welcome := -1                ## who casts Hearth's Welcome at tonight's camp, or -1
 ## Someone spotted the webs in time to go round.
 var _webs_seen := false
 ## What the night brought: Journey.camp()'s answer.
@@ -963,6 +965,7 @@ func _enter_road(id: String) -> void:
 		Run.journey.now_day = Run.day()
 	_axle_checked = false
 	_grove_rest = false
+	_welcome = -1
 	_webs_seen = false
 	var level := JourneyLevel.open_leg(id)
 	level.finished.connect(func(_secured: bool) -> void: _next_leg.call_deferred())
@@ -1214,23 +1217,47 @@ func _camp() -> void:
 		"Each of you does one thing before sleeping. Choose a hero to change their task."]
 	if _grove_rest:
 		lines[1] = "The grove keeps you: the Profile drops by 3, past the Caravan's floor, and nothing finds you here."
+	if _keeper() >= 0:
+		lines.append("%s keeps the hearth: the Profile drops 1 more, past the Caravan's floor." % Run.party[_keeper()].data.name)
+	if _welcome >= 0:
+		lines.append("%s casts Hearth's Welcome: everyone eats 5, nothing that finds you gets in, and the Profile drops 1 more." % Run.party[_welcome].data.name)
 	var entries: Array = [["Sleep", _sleep]]
 	for i in _level.heroes.size():
 		if _level.heroes[i].state == Fighter.State.DEAD:
 			continue
-		var task: String = _work.get(i, CAMP_WORK[0])
-		_work[i] = task
-		entries.append(["%s: %s" % [Run.party[i].data.name, task], func() -> void:
-			_work[i] = CAMP_WORK[(CAMP_WORK.find(task) + 1) % CAMP_WORK.size()]
-			_camp.call_deferred()])
+		# A Hearth Cleric takes a second task: on the tabletop, the Tend work as well as their own.
+		for key: int in ([i, i + KEEPER_TASK] if i == _keeper() else [i]):
+			var task: String = _work.get(key, CAMP_WORK[0])
+			_work[key] = task
+			entries.append(["%s%s: %s" % [Run.party[i].data.name, " (second task)" if key >= KEEPER_TASK else "", task], func() -> void:
+				_work[key] = CAMP_WORK[(CAMP_WORK.find(task) + 1) % CAMP_WORK.size()]
+				_camp.call_deferred()])
+		if i in _preparers():
+			entries.append(["Prepare spells: %s" % Run.party[i].data.name, _caster_spells.bind(i, "", _camp)])
+		var sheet: Dictionary = Run.party[i].data.get("sheet", {})
+		if "hearths_welcome" in sheet.get("spells", []) and _welcome < 0 and not _grove_rest:
+			entries.append(["%s casts Hearth's Welcome" % Run.party[i].data.name, func() -> void:
+				_welcome = i
+				_camp.call_deferred()])
 	_ask("Abeyance", lines, entries)
+
+
+const KEEPER_TASK := 100           ## _work keys from here on are a Keeper of the Hearth's second task
+
+
+## The Hearth Cleric keeping this camp, or -1.
+func _keeper() -> int:
+	for i in mini(_level.heroes.size(), Run.party.size()):
+		if _level.heroes[i].state != Fighter.State.DEAD and _level.heroes[i].feature("keeper") > 0.0:
+			return i
+	return -1
 
 
 func _sleep() -> void:
 	var j := Run.journey
 	j.done.append("camped")
 	Run.earn(Run.EXP_DAY, "road:%d" % Run.day())
-	var night := j.camp(_grove_rest)
+	var night := j.camp(_grove_rest, _keeper() >= 0, _welcome >= 0)
 	_night = night
 	if night.found:
 		var watched := _work.values().has("Keep watch")
@@ -1250,11 +1277,12 @@ func _after_the_night() -> void:
 	var j := Run.journey
 	var level := _level as JourneyLevel
 	var lines: Array[String] = []
-	for i: int in _work:
-		if i >= _level.heroes.size() or _level.heroes[i].state == Fighter.State.DEAD:
+	for key: int in _work:
+		var i := key % KEEPER_TASK
+		if i >= _level.heroes.size() or _level.heroes[i].state == Fighter.State.DEAD or key >= KEEPER_TASK and i != _keeper():
 			continue
 		var name: String = Run.party[i].data.name
-		match _work[i]:
+		match _work[key]:
 			"Forage":
 				if j.posts.get("quartermaster", -1) == i:
 					var found := j.rng.randi_range(1, 6) * 10
@@ -2392,8 +2420,9 @@ func _train(chosen: Array = [], note := "") -> void:
 	for i in Run.party.size():
 		if Run.party[i].alive and Run.party[i].data.get("job", "") == "Fighter":
 			entries.append(["Practise other Feats: %s" % Run.party[i].data.name, _swap_feats.bind(i, "")])
-		if Run.party[i].alive and Run.party[i].data.get("job", "") == "Paladin" and int(Run.party[i].data.get("level", 1)) >= 2:
-			entries.append(["Spells and the ability bar: %s" % Run.party[i].data.name, _paladin_spells.bind(i, "")])
+		var job: String = Run.party[i].data.get("job", "")
+		if Run.party[i].alive and Spells.casts_spells(job) and Spells.table(job, "mana", int(Run.party[i].data.get("level", 1))) + Spells.table(job, "cantrips", int(Run.party[i].data.get("level", 1))) > 0:
+			entries.append(["%s: %s" % ["Prepare spells" if job == "Cleric" else "Spells and the ability bar", Run.party[i].data.name], _caster_spells.bind(i, "")])
 	entries.append(["Not now", func() -> void: pass])
 	_ask("Training", lines, entries)
 
@@ -2447,8 +2476,9 @@ func _swap_feat(i: int, k: int) -> void:
 	_ask("Instead of %s" % Feats.feat_name(sheet.feats[k]), [] as Array[String], entries)
 
 
-## A Paladin's new level: a Fighting Style at level 2, then new cantrips and spells, then the Oath's.
-func _paladin_growth(i: int) -> void:
+## A caster's new level: a Paladin's Fighting Style at level 2, then new cantrips and spells,
+## then the Oath's or Domain's.
+func _caster_growth(i: int) -> void:
 	var sheet := _sheet_of(i)
 	if sheet.level >= 2 and sheet.style.is_empty():
 		var styles: Array = []
@@ -2457,74 +2487,109 @@ func _paladin_growth(i: int) -> void:
 				sheet.style = style
 				_set_sheet(i, sheet)
 				_trained_lines.append("%s fights in the %s style." % [sheet.name, style])
-				_paladin_growth.call_deferred(i)])
+				_caster_growth.call_deferred(i)])
 		_ask("%s: Fighting Style" % sheet.name, ["Level 2. Choose one, for good."] as Array[String], styles)
 		return
 	for cantrips: bool in [true, false]:
-		var limit: int = (Spells.PALADIN_CANTRIPS if cantrips else Spells.PALADIN_KNOWN)[sheet.level - 1]
-		if sheet.chosen_spells(cantrips).size() >= limit:
+		if sheet.chosen_spells(cantrips).size() >= sheet.spell_limit(cantrips):
 			continue
 		var entries: Array = []
-		for id in Spells.open_to(sheet.calling_choice, sheet.level, cantrips):
+		for id in Spells.open_to(sheet.job, sheet.calling_choice, sheet.level, cantrips):
 			if id in sheet.spells:
 				continue
 			entries.append(["%s: %s" % [Spells.spell_name(id), Spells.DIVINE[id].text], func() -> void:
 				sheet.spells.append(id)
 				_set_sheet(i, sheet)
-				_trained_lines.append("%s learns %s." % [sheet.name, Spells.spell_name(id)])
-				_paladin_growth.call_deferred(i)])
+				_trained_lines.append("%s %s %s." % [sheet.name, "prepares" if sheet.job == "Cleric" else "learns", Spells.spell_name(id)])
+				_caster_growth.call_deferred(i)])
 		if entries.is_empty():
 			continue
-		var kind := "cantrip" if cantrips else "level %d spell or lower" % Spells.PALADIN_SPELL_LEVEL[sheet.level - 1]
+		var kind := "cantrip" if cantrips else "level %d spell or lower" % Spells.table(sheet.job, "level", sheet.level)
 		_ask("%s: a new %s" % [sheet.name, "cantrip" if cantrips else "spell"], ["Choose a %s. Known: %s." % [kind,
 			", ".join(sheet.spells.map(Spells.spell_name)) if not sheet.spells.is_empty() else "none yet"]] as Array[String], entries)
 		return
 	var before := sheet.spells.duplicate()
-	sheet.tidy_oath()
+	sheet.tidy_spells()
 	for id in sheet.spells:
 		if not id in before:
-			_trained_lines.append("%s's Oath gives %s." % [sheet.name, Spells.spell_name(id)])
+			_trained_lines.append("%s's %s gives %s." % [sheet.name, "Domain" if sheet.job == "Cleric" else "Oath", Spells.spell_name(id)])
 	_set_sheet(i, sheet)
 	_next_level_step()
 
 
-## Out of a fight, a Paladin can swap a spell for another, or choose which sit on the bar first.
-func _paladin_spells(i: int, note: String) -> void:
+## Out of a fight, a Paladin can swap a spell for another, a Cleric prepare others, and either
+## choose which go on the buttons first. `back`: where Done goes.
+func _caster_spells(i: int, note: String, back := Callable()) -> void:
 	var sheet := _sheet_of(i)
+	var leave := back if back.is_valid() else func() -> void: enter_town.call_deferred()
 	var lines: Array[String] = []
 	if note:
 		lines.append(note)
-	var bar: Array = HeroKits.paladin_moves(sheet).abilities
-	lines.append("On the bar: %s." % ", ".join(bar.map(func(id: String) -> String: return Abilities.DATA[id].name)))
+	var moves := HeroKits.caster_moves(sheet)
+	var on: Array = moves.specials + moves.abilities
+	lines.append("On X and Y: %s. On the bar: %s." % [", ".join(moves.specials.map(func(id: String) -> String: return Abilities.DATA[id].name)),
+		", ".join(moves.abilities.map(func(id: String) -> String: return Abilities.DATA[id].name))])
 	var entries: Array = []
 	for id in sheet.spells:
-		if id == "searing_smite":
+		if Spells.DIVINE[id].get("camp", false):
 			continue
-		if not id in bar:
+		if not id in on:
 			entries.append(["Put %s on the bar" % Spells.spell_name(id), func() -> void:
 				sheet.spells.erase(id)
 				sheet.spells.push_front(id)
-				_set_sheet(i, sheet)
-				_paladin_spells.call_deferred(i, "%s is on the bar." % Spells.spell_name(id))])
+				_set_spells(i, sheet)
+				_caster_spells.call_deferred(i, "%s is on the buttons." % Spells.spell_name(id), back)])
+	var gifts := Spells.granted(sheet.job, sheet.calling_choice, sheet.level)
 	for id in sheet.spells:
-		if not Spells.DIVINE[id].has("oath"):
-			entries.append(["Swap %s for another" % Spells.spell_name(id), _swap_spell.bind(i, id)])
-	entries.append(["Done", func() -> void: enter_town.call_deferred()])
-	_ask("Spells: %s" % sheet.name, lines, entries, func() -> void: enter_town())
+		if not id in gifts:
+			entries.append(["%s %s for another" % ["Prepare" if sheet.job == "Cleric" else "Swap", Spells.spell_name(id)], _swap_spell.bind(i, id, back)])
+	entries.append(["Done", leave])
+	_ask("Spells: %s" % sheet.name, lines, entries, leave)
 
 
-func _swap_spell(i: int, old: String) -> void:
+func _swap_spell(i: int, old: String, back := Callable()) -> void:
 	var sheet := _sheet_of(i)
 	var entries: Array = []
-	for id in Spells.open_to(sheet.calling_choice, sheet.level, Spells.cost(old) == 0):
+	for id in Spells.open_to(sheet.job, sheet.calling_choice, sheet.level, Spells.cost(old) == 0):
 		if id in sheet.spells:
 			continue
 		entries.append(["%s: %s" % [Spells.spell_name(id), Spells.DIVINE[id].text], func() -> void:
 			sheet.spells[sheet.spells.find(old)] = id
-			_set_sheet(i, sheet)
-			_paladin_spells.call_deferred(i, "%s for %s." % [Spells.spell_name(id), Spells.spell_name(old)])])
-	entries.append(["Back", _paladin_spells.bind(i, "")])
+			_set_spells(i, sheet)
+			_caster_spells.call_deferred(i, "%s for %s." % [Spells.spell_name(id), Spells.spell_name(old)], back)])
+	entries.append(["Back", _caster_spells.bind(i, "", back)])
 	_ask("Instead of %s" % Spells.spell_name(old), [] as Array[String], entries)
+
+
+## A caster's spells changed out of training: their buttons follow, here and now, but nobody is healed.
+func _set_spells(i: int, sheet: CharacterSheet) -> void:
+	var member: Dictionary = Run.party[i]
+	member.data = HeroKits.fighter_data(sheet)
+	if _level and i < _level.heroes.size():
+		var hero: Fighter = _level.heroes[i]
+		hero.data = member.data
+		hero.specials = member.data.specials
+		hero.abilities = member.data.abilities
+
+
+## Clerics who could prepare other spells: [index], living ones in the party.
+func _preparers() -> Array[int]:
+	var out: Array[int] = []
+	for i in Run.party.size():
+		if Run.party[i].alive and Run.party[i].data.get("job", "") == "Cleric":
+			out.append(i)
+	return out
+
+
+## After a dungeon campfire, a Cleric may prepare other spells.
+func _on_camped() -> void:
+	var entries: Array = []
+	for i in _preparers():
+		entries.append(["Prepare spells: %s" % Run.party[i].data.name, _caster_spells.bind(i, "", _on_camped)])
+	if entries.is_empty():
+		return
+	entries.append(["Go on", func() -> void: pass])
+	_ask("The camp", ["The fire is low. A Cleric can pray over other spells before you go on."] as Array[String], entries, func() -> void: pass)
 
 
 func _sheet_of(i: int) -> CharacterSheet:
@@ -2565,8 +2630,8 @@ func _do_training(chosen: Array) -> void:
 				"flat": sheet.value("CON"), "total": gained, "dc": 0})
 			if sheet.job == "Fighter":
 				_level_steps.append(_learn_feat.bind(i))
-			if sheet.job == "Paladin":
-				_level_steps.append(_paladin_growth.bind(i))
+			if Spells.casts_spells(sheet.job):
+				_level_steps.append(_caster_growth.bind(i))
 			if sheet.level == 4:
 				_level_steps.append(_improve.bind(i))
 			if sheet.level == 5:

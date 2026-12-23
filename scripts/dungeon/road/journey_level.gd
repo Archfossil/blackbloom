@@ -312,6 +312,7 @@ func rest_party() -> void:
 		hero.dread_meter = 0.0
 		hero.stood = false
 		hero.spent = {}
+		hero.mana_tapped = 0
 
 
 ## Eight hours lost on the spot still wear you down.

@@ -139,6 +139,9 @@ func level_of(post: String) -> int:
 
 
 ## Camp Supplies each person eats at a camp.
+const WELCOME_EATS := 5
+
+
 func eats() -> int:
 	return QUARTERMASTER_EATS if level_of("quartermaster") > 0 else SUPPLIES_EACH
 
@@ -248,14 +251,18 @@ func next_cost() -> int:
 
 ## Eat, lower the die, and see if the camp is found. {found, hungry, roll}
 ## grove: a rest in the Grove: the Profile drops by 3 whatever the Caravan's, and nothing finds you.
-func camp(grove := false) -> Dictionary:
-	var hungry := supplies < mouths() * eats()
-	supplies = maxi(supplies - mouths() * eats(), 0)
+## keeper: a Hearth Cleric's camp, the Profile 1 lower again, past the Caravan's floor.
+## welcome: Hearth's Welcome, 5 Camp Supplies each, nothing gets in, and the Profile 1 lower again.
+func camp(grove := false, keeper := false, welcome := false) -> Dictionary:
+	var each := mini(eats(), WELCOME_EATS) if welcome else eats()
+	var hungry := supplies < mouths() * each
+	supplies = maxi(supplies - mouths() * each, 0)
 	profile = maxi(profile - 3, 1) if grove else maxi(profile - 1, low)
+	profile = maxi(profile - int(keeper) - int(welcome), 1)
 	now = time
 	now_day = Run.day()
 	var roll := rng.randi_range(1, die)
-	var found := not grove and roll < profile - level_of("warden")
+	var found := not grove and not welcome and roll < profile - level_of("warden")
 	Run.pass_watch()
 	time = Run.hour()
 	return {"found": found, "hungry": hungry, "roll": roll, "hour": rng.randi_range(1, 8)}

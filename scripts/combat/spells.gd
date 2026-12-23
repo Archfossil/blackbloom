@@ -1,5 +1,5 @@
 class_name Spells
-## Divine spells and the mana pool, as duel moves. The Paladin casts these; the Cleric will too.
+## Divine spells and the mana pool, as duel moves, for the Paladin and the Cleric.
 ##
 ## Mana: a hero's pool is dice (CharacterSheet.mana_pool). Casting rolls the dice it costs, and the
 ## total, the Mana Roll, adds to what the spell does. A die that rolls a 1 turns Corrupt. Casting
@@ -43,8 +43,11 @@ const WHITE := Color("fff2c2")
 const RED := Color("ff8a3d")
 const MANA := Color("9fb4ff")
 
-## level 0 is a cantrip. range in metres. focus: Concentration. oath: given by an Oath, not learned.
+## level 0 is a cantrip. range in metres. focus: Concentration. calm: only with no foe aware of you.
+## camp: cast at a road camp, never in a fight, so it takes no button.
 const DIVINE := {
+	"lesser_wonder": {"name": "Lesser Wonder", "level": 0, "colour": "White", "range": 9.0,
+		"text": "A door slams, the ground shudders or a voice booms, up to 9m away. Foes go to look."},
 	"holy_flame": {"name": "Holy Flame", "level": 0, "colour": "White", "range": 18.0,
 		"text": "Light falls on a foe you can see: 36 Radiant unless it dodges in time."},
 	"hearthflame": {"name": "Hearthflame", "level": 0, "colour": "Red", "range": 18.0,
@@ -63,24 +66,42 @@ const DIVINE := {
 		"text": "Foes won't start on the friend most hurt near you for 30s, or until that friend attacks."},
 	"shield_of_faith": {"name": "Shield of Faith", "level": 1, "colour": "White", "range": 18.0, "focus": true,
 		"text": "+2 Defense for the friend most hurt near you, or you, for 30s."},
-	"searing_smite": {"name": "Searing Smite", "level": 1, "colour": "Red", "range": 0.0, "focus": true, "oath": "Avenger",
+	"searing_smite": {"name": "Searing Smite", "level": 1, "colour": "Red", "range": 0.0, "focus": true,
 		"text": "Your next melee hit within 30s burns: 28 Heat and the Mana Roll, and the foe catches fire."},
-	"hold_fast": {"name": "Hold Fast", "level": 2, "colour": "White", "range": 18.0, "focus": true, "oath": "Avenger",
+	"hold_fast": {"name": "Hold Fast", "level": 2, "colour": "White", "range": 18.0, "focus": true,
 		"text": "Bands of light pin a foe of the peoples where it stands. Every 3s it may break free."},
 	"spirit_weapon": {"name": "Spirit Weapon", "level": 2, "colour": "White", "range": 18.0,
 		"text": "A blade of light fights your foe for 30s: 36 and the Mana Roll, then 52 a strike."},
 	"warding_bond": {"name": "Warding Bond", "level": 2, "colour": "White", "range": 2.2,
 		"text": "A friend beside you takes half of every blow and gains +1 Defense; you take what they take."},
+	"prayer_of_mending": {"name": "Prayer of Mending", "level": 2, "colour": "White", "range": 9.0, "calm": true,
+		"text": "With no foe aware of you: up to six friends near you heal the Mana Roll, eight times over."},
+	"hearths_welcome": {"name": "Hearth's Welcome", "level": 2, "colour": "White or Red", "range": 0.0, "camp": true,
+		"text": "At a road camp: everyone eats 5 Camp Supplies, nothing that finds you gets in, and the Profile drops 1 more."},
+	"guardian_spirits": {"name": "Guardian Spirits", "level": 3, "colour": "White", "range": 4.5, "focus": true, "lasts": 300.0,
+		"text": "Spirits circle you: foes close by are slowed, and burn for 108 and the Mana Roll as they come in and every 4s. Half if they dodge."},
+	"searing_daylight": {"name": "Searing Daylight", "level": 3, "colour": "White", "range": 18.0,
+		"text": "Daylight shines from you for the rest of the level: it lights the way and holds off dread, and the undead in it hit softer."},
+	"wall_of_hearthfire": {"name": "Wall of Hearthfire", "level": 3, "colour": "Red", "range": 10.0, "focus": true,
+		"text": "A wall of fire across your way for 30s: foes in it burn for 108 and the Mana Roll, friends passing through heal."},
 }
 ## The order a new or AI Paladin learns them.
 const PREFERRED: Array[String] = ["holy_flame", "bless", "guiding_bolt", "mend_wounds", "word_of_radiance",
-	"shield_of_faith", "spirit_weapon", "command", "hearthflame", "sanctuary", "warding_bond"]
+	"shield_of_faith", "spirit_weapon", "guardian_spirits", "command", "hearthflame", "sanctuary", "warding_bond",
+	"prayer_of_mending", "searing_daylight", "searing_smite", "hold_fast", "lesser_wonder", "wall_of_hearthfire", "hearths_welcome"]
 
 ## Oaths: colour, text, and their spells by Paladin level. Only the Avenger so far.
 const OATHS := {
-	"Avenger": {"colour": "Red", "spells": {2: "searing_smite", 5: "hold_fast"},
+	"Avenger": {"colour": "Red", "spells": {2: ["searing_smite"], 5: ["hold_fast"]},
 		"text": "Oath of Enmity: 20% more to your challenged foe while no other foe is close. Pursuing Step: a dodge toward it goes twice as far. Retribution (level 4): when it hurts a friend, your next hit on it burns for 36 more."},
 }
+## Domains: colour, text, and their spells by Cleric level. Only the Hearth so far. Its cantrip
+## doesn't count against the Cleric's, nor its spells against those prepared.
+const DOMAINS := {
+	"Hearth": {"colour": "Red", "spells": {1: ["hearthflame", "sanctuary", "mend_wounds"], 3: ["hearths_welcome"], 5: ["wall_of_hearthfire"]},
+		"text": "Keeper of the Hearth: your road camps lower the Profile 1 more, past the Caravan's floor, and you take a second camp task. Warmth of Home: Channel Divinity heals every friend near you. Hearthguard (level 4): Cold hurts you half, and friends near you fill with dread slower."},
+}
+const CALLINGS := {"Paladin": OATHS, "Cleric": DOMAINS}
 const STYLES := {
 	"Defence": "+1 Defense while you wear armour.",
 	"Duelling": "+16 damage a blow with a one-handed weapon and no weapon in the other hand. A shield is fine.",
@@ -94,11 +115,20 @@ const ENMITY_ALONE := 2.0           ## no other foe this close, or the Oath of E
 const AURA_REACH := 3.0
 const AURA_PER := 0.1               ## per ATT Mod Value, at least 1
 
-## The Paladin table, by level from 1: class mana dice, highest spell level, cantrips and spells known.
-const PALADIN_MANA := [0, 1, 1, 1, 2]
-const PALADIN_SPELL_LEVEL := [0, 1, 1, 1, 2]
-const PALADIN_CANTRIPS := [0, 1, 1, 2, 2]
-const PALADIN_KNOWN := [0, 2, 3, 3, 4]
+## The class tables, by level from 1: class mana dice, highest spell level, cantrips, and spells
+## known (Paladin) or prepared (Cleric).
+const TABLES := {
+	"Paladin": {"mana": [0, 1, 1, 1, 2], "level": [0, 1, 1, 1, 2], "cantrips": [0, 1, 1, 2, 2], "spells": [0, 2, 3, 3, 4]},
+	"Cleric": {"mana": [2, 2, 3, 3, 4], "level": [1, 1, 2, 2, 3], "cantrips": [3, 3, 3, 4, 4], "spells": [2, 3, 4, 5, 6]},
+}
+const CHANNEL_USES := [0, 1, 1, 1, 2]   ## the Cleric's Channel Divinity, by level
+const SACRED_EVERY := TURN               ## Sacred Strike: once a turn
+const FRIGHTENED := MINUTE               ## Destroy the Profane
+const HEARTH_DREAD := 0.8                ## Hearthguard: what of the dread a friend nearby takes in
+const HEARTH_REACH := 3.0
+const SOFTER := 0.8                      ## Searing Daylight: what the undead's blows keep in it
+const SPIRIT_EVERY := TURN
+const SPIRIT_DIE := 13.5                 ## 3d8
 
 
 static func known(id: String) -> bool:
@@ -113,25 +143,38 @@ static func cost(id: String) -> int:
 	return int(DIVINE[id].level)
 
 
-## The spells a Paladin of this oath and level could know, best first: cantrips or levelled spells.
-static func open_to(oath: String, level: int, cantrips: bool) -> Array[String]:
-	var colours := ["White", String(OATHS.get(oath, {}).get("colour", ""))]
+static func table(job: String, column: String, level: int) -> int:
+	return int(TABLES[job][column][level - 1]) if TABLES.has(job) else 0
+
+
+static func casts_spells(job: String) -> bool:
+	return TABLES.has(job)
+
+
+## The spells a caster of this class, Oath or Domain and level could choose, best first: cantrips or
+## levelled spells. What the Oath or Domain gives isn't chosen.
+static func open_to(job: String, calling: String, level: int, cantrips: bool) -> Array[String]:
+	var colours := ["White", String(CALLINGS[job].get(calling, {}).get("colour", ""))]
+	var gifts := granted(job, calling, 5)
 	var out: Array[String] = []
 	for id in PREFERRED:
 		var spell: Dictionary = DIVINE[id]
-		if spell.has("oath") or not spell.colour in colours:
+		if id in gifts or not Array(String(spell.colour).split(" or ")).any(func(c: String) -> bool: return c in colours):
 			continue
-		if (int(spell.level) == 0) == cantrips and int(spell.level) <= PALADIN_SPELL_LEVEL[level - 1]:
+		if (int(spell.level) == 0) == cantrips and int(spell.level) <= table(job, "level", level):
 			out.append(id)
 	return out
 
 
-static func oath_spells(oath: String, level: int) -> Array[String]:
+## What the Oath or Domain gives by this level.
+static func granted(job: String, calling: String, level: int) -> Array[String]:
 	var out: Array[String] = []
-	var given: Dictionary = OATHS.get(oath, {}).get("spells", {})
+	if not CALLINGS.has(job):
+		return out
+	var given: Dictionary = CALLINGS[job].get(calling, {}).get("spells", {})
 	for at: int in given:
 		if level >= at:
-			out.append(given[at])
+			out.append_array(given[at])
 	return out
 
 
@@ -211,8 +254,7 @@ static func settle(f: Fighter, delta: float) -> void:
 	if f.calm_check > 0.0:
 		return
 	f.calm_check = 0.5
-	var watched := AbilityRunner.foes_within(f, AWARE_REACH).any(func(foe: Fighter) -> bool: return not foe.is_unaware())
-	f.calm = 0.0 if watched else f.calm + 0.5
+	f.calm = 0.0 if watched(f) else f.calm + 0.5
 	if f.calm >= CALM_AFTER:
 		f.mana_tapped = 0
 		Events.feature_used.emit(f, f, "MANA BACK", MANA)
@@ -226,7 +268,7 @@ static func focus(f: Fighter, id: String, on: Array[Fighter], effect: String) ->
 	f.concentrating = id
 	f.focus_effect = effect
 	f.focus_on = on
-	f.add_effect("concentrating", MINUTE)
+	f.add_effect("concentrating", float(DIVINE[id].get("lasts", MINUTE)))
 
 
 static func lose_focus(f: Fighter) -> void:
@@ -252,7 +294,36 @@ static func cast(f: Fighter, id: String) -> String:
 	if not affordable(f, id):
 		return "Not enough mana for %s" % spell_name(id)
 	var spell: Dictionary = DIVINE[id]
+	if spell.get("calm", false) and watched(f):
+		return "%s needs a quiet moment" % spell_name(id)
+	if spell.get("camp", false):
+		return "%s is cast at camp" % spell_name(id)
 	match id:
+		"lesser_wonder":
+			var spot := AbilityRunner._aim_spot(f, spell.range)
+			Events.noise.emit(spot, 12.0, null)
+			Events.feature_used.emit(f, f, "A WONDER", WHITE)
+		"prayer_of_mending":
+			var roll := spend(f, 2)
+			var healed := AbilityRunner.to_heal(f, spell.range)
+			healed.sort_custom(func(a: Fighter, b: Fighter) -> bool: return a.max_hp - a.hp > b.max_hp - b.hp)
+			for friend in healed.slice(0, 6):
+				friend.heal(roll * HeroKits.HP_SCALE + f.feature("divine_healer"))
+			Events.say("%s prays over %d" % [f.display_name, mini(healed.size(), 6)], WHITE)
+		"guardian_spirits":
+			f.spirit_roll = spend(f, 3)
+			f.spirit_waits = {}
+			f.add_effect("guardian_spirits", float(spell.lasts))
+			focus(f, id, [f] as Array[Fighter], "guardian_spirits")
+			Events.feature_used.emit(f, f, "GUARDIAN SPIRITS", WHITE)
+		"searing_daylight":
+			spend(f, 3)
+			f.add_effect("daylight", INF)
+			Events.say("Daylight pours from %s" % f.display_name, WHITE)
+		"wall_of_hearthfire":
+			HearthWall.raise(f, spend(f, 3))
+			focus(f, id, [f] as Array[Fighter], "hearthfire")
+			f.add_effect("hearthfire", MINUTE)
 		"holy_flame":
 			var foe := ClassFeatures._pick(f, spell.range)
 			if foe == null:
@@ -292,7 +363,7 @@ static func cast(f: Fighter, id: String) -> String:
 			var patient := _patient(f, spell.range, false)
 			if patient == null:
 				return "Nobody beside you is hurt"
-			var amount := (spend(f, 1) + SOURCE_PB) * HeroKits.HP_SCALE
+			var amount := (spend(f, 1) + SOURCE_PB) * HeroKits.HP_SCALE + f.feature("divine_healer")
 			patient.heal(amount)
 			Events.feature_used.emit(f, patient, "+%d" % roundi(amount), WHITE)
 		"sanctuary":
@@ -341,6 +412,11 @@ static func cast(f: Fighter, id: String) -> String:
 	if id in ["holy_flame", "word_of_radiance", "hearthflame", "guiding_bolt", "command", "hold_fast", "spirit_weapon"]:
 		f.effects.erase("sanctuary")  # a harmful spell ends your own
 	return ""
+
+
+## Is any foe near enough aware of this hero? Some spells want a quiet moment.
+static func watched(f: Fighter) -> bool:
+	return AbilityRunner.foes_within(f, AWARE_REACH).any(func(foe: Fighter) -> bool: return not foe.is_unaware())
 
 
 ## The word Command speaks, from the way the caster's stick leans.
@@ -506,3 +582,82 @@ static func protect(source: Fighter, victim: Fighter, damage: float) -> float:
 			Events.feature_used.emit(guard, victim, "PROTECTED", WHITE)
 			return damage * 0.5
 	return damage
+
+
+# --- The Cleric ---
+
+## A short rest: a node secured. Channel Divinity comes back, and Corrupt dice are clean again.
+static func short_rest(f: Fighter) -> void:
+	f.spent.erase("channel")
+	f.spent.erase("mana_corrupt")
+	f.mana_tapped = 0
+
+
+static func channel_left(f: Fighter) -> bool:
+	return float(f.spent.get("channel", 0.0)) < f.feature("channel")
+
+
+## Destroy the Profane: the undead near you glow, and those that fail run from you. At level 5 the
+## ordinary ones are destroyed instead.
+static func destroy_the_profane(f: Fighter) -> String:
+	if not channel_left(f):
+		return "Channel Divinity is spent until you rest"
+	var dead := AbilityRunner.foes_within(f, 9.0).filter(func(foe: Fighter) -> bool: return String(foe.data.get("race", "")) in UNHOLY)
+	if dead.is_empty():
+		return "No undead near enough"
+	f.use_up("channel", 1.0)
+	Events.say("%s presents the holy symbol" % f.display_name, WHITE)
+	for foe: Fighter in dead:
+		glow(f, foe, func(victim: Fighter) -> void:
+			if f.feature("destroys") > 0.0 and not victim.data.get("elite", false):
+				Events.feature_used.emit(f, victim, "DESTROYED", WHITE)
+				victim.take_damage(victim.max_hp * 5.0, f, "Radiant")
+			else:
+				victim.commanded_by = f
+				victim.add_effect("frightened", FRIGHTENED * control_share(victim))
+				Events.feature_used.emit(f, victim, "FRIGHTENED", WHITE))
+	return ""
+
+
+## Warmth of Home, the Hearth's Channel Divinity: every friend near you heals, and the cold lets go.
+static func warmth_of_home(f: Fighter) -> String:
+	if not channel_left(f):
+		return "Channel Divinity is spent until you rest"
+	f.use_up("channel", 1.0)
+	for friend in AbilityRunner.to_heal(f, 9.0):
+		friend.heal(f.feature("warmth"))
+		friend.effects.erase("slowed")
+		Events.feature_used.emit(f, friend, "+%d" % roundi(f.feature("warmth")), RED)
+	return ""
+
+
+## Guardian Spirits: foes close by are slowed, and burn as they come in and every few seconds.
+static func tend_spirits(f: Fighter, delta: float) -> void:
+	for foe: Fighter in f.spirit_waits.keys():
+		f.spirit_waits[foe] -= delta
+		if not is_instance_valid(foe) or f.spirit_waits[foe] <= 0.0 and f.flat_distance(foe) > DIVINE.guardian_spirits.range:
+			f.spirit_waits.erase(foe)
+	for foe in AbilityRunner.foes_within(f, DIVINE.guardian_spirits.range):
+		foe.add_effect("slowed", 0.3)
+		if f.spirit_waits.get(foe, 0.0) > 0.0:
+			continue
+		f.spirit_waits[foe] = SPIRIT_EVERY
+		var half := 0.5 if foe.state == Fighter.State.DODGE else 1.0
+		foe.take_damage((SPIRIT_DIE + f.spirit_roll) * HeroKits.HP_SCALE * half * f.vigour(), f, "Radiant")
+
+
+## Within the light of someone's Searing Daylight?
+static func in_daylight(f: Fighter) -> bool:
+	for other: Fighter in f.get_tree().get_nodes_in_group("fighters"):
+		if other.has_effect("daylight") and other.is_up() and other.flat_distance(f) <= DIVINE.searing_daylight.range:
+			return true
+	return false
+
+
+## Hearthguard: a Hearth Cleric of level 4 close by.
+static func hearthguarded(f: Fighter) -> bool:
+	for other: Fighter in f.get_tree().get_nodes_in_group("fighters"):
+		if other != f and other.faction == f.faction and other.feature("hearthguard") > 0.0 and other.is_up() \
+				and other.flat_distance(f) <= HEARTH_REACH:
+			return true
+	return false

@@ -10,6 +10,8 @@ signal retreated(secured: bool)
 signal party_lost
 signal parley_requested(session: ParleySession)
 signal shrine_requested(shrine: Shrine, hero: Fighter)
+## The party camped at a campfire: a Cleric may prepare other spells.
+signal camped
 ## Null: the whole party.
 signal rout_requested(who: Fighter)
 ## You got out, and these are still inside on their feet: play one's daring escape, or abandon_inside().
@@ -1120,6 +1122,8 @@ func _check_secured() -> void:
 	phase = Phase.SECURED
 	Tension.add(Tension.SECURED, "Node secured")
 	Events.say("Node secured", Color("9fc08a"))
+	for hero in heroes:
+		Spells.short_rest(hero)  # a short rest: Channel Divinity back, Corrupt dice clean
 	squad.stand_easy()
 	phase_changed.emit(phase)
 

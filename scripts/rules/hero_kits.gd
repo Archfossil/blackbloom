@@ -115,7 +115,7 @@ static func features(sheet: CharacterSheet) -> Dictionary:
 		"Fighter":
 			out.merge(fighter_features(sheet), true)
 		"Cleric":
-			out.divine_healer = (TRAINED if level < 5 else 3.5) * HP_SCALE  # Source Adept at 5
+			out.merge(cleric_features(sheet), true)
 		"Rogue":
 			out.sneak_attack = 3.5 * SNEAK_DICE[level - 1] * HP_SCALE
 		"Ranger":
@@ -152,7 +152,7 @@ static func paladin_features(sheet: CharacterSheet) -> Dictionary:
 	var level := sheet.level
 	var out := {"challenge": (3 + level) * HP_SCALE, "lay_on_hands": 5 * level * HP_SCALE}
 	if level >= 2:
-		out.smite_dice = float(Spells.PALADIN_SPELL_LEVEL[level - 1])
+		out.smite_dice = float(Spells.table("Paladin", "level", level))
 	if level >= 5:
 		out.multi_attack = 1.0
 		out.aura = maxi(sheet.value("ATT"), 1) * Spells.AURA_PER
@@ -162,6 +162,43 @@ static func paladin_features(sheet: CharacterSheet) -> Dictionary:
 		if level >= 4:
 			out.retribution = Spells.SMITE_DIE * HP_SCALE
 	return out
+
+
+## The Cleric's numbers in a duel, and the Hearth's.
+static func cleric_features(sheet: CharacterSheet) -> Dictionary:
+	var level := sheet.level
+	var out := {"divine_healer": (TRAINED if level < 5 else 3.5) * HP_SCALE}  # Source Adept at 5
+	if level >= 2:
+		out.channel = float(Spells.CHANNEL_USES[level - 1])
+		out.warmth = (7.0 + level) * HP_SCALE  # Warmth of Home: 2d6 + level
+	if level >= 3:
+		out.sacred_strike = 3.5 * HP_SCALE
+	if level >= 5:
+		out.destroys = 1.0
+	if sheet.calling_choice == "Hearth":
+		out.keeper = 1.0
+		if level >= 4:
+			out.hearthguard = 1.0
+	return out
+
+
+## Buttons for anyone who casts: the Paladin's or the Cleric's.
+static func caster_moves(sheet: CharacterSheet) -> Dictionary:
+	return paladin_moves(sheet) if sheet.job == "Paladin" else cleric_moves(sheet)
+
+
+## A Cleric's buttons: the first two spells on X and Y; Refocus, Channel Divinity, then the rest.
+## Camp spells take none.
+static func cleric_moves(sheet: CharacterSheet) -> Dictionary:
+	var spells: Array[String] = []
+	for id in sheet.spells:
+		if not Spells.DIVINE[id].get("camp", false):
+			spells.append(id)
+	var abilities: Array[String] = ["refocus"]
+	if sheet.level >= 2:
+		abilities.append_array(["destroy_the_profane", "warmth_of_home"] if sheet.calling_choice == "Hearth" else ["destroy_the_profane"])
+	abilities.append_array(spells.slice(2))
+	return {"specials": spells.slice(0, 2), "abilities": abilities.slice(0, 8)}
 
 
 ## A Paladin's buttons: Divine Smite on X and Searing Smite on Y; Challenge, Lay on Hands, Refocus,
@@ -175,7 +212,7 @@ static func paladin_moves(sheet: CharacterSheet) -> Dictionary:
 	for id in sheet.spells:
 		if id == "searing_smite":
 			specials.append(id)
-		else:
+		elif not Spells.DIVINE[id].get("camp", false):
 			abilities.append(id)
 	return {"specials": specials, "abilities": abilities.slice(0, 8)}
 
@@ -216,8 +253,12 @@ const FEATURE_TEXT := {
 		["Fighter Feats", "Two combat techniques, and one more each level. Strikes go on X and Y, the rest on the ability bar."],
 		["Last Stand", "Once between camps, when you'd go down, you stay up and get back your Hit Die's worth of health. Every time at level 5, while your Hit Dice last."],
 		["Battle Stamina", "Your Second Wind comes quicker and heals more."]],
-	"Cleric": [["Divine Healer", "Your Mend restores more health than anyone else's."],
-		["Warpriest", "Heavy armour never gets in the way of your prayers."]],
+	"Cleric": [["Spellcasting", "Divine spells, cast with mana dice: cantrips, and spells prepared from the whole list at camp or in town. They take the buttons, X and Y first."],
+		["Divine Healer", "Every spell of yours that heals, heals more."],
+		["Warpriest", "Heavy armour never gets in the way of your prayers."],
+		["Domain", "The Hearth: see Domain."],
+		["Channel Divinity", "From level 2, once each node you secure or camp (twice at level 5): Destroy the Profane turns the undead to flight, or your Domain's own."],
+		["Sacred Strike", "From level 3, a weapon hit burns with holy light, once every few seconds."]],
 	"Rogue": [["Sneak Attack", "Every few seconds, a hit on a foe who hasn't noticed you, or who has one of your friends beside them, cuts far deeper."]],
 	"Ranger": [["Favoured Quarry", "Name one foe. Your weapons hurt it more, and you can see where it is through walls, until it dies or you name another."]],
 	"Wizard": [["Arcane Recovery", "Once between camps, every spell you've used is ready again."]],
@@ -260,8 +301,11 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	out.mana = sheet.mana_pool()
 	if sheet.job == "Fighter":
 		out.merge(fighter_moves(sheet), true)
-	if sheet.job == "Paladin":
-		out.merge(paladin_moves(sheet), true)
+	if Spells.casts_spells(sheet.job):
+		out.merge(caster_moves(sheet), true)
+	if sheet.job == "Cleric" and sheet.level >= 4 and sheet.calling_choice == "Hearth":
+		out.resists = out.get("resists", []) + ["Cold"]  # Hearthguard
+	out.steady = sheet.trained("CON (Concentration)")
 	var swaps: Dictionary = SWAPS.get(sheet.job, {})
 	out.abilities = out.abilities.map(func(id: String) -> String: return swaps.get(id, id))
 	out.last_stand = maxf(LAST_STAND.get(sheet.job, 0.0), LINEAGE_STAND.get(sheet.people().lineage, 0.0))

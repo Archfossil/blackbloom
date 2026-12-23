@@ -75,8 +75,8 @@ func _physics_process(delta: float) -> void:
 	if dormant:
 		_wait_for_you()
 		return
-	if fighter.has_effect("commanded_flee") and is_instance_valid(fighter.commanded_by):
-		# Command: Flee. It runs from whoever said so, for a moment.
+	if (fighter.has_effect("commanded_flee") or fighter.has_effect("frightened")) and is_instance_valid(fighter.commanded_by):
+		# Command: Flee, or Destroy the Profane. It runs from whoever said so.
 		fighter.target = null
 		var away := fighter.global_position - fighter.commanded_by.global_position
 		away.y = 0.0

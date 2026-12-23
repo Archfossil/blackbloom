@@ -119,6 +119,19 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Oath of the Avenger,** the one written on the class page, now; the other seven wait for the subclasses stage. Oath of Enmity: +20% on the challenged foe while no other foe is within 2 m. Pursuing Step: a dodge toward it goes twice as far. Retribution (level 4): when it hurts a friend, your next hit on it within 4 seconds adds 1d8 Radiant. Searing Smite at level 2 (on Y: the next melee hit adds 1d6 and the Mana Roll in Heat, and sets it alight), Hold Fast at level 5 (a root it may break every 3 seconds).
 - **Advantage, from now on:** on one blow, it can't be parried; lasting, +20%.
 
+## Rulings (2026-12-22, the Cleric)
+
+- **The old powers leave the Cleric:** Shield Bash, Force Wave, Dispel Wards, Mend, Brace, War Cry, Tongues, To My Side, Hush and Second Wind. Only the Wizard keeps Dispel Wards for now. Divine Healer and Warpriest stay.
+- **Prepared spells are the buttons:** X and Y take the first two, then the bar: Refocus, Channel Divinity from level 2, the rest. Domain spells are always prepared but still need a button. A Cleric prepares at a camp (a dungeon campfire or a road camp) and in the inn's yard, from the whole White and Red list; chosen at creation too.
+- **Cantrips run short:** besides the Domain's Hearthflame, White and Red have Holy Flame, Word of Radiance and Lesser Wonder (a slam, shudder or boom up to 9 m away that foes go to look at). The fourth cantrip at level 4 waits for more.
+- **A short rest is a node secured:** Channel Divinity comes back, and Corrupt dice are clean, for the Paladin too. Burned dice wait for camp. Channel Divinity: once from level 2, twice at 5, and camping restores it too.
+- **Destroy the Profane:** undead within 9 m glow for the save; those that fail run from you for 30 seconds, until something hurts them. Level 5: ordinary undead are destroyed instead; elite ones are only frightened.
+- **Warmth of Home** (the Hearth's Channel Divinity): friends within 9 m heal 7 + level, and the cold's slow ends.
+- **Sacred Strike** (level 3): 1d6 Radiant on a weapon hit, once every 4 seconds. **Divine Healer** adds the Divine Source bonus to every spell that heals; more at level 5.
+- **The Hearth Domain** now, the rest later. Keeper of the Hearth: a road camp lowers the Profile 1 more, past the Caravan's floor, and the Cleric takes a second camp task (for Tend); the home part waits for the campaign. Hearthguard (level 4): Cold resistance, and friends within 3 m fill with dread 20% slower.
+- **New spells:** Prayer of Mending (only with no foe aware of you, up to six friends within 9 m); Hearth's Welcome (a road camp choice: 5 Camp Supplies each, nothing that finds you gets in, the Profile 1 lower); Guardian Spirits (4.5 m around you, slowed and burned on coming in and every 4 seconds, half if dodging; Concentration, 5 minutes); Searing Daylight (daylight from you for the rest of the level: light for dread and sight, and the undead in it hit 20% softer); Wall of Hearthfire (10 m across your way, 30 seconds: foes in it burn, friends heal; Concentration). Return the Kissed and the Black spells are out.
+- **Rituals Known** wait for rituals. **Trained in CON (Concentration),** only going down or a broken guard ends Concentration.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -132,7 +145,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 9. **Co-op.** *Split screen is in*, for up to four on one PC: a seat per controller or the keyboard, a pane each, everyone choosing their own hero, joining or leaving mid-run from the pause menu, the AI covering for a controller that drops out, and watching another hero once yours is gone. *Online play is in*: by IP address, the host running the game and guests mirroring every place, dungeons, road and towns, with each guest choosing their hero, speaking in parleys and packing their backpack on their own screen, and watching the host's menus and chart. Next: playing it on two real machines. See [DESIGN.md](DESIGN.md).
 10. **Levelling and gear.** Heroes carry over and die for good, Experience capped per node, training at the inn up to level 5, a dice tray for rolls outside combat, every class catalogue at the outfitter, worn gear setting a hero's defence and blows, the shield guard, and gear sold back at the market: *in, tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
 11. **A name in town.** Limelight and Influence per hero and town, ill repute, prices and the stall's offers that follow your name, favours, and shut doors: *in, tested headless*. Then dice in the back room, theft and the watch: *in, tested headless*.
-12. **Class features, one class at a time.** *The Fighter is in*: Calling, Last Stand, Feats, Superiority Die, Battle Stamina, Action Surge and Multi-Attack, replacing the Warrior's old powers. *The Paladin is in*: mana, Refocus, Divine Smite, Divine spells, Fighting Style, the Aura of Protection and the Oath of the Avenger. Next: the Cleric.
+12. **Class features, one class at a time.** *The Fighter is in*: Calling, Last Stand, Feats, Superiority Die, Battle Stamina, Action Surge and Multi-Attack, replacing the Warrior's old powers. *The Paladin is in*: mana, Refocus, Divine Smite, Divine spells, Fighting Style, the Aura of Protection and the Oath of the Avenger. *The Cleric is in*: prepared spells, Channel Divinity (Destroy the Profane, Warmth of Home), Sacred Strike, the Hearth Domain, and a short rest at every node secured. Next: the Rogue.
 
 ## How characters work
 
@@ -176,7 +189,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin, Bandit, Bandit Cap
 
 - Many monster traits and all second attacks: no Zombie Grab, no Ooze Engulf, no skeleton archers. The goblins, bandits and orcs have no Omen moves. Resistances that magic gets round are imported (`resists_mundane`) but not used. Leaders don't yet raise their followers' ATK.
 - Levelling past 5, new class features at each level, subclasses and Talents. Elite and Masterwork gear. Thrown and Ranged weapons acting as such in hand. A guest's own hero isn't saved after an online run.
-- Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. The Cleric, Ranger, Rogue and Wizard still have Black Bloom's abilities beside their class features. Diseases, so Divine Health has nothing to do yet. Mana on a guest's screen online.
+- Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. The Ranger, Rogue and Wizard still have Black Bloom's abilities beside their class features. Divine rituals; a fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet. Mana on a guest's screen online.
 - Creation doesn't yet offer: hybrids, buying your own gear, spells and subclasses, Specialist, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).
 - The other four Nemeses (Hollow King, Stone Warden, Fallen Saint, Lantern-Eater). Rituals from scrolls or class lists, and outrunning it at a Fast Pace. Neither contract dungeon has a shrine, so no Nemesis there.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.

@@ -31,10 +31,11 @@ var deaths := 0
 ## Their backpack as the last run left it (var_to_str of Backpack.to_net), or empty for a fresh kit.
 var kit := ""
 ## Fighters: their Calling (Feats.CALLINGS) and the Feats they know (Feats.FIGHTER), best first.
-## Paladins: their Oath (Spells.OATHS) in calling_choice.
+## Paladins: their Oath (Spells.OATHS) in calling_choice; Clerics their Domain (Spells.DOMAINS).
 var calling_choice := ""
 var feats: Array[String] = []
-## Paladins: Divine spells known, oath spells too, in the order they sit on the bar; and Fighting Style.
+## Paladins and Clerics: Divine spells known or prepared, with what the Oath or Domain gives, in
+## the order they sit on the buttons. Paladins: Fighting Style.
 var spells: Array[String] = []
 var style := ""
 ## {town: Influence there}: what that settlement owes this hero. Towns.LEAST to the town's limit.
@@ -140,12 +141,13 @@ func tidy() -> void:
 ## A Fighter has a Calling and as many Feats as their level allows; a Paladin an Oath, a Fighting
 ## Style from level 2, and spells. Nobody else has any of these.
 func tidy_feats() -> void:
-	if job != "Paladin":
+	if not Spells.casts_spells(job):
 		spells.clear()
+	if job != "Paladin":
 		style = ""
-	if job == "Paladin":
+	if Spells.casts_spells(job):
 		feats.clear()
-		tidy_oath()
+		tidy_spells()
 		return
 	if job != "Fighter":
 		calling_choice = ""
@@ -166,17 +168,19 @@ func tidy_feats() -> void:
 	feats = kept.slice(0, Feats.count(level))
 
 
-func tidy_oath() -> void:
-	if not calling_choice in Spells.OATHS:
-		calling_choice = Spells.OATHS.keys()[0]
-	if level < 2:
+## The Oath or Domain, Style, and spells up to the class table, keeping what was chosen.
+func tidy_spells() -> void:
+	var callings: Dictionary = Spells.CALLINGS[job]
+	if not calling_choice in callings:
+		calling_choice = callings.keys()[0]
+	if job != "Paladin" or level < 2:
 		style = ""
 	elif not style in Spells.STYLES:
 		style = Spells.STYLES.keys()[0]
 	var kept: Array[String] = []
 	for cantrips: bool in [true, false]:
-		var open := Spells.open_to(calling_choice, level, cantrips)
-		var limit: int = (Spells.PALADIN_CANTRIPS if cantrips else Spells.PALADIN_KNOWN)[level - 1]
+		var open := Spells.open_to(job, calling_choice, level, cantrips)
+		var limit := spell_limit(cantrips)
 		var mine: Array[String] = []
 		for id in spells:
 			if id in open and not id in mine and mine.size() < limit:
@@ -187,7 +191,7 @@ func tidy_oath() -> void:
 			if not id in mine:
 				mine.append(id)
 		kept.append_array(mine)
-	kept.append_array(Spells.oath_spells(calling_choice, level))
+	kept.append_array(Spells.granted(job, calling_choice, level))
 	# Keep the order they had: the bar follows it.
 	var ordered: Array[String] = []
 	for id in spells:
@@ -199,10 +203,16 @@ func tidy_oath() -> void:
 	spells = ordered
 
 
-## Spells a Paladin chose (not given by the Oath), cantrips or not.
+## Spells chosen (not given by the Oath or Domain), cantrips or not.
 func chosen_spells(cantrips: bool) -> Array[String]:
+	var gifts := Spells.granted(job, calling_choice, MAX_LEVEL)
 	return spells.filter(func(id: String) -> bool:
-		return not Spells.DIVINE[id].has("oath") and (int(Spells.DIVINE[id].level) == 0) == cantrips)
+		return not id in gifts and (int(Spells.DIVINE[id].level) == 0) == cantrips)
+
+
+## How many cantrips, or spells known or prepared, the class table allows now.
+func spell_limit(cantrips: bool) -> int:
+	return Spells.table(job, "cantrips" if cantrips else "spells", level)
 
 
 func problems() -> Array[String]:
@@ -350,8 +360,8 @@ func casts() -> bool:
 
 ## Class mana dice: the class table's, which for a Paladin grows with level.
 func class_mana_dice() -> int:
-	if job == "Paladin":
-		return Spells.PALADIN_MANA[level - 1]
+	if Spells.casts_spells(job):
+		return Spells.table(job, "mana", level)
 	return int(calling().mana_dice)
 
 
@@ -461,8 +471,8 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.feats.assign(from.get("feats", []))
 	sheet.spells.assign(from.get("spells", []))
 	sheet.style = str(from.get("style", ""))
-	if sheet.job == "Fighter" and sheet.feats.is_empty() or sheet.job == "Paladin" and sheet.calling_choice.is_empty():
-		sheet.tidy_feats()  # saved before Fighters had Feats, or Paladins an Oath
+	if sheet.job == "Fighter" and sheet.feats.is_empty() or Spells.casts_spells(sheet.job) and sheet.calling_choice.is_empty():
+		sheet.tidy_feats()  # saved before Fighters had Feats, or casters an Oath or Domain
 	return sheet
 
 
