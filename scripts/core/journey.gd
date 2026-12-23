@@ -155,6 +155,11 @@ static func explorer(i: int) -> bool:
 	return Run.party[i].data.get("job", "") == "Ranger"
 
 
+## Is this hero a Wizard of level 2 or more? Scholar: they use magic devices with advantage.
+static func scholar(i: int) -> bool:
+	return Run.party[i].data.get("job", "") == "Wizard" and int(Run.party[i].data.get("level", 1)) >= 2
+
+
 ## Does this hero carry a Snare Kit? Their foraging finds more.
 static func has_snares(i: int) -> bool:
 	return (Run.party[i].case as Backpack).items().any(func(item: Dictionary) -> bool: return item.name == "Snare Kit")
@@ -317,7 +322,7 @@ func defend_test(dc: int) -> Array:
 ## One hero's test: d20, the attribute's modifier die and the skill's proficiency die.
 ## skill is a wiki skill such as "INT (Knowledge)". dis: disadvantage, which advantage cancels. [passed, total]
 func hero_test(who: int, skill: String, dc: int, adv := false, dis := false) -> Array:
-	var with_adv := adv or helped
+	var with_adv := adv or helped or skill == "INT (Use Magic Device)" and scholar(who)
 	_open("%s: %s" % [Run.party[who].data.name, skill])
 	var total := (_d20_low() if dis and not with_adv else _d20(with_adv and not dis)) + roll_bonus(Run.party[who].data, skill)
 	return _shut(total, dc)

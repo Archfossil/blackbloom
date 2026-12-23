@@ -6,9 +6,9 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 
 - Four-direction combat: light, heavy, block, parry, dodge, two specials and eight abilities per hero
 - Created characters in a party of four: one driven by you, the rest by AI, swappable at any time
-- Level 1 class features for the six playable classes; the Fighter's, Paladin's, Cleric's, Rogue's and Ranger's to level 5, in place of the old powers, with mana and Divine spells
+- Level 1 class features for the six playable classes; all six classes' to level 5, in place of the old powers, with mana and Divine, Primordial and Arcane spells
 - Orders for the AI party: hold, move forward, regroup, retreat, two phases each
-- Melee / ranged stances for Mage and Ranger
+- Melee / ranged stances for the Ranger's bow and the Wizard's crossbow
 - Goblin Raiders and their Boss, Hobgoblins, Bandits and their Captain, Orcs and their Warchief
 - Crawling, stabilizing and carrying the fallen; last stands; Exhaustion and Dread
 - Torches, lantern oil and patrols on real clocks; a dread meter that follows the light
@@ -38,7 +38,7 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 
 ## Next, roughly in order
 
-1. New class features, one class at a time (Fighter, Paladin, Cleric, Rogue and Ranger done; next the Wizard); then subclasses and Talents
+1. New class features, one class at a time (all six done); next subclasses and Talents
 2. Gear: Thrown and Ranged weapons in hand, AI companions raising shields, Elite and Masterwork, buying gear at creation
 3. A campaign linking the towns: second visits, Lifestyles and Quarters, debts, the lent wagon's return
 4. The other four Nemeses; more monster traits and Omen moves

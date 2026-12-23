@@ -92,6 +92,10 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	_life -= delta
+	var mark: Variant = spec.get("seek")
+	if mark is Fighter and is_instance_valid(mark) and (mark as Fighter).is_up():
+		direction = direction.slerp(global_position.direction_to((mark as Fighter).chest()), minf(delta * 10.0, 1.0))  # Arcane Darts
+		_life = maxf(_life, 0.2)
 	var step := direction * float(spec.speed) * delta
 	var hit := get_world_3d().direct_space_state.intersect_ray(
 		PhysicsRayQueryParameters3D.create(global_position, global_position + step, 1))
@@ -143,6 +147,8 @@ func _strike(victim: Fighter) -> void:
 	if spec.has("attack"):
 		var result := victim.receive_attack(source, spec.attack)
 		Events.hit_resolved.emit(source, victim, result, victim.chest())
+		if result == Fighter.Result.DODGED and spec.get("potent", false):
+			victim.take_damage(spec.attack.damage * 0.5, source, spec.attack.type)  # the Evoker's Potent Cantrip
 		if result == Fighter.Result.HIT:
 			_apply_effects(victim)
 			_arc_onward(victim)

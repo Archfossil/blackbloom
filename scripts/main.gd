@@ -2432,6 +2432,7 @@ func _hear(count: int) -> String:
 # --- Training ---
 
 const TRAINING_DAYS := 5
+const PREPARE: Array[String] = ["Cleric", "Wizard"]   ## who prepares spells rather than knowing them
 
 ## What's left to choose after the Hit Dice: Improvements and Skill Advances, then the summary.
 var _level_steps: Array[Callable] = []
@@ -2478,7 +2479,7 @@ func _train(chosen: Array = [], note := "") -> void:
 			entries.append(["Practise other Exploits: %s" % Run.party[i].data.name, _swap_exploits.bind(i, "")])
 		var job: String = Run.party[i].data.get("job", "")
 		if Run.party[i].alive and Spells.casts_spells(job) and Spells.table(job, "mana", int(Run.party[i].data.get("level", 1))) + Spells.table(job, "cantrips", int(Run.party[i].data.get("level", 1))) > 0:
-			entries.append(["%s: %s" % ["Prepare spells" if job == "Cleric" else "Spells and the ability bar", Run.party[i].data.name], _caster_spells.bind(i, "")])
+			entries.append(["%s: %s" % ["Prepare spells" if job in PREPARE else "Spells and the ability bar", Run.party[i].data.name], _caster_spells.bind(i, "")])
 	entries.append(["Not now", func() -> void: pass])
 	_ask("Training", lines, entries)
 
@@ -2617,13 +2618,13 @@ func _caster_growth(i: int) -> void:
 		if sheet.chosen_spells(cantrips).size() >= sheet.spell_limit(cantrips):
 			continue
 		var entries: Array = []
-		for id in Spells.open_to(sheet.job, sheet.calling_choice, sheet.level, cantrips):
+		for id in Spells.open_to(sheet.job, sheet.calling_choice, sheet.level, cantrips, sheet.spell_colours()):
 			if id in sheet.spells:
 				continue
 			entries.append(["%s: %s" % [Spells.spell_name(id), Spells.DIVINE[id].text], func() -> void:
 				sheet.spells.append(id)
 				_set_sheet(i, sheet)
-				_trained_lines.append("%s %s %s." % [sheet.name, "prepares" if sheet.job == "Cleric" else "learns", Spells.spell_name(id)])
+				_trained_lines.append("%s %s %s." % [sheet.name, "prepares" if sheet.job in PREPARE else "learns", Spells.spell_name(id)])
 				_caster_growth.call_deferred(i)])
 		if entries.is_empty():
 			continue
@@ -2635,7 +2636,9 @@ func _caster_growth(i: int) -> void:
 	sheet.tidy_spells()
 	for id in sheet.spells:
 		if not id in before:
-			_trained_lines.append("%s's %s gives %s." % [sheet.name, "Domain" if sheet.job == "Cleric" else "Oath", Spells.spell_name(id)])
+			_trained_lines.append("%s's %s gives %s." % [sheet.name, {"Cleric": "Domain", "Paladin": "Oath"}.get(sheet.job, "Subclass"), Spells.spell_name(id)])
+	if sheet.job == "Wizard" and sheet.level == 3 and sheet.spell_colours().size() > 1:
+		_trained_lines.append("%s becomes an Evoker, and their spellbook opens to %s." % [sheet.name, sheet.spell_colours()[1]])
 	_set_sheet(i, sheet)
 	_next_level_step()
 
@@ -2665,7 +2668,7 @@ func _caster_spells(i: int, note: String, back := Callable()) -> void:
 	var gifts := Spells.granted(sheet.job, sheet.calling_choice, sheet.level)
 	for id in sheet.spells:
 		if not id in gifts:
-			entries.append(["%s %s for another" % ["Prepare" if sheet.job == "Cleric" else "Swap", Spells.spell_name(id)], _swap_spell.bind(i, id, back)])
+			entries.append(["%s %s for another" % ["Prepare" if sheet.job in PREPARE else "Swap", Spells.spell_name(id)], _swap_spell.bind(i, id, back)])
 	entries.append(["Done", leave])
 	_ask("Spells: %s" % sheet.name, lines, entries, leave)
 
@@ -2673,7 +2676,7 @@ func _caster_spells(i: int, note: String, back := Callable()) -> void:
 func _swap_spell(i: int, old: String, back := Callable()) -> void:
 	var sheet := _sheet_of(i)
 	var entries: Array = []
-	for id in Spells.open_to(sheet.job, sheet.calling_choice, sheet.level, Spells.cost(old) == 0):
+	for id in Spells.open_to(sheet.job, sheet.calling_choice, sheet.level, Spells.cost(old) == 0, sheet.spell_colours()):
 		if id in sheet.spells:
 			continue
 		entries.append(["%s: %s" % [Spells.spell_name(id), Spells.DIVINE[id].text], func() -> void:
@@ -2695,16 +2698,16 @@ func _set_spells(i: int, sheet: CharacterSheet) -> void:
 		hero.abilities = member.data.abilities
 
 
-## Clerics who could prepare other spells: [index], living ones in the party.
+## Clerics and Wizards who could prepare other spells: [index], living ones in the party.
 func _preparers() -> Array[int]:
 	var out: Array[int] = []
 	for i in Run.party.size():
-		if Run.party[i].alive and Run.party[i].data.get("job", "") == "Cleric":
+		if Run.party[i].alive and Run.party[i].data.get("job", "") in PREPARE:
 			out.append(i)
 	return out
 
 
-## After a dungeon campfire, a Cleric may prepare other spells.
+## After a dungeon campfire, a Cleric or Wizard may prepare other spells.
 func _on_camped() -> void:
 	var entries: Array = []
 	for i in _preparers():
@@ -2712,7 +2715,7 @@ func _on_camped() -> void:
 	if entries.is_empty():
 		return
 	entries.append(["Go on", func() -> void: pass])
-	_ask("The camp", ["The fire is low. A Cleric can pray over other spells before you go on."] as Array[String], entries, func() -> void: pass)
+	_ask("The camp", ["The fire is low. A Cleric can pray over other spells, a Wizard study their spellbook, before you go on."] as Array[String], entries, func() -> void: pass)
 
 
 func _sheet_of(i: int) -> CharacterSheet:

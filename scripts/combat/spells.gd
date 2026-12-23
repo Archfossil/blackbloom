@@ -1,6 +1,6 @@
 class_name Spells
-## Divine and Primordial spells and the mana pool, as duel moves, for the Paladin, the Cleric and
-## the Ranger. Every spell is in DIVINE; a Primordial one says so in `source`.
+## Divine, Primordial and Arcane spells and the mana pool, as duel moves, for the Paladin, the
+## Cleric, the Ranger and the Wizard. Every spell is in DIVINE; the others say their `source`.
 ##
 ## Mana: a hero's pool is dice (CharacterSheet.mana_pool). Casting rolls the dice it costs, and the
 ## total, the Mana Roll, adds to what the spell does. A die that rolls a 1 turns Corrupt. Casting
@@ -34,7 +34,7 @@ const SEAR_DIE := 3.5              ## a d6's average
 const ABLAZE := 4.0                ## seconds of burning from Ablaze 1
 
 ## Effects that count as harmful: Bless and the Aura of Protection make them wear off faster.
-const HARMFUL := ["burn", "bleed", "slowed", "root", "rooted", "hobbled", "exposed", "dropped", "poison", "blinded", "cheap_shot"]
+const HARMFUL := ["burn", "bleed", "slowed", "root", "rooted", "hobbled", "exposed", "dropped", "poison", "blinded", "cheap_shot", "muddled", "festering", "unparrying"]
 ## Who Hold Fast can bind without its augment.
 const HUMANOID := ["goblin", "bandit", "orc", "keeper", "watch", "wight"]
 ## Who Divine Smite hurts more: the undead. There are no demons yet.
@@ -43,6 +43,8 @@ const UNHOLY := ["undead", "wight"]
 const WHITE := Color("fff2c2")
 const RED := Color("ff8a3d")
 const GREEN := Color("9fdc6a")
+const BLUE := Color("7fb0ff")
+const BLACK := Color("9a6bd0")
 const MANA := Color("9fb4ff")
 
 ## level 0 is a cantrip. range in metres. focus: Concentration. calm: only with no foe aware of you.
@@ -105,12 +107,56 @@ const DIVINE := {
 		"text": "Hidden spikes over a patch 6m across, while you hold it: foes moving through it are slowed, and take 40 every 1.5m."},
 	"natures_resilience": {"name": "Nature's Resilience", "level": 2, "colour": "Green", "source": "Primordial", "range": 2.2, "focus": true, "lasts": INF,
 		"text": "A friend beside you, or you: Crush, Pierce and Slash blows do 16 less, while you hold it."},
+	# --- Arcane, for the Wizard ---
+	"spark_lance": {"name": "Spark Lance", "level": 0, "colour": "Red", "source": "Arcane", "range": 18.0,
+		"text": "A lance of fire at a foe: 28 Heat."},
+	"frost_needle": {"name": "Frost Needle", "level": 0, "colour": "Blue", "source": "Arcane", "range": 18.0,
+		"text": "A needle of ice: 20 Cold, and slowed for 4s."},
+	"charged_edge": {"name": "Charged Edge", "level": 0, "colour": "Red", "source": "Arcane", "range": 0.0,
+		"text": "Your next melee hit within 4s adds 20 Shock, and the foe can't parry for 4s."},
+	"void_lash": {"name": "Void Lash", "level": 0, "colour": "Black", "source": "Arcane", "range": 9.0,
+		"text": "A foe that doesn't dodge takes 28 Eldritch, and can't heal for 4s."},
+	"glimmer": {"name": "Glimmer", "level": 0, "colour": "Blue", "source": "Arcane", "range": 0.0,
+		"text": "A light on you that needs no oil and no hand, for the rest of the level. It holds off dread like a lantern."},
+	"arcane_darts": {"name": "Arcane Darts", "level": 1, "colour": "Blue", "source": "Arcane", "range": 27.0,
+		"text": "Three darts of force that seek their mark and can't be dodged, blocked or parried: 28 each, the first with the Mana Roll."},
+	"burning_fan": {"name": "Burning Fan", "level": 1, "colour": "Red", "source": "Arcane", "range": 4.5,
+		"text": "Fire fans out ahead of you: 56 Heat and the Mana Roll, half if they dodge. Friends in it burn too."},
+	"grip_of_shadow": {"name": "Grip of Shadow", "level": 1, "colour": "Black", "source": "Arcane", "range": 18.0,
+		"text": "Shadows clutch a foe: the Mana Roll in Eldritch, and rooted for 4s unless it dodges."},
+	"lull": {"name": "Lull", "level": 1, "colour": "Blue", "source": "Arcane", "range": 18.0,
+		"text": "Foes within 3m of where you aim fall asleep, the weakest first, up to 108 and the Mana Roll of health between them. Hurting them wakes them."},
+	"thunder_clap": {"name": "Thunder Clap", "level": 1, "colour": "Red", "source": "Arcane", "range": 3.0,
+		"text": "Thunder ahead of you: 56 Disruption and the Mana Roll, and pushed back. Half, and no push, if they dodge. Friends in it too."},
+	"ward": {"name": "Ward", "level": 1, "colour": "Blue", "source": "Arcane", "range": 0.0,
+		"text": "For 4s, blows on you do 5% less for every point of the Mana Roll."},
+	"blink_step": {"name": "Blink Step", "level": 2, "colour": "Blue", "source": "Arcane", "range": 9.0,
+		"text": "Step through the air, up to 9m the way you lean."},
+	"hushing_word": {"name": "Hushing Word", "level": 2, "colour": "Black", "source": "Arcane", "range": 18.0, "focus": true,
+		"text": "A foe that doesn't dodge is muddled: its wind-ups and recoveries take half as long again. Every 4s it may shake it off."},
+	"mirror_self": {"name": "Mirror Self", "level": 2, "colour": "Blue", "source": "Arcane", "range": 0.0,
+		"text": "Three copies of you for 30s: a blow that lands has half a chance to strike a copy instead, and the copy is gone."},
+	"scorching_rays": {"name": "Scorching Rays", "level": 2, "colour": "Red", "source": "Arcane", "range": 36.0,
+		"text": "Three rays of fire, 40 Heat each, the first with the Mana Roll."},
+	"shatter_note": {"name": "Shatter Note", "level": 2, "colour": "Red", "source": "Arcane", "range": 18.0,
+		"text": "A note that cracks stone, within 3m of where you aim: 84 Disruption and the Mana Roll, half if they dodge. Friends in it too."},
+	"starless_shroud": {"name": "Starless Shroud", "level": 2, "colour": "Black", "source": "Arcane", "range": 4.5, "focus": true,
+		"text": "Darkness 4.5m around you for 30s, moving with you: foes further than 2m can't see you, or friends in it."},
+	"dispelling_touch": {"name": "Dispelling Touch", "level": 3, "colour": "Blue", "source": "Arcane", "range": 2.2,
+		"text": "End the spells and harm on a friend beside you, or you, and unmake any ward within reach."},
+	"fireburst": {"name": "Fireburst", "level": 3, "colour": "Red", "source": "Arcane", "range": 36.0,
+		"text": "Fire bursts within 6m of where you aim: 168 Heat and the Mana Roll, half if they dodge. Friends in it too."},
+	"quickening": {"name": "Quickening", "level": 3, "colour": "Blue", "source": "Arcane", "range": 9.0, "focus": true,
+		"text": "A friend near you, or you: blows and steps a quarter quicker for 30s, then staggered a moment."},
 }
 ## The order a new or AI Paladin learns them.
 const PREFERRED: Array[String] = ["holy_flame", "bless", "guiding_bolt", "mend_wounds", "word_of_radiance",
 	"shield_of_faith", "spirit_weapon", "guardian_spirits", "command", "hearthflame", "sanctuary", "warding_bond",
 	"prayer_of_mending", "searing_daylight", "searing_smite", "hold_fast", "lesser_wonder", "wall_of_hearthfire", "hearths_welcome",
-	"mold_earth", "guidance", "grasping_roots", "natural_healing", "ground_tremor", "gale_burst", "glowmoss_dust", "spike_growth", "natures_resilience"]
+	"mold_earth", "guidance", "grasping_roots", "natural_healing", "ground_tremor", "gale_burst", "glowmoss_dust", "spike_growth", "natures_resilience",
+	"spark_lance", "frost_needle", "glimmer", "void_lash", "charged_edge", "arcane_darts", "burning_fan", "lull", "thunder_clap", "ward",
+	"grip_of_shadow", "scorching_rays", "blink_step", "mirror_self", "shatter_note", "hushing_word", "starless_shroud", "fireburst", "quickening",
+	"dispelling_touch"]
 
 ## Oaths: colour, text, and their spells by Paladin level. Only the Avenger so far.
 const OATHS := {
@@ -128,10 +174,18 @@ const HUNTS := {
 	"Monster Slayer": {"colour": "", "spells": {},
 		"text": "From level 2. Monster Lore: marking a quarry tells you what it resists and what it fears. Slayer's Mark: against a Bloomspawn, Demon, Dragon, Spirit or Undead quarry, your Quarry Die is a size larger and your hits ignore its resistances. Supernatural Defense (level 4): what your quarry puts on you wears off twice as fast."},
 }
-const CALLINGS := {"Paladin": OATHS, "Cleric": DOMAINS, "Ranger": HUNTS}
+## The Wizard's subclasses: only the Evoker so far, from level 3. Its colour depends on the Wizard's
+## own (CharacterSheet.spell_colours).
+const SCHOOLS := {
+	"Evoker": {"colour": "", "spells": {},
+		"text": "From level 3. You gain Red, or Black if you had Red. Sculpt Spells: your area spells never hurt friends. Potent Cantrip: a dodged Red cantrip still does half. Overcharge (level 5): a die in a Red spell's Mana Roll that rolls its highest rolls again, once. Evocation Savant: copying Red spells comes cheaper, once there are spells to copy."},
+}
+const CALLINGS := {"Paladin": OATHS, "Cleric": DOMAINS, "Ranger": HUNTS, "Wizard": SCHOOLS}
 ## Which spells each class draws on, and the colours it always has.
-const SOURCES := {"Paladin": "Divine", "Cleric": "Divine", "Ranger": "Primordial"}
-const COLOURS := {"Paladin": ["White"], "Cleric": ["White"], "Ranger": ["Green"]}
+const SOURCES := {"Paladin": "Divine", "Cleric": "Divine", "Ranger": "Primordial", "Wizard": "Arcane"}
+const COLOURS := {"Paladin": ["White"], "Cleric": ["White"], "Ranger": ["Green"], "Wizard": ["Blue"]}
+## The Wizard's second colour, chosen at creation.
+const WIZARD_COLOURS: Array[String] = ["Red", "Black"]
 const RANGER_STYLES := {
 	"Archery": "Your arrows and bolts do 10% more.",
 	"Duelling": "+16 damage a blow with a one-handed weapon and no weapon in the other hand. A shield is fine.",
@@ -157,7 +211,17 @@ const TABLES := {
 	"Paladin": {"mana": [0, 1, 1, 1, 2], "level": [0, 1, 1, 1, 2], "cantrips": [0, 1, 1, 2, 2], "spells": [0, 2, 3, 3, 4]},
 	"Cleric": {"mana": [2, 2, 3, 3, 4], "level": [1, 1, 2, 2, 3], "cantrips": [3, 3, 3, 4, 4], "spells": [2, 3, 4, 5, 6]},
 	"Ranger": {"mana": [0, 1, 1, 1, 2], "level": [0, 1, 1, 1, 2], "cantrips": [0, 1, 1, 2, 2], "spells": [0, 2, 3, 3, 4]},
+	"Wizard": {"mana": [2, 2, 3, 3, 4], "level": [1, 1, 2, 2, 3], "cantrips": [3, 3, 3, 4, 4], "spells": [2, 3, 4, 5, 6]},
 }
+const WARD_PER := 0.05                   ## Ward: per point of the Mana Roll
+const WARD_MOST := 0.6
+const MIRRORS := 3
+const MUDDLED := 1.5                     ## Hushing Word: how much longer its wind-ups and recoveries
+const QUICK := 0.75                      ## Quickening: what its wind-ups and recoveries take
+const QUICK_STEPS := 1.25
+const SHROUD_SEES := 2.0                 ## Starless Shroud: foes nearer than this still see you
+const BLINK := 9.0
+const ADEPT_GLOW := 0.8                  ## Source Adept: a shorter glow to dodge
 const GLOWMOSS := 1.2                    ## Glowmoss Dust: what blows on a lit foe do
 const RESILIENT := 2.0                   ## Nature's Resilience: DR
 const GALE_PUSH := 7.0
@@ -201,8 +265,9 @@ static func styles(job: String) -> Dictionary:
 
 ## The spells a caster of this class, Oath or Domain and level could choose, best first: cantrips or
 ## levelled spells. What the Oath or Domain gives isn't chosen.
-static func open_to(job: String, calling: String, level: int, cantrips: bool) -> Array[String]:
-	var colours: Array = COLOURS.get(job, ["White"]) + [String(CALLINGS[job].get(calling, {}).get("colour", ""))]
+## extra: colours the sheet adds, the Wizard's second and the Evoker's (CharacterSheet.spell_colours).
+static func open_to(job: String, calling: String, level: int, cantrips: bool, extra: Array = []) -> Array[String]:
+	var colours: Array = COLOURS.get(job, ["White"]) + [String(CALLINGS[job].get(calling, {}).get("colour", ""))] + extra
 	var gifts := granted(job, calling, 5)
 	var out: Array[String] = []
 	for id in PREFERRED:
@@ -258,6 +323,8 @@ static func spend(f: Fighter, dice: int) -> int:
 	for i in mini(dice, ready_dice(f)):
 		var roll := f.rng.randi_range(1, f.mana_sides)
 		total += roll
+		if _overcharge and roll == f.mana_sides:
+			total += f.rng.randi_range(1, f.mana_sides)  # the Evoker's Overcharge: once, and it can't sour
 		if roll == 1:
 			soured += 1
 			f.spent["mana_corrupt"] = corrupt(f) + 1
@@ -339,8 +406,19 @@ static func holding(f: Fighter, id: String) -> bool:
 
 # --- Casting ---
 
+## Overcharge: the spell being cast is an Evoker's Red one.
+static var _overcharge := false
+
+
 ## "" when it worked, or why it didn't. Mana is spent only once there's someone to cast it on.
 static func cast(f: Fighter, id: String) -> String:
+	_overcharge = f.feature("overcharge") > 0.0 and String(DIVINE[id].colour).contains("Red")
+	var problem := _cast(f, id)
+	_overcharge = false
+	return problem
+
+
+static func _cast(f: Fighter, id: String) -> String:
 	if not affordable(f, id):
 		return "Not enough mana for %s" % spell_name(id)
 	var spell: Dictionary = DIVINE[id]
@@ -522,6 +600,120 @@ static func cast(f: Fighter, id: String) -> String:
 			ward.add_effect("resilient", INF)
 			focus(f, id, [ward] as Array[Fighter], "resilient")
 			Events.feature_used.emit(f, ward, "NATURE'S RESILIENCE", GREEN)
+		"spark_lance":
+			_bolt(f, id, 3.5, "Heat", RED, 0, {}, {"potent": f.feature("potent") > 0.0})
+		"frost_needle":
+			_bolt(f, id, 2.5, "Cold", BLUE, 0, {"slowed": TURN})
+		"charged_edge":
+			f.add_effect("charged", TURN)
+			Events.feature_used.emit(f, f, "CHARGED EDGE", RED)
+		"void_lash":
+			var foe := ClassFeatures._pick(f, spell.range)
+			if foe == null:
+				return "Nobody there to lash"
+			glow(f, foe, func(victim: Fighter) -> void:
+				victim.take_damage(3.5 * HeroKits.HP_SCALE * f.vigour(), f, "Eldritch")
+				victim.add_effect("festering", TURN))
+		"glimmer":
+			f.add_effect("glimmer", INF)
+			Events.feature_used.emit(f, f, "GLIMMER", BLUE)
+		"arcane_darts":
+			var foe := ClassFeatures._pick(f, spell.range)
+			if foe == null:
+				return "Nobody there to strike"
+			var roll := spend(f, 1)
+			for k in 3:
+				_bolt(f, id, 3.5, "Disruption", BLUE, roll if k == 0 else 0, {}, {"seek": foe}, k * 0.12)
+		"burning_fan":
+			_burst(f, id, f.global_position, spell.range, true, 7.0 + spend(f, 1), "Heat", 0.0)
+		"thunder_clap":
+			_burst(f, id, f.global_position, spell.range, true, 7.0 + spend(f, 1), "Disruption", GALE_PUSH)
+		"shatter_note":
+			_burst(f, id, _spot(f, spell.range), 3.0, false, 10.5 + spend(f, 2), "Disruption", 0.0)
+		"fireburst":
+			_burst(f, id, _spot(f, spell.range), 6.0, false, 21.0 + spend(f, 3), "Heat", 0.0)
+		"grip_of_shadow":
+			var foe := ClassFeatures._pick(f, spell.range)
+			if foe == null:
+				return "Nobody there to clutch"
+			var roll := spend(f, 1)
+			foe.take_damage(roll * HeroKits.HP_SCALE * f.vigour(), f, "Eldritch")
+			glow(f, foe, func(victim: Fighter) -> void:
+				victim.add_effect("rooted", TURN * control_share(victim))
+				Events.feature_used.emit(f, victim, "GRIPPED", BLACK))
+		"lull":
+			var spot := _spot(f, spell.range)
+			var pool := (13.5 + spend(f, 1)) * HeroKits.HP_SCALE
+			var near := AbilityRunner.foes_within(f, spell.range + 3.0).filter(func(foe: Fighter) -> bool:
+				return foe.global_position.distance_to(spot) <= 3.0 and not foe.has_effect("sleep"))
+			near.sort_custom(func(a: Fighter, b: Fighter) -> bool: return a.hp < b.hp)
+			var slept := 0
+			for foe: Fighter in near:
+				if foe.hp > pool:
+					break
+				pool -= foe.hp
+				foe.add_effect("sleep", MINUTE)
+				slept += 1
+			Events.say("%s falls asleep" % ("Nobody" if slept == 0 else "%d foe%s" % [slept, "" if slept == 1 else "s"]), BLUE)
+		"ward":
+			f.ward_roll = spend(f, 1)
+			f.add_effect("warding", TURN)
+			Events.feature_used.emit(f, f, "WARD %d" % f.ward_roll, BLUE)
+		"blink_step":
+			spend(f, 2)
+			var dir := f.intent.move.normalized() if f.intent.move.length() > 0.2 else f.forward()
+			dir.y = 0.0
+			var from := f.global_position + Vector3.UP * 0.8
+			var hit := f.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir * (BLINK + 0.6), 1))
+			var reach := maxf(from.distance_to(hit.position) - 0.6, 0.0) if hit else BLINK
+			f.global_position += dir * minf(reach, BLINK)
+			f.target = null
+		"hushing_word":
+			var foe := ClassFeatures._pick(f, spell.range)
+			if foe == null:
+				return "Nobody there to hush"
+			spend(f, 2)
+			glow(f, foe, func(victim: Fighter) -> void:
+				victim.add_effect("muddled", MINUTE)
+				focus(f, id, [victim] as Array[Fighter], "muddled")
+				_keep_muddled(f, victim))
+		"mirror_self":
+			spend(f, 2)
+			f.mirrors = MIRRORS
+			f.add_effect("mirrored", MINUTE)
+			Events.feature_used.emit(f, f, "MIRROR SELF", BLUE)
+		"scorching_rays":
+			var roll := spend(f, 2)
+			for k in 3:
+				_bolt(f, id, 5.0, "Heat", RED, roll if k == 0 else 0, {}, {}, k * 0.15)
+		"starless_shroud":
+			spend(f, 2)
+			f.add_effect("shroud", MINUTE)
+			focus(f, id, [f] as Array[Fighter], "shroud")
+			Events.feature_used.emit(f, f, "STARLESS SHROUD", BLACK)
+		"dispelling_touch":
+			var friend := _patient(f, spell.range, true)
+			for other in AbilityRunner.friends_within(f, spell.range):
+				if other != f and other.effects.keys().any(func(e: String) -> bool: return e in DISPELLED):
+					friend = other
+			spend(f, 3)
+			for effect: String in DISPELLED:
+				friend.effects.erase(effect)
+			var unmade := 0
+			for trap: Trap in f.get_tree().get_nodes_in_group("traps"):
+				if trap.armed and trap.is_ward() and trap.global_position.distance_to(f.global_position) < spell.range + 1.0:
+					trap.disable()
+					unmade += 1
+			Events.feature_used.emit(f, friend, "DISPELLED" if unmade == 0 else "%d WARD%s UNMADE" % [unmade, "" if unmade == 1 else "S"], BLUE)
+		"quickening":
+			var friend := f
+			for other in AbilityRunner.friends_within(f, spell.range):
+				if other != f and (friend == f or f.flat_distance(other) < f.flat_distance(friend)):
+					friend = other
+			spend(f, 3)
+			friend.add_effect("quickened", MINUTE)
+			focus(f, id, [friend] as Array[Fighter], "quickened")
+			Events.feature_used.emit(f, friend, "QUICKENING", BLUE)
 		"warding_bond":
 			var friend: Fighter = null
 			for other in AbilityRunner.friends_within(f, spell.range):
@@ -534,7 +726,8 @@ static func cast(f: Fighter, id: String) -> String:
 			friend.add_effect("warded", INF)
 			Events.feature_used.emit(f, friend, "WARDING BOND", WHITE)
 	if id in ["holy_flame", "word_of_radiance", "hearthflame", "guiding_bolt", "command", "hold_fast", "spirit_weapon",
-			"gale_burst", "ground_tremor", "glowmoss_dust", "grasping_roots", "spike_growth", "mold_earth"]:
+			"gale_burst", "ground_tremor", "glowmoss_dust", "grasping_roots", "spike_growth", "mold_earth", "spark_lance", "frost_needle",
+			"void_lash", "arcane_darts", "burning_fan", "thunder_clap", "shatter_note", "fireburst", "grip_of_shadow", "lull", "hushing_word", "scorching_rays"]:
 		f.effects.erase("sanctuary")  # a harmful spell ends your own
 	return ""
 
@@ -601,10 +794,11 @@ static func _patient(f: Fighter, reach: float, anyone: bool) -> Fighter:
 ## A save: the foe glows, and lands it unless it dodges first. `slipped`, if given, is what
 ## happens to one that dodged: half, for most.
 static func glow(f: Fighter, foe: Fighter, then: Callable, slipped := Callable()) -> void:
-	foe.add_effect("glowing", GLOW + 0.1)
+	var lasts := GLOW * (ADEPT_GLOW if f.feature("source_adept") > 0.0 else 1.0)  # Source Adept
+	foe.add_effect("glowing", lasts + 0.1)
 	foe.effects.erase("slipped")
 	foe.rig.flash()
-	foe.get_tree().create_timer(GLOW, false, true).timeout.connect(func() -> void: land(f, foe, then, slipped))
+	foe.get_tree().create_timer(lasts, false, true).timeout.connect(func() -> void: land(f, foe, then, slipped))
 
 
 static func land(f: Fighter, foe: Fighter, then: Callable, slipped := Callable()) -> void:
@@ -619,7 +813,13 @@ static func land(f: Fighter, foe: Fighter, then: Callable, slipped := Callable()
 	then.call(foe)
 
 
-static func _bolt(f: Fighter, id: String, dice: float, type: String, color: Color, roll: int) -> void:
+## effects: on a clean hit. extra: more for the shot (seek, potent). after: seconds to wait first.
+static func _bolt(f: Fighter, id: String, dice: float, type: String, color: Color, roll: int, effects := {}, extra := {}, after := 0.0) -> void:
+	if after > 0.0:
+		f.get_tree().create_timer(after, false, true).timeout.connect(func() -> void:
+			if is_instance_valid(f) and f.is_up():
+				_bolt(f, id, dice, type, color, roll, effects, extra))
+		return
 	var a := Attack.new()
 	a.ranged = true
 	a.dir = Dir.TOP
@@ -628,7 +828,12 @@ static func _bolt(f: Fighter, id: String, dice: float, type: String, color: Colo
 	a.stagger = 0.4
 	a.reach = float(DIVINE[id].range)
 	a.special_name = spell_name(id)
-	a.shot = {"speed": 24.0, "range": a.reach, "noise": 6.0, "color": color, "effects": {}, "magic": true, "spell": id}
+	a.shot = {"speed": 24.0, "range": a.reach, "noise": 6.0, "color": color, "effects": effects, "magic": true, "spell": id}
+	a.shot.merge(extra)
+	if extra.has("seek"):
+		a.unblockable = true  # Arcane Darts: never miss
+		a.sure = true
+		a.seeking = true
 	Projectile.loose(f, a)
 
 
@@ -669,6 +874,11 @@ static func on_hit(f: Fighter, victim: Fighter, swing: Attack) -> void:
 			var extra := SMITE_DIE * dice + roll + (SMITE_DIE if String(victim.data.get("race", "")) in UNHOLY else 0.0)
 			Events.feature_used.emit(f, victim, "SMITE", WHITE)
 			victim.take_damage(extra * HeroKits.HP_SCALE * f.vigour(), f, "Radiant")
+	if f.has_effect("charged") and victim.is_up():
+		f.effects.erase("charged")  # Charged Edge
+		Events.feature_used.emit(f, victim, "CHARGED EDGE", RED)
+		victim.take_damage(2.5 * HeroKits.HP_SCALE * f.vigour(), f, "Shock")
+		victim.add_effect("unparrying", TURN)
 	if f.has_effect("searing") and victim.is_up():
 		Events.feature_used.emit(f, victim, "SEARING SMITE", RED)
 		victim.take_damage((SEAR_DIE + f.seared) * HeroKits.HP_SCALE * f.vigour(), f, "Heat")
@@ -723,6 +933,7 @@ static func protect(source: Fighter, victim: Fighter, damage: float) -> float:
 
 ## A short rest: a node secured. Channel Divinity comes back, and Corrupt dice are clean again.
 static func short_rest(f: Fighter) -> void:
+	arcane_recovery(f)
 	f.spent.erase("channel")
 	f.spent.erase("mana_corrupt")
 	f.mana_tapped = 0
@@ -824,3 +1035,71 @@ static func primeval_awareness(f: Fighter) -> String:
 static func _note_kind(kinds: Array[String], kind: String) -> void:
 	if kind in PRIMEVAL and not kind in kinds:
 		kinds.append(kind)
+
+
+# --- The Wizard ---
+
+## What Dispelling Touch ends.
+const DISPELLED: Array[String] = ["burn", "bleed", "slowed", "root", "rooted", "hobbled", "exposed", "dropped", "poison", "blinded",
+	"cheap_shot", "held", "muddled", "glowmoss", "festering", "frightened", "commanded_flee"]
+
+
+## A Red area spell's burst: everyone in it glows, and takes `dice` (and the Mana Roll in it) eight
+## times over, half if they dodge. Friends too, unless the Evoker sculpts it. ahead: a cone in front.
+static func _burst(f: Fighter, id: String, centre: Vector3, radius: float, ahead: bool, dice: float, type: String, push: float) -> void:
+	var hurt := dice * HeroKits.HP_SCALE * f.vigour()
+	for other in caught(f, centre, radius, ahead):
+		var part := FriendlyFire.share(f, other) if other.faction == f.faction else 1.0
+		glow(f, other, func(victim: Fighter) -> void:
+			victim.take_damage(hurt * part, f, type)
+			if push > 0.0 and victim.is_up():
+				victim.velocity += centre.direction_to(victim.global_position) * Vector3(1, 0, 1) * push * control_share(victim)
+				victim.stagger(0.6 * control_share(victim)),
+			func(victim: Fighter) -> void: victim.take_damage(hurt * part * 0.5, f, type))
+	Events.feature_used.emit(f, f, spell_name(id).to_upper(), RED)
+
+
+## Who a Wizard's area spell catches: foes, and friends unless the Evoker's Sculpt Spells spares them.
+static func caught(f: Fighter, centre: Vector3, radius: float, ahead: bool) -> Array[Fighter]:
+	var out: Array[Fighter] = []
+	for other: Fighter in f.get_tree().get_nodes_in_group("fighters"):
+		if other == f or not other.is_up() or other.pacified:
+			continue
+		var friend := other.faction == f.faction
+		if friend and f.feature("sculpt") > 0.0 or not friend and not f.is_hostile_to(other):
+			continue
+		var flat := (other.global_position - centre) * Vector3(1, 0, 1)
+		if flat.length() > radius or ahead and f.forward().dot(flat.normalized()) < 0.5:
+			continue
+		out.append(other)
+	return out
+
+
+## Hushing Word: every few seconds the muddled foe may shake it off.
+static func _keep_muddled(f: Fighter, foe: Fighter) -> void:
+	foe.get_tree().create_timer(TURN * control_share(foe), false, true).timeout.connect(func() -> void:
+		if not holding(f, "hushing_word") or not is_instance_valid(foe) or not foe.has_effect("muddled") or not foe.is_up():
+			return
+		if f.rng.randf() < HOLD_BREAKS:
+			lose_focus(f)
+			Events.feature_used.emit(foe, foe, "SHAKES IT OFF", Color("8d8a80"))
+		else:
+			_keep_muddled(f, foe))
+
+
+## Starless Shroud: is this hero inside a friend's darkness?
+static func shrouded(f: Fighter) -> bool:
+	for other: Fighter in f.get_tree().get_nodes_in_group("fighters"):
+		if other.faction == f.faction and other.has_effect("shroud") and other.is_up() and other.flat_distance(f) <= DIVINE.starless_shroud.range:
+			return true
+	return false
+
+
+## Arcane Recovery: a node secured gives back a Burned die, two at level 5, once between camps.
+static func arcane_recovery(f: Fighter) -> void:
+	if f.feature("arcane_recovery") <= 0.0 or f.spent.has("arcane_recovered") or burned(f) <= 0:
+		return
+	var back := mini(int(f.feature("arcane_recovery")), burned(f))
+	f.spent["mana_burned"] = burned(f) - back
+	f.spent["arcane_recovered"] = 1
+	Events.feature_used.emit(f, f, "ARCANE RECOVERY", MANA)

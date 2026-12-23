@@ -38,6 +38,8 @@ var feats: Array[String] = []
 ## the order they sit on the buttons. Paladins: Fighting Style.
 var spells: Array[String] = []
 var style := ""
+## Wizards: their second colour (Spells.WIZARD_COLOURS), beside Blue. Their School is calling_choice.
+var colour := ""
 ## Rogues: the Exploits they know (Exploits.ROGUE), best first, and their Specialist skills.
 ## Their Thief subclass, from level 2, is calling_choice.
 var exploits: Array[String] = []
@@ -149,6 +151,10 @@ func tidy_feats() -> void:
 		spells.clear()
 	if Spells.styles(job).is_empty():
 		style = ""
+	if job != "Wizard":
+		colour = ""
+	elif not colour in Spells.WIZARD_COLOURS:
+		colour = Spells.WIZARD_COLOURS[0]
 	if Spells.casts_spells(job):
 		feats.clear()
 		tidy_spells()
@@ -190,7 +196,7 @@ func tidy_spells() -> void:
 		style = Spells.styles(job).keys()[0]
 	var kept: Array[String] = []
 	for cantrips: bool in [true, false]:
-		var open := Spells.open_to(job, calling_choice, level, cantrips)
+		var open := Spells.open_to(job, calling_choice, level, cantrips, spell_colours())
 		var limit := spell_limit(cantrips)
 		var mine: Array[String] = []
 		for id in spells:
@@ -212,6 +218,18 @@ func tidy_spells() -> void:
 		if not id in ordered:
 			ordered.append(id)
 	spells = ordered
+
+
+## The colours a caster draws on beyond their class's own: the Wizard's second, and from level 3
+## an Evoker's other one of Red and Black.
+func spell_colours() -> Array[String]:
+	var out: Array[String] = []
+	if job != "Wizard" or colour.is_empty():
+		return out
+	out.append(colour)
+	if calling_choice == "Evoker" and level >= 3:
+		out.append("Black" if colour == "Red" else "Red")
+	return out
 
 
 ## Spells chosen (not given by the Oath or Domain), cantrips or not.
@@ -480,7 +498,7 @@ func defense_bonus(worn: Variant = null) -> float:
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
-		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "exploits": exploits, "specialties": specialties}
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "exploits": exploits, "specialties": specialties}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -510,9 +528,11 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.feats.assign(from.get("feats", []))
 	sheet.spells.assign(from.get("spells", []))
 	sheet.style = str(from.get("style", ""))
+	sheet.colour = str(from.get("colour", ""))
 	sheet.exploits.assign(from.get("exploits", []))
 	sheet.specialties.assign(from.get("specialties", []))
 	if sheet.job == "Fighter" and sheet.feats.is_empty() or Spells.casts_spells(sheet.job) and sheet.calling_choice.is_empty() \
+			or sheet.job == "Wizard" and sheet.colour.is_empty() \
 			or sheet.job == "Rogue" and sheet.specialties.is_empty():
 		sheet.tidy_feats()  # saved before Fighters had Feats, casters an Oath or Domain, or Rogues Specialist
 	return sheet

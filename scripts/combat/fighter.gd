@@ -148,6 +148,10 @@ var uncanny_wait := 0.0            ## Uncanny Dodge: seconds until it can halve 
 var shot_mult := 1.0
 var twin_damage := 0.0
 var _quarry_touch := 0.0           ## Supernatural Defense: just hurt by this hero's quarry
+## The Wizard: Ward's Mana Roll, Mirror Self's copies left, and whether Quickening was on.
+var ward_roll := 0
+var mirrors := 0
+var _was_quick := false
 var _pure := false                 ## the damage being taken ignores armour and resistance
 var _blasted := false              ## the damage being taken is a burst
 var _landed := false               ## the last swing hit someone
@@ -381,6 +385,8 @@ func visibility() -> float:
 	var hidden := 0.45 if has_effect("camouflage") else 1.0
 	if holds_torch or has_effect("daylight"):
 		return clampf(hidden, 0.08, 1.0)  # a torch can't be hooded: no hiding with one, nor with daylight
+	if Spells.shrouded(self):
+		return 0.08  # Starless Shroud
 	var light := maxf(0.3, _other_light())
 	if lit_lantern() and not crouched:
 		light = maxf(light, 0.75)
@@ -653,6 +659,12 @@ func _start(next: Attack) -> void:
 	if has_effect("cheap_shot"):
 		effects.erase("cheap_shot")
 		attack.damage *= 0.5  # Cheap Shot: the next blow
+	if has_effect("muddled"):
+		attack.windup *= Spells.MUDDLED  # Hushing Word
+		attack.recover *= Spells.MUDDLED
+	if has_effect("quickened"):
+		attack.windup *= Spells.QUICK
+		attack.recover *= Spells.QUICK
 	if attack.ranged:
 		attack.damage *= shot_mult  # the Ranger's Archery
 	else:
@@ -682,7 +694,7 @@ func _begin_dodge() -> void:
 
 
 func _try_parry() -> bool:
-	if has_effect("blinded") or ranged_mode or not in_stance() or not (state == State.FREE or state == State.RECOVER):
+	if has_effect("blinded") or has_effect("unparrying") or ranged_mode or not in_stance() or not (state == State.FREE or state == State.RECOVER):
 		return false
 	for other: Fighter in get_tree().get_nodes_in_group("fighters"):
 		if not other.is_hostile_to(self) or other.state != State.WINDUP or other.attack.unblockable:
@@ -787,7 +799,7 @@ func _clangs_on_wall(swing: Attack) -> bool:
 func receive_attack(source: Fighter, swing: Attack) -> Result:
 	if not is_up():
 		return Result.MISS
-	if state == State.DODGE and state_time >= IFRAMES.x and state_time <= IFRAMES.y:
+	if state == State.DODGE and state_time >= IFRAMES.x and state_time <= IFRAMES.y and not swing.seeking:
 		return Result.DODGED
 	if state == State.DODGE and is_hostile_to(source) and Exploits.slips(self):
 		return Result.DODGED  # Slip Away
@@ -799,7 +811,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	var guided := has_effect("guided") and is_hostile_to(source)  # Guiding Bolt: the next blow can't be parried
 	if guided:
 		effects.erase("guided")
-	if state == State.PARRY and matches and not swing.unblockable and not swing.sure and not guided and not blind \
+	if state == State.PARRY and matches and not swing.unblockable and not swing.sure and not guided and not blind and not has_effect("unparrying") \
 			and not source.has_effect("feinting") and not source.has_effect("guidance") and is_hostile_to(source):
 		stamina = minf(stamina + 20.0, max_stamina)
 		if has_feat("riposte"):
@@ -823,6 +835,10 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 			take_damage(swing.damage * part * HEAVY_CHIP, source, swing.type)
 		_reaped(source, swing, part)
 		return Result.BLOCKED
+	if mirrors > 0 and has_effect("mirrored") and is_hostile_to(source) and rng.randf() < 0.5:
+		mirrors -= 1
+		Events.feature_used.emit(self, self, "A COPY SHATTERS", Spells.BLUE)
+		return Result.DODGED  # Mirror Self
 	var damage := swing.damage * part
 	if caught_unaware:
 		if swing.ambush and not data.get("elite", false):
@@ -1050,6 +1066,8 @@ func _soaked(amount: float, source: Fighter, type: String) -> float:
 		amount *= 1.25
 	if has_effect("glowmoss"):
 		amount *= Spells.GLOWMOSS
+	if has_effect("warding") and source:
+		amount *= 1.0 - minf(ward_roll * Spells.WARD_PER, Spells.WARD_MOST)  # Ward
 	if has_effect("resilient") and source and type in ["Crush", "Pierce", "Slash"]:
 		amount = maxf(amount - Spells.RESILIENT * HeroKits.HP_SCALE, 0.0)  # Nature's Resilience
 	amount *= _taken_from(type, source)
@@ -1182,6 +1200,8 @@ func revive(share := 0.35) -> void:
 
 ## Healing a fallen hero gets them back on their feet, with what it healed.
 func heal(amount: float) -> void:
+	if has_effect("festering"):
+		return  # Void Lash
 	if is_up():
 		hp = minf(hp + amount, max_hp)
 	elif state == State.DOWNED and not escaped and amount > 0.0:
@@ -1286,6 +1306,11 @@ func _tick_timers(delta: float) -> void:
 	sacred_wait -= delta
 	uncanny_wait -= delta
 	_quarry_touch -= delta
+	if _was_quick and not has_effect("quickened") and is_up():
+		stagger(1.0)  # Quickening ends
+	_was_quick = has_effect("quickened")
+	if mirrors > 0 and not has_effect("mirrored"):
+		mirrors = 0
 	if has_effect("guardian_spirits") and is_up():
 		Spells.tend_spirits(self, delta)
 	if mana_tapped > 0:
@@ -1345,6 +1370,8 @@ func _move(delta: float) -> void:
 			wish = intent.move.limit_length() * speed * float(data.speed)
 			if has_effect("hobbled"):
 				wish *= Feats.HOBBLED
+			if has_effect("quickened"):
+				wish *= Spells.QUICK_STEPS
 			if has_effect("rooted"):
 				wish = Vector3.ZERO
 		State.WINDUP:
@@ -1425,7 +1452,7 @@ func _footsteps(delta: float) -> void:
 
 ## A lantern on the belt, and the party has lanterns lit.
 func lit_lantern() -> bool:
-	return lantern != null and carries_lantern and Run.light == Run.Light.LANTERN
+	return lantern != null and (has_effect("glimmer") or carries_lantern and Run.light == Run.Light.LANTERN)
 
 
 func _update_lantern(delta: float) -> void:

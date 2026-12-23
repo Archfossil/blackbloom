@@ -21,18 +21,18 @@ Four directions: **High** (overhead), **Left**, **Right** (side swings), **Low**
 - Out of stamina: slow weak lights, no dodges, until 35% is back.
 - Unaware victims take 2.5x. The Scout's Cutthroat kills them outright, elites excepted.
 
-### Ranged stance: Mage and Ranger
+### Ranged stance: bow and crossbow
 
 Special 1 switches between melee and ranged. In ranged stance the direction picks the shot, and you can't block or parry.
 
-| Direction | Mage (staff) | Ranger (bow) |
+| Direction | Ranger (bow) | Wizard (light crossbow) |
 |---|---|---|
-| High | Fire: burns | Head shot: 1.35x damage |
-| Left | Frost: slows | Snap shot: fast |
-| Right | Lightning: chains to one more | Snap shot: fast |
-| Low | Stone: extra stagger | Leg shot: slows |
+| High | Head shot: 1.35x damage | Aimed bolt: 1.3x, slower |
+| Left | Snap shot: fast | Quick bolt: fast |
+| Right | Snap shot: fast | Quick bolt: fast |
+| Low | Leg shot: slows | Leg bolt: slows |
 
-Magic can't be blocked. Arrows can, by a guard that matches their direction. Tune in the `ranged` blocks of `data/weapons.gd`.
+The battle staff's magic shots (fire, frost, lightning, stone) are no longer on any hero. Arrows and bolts can be blocked, by a guard that matches their direction. Tune in the `ranged` blocks of `data/weapons.gd`.
 
 Tune: feel in the constants at the top of `fighter.gd`, weapons in `data/weapons.gd`, specials and abilities in `data/abilities.gd`.
 
@@ -67,8 +67,7 @@ At 0 health a hero goes down but can still crawl (`CRAWL_SPEED`). They bleed out
 
 ### Class features: `scripts/combat/class_features.gd`
 
-Strength is in `HeroKits.FEATURES`: dice become their average, and a tabletop point becomes 8 health, like everything else. `SWAPS` puts a class's own abilities in place of the body's.
-
+Strength is in `HeroKits.FEATURES`: dice become their average, and a tabletop point becomes 8 health, like everything else. 
 | Class | Feature | In a duel |
 |---|---|---|
 | Paladin | Divine Challenge (for War Cry) | One foe within 10 m. It goes for the paladin for 3 s and prefers them after. Attacking anyone else, hit or miss, costs it 32 health, at most every 6 s |
@@ -77,7 +76,7 @@ Strength is in `HeroKits.FEATURES`: dice become their average, and a tabletop po
 | Cleric | Divine Healer | Mend restores 44 instead of 28 |
 | Rogue | Sneak Attack | +28 a die on a hit with a Finesse, Precision or ranged weapon, at most every 4 s, if the foe hasn't noticed them, is guided or blinded, or a friend stands within 2.5 m of it |
 | Ranger | Favoured Quarry (on Y) | One foe, seen through walls: +20 from heavies and shots, +10 from light blows; a d8's worth for a Monster Slayer on what they hunt |
-| Wizard | Arcane Recovery (for Hush) | Once per camp, clears every cooldown and refills stamina |
+| Wizard | Arcane Recovery | When a node is secured, a Burned mana die back (two at level 5), once per camp |
 
 What's been used is in `Fighter.spent`, carried between nodes and cleared by camping. AI heroes use all of them, and don't waste a challenge or quarry on minions.
 
@@ -175,7 +174,7 @@ Tune: stats and AI skill in `data/enemies.gd`, senses at the top of `enemy_brain
 
 | Phase | What it's for |
 |---|---|
-| Casing | Scout marks foes and disarms traps from a distance; Mage dispels wards; Warrior can smash traps, or charge in to cover with To My Side. Useful abilities get a blue frame. |
+| Casing | Scout marks foes and disarms traps from a distance; a Wizard's Dispelling Touch unmakes wards; Warrior can smash traps, or charge in to cover with To My Side. Useful abilities get a blue frame. |
 | Loud | The alarm is up. Everyone you marked takes +25% damage for 25s. |
 | Secured | All dead, gone or bought. Camp here from the chart: health and Exhaustion recover, Dread doesn't. |
 
@@ -543,3 +542,12 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - **Quarry:** `ClassFeatures.quarry_die`, `slays`, `kind_of` (the monster's type) and `lore`.
 - **Road:** `Journey.level_of` is the post holder's level, plus `EXPLORER` for a Ranger; `Journey.explorer` and `has_snares` for foraging; `main._land_reader` and `Journey.land_read` for Primeval Awareness.
 - **AI:** `AllyBrain._fight_like_a_ranger`. **Playthrough:** `ranger` puts a Ranger in the Rogue's place.
+
+## The Wizard: `Spells` (Arcane section), `HeroKits.wizard_features`, `HeroKits.wizard_moves`
+
+- **Colours:** `CharacterSheet.colour` is the second colour; `spell_colours()` adds the Evoker's other one from level 3, and every `open_to` caller passes it. The Evoker is `calling_choice` (`Spells.SCHOOLS`). Wizards prepare like Clerics (`main.PREPARE`).
+- **Areas:** `Spells._burst` and `caught` take in friends unless `sculpt`; friends take `FriendlyFire.share`. `_bolt` takes effects, extras (`seek` makes a dart seek its mark past every defence; `potent` makes a dodged bolt do half) and a delay.
+- **Hooks in `Fighter`:** `muddled` and `quickened` scale wind-ups and recoveries in `_start`, and Quickening's end staggers; `unparrying` stops a parry; `swing.seeking` gets past a dodge; `mirrored` turns half the hits into DODGED while `mirrors` last; `warding` in `_soaked`; `festering` stops healing; `glimmer` counts as a lantern; `Spells.shrouded` hides a hero from foes further than 2 m.
+- **Mana:** `Spells.cast` wraps `_cast` to switch on Overcharge for Red spells; `arcane_recovery` runs first in `short_rest`. `glow` is shorter with `source_adept`.
+- **Gear:** the `light_crossbow` weapon and `draw_crossbow`; Scholar halves `disarm[2]` (glyphs) in `fighter_data`, and `Journey.scholar` gives advantage on Use Magic Device.
+- **AI:** `AllyBrain._fight_like_a_wizard`: no area spell with a friend in it.

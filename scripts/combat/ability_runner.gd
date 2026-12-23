@@ -20,8 +20,6 @@ static func fire(f: Fighter, id: String) -> void:
 			_or_refund(f, id, ClassFeatures.quarry(f))
 		"primeval_awareness":
 			_or_refund(f, id, Spells.primeval_awareness(f))
-		"arcane_recovery":
-			_or_refund(f, id, ClassFeatures.arcane_recovery(f))
 		"action_surge":
 			_or_refund(f, id, ClassFeatures.action_surge(f))
 		"unstoppable":
@@ -82,7 +80,7 @@ static func fire(f: Fighter, id: String) -> void:
 			_throw(f, {"damage": 11.0, "stagger": 0.25, "speed": 22.0, "unaware_mult": 3.0, "color": Color("c8ccd0")})
 		"sleep_dart":
 			_throw(f, {"damage": 1.0, "stagger": 0.6, "speed": 20.0, "sleep": true, "color": Color("7fb6c9")})
-		"channel", "draw_bow":
+		"channel", "draw_bow", "draw_crossbow":
 			f.ranged_mode = not f.ranged_mode
 		"dispel":
 			_dispel(f, id)

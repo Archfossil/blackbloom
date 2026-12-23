@@ -234,22 +234,11 @@ static func get_over_here(f: Fighter) -> String:
 	return ""
 
 
-static func arcane_recovery(f: Fighter) -> String:
-	if f.cooldowns.keys().all(func(id: String) -> bool: return id == "arcane_recovery"):
-		return "You haven't spent anything yet"
-	f.cooldowns.clear()
-	f.stamina = f.max_stamina
-	f.exhausted = false
-	f.use_up("arcane_recovery", 1.0)
-	Events.say("%s's spells come back" % f.display_name, Color("9fb4ff"))
-	return ""
-
-
 ## Is there anything left of this until the next camp?
 static func has_left(f: Fighter, id: String) -> bool:
 	match id:
 		"lay_on_hands": return pool(f) >= 1.0
-		"arcane_recovery", "action_surge": return not f.spent.has(id)
+		"action_surge": return not f.spent.has(id)
 		"rally": return float(f.spent.get(id, 0.0)) < f.feature("rally_uses")
 		"destroy_the_profane", "warmth_of_home": return Spells.channel_left(f)
 	return true

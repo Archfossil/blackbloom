@@ -342,6 +342,12 @@ func _build_weapon(id: String) -> void:
 			_box(_hand, Vector3(0.008, 0.008, 1.44), Vector3(0, 0.17, 0), _mat(Color("d9cfc0")))
 			_arrow = _box(_hand, Vector3(0.015, 0.72, 0.015), Vector3(0, 0.12, 0), _mat(Color("d9cfc0")))
 			_arrow.visible = false
+		"light_crossbow":
+			# The stock runs along the hand's Z, the prod across X at its tip.
+			_box(_hand, Vector3(0.06, 0.07, 0.62), Vector3(0, 0, -0.22), wood)
+			_box(_hand, Vector3(0.62, 0.04, 0.05), Vector3(0, 0, -0.5), wood)
+			_box(_hand, Vector3(0.6, 0.008, 0.008), Vector3(0, 0.02, -0.38), _mat(Color("d9cfc0")))
+			_box(_hand, Vector3(0.015, 0.015, 0.3), Vector3(0, 0.05, -0.45), steel)
 		"rusty_cleaver":
 			_paired = true
 			_box(_hand, Vector3(0.03, 0.16, 0.5), Vector3(0, 0.03, -0.38), rust)

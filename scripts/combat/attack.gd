@@ -19,6 +19,7 @@ var ambush := false      ## extra damage to unaware or staggered victims
 var knockback := 0.0
 var special_name := ""
 var sure := false        ## can't be parried (Sure Strike)
+var seeking := false     ## seeks its mark: no dodging it (Arcane Darts)
 var feat := ""           ## the Fighter Feat this blow is, for what it does on a hit
 var type := ""            ## damage type, from the tabletop's fourteen. "" is nothing in particular.
 ## Ranged attacks release a projectile instead of swinging. See Projectile for the keys.

@@ -337,6 +337,10 @@ func _use_abilities(foe: Fighter) -> void:
 		_fight_like_a_ranger(foe, distance, crowd, hurt)
 		_ability_wait = rng.randf_range(0.8, 1.6)
 		return
+	if fighter.data.get("job", "") == "Wizard":
+		_fight_like_a_wizard(foe, distance, crowd)
+		_ability_wait = rng.randf_range(0.8, 1.6)
+		return
 	match fighter.id:
 		"warrior":
 			if fighter.hp < fighter.max_hp * 0.45:
@@ -433,6 +437,54 @@ func _fight_like_a_ranger(foe: Fighter, distance: float, crowd: int, hurt: bool)
 		_try("mold_earth")
 	elif can.call("guidance") and distance < 2.4 and rng.randf() < 0.3:
 		_try("guidance")
+
+
+## A Wizard's spells: a ward or a blink when pressed, fire and thunder on a crowd if no friend is
+## in it, then bolts and hexes from where they stand.
+func _fight_like_a_wizard(foe: Fighter, distance: float, crowd: int) -> void:
+	var can := func(id: String) -> bool:
+		return (id in fighter.abilities or id in fighter.special_list()) and fighter.cooldown_left(id) <= 0.0 and Spells.affordable(fighter, id)
+	var clear := func(centre: Vector3, radius: float, ahead: bool) -> bool:
+		return not Spells.caught(fighter, centre, radius, ahead).any(func(other: Fighter) -> bool: return other.faction == fighter.faction)
+	var held := not fighter.concentrating.is_empty()
+	var pressed := fighter.hp < fighter.max_hp * 0.5 and distance < 2.5
+	var seen := fighter.can_see(foe.chest())
+	if fighter.mana_tapped > 0 and Spells.ready_dice(fighter) == 0 and distance > 6.0 and can.call("refocus"):
+		_try("refocus")
+	elif pressed and can.call("blink_step"):
+		fighter.intent.move = (fighter.global_position - foe.global_position).normalized()
+		_try("blink_step")
+	elif pressed and can.call("mirror_self") and fighter.mirrors <= 0:
+		_try("mirror_self")
+	elif distance < 2.5 and can.call("ward") and not fighter.has_effect("warding"):
+		_try("ward")
+	elif crowd >= 2 and distance < 3.0 and can.call("thunder_clap") and clear.call(fighter.global_position, Spells.DIVINE.thunder_clap.range, true):
+		_try("thunder_clap")
+	elif crowd >= 2 and distance < 4.0 and can.call("burning_fan") and clear.call(fighter.global_position, Spells.DIVINE.burning_fan.range, true):
+		_try("burning_fan")
+	elif seen and can.call("fireburst") and clear.call(foe.global_position, 6.0, false):
+		_try("fireburst")
+	elif seen and can.call("shatter_note") and clear.call(foe.global_position, 3.0, false):
+		_try("shatter_note")
+	elif seen and crowd >= 2 and can.call("lull"):
+		_try("lull")
+	elif not held and seen and foe.data.get("elite", false) and can.call("hushing_word"):
+		_try("hushing_word")
+	elif not held and can.call("quickening"):
+		_try("quickening")
+	elif seen and can.call("grip_of_shadow") and distance > 4.0:
+		_try("grip_of_shadow")
+	elif seen and can.call("scorching_rays"):
+		_try("scorching_rays")
+	elif seen and can.call("arcane_darts"):
+		_try("arcane_darts")
+	elif seen and distance > 3.0:
+		for id: String in ["spark_lance", "frost_needle", "void_lash"]:
+			if can.call(id) and rng.randf() < 0.6:
+				_try(id)
+				return
+	elif distance < 2.4 and can.call("charged_edge") and not fighter.has_effect("charged"):
+		_try("charged_edge")
 
 
 ## A Rogue's tricks: out of a crowd when it's going badly, grit and feints up close, a dagger
@@ -532,11 +584,6 @@ func _use_class_ability(foe: Fighter) -> bool:
 	if worthy and fighter.feature("quarry") > 0.0 and fighter.can_see(foe.chest()):
 		_try("quarry")
 		return true
-	if fighter.feature("arcane_recovery") > 0.0 and ClassFeatures.has_left(fighter, "arcane_recovery"):
-		var used := fighter.abilities.filter(func(id: String) -> bool: return fighter.cooldown_left(id) > 4.0)
-		if used.size() >= 2:
-			_try("arcane_recovery")
-			return true
 	return false
 
 

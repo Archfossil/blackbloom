@@ -221,6 +221,19 @@ func _build_feats() -> void:
 		_about = _about_calling()
 		_write_summary())
 	_skills.add_child(calling_row)
+	if sheet.job == "Wizard":
+		var colour_row := _row("Colour", func() -> String: return sheet.colour)
+		colour_row.stepped.connect(func(by: int) -> void:
+			var colours := Spells.WIZARD_COLOURS
+			sheet.colour = colours[wrapi(colours.find(sheet.colour) + by, 0, colours.size())]
+			sheet.tidy_spells()  # the spellbook follows the colour
+			_about = _ABOUT_COLOUR
+			Sfx.play("tick")
+			_refresh())
+		colour_row.focus_entered.connect(func() -> void:
+			_about = _ABOUT_COLOUR
+			_write_summary())
+		_skills.add_child(colour_row)
 	for row in _spell_rows():
 		_skills.add_child(row)
 	for i in sheet.feats.size():
@@ -253,11 +266,12 @@ func _build_specialties() -> void:
 		_skills.add_child(row)
 
 
+const _ABOUT_COLOUR := "[color=#d8b65a]Colour[/color]\nEvery Wizard is Blue. Red is fire, thunder and force; Black is shadow, sleep and unmaking. Your spellbook holds the spells of both your colours."
 const _ABOUT_SPECIALIST := "[color=#d8b65a]Specialist[/color]\nA d4 more on checks with this skill, and Stealth or Sleight of Hand go further still. A third at level 5."
 
 
 func _calling_label() -> String:
-	return {"Paladin": "Oath", "Cleric": "Domain", "Ranger": "Subclass"}.get(sheet.job, "Calling")
+	return {"Paladin": "Oath", "Cleric": "Domain", "Ranger": "Subclass", "Wizard": "Subclass"}.get(sheet.job, "Calling")
 
 
 ## A caster's chosen spells at creation, one row each: "Cantrip 1", "Spell 1".
@@ -272,7 +286,7 @@ func _spell_rows() -> Array[OptionRow]:
 				return Spells.spell_name(now[i]) if i < now.size() else "")
 			row.stepped.connect(func(by: int) -> void:
 				var now := sheet.chosen_spells(cantrips)
-				var options: Array = Spells.open_to(sheet.job, sheet.calling_choice, sheet.level, cantrips).filter(func(id: String) -> bool:
+				var options: Array = Spells.open_to(sheet.job, sheet.calling_choice, sheet.level, cantrips, sheet.spell_colours()).filter(func(id: String) -> bool:
 					return id == now[i] or not id in sheet.spells)
 				var next: String = options[wrapi(options.find(now[i]) + by, 0, options.size())]
 				sheet.spells[sheet.spells.find(now[i])] = next
@@ -306,6 +320,8 @@ func _about_calling() -> String:
 			", ".join(Spells.granted("Cleric", sheet.calling_choice, 5).map(Spells.spell_name))]
 	if sheet.job == "Ranger":
 		return "[color=#d8b65a]%s[/color]\n%s\nMore subclasses come later." % [sheet.calling_choice, Spells.HUNTS[sheet.calling_choice].text]
+	if sheet.job == "Wizard":
+		return "[color=#d8b65a]%s[/color]\n%s\nMore subclasses come later." % [sheet.calling_choice, Spells.SCHOOLS[sheet.calling_choice].text]
 	if sheet.job == "Paladin":
 		var oath: Dictionary = Spells.OATHS[sheet.calling_choice]
 		return "[color=#d8b65a]Oath of the %s[/color]  (%s)\n%s\nMore Oaths come later." % [sheet.calling_choice, oath.colour, oath.text]
@@ -357,6 +373,8 @@ func _refresh() -> void:
 	var wanted: Array = sheet.skill_slots().map(func(s: Dictionary) -> String: return "Skill (%s)" % s.from)
 	if Spells.casts_spells(sheet.job):
 		wanted.append(_calling_label())
+		if sheet.job == "Wizard":
+			wanted.append("Colour")
 		wanted.append_array(_spell_labels())
 	if sheet.job == "Fighter":
 		wanted.append("Calling")

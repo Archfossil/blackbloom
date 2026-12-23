@@ -94,6 +94,7 @@ const FEATURES := {
 	"Ranger": {"quarry": 2.5 * HP_SCALE},
 	"Wizard": {"arcane_recovery": 1.0},
 }
+const SCHOLAR := 0.5              ## Wizard: what disarming a glyph takes
 ## Rogue Sneak Attack dice, Ranger Quarry Die and so on, by level: the class tables, from level 1 to 5.
 const SNEAK_DICE := [1, 1, 2, 2, 3]
 ## The level each class's Arsenal or Armory turns Adept, opening Advanced gear.
@@ -120,6 +121,8 @@ static func features(sheet: CharacterSheet) -> Dictionary:
 			out.merge(rogue_features(sheet), true)
 		"Ranger":
 			out.merge(ranger_features(sheet), true)
+		"Wizard":
+			out.merge(wizard_features(sheet), true)
 	return out
 
 
@@ -231,14 +234,44 @@ static func ranger_features(sheet: CharacterSheet) -> Dictionary:
 	return out
 
 
-## Buttons for anyone who casts: the Paladin's, the Cleric's or the Ranger's.
+## The Wizard's numbers in a duel, and the Evoker's.
+static func wizard_features(sheet: CharacterSheet) -> Dictionary:
+	var level := sheet.level
+	var out := {"arcane_recovery": 1.0 if level < 5 else 2.0}
+	if level >= 2:
+		out.scholar = 1.0
+	if level >= 5:
+		out.source_adept = 1.0
+	if sheet.calling_choice == "Evoker" and level >= 3:
+		out.sculpt = 1.0
+		out.potent = 1.0
+		if level >= 5:
+			out.overcharge = 1.0
+	return out
+
+
+## Buttons for anyone who casts: the Paladin's, the Cleric's, the Ranger's or the Wizard's.
 static func caster_moves(sheet: CharacterSheet) -> Dictionary:
 	match sheet.job:
 		"Paladin":
 			return paladin_moves(sheet)
 		"Ranger":
 			return ranger_moves(sheet)
+		"Wizard":
+			return wizard_moves(sheet)
 	return cleric_moves(sheet)
+
+
+## A Wizard's buttons: Ready Crossbow on X and their first spell on Y; Refocus, then the rest of
+## the spells in the order the Wizard keeps them, up to eight.
+static func wizard_moves(sheet: CharacterSheet) -> Dictionary:
+	var spells: Array[String] = []
+	for id in sheet.spells:
+		if not Spells.DIVINE[id].get("camp", false):
+			spells.append(id)
+	var abilities: Array[String] = ["refocus"]
+	abilities.append_array(spells.slice(1))
+	return {"specials": ["draw_crossbow"] + spells.slice(0, 1), "abilities": abilities.slice(0, 8)}
 
 
 ## A Ranger's buttons: Ready Bow on X and Favoured Quarry on Y; Refocus, Primeval Awareness, then
@@ -301,10 +334,6 @@ static func fighter_moves(sheet: CharacterSheet) -> Dictionary:
 	return {"specials": specials, "abilities": others.slice(0, 8)}
 
 
-## Class abilities that take the place of the body's own.
-const SWAPS := {
-	"Wizard": {"hush": "arcane_recovery"},
-}
 ## The same in words, for the creation screen.
 const FEATURE_TEXT := {
 	"Paladin": [["Divine Challenge", "Call out one foe. While you stand, it's burned by holy light whenever it attacks someone else."],
@@ -340,7 +369,13 @@ const FEATURE_TEXT := {
 		["Subclass", "The Monster Slayer: see Subclass."],
 		["Primeval Awareness", "From level 3, a mana die tells you which kinds of creature haunt the dungeon. On the road, once a day, it tells you what kind of card comes next."],
 		["Multi-Attack", "From level 5, one more light blow in a chain."]],
-	"Wizard": [["Arcane Recovery", "Once between camps, every spell you've used is ready again."]],
+	"Wizard": [["Spellcasting", "Arcane spells, cast with mana dice from WIS: cantrips, and spells prepared from your spellbook at camp or in town. Your first spell goes on Y, the rest on the ability bar."],
+		["Colours", "Blue, and Red or Black, chosen now. Your spellbook holds every spell of your colours you can cast."],
+		["Light Crossbow", "On X: draw it to shoot, put it up to swing it."],
+		["Arcane Recovery", "Once between camps, when a node is secured, a Burned mana die comes back. Two at level 5."],
+		["Scholar", "From level 2, warding glyphs take you half the time to disarm, and you roll twice to use a magic device in town."],
+		["Subclass", "The Evoker: see Subclass."],
+		["Source Adept", "From level 5, foes get less time to dodge your spells."]],
 }
 
 
@@ -387,11 +422,13 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 		out.int_value = sheet.value("INT")
 	if Spells.casts_spells(sheet.job):
 		out.merge(caster_moves(sheet), true)
+	if sheet.job == "Wizard":
+		out.weapon = "light_crossbow"
+		if sheet.level >= 2:  # Scholar: glyphs
+			out.disarm[2] = float(out.disarm[2]) * SCHOLAR
 	if sheet.job == "Cleric" and sheet.level >= 4 and sheet.calling_choice == "Hearth":
 		out.resists = out.get("resists", []) + ["Cold"]  # Hearthguard
 	out.steady = sheet.trained("CON (Concentration)")
-	var swaps: Dictionary = SWAPS.get(sheet.job, {})
-	out.abilities = out.abilities.map(func(id: String) -> String: return swaps.get(id, id))
 	out.last_stand = maxf(LAST_STAND.get(sheet.job, 0.0), LINEAGE_STAND.get(sheet.people().lineage, 0.0))
 	return out
 

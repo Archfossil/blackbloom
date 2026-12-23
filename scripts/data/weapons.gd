@@ -67,6 +67,24 @@ const DATA := {
 			},
 		},
 	},
+	"light_crossbow": {
+		"type": "Crush",
+		"name": "Light Crossbow", "reach": 1.7, "side_space": 0.8, "low": "thrust", "block_cost": 1.4,
+		"one_handed": {"text": "no shooting, weak blows", "damage": 0.7, "block_cost": 1.5, "lost": ["draw_crossbow"]},
+		"light": {"damage": 8.0, "windup": 0.40, "recover": 0.40, "stamina": 9.0},
+		"heavy": {"damage": 16.0, "windup": 0.80, "recover": 0.60, "stamina": 18.0},
+		"ranged": {
+			"label": "Crossbow", "range": 28.0, "speed": 34.0, "noise": 4.0, "blockable": true,
+			"light": {"damage": 18.0, "windup": 0.75, "recover": 0.55, "stamina": 9.0},
+			"heavy": {"damage": 34.0, "windup": 1.25, "recover": 0.65, "stamina": 20.0},
+			"dirs": {
+				Dir.TOP: {"name": "Aimed bolt", "color": Color("c8c0b0"), "damage": 1.3, "windup": 1.15},
+				Dir.RIGHT: {"name": "Quick bolt", "color": Color("c8c0b0"), "damage": 0.85, "windup": 0.8},
+				Dir.LOW: {"name": "Leg bolt", "color": Color("c8c0b0"), "damage": 0.8, "effects": {"slowed": 3.0}},
+				Dir.LEFT: {"name": "Quick bolt", "color": Color("c8c0b0"), "damage": 0.85, "windup": 0.8},
+			},
+		},
+	},
 	"rusty_cleaver": {
 		"name": "Rusty Cleaver", "reach": 1.9, "side_space": 0.7, "low": "thrust", "block_cost": 1.2,
 		"light": {"damage": 12.0, "windup": 0.58, "recover": 0.55, "stamina": 10.0},

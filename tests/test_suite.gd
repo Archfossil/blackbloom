@@ -36,6 +36,7 @@ const PARTS := {
 	"cleric": ["_test_cleric_sheet", "_test_cleric_duel", "_test_cleric_camp"],
 	"rogue": ["_test_rogue_sheet", "_test_rogue_duel", "_test_rogue_kit", "_test_rogue_cant"],
 	"ranger": ["_test_ranger_sheet", "_test_ranger_duel"],
+	"wizard": ["_test_wizard_sheet", "_test_wizard_duel"],
 }
 
 var fails := 0
@@ -1687,7 +1688,7 @@ func _test_class_features() -> void:
 	check(ClassFeatures.extra_damage(ranger, orc, false, false) == 10.0, "light blows add half")
 	arena.free()
 
-	# Cleric, Fighter, Wizard
+	# Cleric, Fighter
 	arena = _arena()
 	var healed: Array[float] = []
 	for features: Dictionary in [{}, HeroKits.FEATURES.Cleric]:
@@ -1703,17 +1704,6 @@ func _test_class_features() -> void:
 	soldier.use_ability("second_wind")
 	await ticks(27)
 	check(is_equal_approx(soldier.hp, 49.0), "a fighter's Second Wind is quicker and deeper (%.0f)" % soldier.hp)
-	var wizard := _of_class(arena, "Wizard", Vector3(6, 0, 0))
-	check("arcane_recovery" in wizard.abilities and "mend" in wizard.abilities, "wizards recover, and still mend")
-	wizard.use_ability("arcane_recovery")
-	await ticks(60)
-	check(not wizard.spent.has("arcane_recovery"), "it isn't wasted on a full book")
-	wizard.cooldowns = {"fireball": 15.0, "blink": 9.0}
-	wizard.use_ability("arcane_recovery")
-	await ticks(60)
-	check(wizard.cooldown_left("fireball") == 0.0 and wizard.cooldown_left("blink") == 0.0, "every spell is ready again")
-	wizard.cooldowns = {"fireball": 15.0}
-	check(not wizard.use_ability("arcane_recovery"), "once between camps")
 	arena.free()
 
 
@@ -5376,3 +5366,141 @@ func _test_ranger_duel() -> void:
 	# Archery.
 	check(is_equal_approx(ranger.shot_mult, Spells.ARCHERY), "Archery: shots do 10% more")
 	arena.queue_free()
+
+
+# --- The Wizard ---
+
+func _wizard(level := 1, colour := "Red") -> CharacterSheet:
+	var sheet: CharacterSheet = HeroKits.companions()[3]
+	sheet.job = "Wizard"
+	sheet.colour = colour
+	sheet.tidy()
+	sheet.at_level(level)
+	return sheet
+
+
+func _test_wizard_sheet() -> void:
+	section("the Wizard on paper")
+	var w1 := _wizard()
+	check(w1.calling_choice == "Evoker" and w1.colour == "Red", "the Evoker waiting, and Red beside Blue")
+	check(w1.chosen_spells(true).size() == 3 and w1.chosen_spells(false).size() == 2, "three cantrips and two spells prepared (%s)" % str(w1.spells))
+	check(w1.spells.all(func(id: String) -> bool: return Spells.DIVINE[id].get("source", "") == "Arcane"), "all of them Arcane")
+	var d1 := HeroKits.fighter_data(w1)
+	check(d1.specials.size() == 2 and d1.specials[0] == "draw_crossbow" and d1.specials[1] == w1.spells[0], "Ready Crossbow on X, the first spell on Y (%s)" % str(d1.specials))
+	check(d1.abilities[0] == "refocus" and d1.abilities.size() == w1.spells.size(), "Refocus, then the other spells (%s)" % str(d1.abilities))
+	var old := ["channel", "force_wave", "dispel", "mend", "blink", "fireball", "tongues", "glyph", "hush", "frost_ring", "arcane_recovery"]
+	check(not (d1.specials + d1.abilities).any(func(id: String) -> bool: return id in old), "the old powers are gone")
+	check(d1.weapon == "light_crossbow" and Weapons.DATA.light_crossbow.has("ranged"), "a light crossbow in hand")
+	check(is_equal_approx(d1.features.arcane_recovery, 1.0) and not d1.features.has("sculpt") and not d1.features.has("scholar"), "Arcane Recovery; no Evoker yet")
+	# Colours.
+	var red := Spells.open_to("Wizard", "Evoker", 3, false, ["Red"])
+	var black := Spells.open_to("Wizard", "Evoker", 3, false, ["Black"])
+	check("burning_fan" in red and not "grip_of_shadow" in red and "grip_of_shadow" in black and not "burning_fan" in black, "Red opens fire, Black shadow")
+	check("ward" in red and "ward" in black and not "bless" in red, "Blue for every Wizard; nothing Divine")
+	check(not "fireburst" in Spells.open_to("Wizard", "Evoker", 4, false, ["Red"]) and "fireburst" in Spells.open_to("Wizard", "Evoker", 5, false, ["Red"]), "level 3 spells at level 5")
+	var shadow := _wizard(1, "Black")
+	check(shadow.spells.all(func(id: String) -> bool: return not String(Spells.DIVINE[id].colour) == "Red"), "a Black Wizard has no Red spells (%s)" % str(shadow.spells))
+	var back := CharacterSheet.from_dict(shadow.to_dict())
+	check(back.colour == "Black" and back.spells == shadow.spells, "kept on the sheet")
+	# Scholar.
+	var d2 := HeroKits.fighter_data(_wizard(2))
+	check(d2.features.scholar == 1.0 and is_equal_approx(d2.disarm[2], d1.disarm[2] * HeroKits.SCHOLAR) and is_equal_approx(d2.disarm[0], d1.disarm[0]), "Scholar: glyphs in half the time")
+	# The Evoker.
+	var w3 := _wizard(3)
+	var black_first: Array[String] = ["Black", "Red"]
+	var red_first: Array[String] = ["Red", "Black"]
+	check(w3.spell_colours() == red_first and _wizard(3, "Black").spell_colours() == black_first, "the Evoker gains the other colour")
+	var d3 := HeroKits.fighter_data(w3)
+	check(d3.features.sculpt == 1.0 and d3.features.potent == 1.0 and not d3.features.has("overcharge"), "Sculpt Spells and Potent Cantrip at 3")
+	var d5 := HeroKits.fighter_data(_wizard(5))
+	check(d5.features.overcharge == 1.0 and d5.features.source_adept == 1.0 and is_equal_approx(d5.features.arcane_recovery, 2.0), "level 5: Overcharge, Source Adept, two dice back")
+	check(d5.abilities.size() <= 8, "never more than eight on the bar")
+	# Scholar on the road.
+	Run.start_party(HeroKits.fill_party(_wizard(2)), 44, "barrow", true)
+	check(Journey.scholar(0) and not Journey.scholar(1), "a Wizard uses magic devices with advantage")
+
+
+func _test_wizard_duel() -> void:
+	section("the Wizard in a duel")
+	var arena := _arena()
+	var wizard := Fighter.spawn("mage", HeroKits.fighter_data(_wizard(5)), Fighter.Faction.PARTY)
+	var friend := Fighter.spawn("warrior", HeroKits.fighter_data(_paladin(1)), Fighter.Faction.PARTY)
+	arena.add_child(wizard)
+	arena.add_child(friend)
+	wizard.global_position = Vector3(0, 0.02, 0)
+	friend.global_position = Vector3(8, 0.02, 4)
+	wizard.mana_dice = 20
+	wizard.rng.seed = 11
+	var orc := _dummy(arena, Vector3(0, 0, -2.0))
+	orc.rotation.y = PI
+	wizard.target = orc
+	await ticks(2)
+	# Ready Crossbow.
+	AbilityRunner.fire(wizard, "draw_crossbow")
+	check(wizard.ranged_mode and wizard.can_shoot(), "the crossbow drawn")
+	AbilityRunner.fire(wizard, "draw_crossbow")
+	check(not wizard.ranged_mode, "and put up")
+	# Spark Lance.
+	var hp := orc.hp
+	check(Spells.cast(wizard, "spark_lance") == "", "Spark Lance")
+	await ticks(40)
+	check(orc.hp < hp, "the lance strikes (%.0f)" % (hp - orc.hp))
+	# Charged Edge: the next blow crackles, and the foe can't parry.
+	check(Spells.cast(wizard, "charged_edge") == "" and wizard.has_effect("charged"), "Charged Edge")
+	hp = orc.hp
+	Spells.on_hit(wizard, orc, Attack.from_weapon(wizard.weapon, Dir.TOP, false))
+	check(orc.hp < hp and orc.has_effect("unparrying") and not wizard.has_effect("charged"), "the blow crackles; no parrying")
+	orc.guard = Dir.TOP
+	orc._enter(Fighter.State.PARRY)
+	var light := Attack.from_weapon(friend.weapon, Dir.TOP, false)
+	light.dir = Dir.TOP
+	friend.global_position = Vector3(0, 0.02, 0.0)
+	wizard.global_position = Vector3(1.2, 0.02, 0)
+	check(orc.receive_attack(friend, light) == Fighter.Result.HIT, "so a friend's blow lands")
+	orc._enter(Fighter.State.FREE)
+	orc.effects.erase("unparrying")
+	# Ward.
+	var bare := wizard._soaked(100.0, orc, "Slash")
+	check(Spells.cast(wizard, "ward") == "" and wizard.has_effect("warding") and wizard._soaked(100.0, orc, "Slash") < bare, "Ward: blows do less (%d)" % wizard.ward_roll)
+	wizard.effects.erase("warding")
+	# Mirror Self.
+	check(Spells.cast(wizard, "mirror_self") == "" and wizard.mirrors == Spells.MIRRORS, "Mirror Self: three copies")
+	wizard.effects.erase("mirrored")
+	await ticks(2)
+	check(wizard.mirrors == 0, "gone when the spell ends")
+	# Burning Fan: friends in it burn, unless the Evoker sculpts it.
+	friend.global_position = Vector3(0.6, 0.02, -1.5)
+	wizard.global_position = Vector3(0, 0.02, 0)
+	wizard.rotation.y = 0.0
+	orc.global_position = Vector3(-0.6, 0.02, -2.0)
+	await ticks(2)
+	check(Spells.caught(wizard, wizard.global_position, 4.5, true).has(orc) and not Spells.caught(wizard, wizard.global_position, 4.5, true).has(friend), "Sculpt Spells: the fan spares friends")
+	wizard.data.features.sculpt = 0.0
+	check(Spells.caught(wizard, wizard.global_position, 4.5, true).has(friend), "without it, a friend in front is caught")
+	wizard.data.features.sculpt = 1.0
+	hp = orc.hp
+	check(Spells.cast(wizard, "burning_fan") == "", "Burning Fan")
+	await ticks(45)
+	check(orc.hp < hp, "the fan burns the foe")
+	friend.global_position = Vector3(8, 0.02, 4)
+	# Quickening, held.
+	check(Spells.cast(wizard, "quickening") == "" and (wizard.has_effect("quickened") or friend.has_effect("quickened")), "Quickening")
+	Spells.lose_focus(wizard)
+	await ticks(2)
+	check(not wizard.has_effect("quickened") and not friend.has_effect("quickened"), "letting go ends it")
+	# Void Lash: no healing.
+	orc.add_effect("festering", 4.0)
+	hp = orc.hp
+	orc.heal(50.0)
+	check(is_equal_approx(orc.hp, hp), "a festering foe can't heal")
+	orc.effects.erase("festering")
+	# Arcane Recovery on a node secured.
+	wizard.spent["mana_burned"] = 3
+	Spells.short_rest(wizard)
+	check(Spells.burned(wizard) == 1, "Arcane Recovery: two Burned dice back at level 5")
+	Spells.short_rest(wizard)
+	check(Spells.burned(wizard) == 1, "once between camps")
+	# Overcharge rolls a highest die again, Red spells only.
+	check(Spells.DIVINE.fireburst.colour.contains("Red") and not Spells.DIVINE.ward.colour.contains("Red"), "Overcharge knows Red from Blue")
+	arena.free()
+
