@@ -33,7 +33,7 @@ const SEAR_DIE := 3.5              ## a d6's average
 const ABLAZE := 4.0                ## seconds of burning from Ablaze 1
 
 ## Effects that count as harmful: Bless and the Aura of Protection make them wear off faster.
-const HARMFUL := ["burn", "bleed", "slowed", "root", "rooted", "hobbled", "exposed", "dropped", "poison"]
+const HARMFUL := ["burn", "bleed", "slowed", "root", "rooted", "hobbled", "exposed", "dropped", "poison", "blinded", "cheap_shot"]
 ## Who Hold Fast can bind without its augment.
 const HUMANOID := ["goblin", "bandit", "orc", "keeper", "watch", "wight"]
 ## Who Divine Smite hurts more: the undead. There are no demons yet.

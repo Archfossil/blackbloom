@@ -329,6 +329,10 @@ func _use_abilities(foe: Fighter) -> void:
 		_fight_like_a_cleric(foe, distance, crowd)
 		_ability_wait = rng.randf_range(0.8, 1.6)
 		return
+	if fighter.data.get("job", "") == "Rogue":
+		_fight_like_a_rogue(foe, distance, crowd, hurt)
+		_ability_wait = rng.randf_range(0.8, 1.6)
+		return
 	match fighter.id:
 		"warrior":
 			if fighter.hp < fighter.max_hp * 0.45:
@@ -397,6 +401,33 @@ func _fight_like_a_fighter(foe: Fighter, distance: float, crowd: int) -> void:
 			_try(strikes[rng.randi_range(0, strikes.size() - 1)])
 	elif has.call("crushing_blow") and fighter.has_feat("crushing_blow") and distance < 3.0:
 		_try("crushing_blow")
+
+
+## A Rogue's tricks: out of a crowd when it's going badly, grit and feints up close, a dagger
+## from afar. Exploit Dice run short, so they're spent with some care.
+func _fight_like_a_rogue(foe: Fighter, distance: float, crowd: int, hurt: bool) -> void:
+	var can := func(id: String) -> bool:
+		return (id in fighter.abilities or id in fighter.special_list()) and fighter.cooldown_left(id) <= 0.0
+	var dice := Exploits.dice_left(fighter)
+	if fighter.hp < fighter.max_hp * 0.35 and crowd >= 2 and can.call("smoke_pellet"):
+		_try("smoke_pellet")
+	elif fighter.hp < fighter.max_hp * 0.35 and crowd >= 1 and can.call("cunning_action"):
+		_try("cunning_action")
+	elif hurt and dice > 0 and can.call("first_aid") and not AbilityRunner.to_heal(fighter, ClassFeatures.TOUCH).is_empty():
+		_try("first_aid")
+	elif crowd >= 2 and distance < 3.0 and can.call("caltrops") and rng.randf() < 0.3:
+		_try("caltrops")
+	elif distance < Exploits.GRIT_REACH and dice > 0 and can.call("throw_grit") and not foe.has_effect("blinded") and rng.randf() < 0.4:
+		_try("throw_grit")
+	elif distance < Exploits.FEINT_REACH and dice > 1 and can.call("feint") and rng.randf() < 0.3:
+		_try("feint")
+	elif distance < 2.4 and rng.randf() < 0.45:
+		var strikes: Array = fighter.special_list().filter(func(id: String) -> bool:
+			return Abilities.DATA[id].has("attack") and fighter.cooldown_left(id) <= 0.0)
+		if not strikes.is_empty() and (dice > 0 or rng.randf() < 0.3):
+			_try(strikes[rng.randi_range(0, strikes.size() - 1)])
+	elif distance > 4.0 and distance < 14.0 and can.call("throw_dagger") and fighter.can_see(foe.chest()) and rng.randf() < 0.4:
+		_try("throw_dagger")
 
 
 ## A Paladin's spells: mend the hurt, bless the line, smite what's close, light up what isn't.

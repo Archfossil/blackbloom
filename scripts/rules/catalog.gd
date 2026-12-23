@@ -147,7 +147,8 @@ static func usable(name: String, proficiency: Dictionary) -> bool:
 		return true
 	var own: Dictionary = Rulebook.classes().get(proficiency.get("job", ""), {}).get("gear", {})
 	if not own.has(name):
-		return entry(name).is_empty()
+		var other := entry(name)
+		return other.is_empty() or proficiency.get("magpie", false) and tier(other) <= 1  # the Thief's Magpie: Simple gear of any class
 	var e: Dictionary = own[name]
 	return tier(e) <= int(proficiency.get(catalogue_of(e), 1))
 

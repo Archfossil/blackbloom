@@ -484,6 +484,7 @@ func _spill_pack(hero: Fighter) -> void:
 ## Armour counts in a duel only while it's worn, and the weapon in hand is the one that swings.
 func dress(who: int) -> void:
 	heroes[who].put_on(HeroKits.dressed(Run.party[who]))
+	Exploits.refit(heroes[who], Run.party[who].case)
 	heroes[who].carries_lantern = Run.party[who].case.lantern
 
 
@@ -1124,6 +1125,7 @@ func _check_secured() -> void:
 	Events.say("Node secured", Color("9fc08a"))
 	for hero in heroes:
 		Spells.short_rest(hero)  # a short rest: Channel Divinity back, Corrupt dice clean
+		Exploits.secured(hero)  # Exploit Dice back, thrown daggers found
 	squad.stand_easy()
 	phase_changed.emit(phase)
 
@@ -1352,6 +1354,7 @@ func _spawn_heroes() -> void:
 		var member := Run.party[i]
 		var hero := Fighter.spawn(member.id, member.data.duplicate(), Fighter.Faction.PARTY)
 		hero.put_on(HeroKits.dressed(member))
+		Exploits.refit(hero, member.case)
 		hero.carries_lantern = member.case.lantern
 		add_child(hero)
 		hero.global_position = _ground(entry * Vector3(-0.7 + 1.4 * (i % 2), 0, 2.2 + 1.3 * (i / 2))) + Vector3.UP * 0.05

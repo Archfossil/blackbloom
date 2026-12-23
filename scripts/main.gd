@@ -1747,8 +1747,39 @@ func _den(note := "") -> void:
 			entries.append(["   Bet %d, and %s helps a die along (%s vs %d)" % [stake, Run.party[cheat].data.name, Towns.CHEAT_SKILL, dc], _bones.bind(stake, true)])
 	if entries.is_empty():
 		lines.append("You can't cover the smallest stake.")
+	var thief := _thief()
+	if thief >= 0 and not Run.finds.is_empty():
+		entries.append(["%s talks to the fence: Treasure at Base Price, and no questions" % Run.party[thief].data.name, _fence.bind("")])
 	entries.append(["Leave", func() -> void: pass])
 	_ask("The back room", lines, entries)
+
+
+## A living Thief in the party, or -1.
+func _thief() -> int:
+	for i in Run.party.size():
+		if Run.party[i].alive and Run.party[i].data.get("sheet", {}).get("calling", "") == "Thief":
+			return i
+	return -1
+
+
+## The Thief's Fence: Base Price for any Treasure, whoever has a claim on it.
+func _fence(note: String) -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("A woman at the corner table weighs each piece in her palm. Base Price, and she never asks where it came from. You have %d coin." % Run.coins)
+	var entries: Array = []
+	for find: Dictionary in Run.finds:
+		var price := Treasure.base_price(find.quality)
+		entries.append(["Sell %s (%s %s) for %d" % [find.name, find.quality, find.type, price], func() -> void:
+			Run.remove_find(find)
+			Run.coins += price
+			Sfx.play("coin")
+			_fence.call_deferred("Sold: %s, for %d." % [find.name, price])])
+	if Run.finds.is_empty():
+		lines.append("You have no Treasure left to sell.")
+	entries.append(["Back", _den.bind("")])
+	_ask("The fence", lines, entries, _den.bind(""))
 
 
 func _bones(stake: int, cheat: bool) -> void:
@@ -2420,6 +2451,8 @@ func _train(chosen: Array = [], note := "") -> void:
 	for i in Run.party.size():
 		if Run.party[i].alive and Run.party[i].data.get("job", "") == "Fighter":
 			entries.append(["Practise other Feats: %s" % Run.party[i].data.name, _swap_feats.bind(i, "")])
+		if Run.party[i].alive and Run.party[i].data.get("job", "") == "Rogue" and int(Run.party[i].data.get("level", 1)) >= 2:
+			entries.append(["Practise other Exploits: %s" % Run.party[i].data.name, _swap_exploits.bind(i, "")])
 		var job: String = Run.party[i].data.get("job", "")
 		if Run.party[i].alive and Spells.casts_spells(job) and Spells.table(job, "mana", int(Run.party[i].data.get("level", 1))) + Spells.table(job, "cantrips", int(Run.party[i].data.get("level", 1))) > 0:
 			entries.append(["%s: %s" % ["Prepare spells" if job == "Cleric" else "Spells and the ability bar", Run.party[i].data.name], _caster_spells.bind(i, "")])
@@ -2474,6 +2507,73 @@ func _swap_feat(i: int, k: int) -> void:
 			_swap_feats.call_deferred(i, "%s for %s." % [feat.name, old])])
 	entries.append(["Back", _swap_feats.bind(i, "")])
 	_ask("Instead of %s" % Feats.feat_name(sheet.feats[k]), [] as Array[String], entries)
+
+
+## A Rogue's new level: the Thief at level 2, new Exploits up to the class table, and at level 5
+## a third Specialist skill.
+func _rogue_growth(i: int) -> void:
+	var sheet := _sheet_of(i)
+	if sheet.level >= 2 and sheet.calling_choice != "Thief":
+		sheet.calling_choice = "Thief"
+		_set_sheet(i, sheet)
+		_trained_lines.append("%s takes up the Thief's ways." % sheet.name)
+	var entries: Array = []
+	if sheet.exploits.size() < Exploits.known_count(sheet.level):
+		for id in Exploits.open_at(sheet.level):
+			if id in sheet.exploits:
+				continue
+			var exploit: Dictionary = Exploits.ROGUE[id]
+			entries.append(["%s (level %d, %s): %s" % [exploit.name, exploit.level, exploit.kind, exploit.text], func() -> void:
+				sheet.exploits.append(id)
+				_set_sheet(i, sheet)
+				_trained_lines.append("%s learns %s." % [sheet.name, exploit.name])
+				_rogue_growth.call_deferred(i)])
+		var known: Array[String] = []
+		known.assign(sheet.exploits.map(Exploits.exploit_name))
+		_ask("%s: a new Exploit" % sheet.name, ["Known: %s." % (", ".join(known) if known else "none yet")] as Array[String], entries)
+		return
+	if sheet.specialties.size() < Exploits.specialty_count(sheet.level):
+		for skill in sheet.skills():
+			if skill in sheet.specialties:
+				continue
+			entries.append([skill, func() -> void:
+				sheet.specialties.append(skill)
+				_set_sheet(i, sheet)
+				_trained_lines.append("%s's %s is a specialty now." % [sheet.name, skill])
+				_rogue_growth.call_deferred(i)])
+		_ask("%s: a third specialty" % sheet.name, ["Specialist: a d4 more on checks with this skill. Now: %s." % ", ".join(sheet.specialties)] as Array[String], entries)
+		return
+	_next_level_step()
+
+
+## Out of a fight, a Rogue can swap any Exploit for another of their level.
+func _swap_exploits(i: int, note: String) -> void:
+	var sheet := _sheet_of(i)
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("Swap an Exploit %s knows for another of level %d or lower." % [sheet.name, sheet.level])
+	var entries: Array = []
+	for k in sheet.exploits.size():
+		entries.append(["Put aside %s" % Exploits.exploit_name(sheet.exploits[k]), _swap_exploit.bind(i, k)])
+	entries.append(["Done", func() -> void: enter_town.call_deferred()])
+	_ask("Exploits: %s" % sheet.name, lines, entries, func() -> void: enter_town())
+
+
+func _swap_exploit(i: int, k: int) -> void:
+	var sheet := _sheet_of(i)
+	var entries: Array = []
+	for id in Exploits.open_at(sheet.level):
+		if id in sheet.exploits:
+			continue
+		var exploit: Dictionary = Exploits.ROGUE[id]
+		entries.append(["%s (%s): %s" % [exploit.name, exploit.kind, exploit.text], func() -> void:
+			var old := Exploits.exploit_name(sheet.exploits[k])
+			sheet.exploits[k] = id
+			_set_sheet(i, sheet)
+			_swap_exploits.call_deferred(i, "%s for %s." % [exploit.name, old])])
+	entries.append(["Back", _swap_exploits.bind(i, "")])
+	_ask("Instead of %s" % Exploits.exploit_name(sheet.exploits[k]), [] as Array[String], entries)
 
 
 ## A caster's new level: a Paladin's Fighting Style at level 2, then new cantrips and spells,
@@ -2630,6 +2730,8 @@ func _do_training(chosen: Array) -> void:
 				"flat": sheet.value("CON"), "total": gained, "dc": 0})
 			if sheet.job == "Fighter":
 				_level_steps.append(_learn_feat.bind(i))
+			if sheet.job == "Rogue":
+				_level_steps.append(_rogue_growth.bind(i))
 			if Spells.casts_spells(sheet.job):
 				_level_steps.append(_caster_growth.bind(i))
 			if sheet.level == 4:

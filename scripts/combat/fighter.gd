@@ -137,6 +137,13 @@ var commanded_by: Fighter          ## Command, Flee: who it runs from
 var sacred_wait := 0.0             ## Sacred Strike: seconds until it can burn again
 var spirit_roll := 0               ## Guardian Spirits: its Mana Roll
 var spirit_waits := {}             ## Guardian Spirits: foe -> seconds before it burns them again
+## The Rogue: the pack its kit buttons come out of, and what an Exploit left behind. See Exploits.
+var pack: Backpack
+var thrown_daggers := 0            ## Throw Dagger: found again once the node is secured
+var feint_die := 0                 ## Feint: the die waiting for the next blow
+var weakness := 0.0                ## Expose Weakness: what the next friend's hit adds
+var weakness_from: Fighter
+var uncanny_wait := 0.0            ## Uncanny Dodge: seconds until it can halve a blow again
 var _pure := false                 ## the damage being taken ignores armour and resistance
 var _blasted := false              ## the damage being taken is a burst
 var _landed := false               ## the last swing hit someone
@@ -373,7 +380,7 @@ func visibility() -> float:
 	if lit_lantern() and not crouched:
 		light = maxf(light, 0.75)
 	if crouched:
-		light *= 0.5
+		light *= 0.5 * (feature("supreme_sneak") if feature("supreme_sneak") > 0.0 else 1.0)  # the Thief's Supreme Sneak
 	return clampf(light * hidden, 0.08, 1.0)
 
 
@@ -634,6 +641,11 @@ func _start(next: Attack) -> void:
 		attack.damage *= Spells.SOFTER  # Searing Daylight
 	if has_effect("dropped"):
 		attack.damage *= Spells.DROPPED
+	if has_effect("blinded"):
+		attack.damage *= 0.5  # Throw Grit
+	if has_effect("cheap_shot"):
+		effects.erase("cheap_shot")
+		attack.damage *= 0.5  # Cheap Shot: the next blow
 	if not attack.ranged:
 		attack.damage *= float(hand.damage)
 		attack.windup *= float(hand.windup)
@@ -661,7 +673,7 @@ func _begin_dodge() -> void:
 
 
 func _try_parry() -> bool:
-	if ranged_mode or not in_stance() or not (state == State.FREE or state == State.RECOVER):
+	if has_effect("blinded") or ranged_mode or not in_stance() or not (state == State.FREE or state == State.RECOVER):
 		return false
 	for other: Fighter in get_tree().get_nodes_in_group("fighters"):
 		if not other.is_hostile_to(self) or other.state != State.WINDUP or other.attack.unblockable:
@@ -710,6 +722,7 @@ func _land_attack() -> void:
 			if swing.feat:
 				Feats.on_hit(self, victim, swing)
 			Spells.on_hit(self, victim, swing)
+			Exploits.on_hit(self, victim, swing)
 		if result == Result.PARRIED:
 			stagger(PARRY_STAGGER)
 			return
@@ -766,24 +779,28 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		return Result.MISS
 	if state == State.DODGE and state_time >= IFRAMES.x and state_time <= IFRAMES.y:
 		return Result.DODGED
+	if state == State.DODGE and is_hostile_to(source) and Exploits.slips(self):
+		return Result.DODGED  # Slip Away
 	var caught_unaware := is_unaware()
+	var blind := has_effect("blinded")  # Throw Grit: no parrying, no blocking
 	attacked_by.emit(source)
 	var part := FriendlyFire.share(source, self)
 	var matches := guards_against(source, swing.dir)
 	var guided := has_effect("guided") and is_hostile_to(source)  # Guiding Bolt: the next blow can't be parried
 	if guided:
 		effects.erase("guided")
-	if state == State.PARRY and matches and not swing.unblockable and not swing.sure and not guided and is_hostile_to(source):
+	if state == State.PARRY and matches and not swing.unblockable and not swing.sure and not guided and not blind \
+			and not source.has_effect("feinting") and is_hostile_to(source):
 		stamina = minf(stamina + 20.0, max_stamina)
 		if has_feat("riposte"):
 			add_effect("riposte", Feats.RIPOSTE_FOR)
 		Sfx.play("parry", self, -4.0)
 		make_noise(13.0)
 		return Result.PARRIED
-	if not caught_unaware and shield_covers(source, swing):
+	if not caught_unaware and not blind and shield_covers(source, swing):
 		_reaped(source, swing, part)
 		return _shield_takes(source, swing, part)
-	if not caught_unaware and _can_block(source, swing, matches):
+	if not caught_unaware and not blind and _can_block(source, swing, matches):
 		_spend(swing.damage * part * 0.8 * float(weapon.block_cost) * float(hand.block) * (float(weapon.one_handed.block_cost) if holds_torch else 1.0))
 		Sfx.play("block", self)
 		make_noise(12.0)
@@ -804,9 +821,11 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 			damage *= 4.0 if swing.ambush else AMBUSH_MULT
 	elif swing.ambush and state == State.STAGGER:
 		damage *= 2.5
-	damage += ClassFeatures.extra_damage(source, self, swing.heavy, caught_unaware) * source.vigour()
+	damage += ClassFeatures.extra_damage(source, self, swing.heavy, caught_unaware or guided) * source.vigour()
 	damage *= ClassFeatures.enmity(source, self)
 	damage = Spells.protect(source, self, damage)
+	if is_hostile_to(source):
+		damage *= Exploits.uncanny(self)
 	effects.erase("sleep")
 	var before := hp
 	_solid_blow = swing.heavy or caught_unaware
@@ -1018,6 +1037,8 @@ func _soaked(amount: float, source: Fighter, type: String) -> float:
 		amount *= Nemeses.PACK_LEADER  # the Hound goes for whoever is off their feet
 	if (source == null or _blasted) and faction == Faction.PARTY:
 		amount *= 1.0 - Spells.aura(self)  # the Aura of Protection: bursts and traps
+		if feature("evasion") > 0.0:
+			amount *= 0.0 if state == State.DODGE else 0.5  # Evasion
 	if has_effect("warded") and is_instance_valid(bonded_to) and bonded_to.is_up() and bonded_to != self:
 		amount *= 0.5  # Warding Bond: resistance, and the Paladin takes the same
 		bonded_to.take_pure(amount)
@@ -1150,6 +1171,8 @@ func heal(amount: float) -> void:
 
 
 func add_effect(effect: String, seconds: float) -> void:
+	if effect in ["root", "rooted", "held"] and not has_effect(effect) and Exploits.escapes(self):
+		return  # Sudden Escape
 	effects[effect] = maxf(effects.get(effect, 0.0), seconds)
 
 
@@ -1239,6 +1262,7 @@ func _tick_timers(delta: float) -> void:
 		bonded_to = null
 	protect_wait -= delta
 	sacred_wait -= delta
+	uncanny_wait -= delta
 	if has_effect("guardian_spirits") and is_up():
 		Spells.tend_spirits(self, delta)
 	if mana_tapped > 0:

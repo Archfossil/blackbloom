@@ -17,6 +17,9 @@ var hero: Fighter
 var seat: Seat = Controls.seats[0]
 var race := "goblin"
 var disposition := 0.0
+## Rogue's Cant: with a Rogue in the party, these start a step friendlier, once.
+const CANT := 15.0
+const CANT_SPEAKERS: Array[String] = ["bandit"]
 var patience := 5
 var mood := ""
 var line := ""
@@ -35,6 +38,10 @@ func _init(p_pack: Pack = null, p_hero: Fighter = null, rng: RandomNumberGenerat
 	pack = p_pack
 	hero = p_hero
 	race = pack.race
+	if race in CANT_SPEAKERS and not pack.has_meta("cant") and Run.party.any(func(m: Dictionary) -> bool:
+			return m.alive and m.data.get("job", "") == "Rogue"):
+		pack.set_meta("cant", true)
+		pack.disposition = clampf(pack.disposition + CANT, -100.0, 100.0)  # Rogue's Cant: one of their own
 	disposition = pack.disposition
 	_rng = rng
 	patience = 4 + int(hero.data.charisma) / 2

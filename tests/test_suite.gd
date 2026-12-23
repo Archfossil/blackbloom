@@ -34,6 +34,7 @@ const PARTS := {
 	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens"],
 	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens"],
 	"cleric": ["_test_cleric_sheet", "_test_cleric_duel", "_test_cleric_camp"],
+	"rogue": ["_test_rogue_sheet", "_test_rogue_duel", "_test_rogue_kit", "_test_rogue_cant"],
 }
 
 var fails := 0
@@ -4978,3 +4979,234 @@ func _test_cleric_camp() -> void:
 	await ticks(1)
 	check(main._pause_menu.heading == "The camp" and str(main._pause_menu.buttons[0][0]).begins_with("Prepare spells"), "after a campfire, a Cleric may prepare others")
 	main.free()
+
+
+# --- The Rogue ---
+
+func _rogue(level := 1) -> CharacterSheet:
+	var sheet: CharacterSheet = HeroKits.companions()[2]
+	sheet.tidy()
+	sheet.at_level(level)
+	return sheet
+
+
+func _test_rogue_sheet() -> void:
+	section("the Rogue on paper")
+	var r1 := _rogue()
+	check(r1.exploits.is_empty() and r1.calling_choice == "", "level 1: no Exploits, no Thief yet")
+	check(r1.specialties.size() == 2 and r1.specialties.all(func(s: String) -> bool: return r1.trained(s)) and "DEX (Stealth)" in r1.specialties,
+		"two Specialist skills from those trained, Stealth first (%s)" % str(r1.specialties))
+	var r2 := _rogue(2)
+	check(r2.calling_choice == "Thief" and r2.exploits.size() == 2, "level 2: the Thief, two Exploits (%s)" % str(r2.exploits))
+	var r5 := _rogue(5)
+	check(r5.exploits.size() == 4 and r5.specialties.size() == 3, "level 5: four Exploits, three specialties")
+	var back := CharacterSheet.from_dict(r5.to_dict())
+	check(back.exploits == r5.exploits and back.specialties == r5.specialties and back.calling_choice == "Thief", "kept on the sheet")
+	var d1 := HeroKits.fighter_data(r1)
+	check(d1.specials.is_empty() and d1.abilities == ["smoke_pellet", "caltrops", "throw_dagger"], "level 1: the kit's buttons, nothing on X and Y (%s)" % str(d1.abilities))
+	var old := ["mark", "disarm", "vanish", "pebble", "sleep_dart", "snare", "smoke", "throwing_knife", "viper_lunge", "cutthroat"]
+	check(not (d1.specials + d1.abilities).any(func(id: String) -> bool: return id in old), "the scout's old powers are gone")
+	var d2 := HeroKits.fighter_data(r2)
+	check(d2.specials == ["cheap_shot"] and d2.abilities[0] == "cunning_action" and "feint" in d2.abilities, "level 2: a strike Exploit on X, Cunning Action first on the bar (%s / %s)" % [str(d2.specials), str(d2.abilities)])
+	check(d2.features.exploit_dice == 2.0 and d2.features.exploit_sides == 4.0 and d2.features.fast_hands == Exploits.FAST_HANDS and not d2.features.has("uncanny"), "two d4 Exploit Dice, and Fast Hands")
+	var d5 := HeroKits.fighter_data(r5)
+	check(d5.features.exploit_dice == 4.0 and d5.features.exploit_sides == 6.0 and d5.features.has("uncanny") and d5.features.has("evasion") and d5.features.has("supreme_sneak"),
+		"level 5: four d6, Uncanny Dodge, Evasion, Supreme Sneak")
+	check(is_equal_approx(d5.features.sneak_attack, 3 * 3.5 * HeroKits.HP_SCALE), "Sneak Attack: three dice at level 5")
+	check(d1.tags.sneaky, "a shortsword is Finesse: Sneak Attack works with it")
+	# Magpie: Simple gear of any class at level 4.
+	check(not Catalog.usable("Spatha", _rogue(3).proficiency()) and Catalog.usable("Spatha", _rogue(4).proficiency()), "Magpie: a Fighter's Simple sword at level 4")
+	# Specialist: a d4 more in the tray.
+	var with := Journey.bonus_dice(d1, "DEX (Stealth)")
+	var plain := CharacterSheet.from_dict(r1.to_dict())
+	plain.specialties.clear()
+	plain.specialties.append("DEX (Agility)")
+	check(with.size() == Journey.bonus_dice(HeroKits.fighter_data(plain), "DEX (Stealth)").size() + 1 and 4 in with, "Specialist: a d4 on the skill")
+	# Patter: a die on Oration, as many a day as Exploit Dice.
+	Exploits._town = {}
+	r2.exploits.assign(["patter", "cheap_shot"])
+	var talker := HeroKits.fighter_data(r2)
+	check(Exploits.town_die(talker, "CHA (Oration)") == 4 and Exploits.town_die(talker, "CHA (Oration)") == 4, "Patter: a d4 on Oration, and looking doesn't use it")
+	Exploits.town_die(talker, "CHA (Oration)", true)
+	Exploits.town_die(talker, "CHA (Oration)", true)
+	check(Exploits.town_die(talker, "CHA (Oration)") == 0 and Exploits.town_die(talker, "DEX (Sleight of Hand)") == 0, "two a day at level 2, and not on other skills")
+	Exploits._town = {}
+
+
+func _test_rogue_duel() -> void:
+	section("the Rogue in a duel")
+	var arena := _arena()
+	var sheet := _rogue(5)
+	sheet.exploits.assign(["cheap_shot", "slip_away", "expose_weakness", "sudden_escape"])
+	var rogue := Fighter.spawn("scout", HeroKits.fighter_data(sheet), Fighter.Faction.PARTY)
+	var friend := Fighter.spawn("warrior", HeroKits.fighter_data(_paladin(1)), Fighter.Faction.PARTY)
+	arena.add_child(rogue)
+	arena.add_child(friend)
+	rogue.global_position = Vector3(0, 0.02, 0)
+	friend.global_position = Vector3(6, 0.02, 0)
+	rogue.rng.seed = 5
+	var orc := _dummy(arena, Vector3(0, 0, -1.6))
+	await ticks(2)
+	# Sneak Attack wants an edge.
+	check(ClassFeatures.extra_damage(rogue, orc, false, false) == 0.0, "no Sneak Attack in a fair fight")
+	orc.add_effect("blinded", 4.0)
+	check(is_equal_approx(ClassFeatures.extra_damage(rogue, orc, false, false), 3 * 3.5 * HeroKits.HP_SCALE), "on a blinded foe, three dice")
+	check(ClassFeatures.extra_damage(rogue, orc, false, false) == 0.0, "once every few seconds")
+	rogue.sneak_wait = 0.0
+	rogue.gear_tags.sneaky = false
+	check(ClassFeatures.extra_damage(rogue, orc, false, false) == 0.0, "not with a heavy club")
+	check(ClassFeatures.extra_damage(rogue, orc, false, false, true) > 0.0, "but a thrown blade or a shot will do")
+	rogue.gear_tags.sneaky = true
+	orc.effects.erase("blinded")
+	# Cheap Shot: the die on the blow, and the foe's next blow halved.
+	var swing := Attack.from_special(Abilities.DATA.cheap_shot.attack.merged({"name": "Cheap Shot"}), Dir.TOP)
+	swing.feat = "cheap_shot"
+	var hp := orc.hp
+	Exploits.on_hit(rogue, orc, swing)
+	check(orc.hp < hp and Exploits.dice_left(rogue) == 3 and orc.has_effect("cheap_shot"), "Cheap Shot spends a die and marks the foe")
+	orc.begin_attack(false)
+	var halved := orc.attack.damage
+	orc._enter(Fighter.State.FREE)
+	orc.begin_attack(false)
+	check(is_equal_approx(halved * 2.0, orc.attack.damage) and not orc.has_effect("cheap_shot"), "its next blow is halved, only that one")
+	orc._enter(Fighter.State.FREE)
+	# Expose Weakness: the next friend to hit adds the die.
+	swing.feat = "expose_weakness"
+	Exploits.on_hit(rogue, orc, swing)
+	check(orc.has_effect("weakness") and orc.weakness > 0.0, "Expose Weakness marks it")
+	check(Exploits.exposed(rogue, orc) == 0.0, "not for the Rogue who found it")
+	check(ClassFeatures.extra_damage(friend, orc, false, false) >= orc.weakness and not orc.has_effect("weakness"), "a friend's hit adds the die, once")
+	# Slip Away: a blow that catches you mid-dodge misses, for a die.
+	var left := Exploits.dice_left(rogue)
+	rogue._enter(Fighter.State.DODGE)
+	rogue.state_time = Fighter.IFRAMES.y + 0.05
+	check(rogue.receive_attack(orc, Attack.from_weapon(orc.weapon, Dir.TOP, false)) == Fighter.Result.DODGED and Exploits.dice_left(rogue) == left - 1, "Slip Away")
+	rogue._enter(Fighter.State.FREE)
+	# Out of dice, the strikes are only blows.
+	rogue.spent.exploits = rogue.feature("exploit_dice")
+	swing.feat = "cheap_shot"
+	Exploits.on_hit(rogue, orc, swing)
+	check(not orc.has_effect("cheap_shot"), "with no dice left, an Exploit strike is a plain blow")
+	Exploits.secured(rogue)
+	check(Exploits.dice_left(rogue) == 4, "a node secured brings them back")
+	# Sudden Escape.
+	var escaped := 0
+	for i in 4:
+		rogue.effects.erase("rooted")
+		rogue.add_effect("rooted", 2.0)
+		escaped += 0 if rogue.has_effect("rooted") else 1
+	check(escaped > 0 and Exploits.dice_left(rogue) == 0, "Sudden Escape: a die frees you on a 3 or more (%d of 4)" % escaped)
+	rogue.effects.erase("rooted")
+	rogue.add_effect("rooted", 2.0)
+	check(rogue.has_effect("rooted"), "and with no dice, you're caught")
+	rogue.effects.erase("rooted")
+	Exploits.short_rest(rogue)
+	# Uncanny Dodge and Evasion.
+	check(Exploits.uncanny(rogue) == 0.5 and Exploits.uncanny(rogue) == 1.0, "Uncanny Dodge halves one blow every few seconds")
+	rogue._blasted = true
+	var free := rogue._soaked(100.0, orc, "Fire")
+	rogue._enter(Fighter.State.DODGE)
+	var dodging := rogue._soaked(100.0, orc, "Fire")
+	rogue._blasted = false
+	rogue._enter(Fighter.State.FREE)
+	check(free > 0.0 and dodging == 0.0, "Evasion: bursts halved, and nothing mid-dodge")
+	# Feint: the next blow can't be parried.
+	rogue.global_position = Vector3(0, 0.02, 0)
+	orc.global_position = Vector3(0, 0.02, -1.6)
+	orc.rotation.y = PI
+	rogue.rotation.y = 0.0
+	orc.guard = Dir.TOP
+	var light := Attack.from_weapon(rogue.weapon, Dir.TOP, false)
+	light.dir = Dir.TOP
+	orc._enter(Fighter.State.PARRY)
+	check(orc.receive_attack(rogue, light) == Fighter.Result.PARRIED, "a matched guard parries a plain blow")
+	check(Exploits.use(rogue, "feint") == "" and rogue.has_effect("feinting"), "Feint")
+	orc._enter(Fighter.State.PARRY)
+	check(orc.receive_attack(rogue, light) == Fighter.Result.HIT, "and the next blow can't be parried")
+	Exploits.on_hit(rogue, orc, light)
+	check(not rogue.has_effect("feinting"), "it's spent on the hit")
+	orc._enter(Fighter.State.FREE)
+	# Throw Grit: blinded, unless it dodges.
+	check(Exploits.use(rogue, "throw_grit") == "", "Throw Grit")
+	await ticks(45)
+	check(orc.has_effect("blinded"), "blinds the foe")
+	orc._enter(Fighter.State.PARRY)
+	check(orc.receive_attack(rogue, light) == Fighter.Result.HIT, "a blinded foe can't parry")
+	orc._enter(Fighter.State.FREE)
+	# First Aid.
+	rogue.hp = rogue.max_hp * 0.4
+	hp = rogue.hp
+	check(Exploits.use(rogue, "first_aid") == "" and rogue.hp > hp, "First Aid patches you up")
+	arena.queue_free()
+
+
+func _test_rogue_kit() -> void:
+	section("the Rogue's kit")
+	var arena := _arena()
+	var rogue := Fighter.spawn("scout", HeroKits.fighter_data(_rogue(2)), Fighter.Faction.PARTY)
+	arena.add_child(rogue)
+	rogue.global_position = Vector3(0, 0.02, 0)
+	var pack := Backpack.new()
+	pack.cols = 6
+	for item_name in ["Caltrops", "Dagger", "Smoke Pellet"]:
+		pack.stow(Items.gear(item_name))
+	Exploits.refit(rogue, pack)
+	check(rogue.abilities.has("caltrops") and rogue.abilities.has("throw_dagger") and rogue.abilities.has("smoke_pellet"), "the pack gives the buttons")
+	var orc := _dummy(arena, Vector3(0, 0, -6))
+	await ticks(2)
+	check(Exploits.use(rogue, "caltrops") == "" and Exploits.use(rogue, "caltrops") != "", "Caltrops, one bag")
+	await ticks(1)
+	var spikes: Caltrops = null
+	for child in arena.get_children():
+		if child is Caltrops:
+			spikes = child
+	orc.global_position = spikes.global_position + Vector3(0, 0.02, 0)
+	var hp := orc.hp
+	await ticks(3)
+	check(orc.has_effect("slowed") and orc.hp < hp, "a foe who crosses them is slowed and nicked")
+	hp = orc.hp
+	await ticks(3)
+	check(is_equal_approx(orc.hp, hp), "once")
+	orc.global_position = Vector3(0, 0.02, -6)
+	rogue.look_at(orc.global_position * Vector3(1, 0, 1) + Vector3(0, rogue.global_position.y, 0), Vector3.UP, true)
+	check(Exploits.use(rogue, "throw_dagger") == "" and rogue.thrown_daggers == 1 and not pack.items().any(func(i: Dictionary) -> bool: return i.name == "Dagger"), "a dagger thrown")
+	Exploits.secured(rogue)
+	check(rogue.thrown_daggers == 0 and pack.items().any(func(i: Dictionary) -> bool: return i.name == "Dagger"), "and found again once the node is secured")
+	check(Exploits.use(rogue, "smoke_pellet") == "" and not pack.items().any(func(i: Dictionary) -> bool: return i.name == "Smoke Pellet"), "a smoke pellet, used up")
+	# Cunning Action.
+	var from := rogue.global_position
+	check(Exploits.cunning_action(rogue) == "", "Cunning Action")
+	await ticks(20)
+	check(rogue.global_position.distance_to(from) > 2.0, "a dash clear (%.1fm)" % rogue.global_position.distance_to(from))
+	# The Thief: Supreme Sneak.
+	var sneak := Fighter.spawn("scout", HeroKits.fighter_data(_rogue(4)), Fighter.Faction.PARTY)
+	var plain := Fighter.spawn("scout", HeroKits.fighter_data(_rogue(1)), Fighter.Faction.PARTY)
+	arena.add_child(sneak)
+	arena.add_child(plain)
+	sneak.global_position = Vector3(10, 0.02, 0)
+	plain.global_position = Vector3(10.5, 0.02, 0)
+	sneak.carries_lantern = false
+	plain.carries_lantern = false
+	sneak.crouched = true
+	plain.crouched = true
+	await ticks(2)
+	check(sneak.visibility() <= plain.visibility() and sneak.feature("supreme_sneak") > 0.0, "Supreme Sneak: harder to see, crouched")
+	arena.queue_free()
+
+
+func _test_rogue_cant() -> void:
+	section("Rogue's Cant")
+	Run.start_party(HeroKits.fill_party(_rogue(1)), 41, "barrow", true)
+	var rng := RandomNumberGenerator.new()
+	var hero := Fighter.spawn("scout", Run.party[0].data, Fighter.Faction.PARTY)
+	var foe := Fighter.spawn("bandit", Enemies.data("bandit"), Fighter.Faction.DENIZEN)
+	var pack := FakePack.new()
+	pack.race = "bandit"
+	pack.disposition = 0.0
+	pack.members = [foe]
+	var s := ParleySession.new(pack, hero, rng)
+	check(is_equal_approx(s.disposition, ParleySession.CANT), "bandits warm to a Rogue in the party")
+	var again := ParleySession.new(pack, hero, rng)
+	check(is_equal_approx(again.disposition, ParleySession.CANT), "once, not every time they talk")
+	hero.free()
+	foe.free()

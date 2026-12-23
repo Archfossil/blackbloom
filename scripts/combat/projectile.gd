@@ -161,7 +161,7 @@ func _wound(victim: Fighter) -> void:
 	var unaware := victim.is_unaware()
 	var mult: float = spec.get("unaware_mult", 1.5) if unaware else 1.0
 	# Knives and arrows are weapons. Bursts aren't.
-	var extra := 0.0 if spec.has("blast") else ClassFeatures.extra_damage(source, victim, false, unaware)
+	var extra := 0.0 if spec.has("blast") else ClassFeatures.extra_damage(source, victim, false, unaware or victim.has_effect("guided"), true)
 	Sfx.play("hit", victim)
 	victim._blasted = spec.has("blast")
 	FriendlyFire.hurt(source, victim, float(spec.damage) * mult + extra, spec.stagger, spec.get("effects", {}), spec.get("type", "Pierce"))

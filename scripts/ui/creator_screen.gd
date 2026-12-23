@@ -205,6 +205,9 @@ func _build_skills() -> void:
 
 ## A Fighter's Calling and Feats, a Paladin's Oath, or a Cleric's Domain and spells, after the skills.
 func _build_feats() -> void:
+	if sheet.job == "Rogue":
+		_build_specialties()
+		return
 	if not sheet.job == "Fighter" and not Spells.casts_spells(sheet.job):
 		return
 	var callings: Array = (Feats.CALLINGS if sheet.job == "Fighter" else Spells.CALLINGS[sheet.job]).keys()
@@ -232,6 +235,25 @@ func _build_feats() -> void:
 			_about = _about_feat(sheet.feats[i])
 			_write_summary())
 		_skills.add_child(row)
+
+
+## A Rogue's Specialist skills, from those trained.
+func _build_specialties() -> void:
+	for i in sheet.specialties.size():
+		var row := _row("Specialty %d" % (i + 1), func() -> String: return sheet.specialties[i] if i < sheet.specialties.size() else "")
+		row.stepped.connect(func(by: int) -> void:
+			var options: Array = sheet.skills().filter(func(skill: String) -> bool: return skill == sheet.specialties[i] or not skill in sheet.specialties)
+			sheet.specialties[i] = options[wrapi(options.find(sheet.specialties[i]) + by, 0, options.size())]
+			_about = _ABOUT_SPECIALIST
+			Sfx.play("tick")
+			_refresh())
+		row.focus_entered.connect(func() -> void:
+			_about = _ABOUT_SPECIALIST
+			_write_summary())
+		_skills.add_child(row)
+
+
+const _ABOUT_SPECIALIST := "[color=#d8b65a]Specialist[/color]\nA d4 more on checks with this skill, and Stealth or Sleight of Hand go further still. A third at level 5."
 
 
 func _calling_label() -> String:
@@ -338,6 +360,10 @@ func _refresh() -> void:
 		wanted.append("Calling")
 		for i in sheet.feats.size():
 			wanted.append("Feat %d" % (i + 1))
+	if sheet.job == "Rogue":
+		sheet.tidy_rogue()  # a skill changed: specialties come from what's trained
+		for i in sheet.specialties.size():
+			wanted.append("Specialty %d" % (i + 1))
 	var shown: Array = _skills.get_children().map(func(r: OptionRow) -> String: return r.label)
 	if wanted != shown:
 		_build_skills()

@@ -7,7 +7,7 @@ const CHALLENGE_HOLDS := 3.0      ## seconds a challenged foe goes straight for 
 const TOUCH := 2.2
 const QUARRY_REACH := 27.0
 const LIGHT_SHARE := 0.5          ## of the quarry's extra damage, for light blows
-const SNEAK_EVERY := 6.0
+const SNEAK_EVERY := Spells.TURN
 const BESIDE := 2.5               ## a friend this close to the foe opens it to a sneak attack
 const QUICK_WIND := 0.67          ## share of Second Wind's time a fighter needs
 const CURE := 5.0 * HeroKits.HP_SCALE  ## Lay on Hands: what curing poison, bleeding or burning takes from the pool
@@ -21,7 +21,8 @@ const KNIFE := Color("e8574a")
 # --- Passive: what a clean hit adds ---
 
 ## Extra damage for this blow, before the victim's armour.
-static func extra_damage(f: Fighter, victim: Fighter, heavy: bool, unaware: bool) -> float:
+## unaware: hasn't seen the attacker, or a Guiding Bolt guides the blow. ranged: a shot or a thrown blade.
+static func extra_damage(f: Fighter, victim: Fighter, heavy: bool, unaware: bool, ranged := false) -> float:
 	if not f.is_hostile_to(victim):
 		return 0.0
 	var extra := 0.0
@@ -39,10 +40,12 @@ static func extra_damage(f: Fighter, victim: Fighter, heavy: bool, unaware: bool
 		Events.feature_used.emit(f, victim, "RETRIBUTION", HOLY)
 	if f.feature("quarry") > 0.0 and f.singled_out == victim:
 		extra += f.feature("quarry") * (1.0 if heavy else LIGHT_SHARE)
-	if f.feature("sneak_attack") > 0.0 and f.sneak_wait <= 0.0 and (unaware or _beset(f, victim)):
-		f.sneak_wait = SNEAK_EVERY
+	if f.feature("sneak_attack") > 0.0 and f.sneak_wait <= 0.0 and (ranged or f.gear_tags.get("sneaky", false)) \
+			and (unaware or victim.has_effect("guided") or victim.has_effect("blinded") or _beset(f, victim)):
+		f.sneak_wait = SNEAK_EVERY  # a Finesse, Precision or ranged weapon only
 		extra += f.feature("sneak_attack")
 		Events.feature_used.emit(f, victim, "SNEAK ATTACK", KNIFE)
+	extra += Exploits.exposed(f, victim)
 	return extra
 
 

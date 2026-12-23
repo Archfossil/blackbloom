@@ -405,6 +405,7 @@ func roll_bonus(data: Dictionary, skill: String) -> int:
 	var total := 0
 	for sides: int in dice:
 		total += signi(sides) * _keep(sides, rng.randi_range(1, absi(sides)))
+	Exploits.town_die(data, skill, true)  # Patter, Practised Hands: one of the day's dice used
 	return total
 
 
@@ -420,6 +421,11 @@ static func bonus_dice(data: Dictionary, skill: String) -> Array[int]:
 	var tier := sheet.skill_tier(skill)
 	if tier > 0:
 		out.append([4, 6, 8, 10][mini(tier, 4) - 1])  # Trained d4, Adept d6, Expert d8
+	if skill in sheet.specialties:
+		out.append(4)  # the Rogue's Specialist
+	var exploit := Exploits.town_die(data, skill)
+	if exploit > 0:
+		out.append(exploit)
 	return out
 
 

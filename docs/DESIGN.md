@@ -75,7 +75,7 @@ Strength is in `HeroKits.FEATURES`: dice become their average, and a tabletop po
 | Paladin | Lay on Hands (for Second Wind) | A pool of 40 health, by touch, for the worst hurt or yourself. The fallen come first, and it gets them up |
 | Fighter | Battle Stamina | Second Wind in two thirds of the time, for 48 instead of 40 |
 | Cleric | Divine Healer | Mend restores 44 instead of 28 |
-| Rogue | Sneak Attack | +28 on a clean hit, at most every 6 s, if the foe hasn't noticed them or a friend stands within 2.5 m of it |
+| Rogue | Sneak Attack | +28 a die on a hit with a Finesse, Precision or ranged weapon, at most every 4 s, if the foe hasn't noticed them, is guided or blinded, or a friend stands within 2.5 m of it |
 | Ranger | Favoured Quarry (for Barbed Arrow) | One foe, seen through walls: +20 from heavies, +10 from light blows, arrows and thrown weapons |
 | Wizard | Arcane Recovery (for Hush) | Once per camp, clears every cooldown and refills stamina |
 
@@ -524,3 +524,13 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - **Hooks:** `sacred_wait` in `ClassFeatures.extra_damage`; `guardian_spirits` with `spirit_roll` and `spirit_waits` (`Spells.tend_spirits`); `daylight` in `brightness`, `visibility`, `_other_light` and the lantern, and `Spells.in_daylight` softens the undead in `_start`; `HearthWall` lives while the caster has `hearthfire`; `Spells.hearthguarded` in `add_dread_meter`; `data.steady` keeps Concentration through heavy blows; `data.resists` gets Cold.
 - **Road camp:** `Journey.camp(grove, keeper, welcome)`; `main._keeper()` finds the Hearth Cleric, whose second task is `_work[i + KEEPER_TASK]`; `_welcome` is who casts Hearth's Welcome.
 - **AI:** `AllyBrain._fight_like_a_cleric`.
+
+## The Rogue: `scripts/combat/exploits.gd`, `scripts/combat/caltrops.gd`, `HeroKits.rogue_features`, `HeroKits.rogue_moves`
+
+- **Exploit Dice:** `feature("exploit_dice")` and `exploit_sides`, spent in `spent.exploits`, rolled with the fighter's `rng`. `Exploits.secured` (on `NodeLevel._check_secured`) gives them back and puts thrown daggers back in the pack; camping clears `spent` as ever.
+- **The sheet:** `CharacterSheet.exploits`, `specialties`, and the Thief in `calling_choice`, all kept by `tidy_rogue`. Training: `main._rogue_growth` (the Thief, new Exploits, the third specialty), `_swap_exploits` in the yard. Creation has a row for each specialty.
+- **Strikes** are `Abilities.DATA` attack blocks whose `Attack.feat` is the Exploit; `Exploits.on_hit` in `_land_attack` spends the die and leaves `cheap_shot`, `dropped`, `slowed` or `weakness` (`Fighter.weakness`, `weakness_from`, read by `Exploits.exposed` in `ClassFeatures.extra_damage`).
+- **Hooks in `Fighter`:** `cheap_shot` and `blinded` halve a blow in `_start`; `blinded` stops parrying, blocking and the shield; `feinting` on the attacker stops a parry; `Exploits.slips` before a hit lands mid-dodge; `Exploits.uncanny` scales a hit (`uncanny_wait`); Evasion in `_soaked` beside the aura; `Exploits.escapes` in `add_effect` for root, rooted and held; `supreme_sneak` in `visibility`. Sneak Attack needs `gear_tags.sneaky` (from `worn_numbers`) or `ranged` from `Projectile._wound`.
+- **Kit buttons:** `Exploits.kit_buttons(pack)`, and `Exploits.refit` when a level spawns or dresses a hero (`Fighter.pack`). `_use_up` takes from the grid only.
+- **Out of a fight:** Specialist's d4 and Patter or Practised Hands (`Exploits.town_die`, peeked by `Journey.bonus_dice`, used by `roll_bonus`); Fast Hands in `PlayerController` (`seconds_for` times `fast_hands`); Magpie in `Catalog.usable` (`proficiency.magpie`); the Fence is `main._fence` from the den; Rogue's Cant is `ParleySession.CANT`, once a band (`cant` meta on the pack).
+- **AI:** `AllyBrain._fight_like_a_rogue`.

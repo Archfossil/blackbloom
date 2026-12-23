@@ -128,14 +128,21 @@ static func fire(f: Fighter, id: String) -> void:
 		"pinning_shot":
 			_throw(f, {"damage": 12.0, "stagger": 0.2, "speed": 30.0, "effects": {"root": 3.0}, "color": Color("9fc08a")})
 		"smoke":
-			for foe in foes_within(f, 5.0):
-				foe.stagger(0.9)
-			for friend: Fighter in f.get_tree().get_nodes_in_group("fighters"):
-				if friend.faction == f.faction and friend.flat_distance(f) < 5.0:
-					friend.add_effect("smoked", 3.0)
-					_drop_pursuit(f, friend)
+			smoke(f)
+		"cunning_action", "feint", "first_aid", "throw_grit", "smoke_pellet", "caltrops", "throw_dagger":
+			_or_refund(f, id, Exploits.use(f, id))
 		_ when Spells.known(id):
 			_or_refund(f, id, Spells.cast(f, id))
+
+
+## Smoke: foes within 5m reel, and lose sight of every friend in it.
+static func smoke(f: Fighter) -> void:
+	for foe in foes_within(f, 5.0):
+		foe.stagger(0.9)
+	for friend: Fighter in f.get_tree().get_nodes_in_group("fighters"):
+		if friend.faction == f.faction and friend.flat_distance(f) < 5.0:
+			friend.add_effect("smoked", 3.0)
+			_drop_pursuit(f, friend)
 
 
 static func volley_spot(f: Fighter) -> Vector3:

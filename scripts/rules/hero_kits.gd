@@ -117,7 +117,7 @@ static func features(sheet: CharacterSheet) -> Dictionary:
 		"Cleric":
 			out.merge(cleric_features(sheet), true)
 		"Rogue":
-			out.sneak_attack = 3.5 * SNEAK_DICE[level - 1] * HP_SCALE
+			out.merge(rogue_features(sheet), true)
 		"Ranger":
 			out.quarry = (2.5 if level < 5 else 3.5) * HP_SCALE  # the Quarry Die: d4, then d6
 	return out
@@ -180,6 +180,40 @@ static func cleric_features(sheet: CharacterSheet) -> Dictionary:
 		if level >= 4:
 			out.hearthguard = 1.0
 	return out
+
+
+## The Rogue's numbers in a duel, and the Thief's. Exploit Dice are rolled, not averaged.
+static func rogue_features(sheet: CharacterSheet) -> Dictionary:
+	var level := sheet.level
+	var out := {"sneak_attack": 3.5 * SNEAK_DICE[level - 1] * HP_SCALE,
+		"exploit_dice": float(Exploits.DICE[level - 1]), "exploit_sides": float(Exploits.SIDES[level - 1])}
+	if level >= 3:
+		out.uncanny = 1.0
+	if level >= 5:
+		out.evasion = 1.0
+	if sheet.calling_choice == "Thief":
+		out.fast_hands = Exploits.FAST_HANDS
+		if level >= 4:
+			out.supreme_sneak = Exploits.SNEAKY
+	return out
+
+
+## A Rogue's buttons: the first two strike Exploits on X and Y; Cunning Action, the other Exploits
+## that need a button, then what's in the pack to throw or scatter. kit: Exploits.kit_buttons().
+static func rogue_moves(sheet: CharacterSheet, kit: Array[String]) -> Dictionary:
+	var strikes: Array[String] = []
+	var others: Array[String] = []
+	if sheet.level >= 2:
+		others.append("cunning_action")
+	for id in sheet.exploits:
+		match String(Exploits.ROGUE[id].kind):
+			"strike":
+				strikes.append(id)
+			"ability":
+				others.append(id)
+	others.append_array(strikes.slice(2))
+	others.append_array(kit)
+	return {"specials": strikes.slice(0, 2), "abilities": others.slice(0, 8)}
 
 
 ## Buttons for anyone who casts: the Paladin's or the Cleric's.
@@ -259,7 +293,15 @@ const FEATURE_TEXT := {
 		["Domain", "The Hearth: see Domain."],
 		["Channel Divinity", "From level 2, once each node you secure or camp (twice at level 5): Destroy the Profane turns the undead to flight, or your Domain's own."],
 		["Sacred Strike", "From level 3, a weapon hit burns with holy light, once every few seconds."]],
-	"Rogue": [["Sneak Attack", "Every few seconds, a hit on a foe who hasn't noticed you, or who has one of your friends beside them, cuts far deeper."]],
+	"Rogue": [["Sneak Attack", "Once every few seconds, a hit with a Finesse, Precision or ranged weapon cuts far deeper, if the foe hasn't noticed you, is guided or blinded, or has one of your friends beside them."],
+		["Specialist", "Two of your trained skills, three at level 5: a d4 on them in town, and Stealth or Sleight of Hand go further still."],
+		["Rogue's Cant", "Bandits and smugglers take you for one of their own: talks with them start friendlier."],
+		["Kit", "Smoke pellets, caltrops and spare daggers in your pack each get a button. Thrown daggers turn up again once the node is secured."],
+		["Cunning Action", "From level 2, a quick dash that sheds whoever has you, and in the dark, hides you."],
+		["Exploits", "From level 2, dirty tricks fuelled by Exploit Dice that come back whenever a node is secured. Strikes go on X and Y, the rest on the ability bar."],
+		["Thief", "From level 2. Fast Hands: locks, traps and searching take two thirds the time. Fence: a tavern's back room buys Treasure at Base Price. From level 4, Magpie: Simple gear of any class; and Supreme Sneak: crouched, you're harder to see."],
+		["Uncanny Dodge", "From level 3, the first blow that lands on you every few seconds does half."],
+		["Evasion", "From level 5, bursts and traps do half, and nothing at all if you're mid-dodge."]],
 	"Ranger": [["Favoured Quarry", "Name one foe. Your weapons hurt it more, and you can see where it is through walls, until it dies or you name another."]],
 	"Wizard": [["Arcane Recovery", "Once between camps, every spell you've used is ready again."]],
 }
@@ -286,9 +328,10 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	out.merge(worn_numbers(sheet, kit_hands(sheet)), true)
 	out.sheet = sheet.to_dict()  # for tests out of a fight: the road, the town
 	if sheet.trained("DEX (Stealth)"):
-		out.noise *= 0.8
+		out.noise *= 0.8 * (Exploits.SKILLED if "DEX (Stealth)" in sheet.specialties else 1.0)
 	if sheet.trained("DEX (Sleight of Hand)"):
-		out.disarm = out.disarm.map(func(seconds: float) -> float: return seconds * 0.75)
+		var deft := 0.75 * (Exploits.SKILLED if "DEX (Sleight of Hand)" in sheet.specialties else 1.0)
+		out.disarm = out.disarm.map(func(seconds: float) -> float: return seconds * deft)
 	out.look.merge(LOOKS[sheet.people().lineage], true)
 	if sheet.people().size == "Small":
 		out.look.scale = minf(out.look.scale, SMALL)
@@ -301,6 +344,10 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	out.mana = sheet.mana_pool()
 	if sheet.job == "Fighter":
 		out.merge(fighter_moves(sheet), true)
+	if sheet.job == "Rogue":
+		out.merge(rogue_moves(sheet, Exploits.kit_names(sheet.gear())), true)
+		out.exploits = sheet.exploits.duplicate()
+		out.int_value = sheet.value("INT")
 	if Spells.casts_spells(sheet.job):
 		out.merge(caster_moves(sheet), true)
 	if sheet.job == "Cleric" and sheet.level >= 4 and sheet.calling_choice == "Hearth":
@@ -351,6 +398,7 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 		"protects": style.protects,
 		"tags": {"types": types, "defensive": Catalog.has_quality(main, "Defensive"), "shield": Catalog.is_shield(off),
 			"finesse": Catalog.has_quality(main, "Finesse") or group in ["Spear", "Flail"],
+			"sneaky": Catalog.has_quality(main, "Finesse") or Catalog.has_quality(main, "Precision") or Catalog.has_quality(main, "Ranged"),
 			"polearm": group in ["Polearm", "Spear"] or Catalog.has_quality(main, "Reach"), "dex": sheet.score("DEX")},
 	}
 

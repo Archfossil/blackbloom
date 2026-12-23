@@ -38,6 +38,10 @@ var feats: Array[String] = []
 ## the order they sit on the buttons. Paladins: Fighting Style.
 var spells: Array[String] = []
 var style := ""
+## Rogues: the Exploits they know (Exploits.ROGUE), best first, and their Specialist skills.
+## Their Thief subclass, from level 2, is calling_choice.
+var exploits: Array[String] = []
+var specialties: Array[String] = []
 ## {town: Influence there}: what that settlement owes this hero. Towns.LEAST to the town's limit.
 var influence := {}
 ## Fame from the last job, fading by the town's drain whenever the party leaves.
@@ -149,6 +153,13 @@ func tidy_feats() -> void:
 		feats.clear()
 		tidy_spells()
 		return
+	if job != "Rogue":
+		exploits.clear()
+		specialties.clear()
+	else:
+		feats.clear()
+		tidy_rogue()
+		return
 	if job != "Fighter":
 		calling_choice = ""
 		feats.clear()
@@ -224,6 +235,33 @@ func problems() -> Array[String]:
 	if primary == secondary:
 		out.append("Choose two different Alignment colours.")
 	return out
+
+
+## The Thief from level 2, Exploits up to the class table, and Specialist skills from those trained.
+func tidy_rogue() -> void:
+	calling_choice = "Thief" if level >= 2 else ""
+	var open := Exploits.open_at(level)
+	var kept: Array[String] = []
+	for id in exploits:
+		if id in open and not id in kept:
+			kept.append(id)
+	for id in open:
+		if kept.size() >= Exploits.known_count(level):
+			break
+		if not id in kept:
+			kept.append(id)
+	exploits = kept.slice(0, Exploits.known_count(level))
+	var mine := skills()
+	var chosen: Array[String] = []
+	for skill in specialties:
+		if skill in mine and not skill in chosen:
+			chosen.append(skill)
+	for skill: String in Exploits.SPECIALTIES + mine:
+		if chosen.size() >= Exploits.specialty_count(level):
+			break
+		if skill in mine and not skill in chosen:
+			chosen.append(skill)
+	specialties = chosen.slice(0, Exploits.specialty_count(level))
 
 
 # --- Worked out ---
@@ -310,7 +348,8 @@ func gear_tier(catalog: String) -> int:
 
 ## What Catalog.usable() needs to know about this hero.
 func proficiency() -> Dictionary:
-	return {"job": job, "arsenal": gear_tier("arsenal"), "armory": gear_tier("armory"), "equipment": gear_tier("equipment")}
+	return {"job": job, "arsenal": gear_tier("arsenal"), "armory": gear_tier("armory"), "equipment": gear_tier("equipment"),
+		"magpie": calling_choice == "Thief" and level >= 4}
 
 
 func can_use(item_name: String) -> bool:
@@ -441,7 +480,7 @@ func defense_bonus(worn: Variant = null) -> float:
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
-		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style}
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "exploits": exploits, "specialties": specialties}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -471,8 +510,11 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.feats.assign(from.get("feats", []))
 	sheet.spells.assign(from.get("spells", []))
 	sheet.style = str(from.get("style", ""))
-	if sheet.job == "Fighter" and sheet.feats.is_empty() or Spells.casts_spells(sheet.job) and sheet.calling_choice.is_empty():
-		sheet.tidy_feats()  # saved before Fighters had Feats, or casters an Oath or Domain
+	sheet.exploits.assign(from.get("exploits", []))
+	sheet.specialties.assign(from.get("specialties", []))
+	if sheet.job == "Fighter" and sheet.feats.is_empty() or Spells.casts_spells(sheet.job) and sheet.calling_choice.is_empty() \
+			or sheet.job == "Rogue" and sheet.specialties.is_empty():
+		sheet.tidy_feats()  # saved before Fighters had Feats, casters an Oath or Domain, or Rogues Specialist
 	return sheet
 
 

@@ -447,7 +447,7 @@ func _interact(delta: float) -> void:
 	if _interactable:
 		_claimed = true
 		prompt = "[%s] %s" % [key, _interactable.prompt_for(fighter)]
-		var seconds := _interactable.seconds_for(fighter)
+		var seconds := _interactable.seconds_for(fighter) * (fighter.feature("fast_hands") if fighter.feature("fast_hands") > 0.0 else 1.0)
 		if fighter.state == Fighter.State.STAGGER or _interactable != before:
 			hold_progress = 0.0  # being hit, or moving to another thing, starts you over
 		if seconds <= 0.0:
