@@ -64,6 +64,7 @@ var stamina := 100.0
 var max_stamina := 100.0
 var exhausted := false
 var damage_mult := 1.0
+var swung := false                ## has swung at someone: no longer open to the Assassin's Assassinate
 var hurt_mult := 1.0             ## share of incoming damage that gets through, before armour
 
 var state := State.FREE
@@ -274,7 +275,7 @@ func _physics_process(delta: float) -> void:
 				_enter(State.FREE)
 		State.DOWNED:
 			if not stable:
-				bleed_out -= delta
+				bleed_out -= delta * RoguePaths.tended(self)  # Vivisection
 			if bleed_out <= 0.0:
 				_die()
 	_consume_buffer()
@@ -361,7 +362,8 @@ func body_line() -> Array[Vector3]:
 
 func _cast_time() -> float:
 	var quick := _casting == "second_wind" and feature("battle_stamina") > 0.0
-	return float(Abilities.DATA[_casting].get("cast", 0.3)) * (ClassFeatures.QUICK_WIND if quick else 1.0)
+	var medic := _casting == "first_aid" and feature("field_medic") > 0.0  # Field Medic
+	return float(Abilities.DATA[_casting].get("cast", 0.3)) * (ClassFeatures.QUICK_WIND if quick else 1.0) * (RoguePaths.MEDIC_CAST if medic else 1.0)
 
 
 func casting() -> String:
@@ -672,6 +674,7 @@ func use_ability(ability: String) -> bool:
 
 func _start(next: Attack) -> void:
 	attack = next
+	swung = true
 	if holds_torch:
 		attack.damage *= float(weapon.one_handed.damage)
 	attack.damage *= damage_mult * vigour() * (Omens.FRENZY_DAMAGE if has_effect("frenzied") else 1.0)
@@ -709,8 +712,11 @@ func _start(next: Attack) -> void:
 func _begin_dodge() -> void:
 	if exhausted or has_effect("hobbled") or has_effect("rooted"):
 		return
-	_spend(DODGE_COST)
 	_dodge_dir = intent.move.normalized() if intent.move.length() > 0.2 else -forward()
+	if RoguePaths.skirmish(self, _dodge_dir):
+		add_effect("skirmishing", DODGE_TIME)  # Skirmisher: free, and further
+	else:
+		_spend(DODGE_COST)
 	_chain = 0
 	if has_effect("glowing"):
 		add_effect("slipped", Spells.GLOW)
@@ -1421,7 +1427,7 @@ func _move(delta: float) -> void:
 				wish *= Feats.HOBBLED
 			if has_effect("quickened"):
 				wish *= Spells.QUICK_STEPS
-			wish *= Oaths.alacrity(self)
+			wish *= Oaths.alacrity(self) * RoguePaths.speed(self)
 			if has_effect("rooted"):
 				wish = Vector3.ZERO
 		State.WINDUP:
@@ -1434,7 +1440,8 @@ func _move(delta: float) -> void:
 			elif state_time > attack.windup * 0.5:
 				wish = forward() * attack.drive * 0.5
 		State.DODGE:
-			wish = _dodge_dir * DODGE_SPEED * (1.0 - 0.7 * state_time / DODGE_TIME) * (2.0 if has_effect("pursuing") else 1.0)
+			wish = _dodge_dir * DODGE_SPEED * (1.0 - 0.7 * state_time / DODGE_TIME) * (2.0 if has_effect("pursuing") else 1.0) \
+				* (RoguePaths.SKIRMISH_FAR if has_effect("skirmishing") else 1.0)
 		State.CAST, State.RECOVER:
 			wish = intent.move.limit_length() * 0.8
 		State.DOWNED:

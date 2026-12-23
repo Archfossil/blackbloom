@@ -140,7 +140,8 @@ func level_of(post: String) -> int:
 	if not posts.has(post) or not Run.party[posts[post]].alive:
 		return 0
 	var data: Dictionary = Run.party[posts[post]].data
-	return int(data.get("level", 1)) + (EXPLORER if data.get("job", "") == "Ranger" and post in EXPLORER_POSTS else 0)
+	return int(data.get("level", 1)) + (EXPLORER if data.get("job", "") == "Ranger" and post in EXPLORER_POSTS else 0) \
+		+ (EXPLORER if post == "guide" and RoguePaths.scout(data) else 0)  # Survivalist
 
 
 const EXPLORER := 2
@@ -448,8 +449,8 @@ static func bonus_dice(data: Dictionary, skill: String) -> Array[int]:
 	var tier := sheet.skill_tier(skill)
 	if tier > 0:
 		out.append([4, 6, 8, 10][mini(tier, 4) - 1])  # Trained d4, Adept d6, Expert d8
-	if skill in sheet.specialties:
-		out.append(4)  # the Rogue's Specialist
+	if skill in sheet.all_specialties():
+		out.append(4)  # the Rogue's Specialist, and the Scout's Survivalist
 	if sheet.subclass == "Champion" and tier == 0 and skill.get_slice(" ", 0) in ["STR", "DEX", "CON"]:
 		out.append(4)  # Remarkable Athlete
 	var exploit := Exploits.town_die(data, skill)

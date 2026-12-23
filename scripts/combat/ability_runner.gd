@@ -135,6 +135,8 @@ static func fire(f: Fighter, id: String) -> void:
 			smoke(f)
 		"cunning_action", "feint", "first_aid", "throw_grit", "smoke_pellet", "caltrops", "throw_dagger":
 			_or_refund(f, id, Exploits.use(f, id))
+		"throw_charge":
+			_or_refund(f, id, RoguePaths.throw_charge(f))
 		_ when Spells.known(id):
 			_or_refund(f, id, Spells.cast(f, id))
 

@@ -412,12 +412,12 @@ func _draw_party(me: Fighter) -> void:
 			var techniques_left := Oaths.techniques_left(hero)
 			for k in techniques:
 				draw_rect(Rect2(at + Vector2(w - (techniques - k) * 14 + 4, -18), Vector2(10, 10)), Oaths.HOLY if k < techniques_left else Color(Oaths.HOLY, 0.25))
-		# War Priest and Warding Flare: a War or Solar Cleric's uses a node.
-		for key: String in ["war_priest", "warding_flare"]:
+		# War Priest and Warding Flare: a War or Solar Cleric's uses a node; a Saboteur's charges.
+		for key: String in ["war_priest", "warding_flare", "charges"]:
 			var uses := int(hero.feature(key))
 			if mine and uses > 0 and hero.is_up():
-				var uses_left := Domains.uses_left(hero, key)
-				var tint := Domains.WAR if key == "war_priest" else Domains.SUN
+				var uses_left := RoguePaths.charges_left(hero) if key == "charges" else Domains.uses_left(hero, key)
+				var tint := Domains.WAR if key == "war_priest" else Domains.SUN if key == "warding_flare" else RoguePaths.COLOR
 				for k in uses:
 					draw_rect(Rect2(at + Vector2(w - (uses - k) * 14 + 4, -18), Vector2(10, 10)), tint if k < uses_left else Color(tint, 0.25))
 		# Dread: fills in the dark, empties in the light.

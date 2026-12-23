@@ -34,7 +34,7 @@ const PARTS := {
 	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens", "_test_fighter_paths_sheet", "_test_fighter_paths_duel"],
 	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens", "_test_oaths_sheet", "_test_oaths_duel"],
 	"cleric": ["_test_cleric_sheet", "_test_cleric_duel", "_test_cleric_camp", "_test_domains_sheet", "_test_domains_duel"],
-	"rogue": ["_test_rogue_sheet", "_test_rogue_duel", "_test_rogue_kit", "_test_rogue_cant"],
+	"rogue": ["_test_rogue_sheet", "_test_rogue_duel", "_test_rogue_kit", "_test_rogue_cant", "_test_rogue_paths_sheet", "_test_rogue_paths_duel"],
 	"ranger": ["_test_ranger_sheet", "_test_ranger_duel"],
 	"wizard": ["_test_wizard_sheet", "_test_wizard_duel"],
 }
@@ -5197,6 +5197,107 @@ func _test_cleric_camp() -> void:
 
 
 # --- The Rogue ---
+
+func _rogue_path(path: String, level := 5) -> CharacterSheet:
+	var sheet := _rogue(level)
+	sheet.calling_choice = path
+	sheet.tidy_rogue()
+	return sheet
+
+
+func _test_rogue_paths_sheet() -> void:
+	section("the Rogue's subclasses on paper")
+	check(_rogue(1).calling_choice == "" and _rogue(2).calling_choice == "Thief", "none at level 1; the Thief unless chosen")
+	var five: Array[String] = ["Thief", "Assassin", "Scout", "Chirurgeon", "Saboteur"]
+	check(RoguePaths.subclasses() == five, "five subclasses")
+	var assassin := HeroKits.fighter_data(_rogue_path("Assassin"))
+	check(assassin.features.assassinate == 1.0 and assassin.features.killing_blow == 1.0 and "INT (Alchemy)" in _rogue_path("Assassin").given_skills(),
+		"Assassin: Assassinate, Killing Blow, Alchemy")
+	var scout := _rogue_path("Scout")
+	check(HeroKits.fighter_data(scout).features.mobility == RoguePaths.MOBILITY and "INT (Survival)" in scout.all_specialties()
+		and "PER (Awareness)" in scout.all_specialties() and scout.specialties.size() == Exploits.specialty_count(5), "Scout: Mobility, and Survival and Awareness as specialties besides")
+	check(RoguePaths.scouts_ahead(HeroKits.fighter_data(scout)) and not RoguePaths.scouts_ahead(HeroKits.fighter_data(_rogue_path("Scout", 3))), "Scout Ahead with advantage from 4")
+	var chirurgeon := _rogue_path("Chirurgeon")
+	check("first_aid" in chirurgeon.exploits and chirurgeon.chosen_exploits().size() == Exploits.known_count(5) and not "first_aid" in chirurgeon.chosen_exploits(),
+		"Chirurgeon: First Aid free (%s)" % str(chirurgeon.exploits))
+	var saboteur := _rogue_path("Saboteur")
+	var sab_data := HeroKits.fighter_data(saboteur)
+	check("sabotage" in saboteur.exploits and "throw_charge" in sab_data.abilities and sab_data.features.charges >= 1.0 and sab_data.features.wrecker == 1.0,
+		"Saboteur: Sabotage, charges on the bar, Wrecker")
+	check(not "sabotage" in Exploits.open_at(5), "nobody else learns Sabotage")
+	var back := CharacterSheet.from_dict(saboteur.to_dict())
+	check(back.calling_choice == "Saboteur" and "sabotage" in back.exploits, "kept on the sheet")
+	var thief := _rogue_path("Thief")
+	thief.calling_choice = "Chirurgeon"
+	thief.tidy_rogue()
+	check(thief.exploits.count("first_aid") == 1 and thief.chosen_exploits().size() == Exploits.known_count(5), "a known First Aid isn't counted twice")
+
+
+func _test_rogue_paths_duel() -> void:
+	section("the Rogue's subclasses in a duel")
+	get_tree().paused = false  # the screens before leave the game paused
+	var arena := _arena()
+	var friend := Fighter.spawn("warrior", HeroKits.fighter_data(_paladin(1)), Fighter.Faction.PARTY)
+	arena.add_child(friend)
+	friend.global_position = Vector3(6, 0.02, 0)
+	var orc := _dummy(arena, Vector3(0, 0, -1.6))
+	orc.rotation.y = PI
+	# Assassin.
+	var assassin := Fighter.spawn("scout", HeroKits.fighter_data(_rogue_path("Assassin")), Fighter.Faction.PARTY)
+	arena.add_child(assassin)
+	assassin.global_position = Vector3(0, 0.02, 0)
+	await ticks(2)
+	var dice := assassin.feature("sneak_attack")
+	check(ClassFeatures.extra_damage(assassin, orc, false, false) == dice * 2.0, "Assassinate: a foe that hasn't swung is open, and Killing Blow doubles the dice")
+	assassin.sneak_wait = 0.0
+	check(ClassFeatures.extra_damage(assassin, orc, false, true) == dice + RoguePaths.ASSASSIN_DIE * HeroKits.HP_SCALE, "an unaware foe: a die more; Killing Blow once a node")
+	assassin.sneak_wait = 0.0
+	orc.swung = true
+	check(ClassFeatures.extra_damage(assassin, orc, false, false) == 0.0, "once it has swung, a fair fight")
+	orc.swung = false
+	assassin.retire()
+	# Scout.
+	var scout := Fighter.spawn("scout", HeroKits.fighter_data(_rogue_path("Scout")), Fighter.Faction.PARTY)
+	arena.add_child(scout)
+	scout.global_position = Vector3(0, 0.02, 0)
+	await ticks(2)
+	check(RoguePaths.skirmish(scout, Vector3(0, 0, 1)) and not RoguePaths.skirmish(scout, Vector3(0, 0, 1)), "Skirmisher: a dodge away from a foe close by, once every few seconds")
+	check(RoguePaths.speed(scout) > 1.0, "Superior Mobility")
+	scout.retire()
+	# Chirurgeon.
+	var surgeon := Fighter.spawn("scout", HeroKits.fighter_data(_rogue_path("Chirurgeon")), Fighter.Faction.PARTY)
+	arena.add_child(surgeon)
+	surgeon.global_position = Vector3(0, 0.02, 0)
+	await ticks(2)
+	check(RoguePaths.field_medic(surgeon) == surgeon.feature("sneak_attack") and RoguePaths.field_medic(surgeon) == 0.0, "Field Medic: the Sneak Attack dice on First Aid, once a node")
+	orc.swung = true
+	orc.add_effect("blinded", 4.0)
+	ClassFeatures.extra_damage(surgeon, orc, false, false)
+	await ticks(int(Spells.GLOW * 60.0) + 10)
+	check(orc.has_effect("bleed"), "Vivisection: the foe bleeds")
+	orc.effects.erase("bleed")
+	friend.global_position = Vector3(1.0, 0.02, 0)
+	check(RoguePaths.tended(friend) == RoguePaths.TENDED, "and a friend beside the Chirurgeon bleeds out slower")
+	friend.global_position = Vector3(6, 0.02, 0)
+	surgeon.retire()
+	# Saboteur.
+	var saboteur := Fighter.spawn("scout", HeroKits.fighter_data(_rogue_path("Saboteur")), Fighter.Faction.PARTY)
+	arena.add_child(saboteur)
+	saboteur.global_position = Vector3(0, 0.02, 0)
+	await ticks(2)
+	var lost := orc.armor_lost
+	RoguePaths.sabotage(orc)
+	check(orc.armor_lost > lost or orc.has_effect("sabotaged"), "Sabotage: armour cut, or weapon jammed")
+	saboteur.target = orc
+	var charges := RoguePaths.charges_left(saboteur)
+	var hp := orc.hp
+	check(RoguePaths.throw_charge(saboteur) == "" and RoguePaths.charges_left(saboteur) == charges - 1, "a charge thrown")
+	await ticks(int(Spells.GLOW * 60.0) + 10)
+	check(orc.hp < hp - RoguePaths.CHARGE_DICE * HeroKits.HP_SCALE * 0.5, "it burns, the Sneak Attack dice with it (Wrecker)")
+	RoguePaths.secured(saboteur)
+	check(RoguePaths.charges_left(saboteur) == charges, "a node secured: charges back")
+	saboteur.retire()
+
 
 func _rogue(level := 1) -> CharacterSheet:
 	var sheet: CharacterSheet = HeroKits.companions()[2]

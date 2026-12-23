@@ -1129,6 +1129,7 @@ func _check_secured() -> void:
 		WarPaths.secured(hero)  # War Dice back
 		Oaths.secured(hero)  # Sacred Weapon, Rebuke, Blade Techniques
 		Domains.secured(hero)  # War Priest, Warding Flare
+		RoguePaths.secured(hero)  # Killing Blow, Field Medic, charges
 	squad.stand_easy()
 	phase_changed.emit(phase)
 

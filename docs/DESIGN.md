@@ -561,6 +561,11 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - **Channel Divinity:** `Spells.CHANNELS` lists them all; `AbilityRunner.channel` runs the pick, and `channel_pick` chooses for an AI hero.
 - **Hooks:** `Domains.true_strike` (Guided Strike) at the top of `Fighter.receive_attack`, and `flare` (Warding Flare) on the damage; `landed` (War Priest) beside `WarPaths.landed`; `soak` (Soul of the Forge, Elemental Protection) in `_soaked`; `disciple` and `blessed_healer` in the healing spells; `sunlit` in the Radiant and Heat cantrips; `secured` in `NodeLevel._check_secured`. Rekindle Life reads `state_time` on a dead hero, and uses `rise`.
 
+## The Rogue's subclasses: `scripts/combat/rogue_paths.gd`, `Exploits.CALLINGS`
+
+- **On the sheet:** `calling_choice` from level 2, chosen in `main._rogue_subclass`. `Exploits.GIVEN` adds First Aid or Sabotage free; `chosen_exploits()` leaves them out of the count. `all_specialties()` adds the Scout's two skills.
+- **Hooks:** `RoguePaths.untouched` and `sneak` in `ClassFeatures.extra_damage` (`Fighter.swung` marks a foe that has attacked); `skirmish` in `Fighter._begin_dodge`; `speed` on foot; `tended` on bleeding out; the Field Medic in First Aid and `_cast_time`; `sabotage` in `Exploits.on_hit`; `throw_charge` from `AbilityRunner`; `scout` and `scouts_ahead` in `Journey.level_of` and the camp's Scout Ahead; `secured` in `NodeLevel._check_secured`.
+
 ## Caster buttons: `HeroKits.caster_moves`, `Fighter.cantrips`
 
 - **Y is the cantrips:** `caster_moves` puts them in `cantrips`; `Fighter.special_list()` puts the loaded one (`loaded_cantrip`, `cantrip_at`) second. `Intent.cantrip` loads one: the player's LB + Y, or `AllyBrain._try` when it wants a cantrip that isn't loaded. `Fighter.has_move` counts the cantrips, and Channel Divinity's two.

@@ -265,10 +265,28 @@ static func rogue_features(sheet: CharacterSheet) -> Dictionary:
 		out.uncanny = 1.0
 	if level >= 5:
 		out.evasion = 1.0
-	if sheet.calling_choice == "Thief":
-		out.fast_hands = Exploits.FAST_HANDS
-		if level >= 4:
-			out.supreme_sneak = Exploits.SNEAKY
+	match sheet.calling_choice:
+		"Thief":
+			out.fast_hands = Exploits.FAST_HANDS
+			if level >= 4:
+				out.supreme_sneak = Exploits.SNEAKY
+		"Assassin":
+			out.assassinate = 1.0
+			if level >= 4:
+				out.killing_blow = 1.0
+		"Scout":
+			out.skirmisher = 1.0
+			if level >= 4:
+				out.mobility = RoguePaths.MOBILITY
+		"Chirurgeon":
+			out.field_medic = 1.0
+			out.anatomy = 1.0
+			if level >= 4:
+				out.vivisection = 1.0
+		"Saboteur":
+			out.charges = float(maxi(sheet.value("INT"), 1))
+			if level >= 4:
+				out.wrecker = 1.0
 	return out
 
 
@@ -279,6 +297,8 @@ static func rogue_moves(sheet: CharacterSheet, kit: Array[String]) -> Dictionary
 	var others: Array[String] = []
 	if sheet.level >= 2:
 		others.append("cunning_action")
+	if sheet.calling_choice == "Saboteur":
+		others.append("throw_charge")  # Demolitionist
 	for id in sheet.exploits:
 		match String(Exploits.ROGUE[id].kind):
 			"strike":
@@ -445,7 +465,7 @@ const FEATURE_TEXT := {
 		["Kit", "Smoke pellets, caltrops and spare daggers in your pack each get a button. Thrown daggers turn up again once the node is secured."],
 		["Cunning Action", "From level 2, a quick dash that sheds whoever has you, and in the dark, hides you."],
 		["Exploits", "From level 2, dirty tricks fuelled by Exploit Dice that come back whenever a node is secured. Strikes go on X and Y, the rest on the ability bar."],
-		["Thief", "From level 2. Fast Hands: locks, traps and searching take two thirds the time. Fence: a tavern's back room buys Treasure at Base Price. From level 4, Magpie: Simple gear of any class; and Supreme Sneak: crouched, you're harder to see."],
+		["Subclass", "From level 2, chosen in training for good: the Thief, Assassin, Scout, Chirurgeon or Saboteur."],
 		["Uncanny Dodge", "From level 3, the first blow that lands on you every few seconds does half."],
 		["Evasion", "From level 5, bursts and traps do half, and nothing at all if you're mid-dodge."]],
 	"Ranger": [["Favoured Quarry", "Name one foe. Your weapons hurt it more, and you can see where it is through walls, until it dies, you name another or you camp."],

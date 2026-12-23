@@ -41,9 +41,9 @@ static func extra_damage(f: Fighter, victim: Fighter, heavy: bool, unaware: bool
 	if f.feature("quarry") > 0.0 and f.singled_out == victim:
 		extra += quarry_die(f, victim) * (1.0 if heavy or ranged else LIGHT_SHARE)
 	if f.feature("sneak_attack") > 0.0 and f.sneak_wait <= 0.0 and (ranged or f.gear_tags.get("sneaky", false)) \
-			and (unaware or victim.has_effect("guided") or victim.has_effect("blinded") or _beset(f, victim)):
+			and (unaware or victim.has_effect("guided") or victim.has_effect("blinded") or _beset(f, victim) or RoguePaths.untouched(f, victim)):
 		f.sneak_wait = SNEAK_EVERY  # a Finesse, Precision or ranged weapon only
-		extra += f.feature("sneak_attack")
+		extra += RoguePaths.sneak(f, victim, unaware)
 		Events.feature_used.emit(f, victim, "SNEAK ATTACK", KNIFE)
 	extra += Exploits.exposed(f, victim)
 	extra += WarPaths.extra_damage(f, victim)

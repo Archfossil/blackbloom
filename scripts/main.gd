@@ -1361,7 +1361,7 @@ func _after_the_night() -> void:
 				j.supplies += found + snared
 				lines.append("%s forages %d Camp Supplies (%d)%s." % [name, found + snared, r[1], ", %d of it from the snares" % snared if snared else ""])
 			"Scout ahead":
-				var r := j.hero_test(i, "INT (Survival)", 15, Journey.explorer(i))
+				var r := j.hero_test(i, "INT (Survival)", 15, Journey.explorer(i) or RoguePaths.scouts_ahead(Run.party[i].data))
 				if r[0] and j.known < j.deck.size():
 					j.known += 1
 					lines.append("%s scouts ahead (%d) and sees what's coming." % [name, r[1]])
@@ -2616,16 +2616,25 @@ func _swap_feat(i: int, k: int) -> void:
 	_ask("Instead of %s" % Feats.feat_name(sheet.feats[k]), [] as Array[String], entries)
 
 
-## A Rogue's new level: the Thief at level 2, new Exploits up to the class table, and at level 5
-## a third Specialist skill.
+## A Rogue's subclass, at level 2: for good.
+func _rogue_subclass(i: int) -> void:
+	var sheet := _sheet_of(i)
+	var entries: Array = []
+	for path in RoguePaths.subclasses():
+		entries.append(["%s: %s" % [path, Exploits.CALLINGS[path].text], func() -> void:
+			sheet.calling_choice = path
+			sheet.tidy_rogue()
+			_set_sheet(i, sheet)
+			_trained_lines.append("%s takes up the %s's ways." % [sheet.name, path])
+			_next_level_step.call_deferred()])
+	_ask("%s: subclass" % sheet.name, ["Level 2. Choose one, for good."] as Array[String], entries)
+
+
+## A Rogue's new level: new Exploits up to the class table, and at level 5 a third Specialist skill.
 func _rogue_growth(i: int) -> void:
 	var sheet := _sheet_of(i)
-	if sheet.level >= 2 and sheet.calling_choice != "Thief":
-		sheet.calling_choice = "Thief"
-		_set_sheet(i, sheet)
-		_trained_lines.append("%s takes up the Thief's ways." % sheet.name)
 	var entries: Array = []
-	if sheet.exploits.size() < Exploits.known_count(sheet.level):
+	if sheet.chosen_exploits().size() < Exploits.known_count(sheet.level):
 		for id in Exploits.open_at(sheet.level):
 			if id in sheet.exploits:
 				continue
@@ -2859,6 +2868,8 @@ func _do_training(chosen: Array) -> void:
 				_level_steps.append(_fighter_subclass.bind(i))
 			if sheet.job == "Fighter":
 				_level_steps.append(_learn_feat.bind(i))
+			if sheet.job == "Rogue" and sheet.level == RoguePaths.SUBCLASS_AT:
+				_level_steps.append(_rogue_subclass.bind(i))
 			if sheet.job == "Rogue":
 				_level_steps.append(_rogue_growth.bind(i))
 			if Spells.casts_spells(sheet.job):

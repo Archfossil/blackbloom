@@ -109,6 +109,11 @@ func given_skills() -> Array[String]:
 		out.append("ATT (Divinity)")  # Herald's Presence
 	if job == "Cleric" and calling_choice == "Forge" and not "INT (Knowledge)" in out:
 		out.append("INT (Knowledge)")  # Smith's Faith
+	var rogue: Array = {"Assassin": ["INT (Alchemy)"], "Saboteur": ["INT (Alchemy)"], "Chirurgeon": ["INT (Medicine)"],
+		"Scout": ["INT (Survival)", "PER (Awareness)"]}.get(calling_choice, []) if job == "Rogue" else []
+	for skill: String in rogue:
+		if not skill in out:
+			out.append(skill)  # Tools of the Trade, Demolitionist, Field Medic, Survivalist
 	return out
 
 
@@ -315,18 +320,24 @@ func problems() -> Array[String]:
 
 ## The Thief from level 2, Exploits up to the class table, and Specialist skills from those trained.
 func tidy_rogue() -> void:
-	calling_choice = "Thief" if level >= 2 else ""
+	if level < RoguePaths.SUBCLASS_AT:
+		calling_choice = ""
+	elif not calling_choice in Exploits.CALLINGS:
+		calling_choice = "Thief"
+	var given := String(Exploits.GIVEN.get(calling_choice, ""))
 	var open := Exploits.open_at(level)
 	var kept: Array[String] = []
 	for id in exploits:
-		if id in open and not id in kept:
+		if id in open and not id in kept and id != given:
 			kept.append(id)
 	for id in open:
 		if kept.size() >= Exploits.known_count(level):
 			break
-		if not id in kept:
+		if not id in kept and id != given:
 			kept.append(id)
 	exploits = kept.slice(0, Exploits.known_count(level))
+	if not given.is_empty():
+		exploits.append(given)  # Field Medic, Sabotage: known free
 	var mine := skills()
 	var chosen: Array[String] = []
 	for skill in specialties:
@@ -341,6 +352,22 @@ func tidy_rogue() -> void:
 
 
 # --- Worked out ---
+
+## The Exploits a Rogue chose: all they know, less what their subclass gives.
+func chosen_exploits() -> Array[String]:
+	var given := String(Exploits.GIVEN.get(calling_choice, ""))
+	return exploits.filter(func(id: String) -> bool: return id != given)
+
+
+## The Rogue's Specialist skills, and a Scout's Survival and Awareness besides.
+func all_specialties() -> Array[String]:
+	var out := specialties.duplicate()
+	if job == "Rogue" and calling_choice == "Scout":
+		for skill: String in ["INT (Survival)", "PER (Awareness)"]:
+			if not skill in out:
+				out.append(skill)
+	return out
+
 
 func skills() -> Array[String]:
 	return given_skills() + picks
