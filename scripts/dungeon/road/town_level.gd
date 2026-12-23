@@ -42,7 +42,8 @@ func _spawn_props() -> void:
 	var wagon := CaravanWagon.new()
 	add_child(wagon)
 	wagon.global_transform = spot.call("Wagon")
-	_mark("Wagon", "leave", "Hold to set out, %s" % Run.CONTRACTS[Run.contract].way)
+	_mark("Wagon", "leave", "Hold to set out, %s" % Run.CONTRACTS[Run.contract].way if Run.job in ["", "taken", "banished", "unfinished"]
+		else "Hold to take the road on")
 	_mark("Inn", "steward", "Hold to see %s at the inn" % Run.CONTRACTS[Run.contract].client_name)
 	_mark("Inn", "train", "Hold to train in the inn's back yard", false, Vector3(2.4, 0, 0.6))
 	_mark("Outfitter", "outfitter", "Hold to buy light, supplies and gear")

@@ -879,7 +879,7 @@ func show_caravan() -> void:
 	_mouse(false)
 	var j := Run.journey
 	var lines: Array[String] = ["%s lends you a wagon, two horses and %d crew, loaded with %d Camp Supplies." % [_client(), j.crew, j.supplies] if not j.to
-		else "The wagon, two horses and %d crew, loaded with the %d Camp Supplies you bought.%s" % [j.crew, j.supplies, "" if j.supplies > 0 else " Nobody will eat at camp."],
+		else "A carter's wagon, two horses and %d crew, loaded with the %d Camp Supplies you bought.%s" % [j.crew, j.supplies, "" if j.supplies > 0 else " Nobody will eat at camp."],
 		"Armor %d   Mobility %d   Profile %d (the fewest pips the road can bring it to)" % [j.armor, j.mobility, j.low],
 		"%s: %d cards of road. Each card is eight hours; the second since camp costs Exhaustion." % [_job("trip") if not j.to else "%s is down the road" % _road_end(j), j.deck.size()],
 		"Each of you can take one post on the wagon. Choose a post to change who holds it."]
@@ -1081,6 +1081,8 @@ func _on_landmark(what: String, _hero: Fighter) -> void:
 			_wolves()
 		"spiders":
 			_spiders()
+		"collectors":
+			_collectors()
 		"trails":
 			_trails()
 		"grove":
@@ -1561,11 +1563,61 @@ func _wolves() -> void:
 	_ask("The wolves", lines, entries)
 
 
+## The Collectors: fight them, or let them take what's owed. They can't be outrun, and paying in
+## full sends them off.
+func _collectors() -> void:
+	var j := Run.journey
+	if j.done.has("crossed"):
+		_tell("The collectors", ["The riders are gone." if Run.debt_total() == 0 or j.settled.has("collectors") else "The riders are behind you, for now."] as Array[String])
+		return
+	var owed := Run.debt_total()
+	var dc := JourneyCards.dc("collectors")
+	var lines: Array[String] = ["%d riders, a captain at their head. \"%d, and we're gone.\"" % [Run.collectors().size(), owed],
+		"Fight: drive them off. The debt still stands.",
+		"Defend: circle the wagon, d20 + Armor %d against %d. If it fails they take coin, then Treasure from the wagon, until what you owe is covered; what they take pays it." % [j.armor, dc],
+		"You can't outrun them: they know your road. You have %d coin." % Run.coins]
+	var entries: Array = [["Fight", _fight_threat.bind(false)], ["Defend the wagon", _defend_collectors]]
+	if Run.coins >= owed:
+		entries.append(["Pay them in full (%d coin)" % owed, _pay_collectors])
+	entries.append(["Not yet", func() -> void: pass])
+	_ask("The collectors", lines, entries)
+
+
+func _defend_collectors() -> void:
+	var j := Run.journey
+	j.done.append("crossed")
+	var result := j.defend_test(JourneyCards.dc("collectors"))
+	if result[0]:
+		_tell("The collectors", ["You hold them off the wagon (%d). They ride on ahead. They'll be back." % result[1]] as Array[String])
+		return
+	var took: Array = Run.collected()
+	var what: Array[String] = []
+	if int(took[0]) > 0:
+		what.append("%d coin" % took[0])
+	what.append_array(took[1])
+	var left := Run.debt_total()
+	_tell("The collectors", ["They get past you (%d) and take %s. %s" % [result[1], " and ".join(what) if not what.is_empty() else "nothing: there's nothing to take",
+		"You owe nothing now." if left == 0 else "You still owe %d." % left]] as Array[String])
+
+
+func _pay_collectors() -> void:
+	var j := Run.journey
+	for key: String in Run.debts():
+		Run.coins -= Run.debt(key)
+		Run.pay_debt(key, Run.debt(key))
+	j.done.append("crossed")
+	j.settled.append("collectors")
+	Sfx.play("coin")
+	_tell("The collectors", ["The captain counts it twice, and they ride off. You owe nothing now."] as Array[String])
+
+
 func _threat_ids() -> Array[String]:
 	var ids: Array[String] = []
 	var card := (_level as JourneyLevel).card
 	if card == "webbed_hollow":
 		ids.assign(["giant_spider", "giant_spider"])
+	elif card == "collectors":
+		ids.assign(Run.collectors())
 	else:
 		for i in Run.journey.wolves():
 			ids.append("wolf")
@@ -1690,6 +1742,7 @@ func _pick_path(who: int) -> void:
 func _arrive() -> void:
 	var j := Run.journey
 	if j.home:
+		Run.wagon_damage += maxi(Run.WAGON_ARMOR - j.armor, 0)  # charged when it goes back
 		Run.journey = null
 		_home_then.call()
 		return
@@ -2044,6 +2097,9 @@ func _cut_line(owed: int) -> String:
 
 
 func _steward() -> void:
+	if Run.debt(Run.contract) > 0:
+		_debt_talk()
+		return
 	match Run.job:
 		"":
 			_negotiate()
@@ -2055,9 +2111,13 @@ func _steward() -> void:
 				_too_late("\"Quiet now, is it? It's %s. You were paid to be done by the end of day %d.\" There's no pay." % [Calendar.long_date(Run.day()), Run.deadline])
 				return
 			var pay := Run.pay_owed()
+			var repair := mini(mini(Run.REPAIR_PER * Run.wagon_damage, Run.LOST_CART), pay)
+			Run.wagon_damage = 0
+			pay -= repair
 			Run.coins += pay
 			var lines: Array[String] = [_job("done_line"), "%s counts out %d%s." % [_client(), pay,
 				", the rest of it after the Advance" if "advance" in Run.terms else ""]]
+			lines.append("The wagon goes back to %s.%s" % [_client(), " Mending it comes out of the pay: %d." % repair if repair > 0 else ""])
 			if Run.cut_owed() > 0:
 				_town_cut(lines, [])
 				return
@@ -2090,7 +2150,42 @@ func _too_late(first: String) -> void:
 	var lines: Array[String] = [first, "Word gets round that you let %s down. Each of you loses %d Influence here." % [_client(), Towns.FAILED_JOB]]
 	if back > 0:
 		lines.append("%s wants the Advance back. You hand over %d." % [_cap(_job("he")), back])
+	_debt_lines(lines)
 	_tell(_client(), lines)
+
+
+## What an unpaid Advance means.
+func _debt_lines(lines: Array[String]) -> void:
+	var owed := Run.debt(Run.contract)
+	if owed > 0:
+		lines.append("You can't pay all of the Advance: you owe %d more. Until it's paid, your name in %s is worth nothing%s, and collectors will find you on the road." % [
+			owed, _job("town"), ", %s won't deal with you anywhere" % Run.buyer_name(Run.CONTRACTS[Run.contract].client) if Run.CONTRACTS[Run.contract].client else ""])
+
+
+## A debt to this client: pay it, all or some.
+func _debt_talk(note := "") -> void:
+	var owed := Run.debt(Run.contract)
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("\"You owe me %d.\" %s won't talk about anything else. You have %d coin." % [owed, _client(), Run.coins])
+	var entries: Array = []
+	if Run.coins >= owed:
+		entries.append(["Pay it all (%d coin)" % owed, _pay_debt.bind(owed)])
+	elif Run.coins > 0:
+		entries.append(["Pay what you can (%d coin)" % Run.coins, _pay_debt.bind(Run.coins)])
+	entries.append(["Not now", func() -> void: pass])
+	_ask(_client(), lines, entries)
+
+
+func _pay_debt(amount: int) -> void:
+	Run.coins -= amount
+	var left := Run.pay_debt(Run.contract, amount)
+	Sfx.play("coin")
+	if left > 0:
+		_debt_talk.call_deferred("%s writes it down. %d still owed." % [_cap(_job("he")), left])
+		return
+	_tell(_client(), ["\"That's us square.\" The debt is paid, and the collectors are called off."] as Array[String])
 
 
 ## The steward's offer. One of you can try to talk him into more: CHA (Oration).
@@ -2181,6 +2276,9 @@ func _town_cut(before: Array[String], chosen: Array) -> void:
 ## A counter to sell at: the market, a Faction's hall, or the client under First Refusal. One piece at a time.
 func _trade(buyer: String, note := "") -> void:
 	var where := Run.buyer_name(buyer).capitalize() if buyer == Factions.MARKET else Run.buyer_name(buyer)
+	if Run.blacklisted(buyer):
+		_tell(Run.buyer_name(buyer), ["Nobody at the hall will look at you. You owe %s, and word of it has got here first." % Run.buyer_name(buyer)] as Array[String])
+		return
 	var claimed := Run.job in ["banished", "unfinished"]
 	var claim := "Report to %s first: %s has a claim on what came out of %s." % [_client(), _job("he"), _job("place")]
 	if claimed and buyer != Factions.MARKET:
@@ -3463,7 +3561,8 @@ func _leave_town() -> void:
 			var entries: Array = []
 			for next: String in Run.roads():
 				var town: String = Run.CONTRACTS[next].town
-				entries.append(["Take the road to %s (%s)" % [town, "been there" if Run.settled.has(next) else "they have work"], _travel.bind(next)])
+				entries.append(["Take the road to %s (%s; a carter's wagon, %d coin)" % [town, "been there" if Run.settled.has(next) else "they have work", _carter()],
+					_travel.bind(next)])
 			entries.append_array([["Leave for good: end the run", _leave_for_good], ["Not yet", func() -> void: pass]])
 			_ask("Leave %s?" % _job("town"), lines, entries)
 
@@ -3472,16 +3571,29 @@ func _leave_town() -> void:
 func _give_up() -> void:
 	var back := Run.fail_job()
 	Run.shame(Towns.FAILED_JOB)
-	_leave_for_good("You hand back %d of the Advance on the way out." % back if back > 0 else "")
+	var lines: Array[String] = ["You give up the job. Each of you loses %d Influence here." % Towns.FAILED_JOB]
+	if back > 0:
+		lines.append("You hand back %d of the Advance." % back)
+	_debt_lines(lines)
+	_ask(_client(), lines, [["Go on", _leave_town]])
 
 
 ## On to another town: the wagon, with what the party bought for it.
 func _travel(next: String) -> void:
+	if Run.coins < _carter():
+		_tell("The carter", ["\"%d, or you walk, and you're not walking with my wagon.\" You have %d coin." % [_carter(), Run.coins]] as Array[String])
+		return
+	Run.coins -= _carter()
 	Run.rests += 1  # the stay in town is over
 	for gain: Array in Run.invest_limelight():
 		Events.say.call_deferred("%s's name will be remembered in %s: Influence +%d" % [gain[0], _job("town"), gain[1]], Color("d8b65a"))
 	Run.journey = Journey.between(Run.contract, next, Run.seed_value)
 	show_caravan.call_deferred()
+
+
+## The client's wagon went back when the job was settled: between towns, a carter takes you.
+func _carter() -> int:
+	return Run.CARTER * Run.party.filter(func(m: Dictionary) -> bool: return m.alive and not m.lost).size()
 
 
 func _set_out() -> void:

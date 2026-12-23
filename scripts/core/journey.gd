@@ -97,7 +97,14 @@ static func out_to(p_contract: String, seed_value: int) -> Journey:
 	j.crew += Run.extra_crew
 	j.low = j.caravan_profile()
 	j.profile = j.low
+	j.add_collectors()
 	return j
+
+
+## A debt unpaid: the Collectors are somewhere on every road you take.
+func add_collectors() -> void:
+	if Run.debt_total() > 0 and not "collectors" in deck:
+		deck.insert(rng.randi_range(0, deck.size() - 1), "collectors")
 
 
 ## The road from one town to another: the party's own supplies, and no job at the end of it.
@@ -116,6 +123,7 @@ static func between(from_contract: String, to_contract: String, seed_value: int)
 	j.crew += Run.extra_crew
 	j.low = j.caravan_profile()
 	j.profile = j.low
+	j.add_collectors()
 	return j
 
 

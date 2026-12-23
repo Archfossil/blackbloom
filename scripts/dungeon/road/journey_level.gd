@@ -158,6 +158,8 @@ func _spawn_props() -> void:
 			_mark("Webs", "spiders", "Hold to decide how to get through the webs")
 		"tangled_trails":
 			_mark("Trails", "trails", "Hold to decide which way to go")
+		"collectors":
+			_mark("Stone", "collectors", "Hold to face the riders at the waystone")
 
 
 func _mark(spot: String, what: String, words: String, fire := false, shift := Vector3.ZERO) -> RoadMark:
@@ -218,8 +220,10 @@ func raid(watched: bool) -> void:
 func set_on(ids: Array[String], at_wagon: bool) -> void:
 	var spots: Array = []
 	var wagon := tiles[0].node.spot("Wagon").origin
+	var tile: MapTile = tiles[0].node
 	for i in ids.size():
-		var at := tiles[0].node.spot("Foe%d" % (i % 5 + 1)).origin
+		# The Waystone's ground has no foe marks: they wait up the road, across it.
+		var at: Vector3 = tile.spot("Foe%d" % (i % 5 + 1)).origin if tile.has_node("Foe1") else tile.global_transform * Vector3(-2.0 + i % 5, 0.0, -10.0)
 		spots.append(wagon.lerp(at, 0.3) if at_wagon else at)
 	threat = _make_pack(Enemies.DATA[ids[0]].race, ids, spots)
 	threat.turn_hostile(nearest_hero(spots[0]))
@@ -249,6 +253,7 @@ func objective() -> String:
 	if blocked():
 		return {"deadfall": "Trees are down across the road. Decide how to get past.", "wolf_pack": "Wolves are howling ahead. Decide what to do.",
 			"webbed_hollow": "Webs hang over the path. Decide how to get through.", "tangled_trails": "The road splits into deer paths. Decide which way to go.",
+			"collectors": "Collectors wait at the waystone. Decide what to do.",
 			"the_grove": "Rest at the fire, or take the road on."}.get(card, "")
 	return "Take the road on, at the far end."
 
@@ -258,7 +263,7 @@ func blocked() -> bool:
 	var j := Run.journey
 	if threat and not j.done.has("fought"):
 		return true
-	return card in ["rutted_road", "deadfall", "wolf_pack", "webbed_hollow", "tangled_trails"] and not j.done.has("crossed")
+	return card in ["rutted_road", "deadfall", "wolf_pack", "webbed_hollow", "tangled_trails", "collectors"] and not j.done.has("crossed")
 
 
 func _check_secured() -> void:

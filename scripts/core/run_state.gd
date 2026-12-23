@@ -182,6 +182,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	wagon.clear()
 	commissions.clear()
 	settled.clear()
+	wagon_damage = 0
 	approach = Approach.CASE
 	standing = START_STANDING.duplicate()
 	party.clear()
@@ -291,6 +292,8 @@ func settle_roster() -> void:
 		for job: Dictionary in commissions:  # not ready when they left: sent on after them
 			if job.who == who and not member.case.stow(job.item):
 				sheet.waiting.append(job.item)
+		sheet.waiting.append_array(wagon)  # what was in the wagon waits in town for the next run
+		wagon.clear()
 		sheet.kit = var_to_str((member.case as Backpack).to_net())
 		Roster.update(sheet)
 	commissions.clear()
@@ -303,6 +306,13 @@ var limelight_due := 0
 ## Rests taken: campfires, nights on the road, stays in town. A Talent swap is one a rest
 ## (party member's swapped_at).
 var rests := 0
+const COLLECTOR_PER := 100          ## owed for each Collector past one a hero
+const CARTER := 5                    ## coin a head for a carter's wagon between towns
+const WAGON_ARMOR := 5               ## a lent wagon's Armor, as it's handed over
+const REPAIR_PER := 10               ## coin for each point of it lost, at settling
+const LOST_CART := 50                ## the most that comes to: a lost cart
+## Armor the lent wagon has lost on this job, charged when it goes back.
+var wagon_damage := 0
 ## The campaign: how each town's job ended, by contract, for the towns already left behind.
 var settled := {}
 ## Masterwork being made at the Workshops: {who, item, ready (the day)}.
@@ -495,9 +505,105 @@ func travel_to(next: String) -> void:
 	boons.clear()
 	omen = 0
 	exp_earned = {}
+	wagon_damage = 0
 	buyers.assign(CONTRACTS[next].buyers)
 	Tension.reset(CONTRACTS[next].tension)
 	_new_map()
+
+
+# --- Debts ---
+
+## What the party owes this contract's client. Every hero who was there carries the same debt.
+func debt(p_contract: String) -> int:
+	var most := 0
+	for member in party:
+		most = maxi(most, int(member.data.get("sheet", {}).get("debts", {}).get(p_contract, 0)))
+	return most
+
+
+func debts() -> Dictionary:
+	var out := {}
+	for member in party:
+		for key: String in member.data.get("sheet", {}).get("debts", {}):
+			out[key] = debt(key)
+	return out
+
+
+func debt_total() -> int:
+	var total := 0
+	for key: String in debts():
+		total += int(debts()[key])
+	return total
+
+
+func add_debt(p_contract: String, amount: int) -> void:
+	_set_debt(p_contract, debt(p_contract) + amount)
+
+
+## Paid off, some or all of it. Hands back what's still owed.
+func pay_debt(p_contract: String, amount: int) -> int:
+	var left := maxi(debt(p_contract) - amount, 0)
+	_set_debt(p_contract, left)
+	return left
+
+
+func _set_debt(p_contract: String, amount: int) -> void:
+	for member in party:
+		if not member.data.has("sheet"):
+			continue
+		var held: Dictionary = member.data.sheet.get("debts", {}).duplicate()
+		if amount > 0:
+			held[p_contract] = amount
+		else:
+			held.erase(p_contract)
+		member.data.sheet.debts = held
+
+
+## Blacklisted: the client's Faction won't buy from you or hire you, anywhere, until it's paid.
+func blacklisted(faction: String) -> bool:
+	for key: String in debts():
+		if CONTRACTS.get(key, {}).get("client", "") == faction and faction != "":
+			return true
+	return false
+
+
+## The Collectors on the road: one per hero, one more per 100 owed, a Captain at their head.
+func collectors() -> Array[String]:
+	var ids: Array[String] = ["bandit_captain"]
+	var living := party.filter(func(m: Dictionary) -> bool: return m.alive and not m.lost).size()
+	for i in maxi(living + debt_total() / COLLECTOR_PER - 1, 1):
+		ids.append("bandit")
+	return ids
+
+
+## The Collectors got past the wagon: coin first, then Treasure from the wagon at Base Price, until
+## the debts are covered. What they take pays them. Hands back [coin, pieces] taken.
+func collected() -> Array:
+	var took_coin := 0
+	var pieces: Array[String] = []
+	for key: String in debts():
+		var start := debt(key)
+		var owed := start
+		var coin := mini(coins, owed)
+		coins -= coin
+		took_coin += coin
+		owed -= coin
+		while owed > 0:
+			var piece := _wagon_treasure()
+			if piece.is_empty():
+				break
+			wagon.erase(piece)
+			pieces.append(str(piece.name))
+			owed -= Treasure.base_price(piece.quality)
+		pay_debt(key, start - maxi(owed, 0))
+	return [took_coin, pieces]
+
+
+func _wagon_treasure() -> Dictionary:
+	for item: Dictionary in wagon:
+		if item.kind == "treasure":
+			return item
+	return {}
 
 
 func descend() -> void:
@@ -856,13 +962,20 @@ func pay_owed() -> int:
 	return int(CONTRACTS[contract].pay) - (advance() if "advance" in terms else 0)
 
 
-## Home without the job done: the Advance goes back, as much of it as you have.
+## Home without the job done: the Advance goes back, as much of it as you have. What you can't
+## pay is a debt (CharacterSheet.debts), and the client blacklists you: all Influence in town goes.
 func fail_job() -> int:
 	job = "failed"
+	wagon_damage = 0  # no pay to take the mending out of
 	if not "advance" in terms:
 		return 0
 	var back := mini(advance(), coins)
 	coins -= back
+	if back < advance():
+		add_debt(contract, advance() - back)
+		for i in party.size():
+			if party[i].data.has("sheet") and influence_of(i) > 0:
+				add_influence(i, -influence_of(i))
 	return back
 
 

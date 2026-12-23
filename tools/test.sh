@@ -12,7 +12,8 @@ cd "$(dirname "$0")/.." || exit 1
 godot="${GODOT:-$HOME/tools/godot/Godot_v4.8-stable_win64_console.exe}"
 scene="${1:-test_suite}"
 # Seconds before a part is killed and counted as failed: a script that fails to load hangs forever.
-limit=90
+# Thirty-odd parts run side by side, so a busy machine needs the room.
+limit=150
 [ "$scene" = "playthrough" ] && limit=280
 shift
 [ "$1" = "--" ] && shift
@@ -42,7 +43,9 @@ pids=()
 start() { labels+=("$1"); run "$@" & pids+=($!); }
 
 if [ "$scene" = "test_suite" ] && [ $# -eq 0 ]; then
-	for part in rules combat friends levels orders marches places shrines screens creator fallen ends features dangers dead barrow king nemesis treasure journey town fernhollow coop growth gear repute fighter paladin cleric rogue ranger wizard; do start "$part" "$part"; done
+	# Every part named in PARTS, so a new one can't be left out.
+	parts=$(sed -n '/^const PARTS := {/,/^}/p' tests/test_suite.gd | grep -o '^	"[a-z_]*":' | tr -d '\t":')
+	for part in $parts; do start "$part" "$part"; done
 elif [ "$scene" = "playthrough" ]; then
 	total="${1:-8}"
 	shift

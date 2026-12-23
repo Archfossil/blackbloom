@@ -30,7 +30,7 @@ const PARTS := {
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
 	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade", "_test_buying_gear", "_test_masterwork", "_test_workshops"],
-	"campaign": ["_test_campaign_road"],
+	"campaign": ["_test_campaign_road", "_test_debts"],
 	"repute": ["_test_repute", "_test_law"],
 	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens", "_test_fighter_paths_sheet", "_test_fighter_paths_duel"],
 	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens", "_test_oaths_sheet", "_test_oaths_duel"],
@@ -6791,7 +6791,7 @@ func _test_campaign_road() -> void:
 	main._arrive()
 	while main._level == null or not main._level is TownLevel or not main._level.ready_to_play:
 		await get_tree().process_frame
-	check(Run.contract == "fernhollow" and Run.job == "" and Run.settled.get("barrow", "") == "done" and Run.coins == 77, "Thornwick: new work, the same purse")
+	check(Run.contract == "fernhollow" and Run.job == "" and Run.settled.get("barrow", "") == "done" and Run.coins == 77 - main._carter(), "Thornwick: new work, the same purse, less the carter")
 	check(Run.town() == "Thornwick" and Run.day() >= day and Run.map != null and Run.extra_supplies == 0, "its own dungeon and its own wagon to load")
 	Run.job = "done"
 	main._travel("barrow")
@@ -6808,6 +6808,101 @@ func _test_campaign_road() -> void:
 	main._steward()
 	await ticks(1)
 	check(main._pause_menu.heading == Run.CONTRACTS.barrow.client_name, "the steward has nothing more")
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	main.free()
+
+
+func _test_debts() -> void:
+	section("debts and the lent wagon")
+	var mates := HeroKits.companions()
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.start_party(HeroKits.fill_party(mates[1]), 35, "barrow", true)
+	main._start_in_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	# The lent wagon, damaged, goes back at settling.
+	Run.take_job(["supplies"] as Array[String])
+	Run.job = "banished"
+	Run.wagon_damage = 2
+	var coins := Run.coins
+	main._steward()
+	await ticks(1)
+	check(Run.coins == coins + Run.pay_owed() - 20 and Run.wagon_damage == 0 and Run.job == "done", "the wagon goes back, and mending two Armor comes out of the pay")
+	check(main._pause_menu.lines.any(func(l: String) -> bool: return l.contains("Mending it comes out of the pay: 20")), "and they say so")
+	main.resume()
+	# Failing with the Advance spent.
+	Run.job = "taken"
+	Run.terms.assign(["advance"])
+	Run.coins = 10
+	Run.add_influence(0, 3)
+	Run.wagon_damage = 3
+	check(Run.fail_job() == 10 and Run.debt("barrow") == Run.advance() - 10 and Run.wagon_damage == 0, "the Advance back, as much as there is: the rest is a debt, and no mending")
+	check(Run.party.all(func(m: Dictionary) -> bool: return int(m.data.sheet.debts.barrow) == Run.advance() - 10), "every hero carries it")
+	check(Run.influence_of(0) == 0 and Run.blacklisted("hearthroot_granges") and not Run.blacklisted("saltway_company"), "blacklisted: no name here, and the client's Faction won't deal")
+	var sheet := CharacterSheet.from_dict(Run.party[0].data.sheet)
+	check(CharacterSheet.from_dict(sheet.to_dict()).debts.barrow == Run.advance() - 10, "kept on the sheet, between runs")
+	main._trade("hearthroot_granges")
+	await ticks(1)
+	check(main._pause_menu.lines[0].begins_with("Nobody at the hall"), "the hall turns you away")
+	main.resume()
+	# Collectors on every road.
+	var j := Journey.between("barrow", "fernhollow", 35)
+	check("collectors" in j.deck and j.deck.size() == 4, "a Collectors card in the deck")
+	check(Run.collectors().size() == 4 and Run.collectors()[0] == "bandit_captain", "one a hero, a captain at their head")
+	Run.coins = 15
+	Run.wagon.append(Items.treasure(["A silver cup", "Ornaments", "Good"]))
+	var took: Array = Run.collected()
+	check(int(took[0]) == 15 and took[1] == (["A silver cup"] as Array[String]) and Run.debt("barrow") == 0 and Run.coins == 0, "defend failed: they take coin, then Treasure, and it pays the debt")
+	Run.add_debt("barrow", 30)
+	Run.journey = j
+	var level: JourneyLevel = await _road_card(main, "collectors")
+	check(level.blocked() and level.marks.has("collectors"), "the riders wait at the waystone")
+	main._on_landmark("collectors", null)
+	await ticks(1)
+	check(main._pause_menu.heading == "The collectors" and not main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Run")), "no running from them")
+	main.resume()
+	main._fight_threat(false)
+	await ticks(2)
+	check(level.threat != null and level.threat.race == "bandit" and level.threat.members.size() == 4, "or fight them: bandits, on the waystone's road")
+	main.resume()
+	# Paying it off at the client.
+	Run.journey = null
+	main._start_in_town()
+	while main._level == null or not main._level is TownLevel or not main._level.ready_to_play:
+		await get_tree().process_frame
+	Run.coins = 10
+	main._steward()
+	await ticks(1)
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]) == "Pay what you can (10 coin)"), "the steward wants paying first")
+	main._pay_debt(10)
+	await ticks(2)
+	check(Run.debt("barrow") == 20, "some of it")
+	Run.coins = 50
+	main._pay_debt(20)
+	await ticks(1)
+	check(Run.debt_total() == 0 and not Run.blacklisted("hearthroot_granges") and Run.party.all(func(m: Dictionary) -> bool: return m.data.sheet.debts.is_empty()), "paid: off every sheet, and the collectors called off")
+	main.resume()
+	# Giving up: then the road, or the end.
+	Run.job = "taken"
+	Run.terms.assign(["supplies"])
+	main._give_up()
+	await ticks(1)
+	check(Run.job == "failed" and main._pause_menu.heading == Run.CONTRACTS.barrow.client_name, "giving up fails the job")
+	main._pause_menu.buttons[0][1].call()
+	await ticks(1)
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Take the road to Thornwick")), "and the road's still open")
+	Run.coins = 5
+	main._travel("fernhollow")
+	await ticks(1)
+	check(Run.journey == null and Run.coins == 5, "a carter wants paying: %d a head" % Run.CARTER)
+	Run.coins = 100
+	main._travel("fernhollow")
+	await ticks(2)
+	check(Run.journey != null and Run.coins == 100 - Run.CARTER * 4, "paid, and on the road")
 	for c in main._ui.get_children():
 		if c is DiceTray:
 			c.free()
