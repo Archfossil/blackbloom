@@ -329,8 +329,8 @@ The dungeon's Tension given a body: one hunter that always knows where the party
 | Shape | In a fight |
 |---|---|
 | The Hollow King | Slow. A zombie a point of Charge (at most 6) walks with him and falls when he's put down. Undead within 9 m shrug off half of any condition. Anything that dies within 9 m gets up in his court; a hero's body walks, then lies down again to be raised |
-| The Stone Warden | Very slow; 1 off the hunt. Resists Slash and Pierce. Its blows push. Quake: a stomp, 4.5 m, Crush and knocked down unless dodged. Kept out of sight or 10 m off for 2.5 s, it bursts through the wall to 3.5 m from you |
-| The Fallen Saint | Sworn against whoever performed the ritual: always goes for them, winding up 20% faster. When they fall, the Vow passes to whoever hurt it most. Halo: nobody within 9 m can hide. Radiant. Penance: chains of light out to 18 m, held up to 2 s, less with Attunement |
+| The Stone Warden | A boss for a party of level 3 or more: no shrine offers it before then. Very slow; 1 off the hunt. Resists Slash and Pierce. Its blows push. Quake: a stomp, 4.5 m, Crush and knocked down unless dodged. Kept out of sight or 10 m off for 2.5 s, it bursts through the wall to 3.5 m from you |
+| The Fallen Saint | Sworn against whoever performed the ritual: always goes for them, winding up 20% faster. When they fall, the Vow passes to whoever hurt it most. Halo: a light 9 m round it, which eases dread like a torch, and nobody in it can hide. Radiant. Penance: chains of light out to 18 m, held up to 2 s, less with Attunement |
 | The Lantern-Eater | Within 9 m, the party's light reaches half as far. Out of the light, heroes do half damage to it. Snuff: once a fight, the burning light goes out and the next comes from the packs. Whispers like the Hound howls. Eldritch |
 
 **Putting it down.** At 0 health it falls apart and sinks into the floor, and the hunt starts over. Each time, the Tension drops and it leaves its ritual's Treasure (the Hound Flora, the King Memento Mori, the Warden Vestiges, the Saint Ornaments, the Lantern-Eater Enigmas), worth less each time:

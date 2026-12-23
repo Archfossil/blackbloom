@@ -314,6 +314,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Traits:** Zombie Grab, Ooze Engulf, Spider Web, Wolf Pack Hunter, Hobgoblin Shield Wall (up to two), Goblin Slippery, and leaders raising their followers' ATK by 1 (the goblin Boss and orc Warchief; the Warlord when there is one).
 - **Held:** at most 3 s; dodge presses wriggle out sooner, more with STR; a friend's hit on the holder frees you; anyone can cut a web.
 - **Later:** skeleton archers, the ooze's corrosion, and players spending Omen dice.
+- **The Stone Warden is a higher-level boss** (after AI playthroughs won 3 of 6 against it, and never put it down): its numbers stay, but no shrine offers it until the party's best hero is level 3.
 
 - **As built (the road):** with the job done, the wagon in town offers "Take the road to" the other town, or ending the run. The road is three cards (Fellow Travellers, Waystone, Rutted Road, the other way back), with the Camp Supplies bought at the outfitter and nothing from a client. Arriving is a first visit if that town's job hasn't been taken; going back finds the job as it was left.
 

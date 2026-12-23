@@ -2442,6 +2442,9 @@ func _test_barrow_rooms() -> void:
 		var path := NavigationServer3D.map_get_path(nav, level.entrance_point(), goal, true)
 		check(not path.is_empty() and path[-1].distance_to(goal) < 0.6, "you can walk to %s" % BarrowLevel.TITLE[i])
 	check(level.exit_point().distance_to(level._spot(BarrowLevel.Room.CHAMBER, "Heart").origin) < 1.0, "and to the flower")
+	var shrines: Array = level._props.filter(func(p: Interactable) -> bool: return p is Shrine)
+	check(shrines.size() == 1 and shrines[0].ritual_only and level._ground(shrines[0].global_position).distance_to(shrines[0].global_position * Vector3(1, 0, 1)) < 0.5,
+		"a shrine for the ritual alone, on open floor (%s)" % [shrines.map(func(s: Shrine) -> float: return snappedf(level._ground(s.global_position).distance_to(s.global_position * Vector3(1, 0, 1)), 0.01))])
 	var guards := level.packs[0]
 	check(guards.members.all(func(m: Fighter) -> bool: return m.brain.dormant), "the guards stand still")
 	check(level.packs[2].members[0].lurking, "the ooze can't be seen")
@@ -2857,6 +2860,16 @@ func _test_nemesis_shapes() -> void:
 	check(Nemeses.spoils("king", 2, 1)[0][1] == "Memento Mori" and Nemeses.spoils("warden", 2, 1)[0][1] == "Vestiges"
 		and Nemeses.spoils("saint", 2, 1)[0][1] == "Ornaments" and Nemeses.spoils("eater", 2, 1)[0][1] == "Enigmas", "each leaves its own Treasure")
 	check(Nemeses.SHAPES.warden.scent == -1 and "Slash" in Nemeses.data("warden", 2).resists, "the Warden: slow to wake, stone hide")
+	Run.start("warrior", 5)
+	check(not "warden" in Nemeses.open_shapes() and Nemeses.open_shapes().size() == 4, "a level 1 party can't call the Warden")
+	var pick_rng := RandomNumberGenerator.new()
+	var picks := {}
+	for i in 200:
+		picks[Nemeses.offered(pick_rng)] = true
+	check(not picks.has("warden") and picks.size() == 4, "and no shrine offers it")
+	Run.party[0].data = Run.party[0].data.duplicate()
+	Run.party[0].data.level = 3
+	check("warden" in Nemeses.open_shapes(), "a level 3 party can")
 	# The Hollow King.
 	Run.start("warrior", 5)
 	Tension.reset(40.0)
@@ -3798,6 +3811,9 @@ func _test_cellar() -> void:
 	var level := await _cellar()
 	check(level is CellarLevel and level.packs.size() == 4, "rats, farmhands, the ooze and the seed-keeper")
 	var nav := level.get_world_3d().navigation_map
+	var shrines: Array = level._props.filter(func(p: Interactable) -> bool: return p is Shrine)
+	check(shrines.size() == 1 and shrines[0].ritual_only and level._ground(shrines[0].global_position).distance_to(shrines[0].global_position * Vector3(1, 0, 1)) < 0.5,
+		"a shrine for the ritual alone, on open floor (%s)" % [shrines.map(func(s: Shrine) -> float: return snappedf(level._ground(s.global_position).distance_to(s.global_position * Vector3(1, 0, 1)), 0.01))])
 	for i in level.tiles.size():
 		var goal := level._ground(level.tiles[i].box.get_center() + Vector3(1.5, 0, 1.0))
 		var path := NavigationServer3D.map_get_path(nav, level.entrance_point(), goal, true)

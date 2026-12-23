@@ -372,6 +372,13 @@ func wake_nemesis() -> Fighter:
 	beast.brain = EnemyBrain.new(beast, self, pack)
 	beast.add_child(beast.brain)
 	pack.members.append(beast)
+	if stats.get("halo", false):
+		var halo := OmniLight3D.new()  # it weeps light
+		halo.light_color = Color("fff6c8")
+		halo.light_energy = 1.8
+		halo.omni_range = Nemeses.HALO_REACH
+		halo.position.y = 1.8
+		beast.add_child(halo)
 	if stats.get("vow", false):
 		var who := int(Run.nemesis.get("sworn", -1))
 		beast.brain.sworn = heroes[who] if who >= 0 and who < heroes.size() and heroes[who].is_up() else nearest_hero(at)

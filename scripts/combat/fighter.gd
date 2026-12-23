@@ -476,6 +476,8 @@ func _other_light() -> float:
 	for other: Fighter in get_tree().get_nodes_in_group("fighters"):
 		if other.holds_torch and other != self:
 			light = maxf(light, 1.0 - flat_distance(other) / (TORCH_REACH * Nemeses.light_share(other)))
+		if other.data.get("halo", false) and other.is_up():
+			light = maxf(light, 1.0 - flat_distance(other) / Nemeses.HALO_REACH)  # the Fallen Saint's Halo
 		if other.has_effect("daylight") and other != self:
 			light = maxf(light, 1.0 - flat_distance(other) / Spells.DIVINE.searing_daylight.range * 0.6)
 	return light

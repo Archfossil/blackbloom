@@ -695,7 +695,7 @@ func _on_shrine(shrine: Shrine, hero: Fighter) -> void:
 	if feeding:
 		shapes.append(str(Run.nemesis.shape))
 	elif Nemeses.ritualist_here():
-		shapes.assign(Nemeses.ORDER)
+		shapes.assign(Nemeses.open_shapes())
 	else:
 		shapes.append(shrine.shape)
 	var who := _level.heroes.find(hero)

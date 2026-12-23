@@ -44,6 +44,7 @@ const SHAPES := {
 		"text": "The dungeon's own walls, stood up and walking.",
 		"weapon": "war_maul", "attack_type": "Crush", "speed": 0.7, "stamina": 260.0,
 		"scent": -1,                ## Slow to Wake
+		"from_level": 3,            ## a boss for a seasoned party: no shrine offers it before this
 		"resists": ["Slash", "Pierce"],
 		"through_walls": true, "push": 8.0, "quakes": true, "steady": true,
 		"block": 0.3, "parry": 0.0, "react": 0.34, "heavy": 0.5, "rest": [1.0, 1.9], "dirs": [1.4, 1.0, 0.8, 1.0],
@@ -134,7 +135,21 @@ static func spoils(shape: String, charge: int, downs: int) -> Array:
 
 ## The shape a shrine's ritual raises: one, by the level's seed, unless a Cleric or Wizard can choose.
 static func offered(rng: RandomNumberGenerator) -> String:
-	return ORDER[rng.randi_range(0, ORDER.size() - 1)]
+	var open := open_shapes()
+	return open[rng.randi_range(0, open.size() - 1)]
+
+
+## The shapes a party this seasoned can call: some wait for a higher level (from_level).
+static func open_shapes() -> Array[String]:
+	var best := 1
+	for member: Dictionary in Run.party:
+		if member.alive and not member.lost:
+			best = maxi(best, int(member.data.get("level", 1)))
+	var out: Array[String] = []
+	for id in ORDER:
+		if best >= int(SHAPES[id].get("from_level", 1)):
+			out.append(id)
+	return out
 
 
 ## Someone in the party who knows every Nemesis ritual.
