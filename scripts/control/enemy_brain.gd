@@ -75,6 +75,14 @@ func _physics_process(delta: float) -> void:
 	if dormant:
 		_wait_for_you()
 		return
+	if fighter.has_effect("commanded_flee") and is_instance_valid(fighter.commanded_by):
+		# Command: Flee. It runs from whoever said so, for a moment.
+		fighter.target = null
+		var away := fighter.global_position - fighter.commanded_by.global_position
+		away.y = 0.0
+		fighter.intent.move = away.normalized()
+		fighter.intent.sprint = true
+		return
 	if pack.state == Pack.State.PARLEY:
 		fighter.target = null
 		if pack.speaker:
@@ -420,7 +428,8 @@ func _pick_target(delta: float) -> Fighter:
 		var distance := fighter.flat_distance(hero)
 		if distance > 3.0 and not knows and not fighter.can_see(hero.chest()):
 			continue
-		var score := distance - (2.0 if hero == _focus else 0.0) - (3.0 if hero == fighter.challenger else 0.0)
+		var score := distance - (2.0 if hero == _focus else 0.0) - (3.0 if hero == fighter.challenger else 0.0) \
+			+ (50.0 if hero.has_effect("sanctuary") else 0.0)  # anyone else first
 		if score < best_score:
 			best_score = score
 			best = hero

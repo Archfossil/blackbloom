@@ -117,6 +117,25 @@ var gear_tags := {}
 var menaced: Fighter               ## Villain's Menace: the foe whose weakness this fighter found
 var armor_lost := 0.0              ## Armor-Piercing Thrusts taken
 var temp_hp := 0.0                 ## Unstoppable: health over your own
+## The Paladin's Fighting Style: a flat bonus on melee blows, and whether they protect friends.
+var style_damage := 0.0
+var protects := false
+var protect_wait := 0.0
+## Mana: the pool's dice, and how many are spent. Corrupt and Burned dice are in `spent`. See Spells.
+var mana_dice := 0
+var mana_sides := 4
+var mana_tapped := 0
+var calm := 0.0                    ## seconds no foe has been aware of this hero
+var calm_check := 0.0
+var rng := RandomNumberGenerator.new()
+var concentrating := ""            ## the Concentration spell held
+var focus_effect := ""
+var focus_on: Array[Fighter] = []
+var seared := 0                    ## Searing Smite's Mana Roll, for the hit it waits for
+var bonded_to: Fighter             ## Warding Bond: who takes what this hero takes
+var commanded_by: Fighter          ## Command, Flee: who it runs from
+var _pure := false                 ## the damage being taken ignores armour and resistance
+var _blasted := false              ## the damage being taken is a burst
 var _landed := false               ## the last swing hit someone
 var _rain_struck := {}             ## Rain of Steel: foe -> seconds until it can be struck again
 var _shield_rest := 0.0
@@ -164,7 +183,12 @@ static func spawn(p_id: String, p_data: Dictionary, p_faction: Faction) -> Fight
 	f.stamina = f.max_stamina
 	f.damage_mult = p_data.get("damage", 1.0)
 	f.put_on({"hand": p_data.get("hand", f.hand), "shield": p_data.get("shield", {}), "bash": p_data.get("bash", false),
-		"tags": p_data.get("tags", {})})  # armor is read from data
+		"tags": p_data.get("tags", {}), "style_damage": p_data.get("style_damage", 0.0), "protects": p_data.get("protects", false)})  # armor is read from data
+	var mana: Array = p_data.get("mana", [])
+	if not mana.is_empty():
+		f.mana_dice = int(mana[0])
+		f.mana_sides = int(mana[1])
+	f.rng.randomize()
 	f.specials = p_data.get("specials", [])
 	f.abilities = p_data.get("abilities", [])
 	return f
@@ -567,6 +591,10 @@ func use_ability(ability: String) -> bool:
 		if brain is AllyBrain and not brain.active:
 			Events.say("%s is spent until you camp" % spec.name)
 		return false
+	if not Spells.affordable(self, ability):
+		if brain is AllyBrain and not brain.active:
+			Events.say("Not enough mana for %s" % spec.name)
+		return false
 	if spec.stamina > 0.0 and (exhausted or stamina < spec.stamina * 0.5):
 		return false
 	_spend(spec.stamina)
@@ -577,7 +605,7 @@ func use_ability(ability: String) -> bool:
 		var block: Dictionary = spec.attack.duplicate()
 		block["name"] = spec.name
 		var move := Attack.from_special(block, guard)
-		move.feat = ability if Feats.known(ability) else ""
+		move.feat = ability
 		move.damage += feature("superiority") * float(block.get("sup", 0.0))
 		if move.type.is_empty():
 			move.type = Weapons.type_for(weapon, move.dir)
@@ -593,9 +621,15 @@ func _start(next: Attack) -> void:
 	if holds_torch:
 		attack.damage *= float(weapon.one_handed.damage)
 	attack.damage *= damage_mult * vigour() * (Omens.FRENZY_DAMAGE if has_effect("frenzied") else 1.0)
+	if has_effect("blessed"):
+		attack.damage *= Spells.BLESS_DAMAGE
+	if has_effect("dropped"):
+		attack.damage *= Spells.DROPPED
 	if not attack.ranged:
 		attack.damage *= float(hand.damage)
 		attack.windup *= float(hand.windup)
+		attack.damage += style_damage * vigour()  # the Paladin's Duelling or Great Weapon Fighting
+	effects.erase("sanctuary")
 	if has_effect("surging"):
 		attack.windup *= Feats.SURGE_QUICK
 	effects.erase("vanish")
@@ -609,6 +643,11 @@ func _begin_dodge() -> void:
 	_spend(DODGE_COST)
 	_dodge_dir = intent.move.normalized() if intent.move.length() > 0.2 else -forward()
 	_chain = 0
+	if has_effect("glowing"):
+		add_effect("slipped", Spells.GLOW)
+	if feature("pursuing") > 0.0 and ClassFeatures.has_mark(self) \
+			and _dodge_dir.dot(global_position.direction_to(singled_out.global_position)) > 0.6:
+		add_effect("pursuing", DODGE_TIME)  # Pursuing Step
 	_enter(State.DODGE)
 
 
@@ -661,6 +700,7 @@ func _land_attack() -> void:
 			_landed = true
 			if swing.feat:
 				Feats.on_hit(self, victim, swing)
+			Spells.on_hit(self, victim, swing)
 		if result == Result.PARRIED:
 			stagger(PARRY_STAGGER)
 			return
@@ -721,7 +761,10 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	attacked_by.emit(source)
 	var part := FriendlyFire.share(source, self)
 	var matches := guards_against(source, swing.dir)
-	if state == State.PARRY and matches and not swing.unblockable and not swing.sure and is_hostile_to(source):
+	var guided := has_effect("guided") and is_hostile_to(source)  # Guiding Bolt: the next blow can't be parried
+	if guided:
+		effects.erase("guided")
+	if state == State.PARRY and matches and not swing.unblockable and not swing.sure and not guided and is_hostile_to(source):
 		stamina = minf(stamina + 20.0, max_stamina)
 		if has_feat("riposte"):
 			add_effect("riposte", Feats.RIPOSTE_FOR)
@@ -738,6 +781,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		if exhausted:
 			take_damage(swing.damage * part * 0.5, source, swing.type)
 			stagger(1.0)
+			Spells.lose_focus(self)
 			return Result.GUARD_BROKEN
 		if swing.heavy:
 			take_damage(swing.damage * part * HEAVY_CHIP, source, swing.type)
@@ -752,6 +796,8 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	elif swing.ambush and state == State.STAGGER:
 		damage *= 2.5
 	damage += ClassFeatures.extra_damage(source, self, swing.heavy, caught_unaware) * source.vigour()
+	damage *= ClassFeatures.enmity(source, self)
+	damage = Spells.protect(source, self, damage)
 	effects.erase("sleep")
 	var before := hp
 	_solid_blow = swing.heavy or caught_unaware
@@ -760,6 +806,9 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	if source.data.has("drains") and faction == Faction.PARTY:
 		_drain(source, swing, before - hp)
 	Sfx.play("hit", self)
+	ClassFeatures.wronged(source, self)
+	if swing.heavy:
+		Spells.lose_focus(self)
 	if is_up() and not (state == State.WINDUP and attack.armored):
 		stagger(swing.stagger * part)
 	if swing.knockback > 0.0:
@@ -792,6 +841,10 @@ func put_on(numbers: Dictionary) -> void:
 		bash = numbers.bash
 	if numbers.has("tags"):
 		gear_tags = numbers.tags
+	if numbers.has("style_damage"):
+		style_damage = numbers.style_damage
+	if numbers.has("protects"):
+		protects = numbers.protects
 	if numbers.has("shield"):
 		var had := shield.duplicate()
 		shield = numbers.shield
@@ -854,6 +907,7 @@ func _shield_takes(source: Fighter, swing: Attack, part: float) -> Result:
 		return Result.BLOCKED
 	shield_guard = 0.0
 	lower_shield(SHIELD_MENDS)
+	Spells.lose_focus(self)
 	Sfx.play("parry", self, -4.0)
 	stagger(PARRY_STAGGER)
 	return Result.GUARD_BROKEN
@@ -895,18 +949,10 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 	if not is_up():
 		return
 	last_type = type
-	if source and amount >= MINION_HURT and data.get("minion", false):
-		amount = max_hp * 5.0
-	amount *= hurt_mult * (1.0 - maxf(float(data.get("armor", 0.0)) - armor_lost, 0.0)) * (1.0 + strain() * STRAIN_COST)
-	if source and feature("dr") > 0.0:
-		amount = maxf(amount - feature("dr"), amount * 0.25)  # Ironclad Protector
-	if has_effect("stalwart"):
-		amount *= 0.67
-	if has_effect("exposed"):
-		amount *= 1.25
-	amount *= _taken_from(type, source)
-	if source and source.data.get("pack_leader", false) and state == State.STAGGER:
-		amount *= Nemeses.PACK_LEADER  # the Hound goes for whoever is off their feet
+	if _pure:
+		_pure = false
+	else:
+		amount = _soaked(amount, source, type)
 	if temp_hp > 0.0:
 		var soaked := minf(temp_hp, amount)
 		temp_hp -= soaked
@@ -942,6 +988,36 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 		Events.say("%s won't go down yet!" % display_name, Color("e0913a"))
 	else:
 		_fall()
+
+
+## Damage past the body's armour, resistances, spells and wards.
+func _soaked(amount: float, source: Fighter, type: String) -> float:
+	if source and amount >= MINION_HURT and data.get("minion", false):
+		amount = max_hp * 5.0
+	var armour := maxf(float(data.get("armor", 0.0)) - armor_lost + Spells.armour_bonus(self), 0.0)
+	amount *= hurt_mult * (1.0 - armour) * (1.0 + strain() * STRAIN_COST)
+	if source and feature("dr") > 0.0:
+		amount = maxf(amount - feature("dr"), amount * 0.25)  # Ironclad Protector
+	if has_effect("stalwart"):
+		amount *= 0.67
+	if has_effect("exposed"):
+		amount *= 1.25
+	amount *= _taken_from(type, source)
+	if source and source.data.get("pack_leader", false) and state == State.STAGGER:
+		amount *= Nemeses.PACK_LEADER  # the Hound goes for whoever is off their feet
+	if (source == null or _blasted) and faction == Faction.PARTY:
+		amount *= 1.0 - Spells.aura(self)  # the Aura of Protection: bursts and traps
+	if has_effect("warded") and is_instance_valid(bonded_to) and bonded_to.is_up() and bonded_to != self:
+		amount *= 0.5  # Warding Bond: resistance, and the Paladin takes the same
+		bonded_to.take_pure(amount)
+	return amount
+
+
+## Damage past everything: armour, resistance, wards. Mana Burn, Warding Bond.
+func take_pure(amount: float) -> void:
+	_pure = true
+	take_damage(amount)
+	_pure = false
 
 
 func _taken_from(type: String, source: Fighter) -> float:
@@ -993,6 +1069,7 @@ func _fall() -> void:
 	crouched = false
 	if feature("challenge") > 0.0:
 		ClassFeatures.forget(self)
+	Spells.lose_focus(self)
 	exhaustion = minf(exhaustion + FALL_EXHAUSTION, MAX_STRAIN)
 	target = null
 	_buffer = ""
@@ -1138,11 +1215,20 @@ func _faces(other: Fighter, arc: float) -> bool:
 
 func _tick_timers(delta: float) -> void:
 	var standing := has_effect("last_stand")
+	var ease := Spells.easing(self) if faction == Faction.PARTY or has_effect("blessed") else 1.0
 	for bag: Dictionary in [effects, cooldowns]:
 		for key: String in bag.keys():
-			bag[key] -= delta
+			bag[key] -= delta * (ease if bag == effects and key in Spells.HARMFUL else 1.0)
 			if bag[key] <= 0.0:
 				bag.erase(key)
+	if concentrating and not has_effect("concentrating"):
+		Spells.lose_focus(self)
+	if has_effect("warded") and (not is_instance_valid(bonded_to) or not bonded_to.is_up() or flat_distance(bonded_to) > Spells.BOND_REACH):
+		effects.erase("warded")
+		bonded_to = null
+	protect_wait -= delta
+	if mana_tapped > 0:
+		Spells.settle(self, delta)
 	if standing and not has_effect("last_stand") and is_up() and hp <= 1.0:
 		_fall()
 	sneak_wait -= delta
@@ -1210,7 +1296,7 @@ func _move(delta: float) -> void:
 			elif state_time > attack.windup * 0.5:
 				wish = forward() * attack.drive * 0.5
 		State.DODGE:
-			wish = _dodge_dir * DODGE_SPEED * (1.0 - 0.7 * state_time / DODGE_TIME)
+			wish = _dodge_dir * DODGE_SPEED * (1.0 - 0.7 * state_time / DODGE_TIME) * (2.0 if has_effect("pursuing") else 1.0)
 		State.CAST, State.RECOVER:
 			wish = intent.move.limit_length() * 0.8
 		State.DOWNED:

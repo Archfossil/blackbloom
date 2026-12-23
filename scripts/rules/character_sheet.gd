@@ -31,8 +31,12 @@ var deaths := 0
 ## Their backpack as the last run left it (var_to_str of Backpack.to_net), or empty for a fresh kit.
 var kit := ""
 ## Fighters: their Calling (Feats.CALLINGS) and the Feats they know (Feats.FIGHTER), best first.
+## Paladins: their Oath (Spells.OATHS) in calling_choice.
 var calling_choice := ""
 var feats: Array[String] = []
+## Paladins: Divine spells known, oath spells too, in the order they sit on the bar; and Fighting Style.
+var spells: Array[String] = []
+var style := ""
 ## {town: Influence there}: what that settlement owes this hero. Towns.LEAST to the town's limit.
 var influence := {}
 ## Fame from the last job, fading by the town's drain whenever the party leaves.
@@ -133,8 +137,16 @@ func tidy() -> void:
 	tidy_feats()
 
 
-## A Fighter has a Calling and as many Feats as their level allows; nobody else has either.
+## A Fighter has a Calling and as many Feats as their level allows; a Paladin an Oath, a Fighting
+## Style from level 2, and spells. Nobody else has any of these.
 func tidy_feats() -> void:
+	if job != "Paladin":
+		spells.clear()
+		style = ""
+	if job == "Paladin":
+		feats.clear()
+		tidy_oath()
+		return
 	if job != "Fighter":
 		calling_choice = ""
 		feats.clear()
@@ -152,6 +164,45 @@ func tidy_feats() -> void:
 		if not id in kept:
 			kept.append(id)
 	feats = kept.slice(0, Feats.count(level))
+
+
+func tidy_oath() -> void:
+	if not calling_choice in Spells.OATHS:
+		calling_choice = Spells.OATHS.keys()[0]
+	if level < 2:
+		style = ""
+	elif not style in Spells.STYLES:
+		style = Spells.STYLES.keys()[0]
+	var kept: Array[String] = []
+	for cantrips: bool in [true, false]:
+		var open := Spells.open_to(calling_choice, level, cantrips)
+		var limit: int = (Spells.PALADIN_CANTRIPS if cantrips else Spells.PALADIN_KNOWN)[level - 1]
+		var mine: Array[String] = []
+		for id in spells:
+			if id in open and not id in mine and mine.size() < limit:
+				mine.append(id)
+		for id in open:
+			if mine.size() >= limit:
+				break
+			if not id in mine:
+				mine.append(id)
+		kept.append_array(mine)
+	kept.append_array(Spells.oath_spells(calling_choice, level))
+	# Keep the order they had: the bar follows it.
+	var ordered: Array[String] = []
+	for id in spells:
+		if id in kept and not id in ordered:
+			ordered.append(id)
+	for id in kept:
+		if not id in ordered:
+			ordered.append(id)
+	spells = ordered
+
+
+## Spells a Paladin chose (not given by the Oath), cantrips or not.
+func chosen_spells(cantrips: bool) -> Array[String]:
+	return spells.filter(func(id: String) -> bool:
+		return not Spells.DIVINE[id].has("oath") and (int(Spells.DIVINE[id].level) == 0) == cantrips)
 
 
 func problems() -> Array[String]:
@@ -293,7 +344,15 @@ func follower_capacity() -> int:
 
 
 func casts() -> bool:
-	return int(calling().source_level) == 1
+	var at := int(calling().source_level)
+	return at > 0 and level >= at
+
+
+## Class mana dice: the class table's, which for a Paladin grows with level.
+func class_mana_dice() -> int:
+	if job == "Paladin":
+		return Spells.PALADIN_MANA[level - 1]
+	return int(calling().mana_dice)
 
 
 ## [how many, how many sides]. Empty if this character has no mana at level 1.
@@ -302,7 +361,7 @@ func mana_pool() -> Array[int]:
 	var sides := maxi(value("ESS") * 2, 4)
 	var out: Array[int] = []
 	if casts():
-		out = [maxi(value("ESS") + int(calling().mana_dice) + bonus, 1), sides]
+		out = [maxi(value("ESS") + class_mana_dice() + bonus, 1), sides]
 	elif heritage == "Ash Elf":
 		out = [1, sides]
 	return out
@@ -372,7 +431,7 @@ func defense_bonus(worn: Variant = null) -> float:
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
-		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats}
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -400,8 +459,10 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.banned.assign(from.get("banned", []))
 	sheet.calling_choice = str(from.get("calling", ""))
 	sheet.feats.assign(from.get("feats", []))
-	if sheet.job == "Fighter" and sheet.feats.is_empty():
-		sheet.tidy_feats()  # saved before Fighters had Feats
+	sheet.spells.assign(from.get("spells", []))
+	sheet.style = str(from.get("style", ""))
+	if sheet.job == "Fighter" and sheet.feats.is_empty() or sheet.job == "Paladin" and sheet.calling_choice.is_empty():
+		sheet.tidy_feats()  # saved before Fighters had Feats, or Paladins an Oath
 	return sheet
 
 

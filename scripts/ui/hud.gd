@@ -377,6 +377,22 @@ func _draw_party(me: Fighter) -> void:
 		if mine and not hero.shield.is_empty() and hero.is_up():
 			Ui.bar(self, Rect2(at + Vector2(w + 18, 19), Vector2(90, 7)), hero.shield_guard / float(hero.shield.capacity),
 				Color("c9d4dc") if hero.has_effect("shield_up") else Color("7d8a94"))
+		# Mana: Ready bright, spent dim, Corrupt purple, Burned dark red.
+		if mine and hero.mana_dice > 0 and hero.is_up():
+			var corrupt := Spells.corrupt(hero)
+			var burned := Spells.burned(hero)
+			var ready_dice := Spells.ready_dice(hero)
+			for k in hero.mana_dice:
+				var color := Color("9fb4ff")
+				if k >= ready_dice:
+					color = Color("9fb4ff", 0.25)
+				if k >= hero.mana_dice - corrupt - burned:
+					color = Color("a24bd6")
+				if k >= hero.mana_dice - burned:
+					color = Color("6e1e1e")
+				# Over the health bar's right end, clear of the name.
+				draw_rect(Rect2(at + Vector2(w - (hero.mana_dice - k) * 14 + 4, -18), Vector2(10, 10)), color)
+			Ui.text(self, at + Vector2(w - hero.mana_dice * 14 - 26, -8), "d%d" % hero.mana_sides, 14, Color("9fb4ff"))
 		# Dread: fills in the dark, empties in the light.
 		if hero.dread_meter > 0.01 and not hero.escaped and hero.state != Fighter.State.DEAD:
 			var filling := hero.brightness() < Fighter.HALF_LIGHT
@@ -393,7 +409,8 @@ func _draw_party(me: Fighter) -> void:
 			if level.phase == NodeLevel.Phase.CASING:
 				var seen := me.visibility()
 				Ui.text(self, at + Vector2(w + 18, 12), "hidden" if seen < 0.3 else ("dim" if seen < 0.6 else "lit"), 17, Color("7fa8c9").lerp(Color("e0913a"), seen))
-			var status := me.effects.keys().filter(func(e: String) -> bool: return e in ["stalwart", "brace", "vanish", "smoked", "exposed", "camouflage", "hushed", "tongues", "surging", "crushing", "rain_of_steel", "riposte", "hobbled", "rooted"])
+			var status := me.effects.keys().filter(func(e: String) -> bool: return e in ["stalwart", "brace", "vanish", "smoked", "exposed", "camouflage", "hushed", "tongues", "surging", "crushing", "rain_of_steel", "riposte", "hobbled", "rooted",
+				"blessed", "shield_of_faith", "sanctuary", "warded", "searing", "retribution"])
 			if not status.is_empty():
 				Ui.text(self, at + Vector2(0, 52), ", ".join(status), 16, Color("9ec3dd"))
 		y -= 78.0 if mine else 56.0
@@ -461,7 +478,7 @@ func _slot(at: Vector2, me: Fighter, id: String, key: String) -> void:
 	var spec: Dictionary = Abilities.DATA[id]
 	var left := me.cooldown_left(id)
 	var remains := ClassFeatures.has_left(me, id)
-	var ready_now := left <= 0.0 and me.hands_free_for(id) and remains
+	var ready_now := left <= 0.0 and me.hands_free_for(id) and remains and Spells.affordable(me, id)
 	var rect := Rect2(at - Vector2(68, 19), Vector2(136, 38))
 	draw_rect(rect, Color(0, 0, 0, 0.55))
 	if left > 0.0:

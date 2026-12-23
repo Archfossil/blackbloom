@@ -111,8 +111,7 @@ static func features(sheet: CharacterSheet) -> Dictionary:
 	var out: Dictionary = FEATURES[sheet.job].duplicate()
 	match sheet.job:
 		"Paladin":
-			out.challenge = (3 + level) * HP_SCALE
-			out.lay_on_hands = 5 * level * HP_SCALE
+			out.merge(paladin_features(sheet), true)
 		"Fighter":
 			out.merge(fighter_features(sheet), true)
 		"Cleric":
@@ -148,6 +147,39 @@ static func fighter_features(sheet: CharacterSheet) -> Dictionary:
 	return out
 
 
+## The Paladin's numbers in a duel, and the Avenger's.
+static func paladin_features(sheet: CharacterSheet) -> Dictionary:
+	var level := sheet.level
+	var out := {"challenge": (3 + level) * HP_SCALE, "lay_on_hands": 5 * level * HP_SCALE}
+	if level >= 2:
+		out.smite_dice = float(Spells.PALADIN_SPELL_LEVEL[level - 1])
+	if level >= 5:
+		out.multi_attack = 1.0
+		out.aura = maxi(sheet.value("ATT"), 1) * Spells.AURA_PER
+	if sheet.calling_choice == "Avenger":
+		out.enmity = 1.0
+		out.pursuing = 1.0
+		if level >= 4:
+			out.retribution = Spells.SMITE_DIE * HP_SCALE
+	return out
+
+
+## A Paladin's buttons: Divine Smite on X and Searing Smite on Y; Challenge, Lay on Hands, Refocus,
+## then the spells in the order the Paladin keeps them, up to eight.
+static func paladin_moves(sheet: CharacterSheet) -> Dictionary:
+	var specials: Array[String] = []
+	var abilities: Array[String] = ["challenge", "lay_on_hands"]
+	if sheet.level >= 2:
+		specials.append("divine_smite")
+		abilities.append("refocus")
+	for id in sheet.spells:
+		if id == "searing_smite":
+			specials.append(id)
+		else:
+			abilities.append(id)
+	return {"specials": specials, "abilities": abilities.slice(0, 8)}
+
+
 ## A Fighter's buttons: the first two strike feats on X and Y; Second Wind, Action Surge and the
 ## other active feats on the bar. Passive feats need none.
 static func fighter_moves(sheet: CharacterSheet) -> Dictionary:
@@ -168,14 +200,18 @@ static func fighter_moves(sheet: CharacterSheet) -> Dictionary:
 
 ## Class abilities that take the place of the body's own.
 const SWAPS := {
-	"Paladin": {"war_cry": "challenge", "second_wind": "lay_on_hands"},
 	"Ranger": {"barbed_arrow": "quarry"},
 	"Wizard": {"hush": "arcane_recovery"},
 }
 ## The same in words, for the creation screen.
 const FEATURE_TEXT := {
 	"Paladin": [["Divine Challenge", "Call out one foe. While you stand, it's burned by holy light whenever it attacks someone else."],
-		["Lay on Hands", "Healing by touch, from a pool that camping refills. It gets a fallen friend back on their feet."]],
+		["Lay on Hands", "Healing by touch, from a pool that camping refills. It gets a fallen friend back on their feet, and cures poison, bleeding and burning."],
+		["Oath", "The Avenger: see Oath."],
+		["Spells and Divine Smite", "From level 2: Divine spells on the ability bar, cast with mana dice, and a smiting blow on X that burns mana into the foe."],
+		["Fighting Style", "From level 2: Defence, Duelling, Great Weapon Fighting or Protection."],
+		["Divine Health", "From level 3, disease can't touch you."],
+		["Aura of Protection", "From level 5, you and friends close by shake off harm faster, and bursts and traps hurt you less."]],
 	"Fighter": [["Fighter Calling", "Professional Soldier or Ironclad Protector: see Calling."],
 		["Fighter Feats", "Two combat techniques, and one more each level. Strikes go on X and Y, the rest on the ability bar."],
 		["Last Stand", "Once between camps, when you'd go down, you stay up and get back your Hit Die's worth of health. Every time at level 5, while your Hit Dice last."],
@@ -220,8 +256,12 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	out.level = sheet.level
 	out.feats = sheet.feats.duplicate()
 	out.dex = sheet.score("DEX")
+	out.ess = sheet.score("ESS")
+	out.mana = sheet.mana_pool()
 	if sheet.job == "Fighter":
 		out.merge(fighter_moves(sheet), true)
+	if sheet.job == "Paladin":
+		out.merge(paladin_moves(sheet), true)
 	var swaps: Dictionary = SWAPS.get(sheet.job, {})
 	out.abilities = out.abilities.map(func(id: String) -> String: return swaps.get(id, id))
 	out.last_stand = maxf(LAST_STAND.get(sheet.job, 0.0), LINEAGE_STAND.get(sheet.people().lineage, 0.0))
@@ -251,6 +291,8 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 		var die := 2.5 if sheet.level < 5 else 3.5
 		hand.damage *= 1.0 + die * SOLDIER_PER_POINT
 		defense += die
+	var style := style_numbers(sheet, main, off, hands.worn)
+	defense += float(style.defense)
 	var types: Array[String] = []
 	for type: String in ["Slash", "Pierce", "Crush", "Rend"]:
 		if String(main.get("damage", "")).contains(type):
@@ -261,10 +303,42 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 		"hand": hand,
 		"shield": Catalog.shield_guard(off),
 		"bash": Catalog.is_shield(off) and Catalog.has_quality(off, "Bash"),
+		"style_damage": style.damage,
+		"protects": style.protects,
 		"tags": {"types": types, "defensive": Catalog.has_quality(main, "Defensive"), "shield": Catalog.is_shield(off),
 			"finesse": Catalog.has_quality(main, "Finesse") or group in ["Spear", "Flail"],
 			"polearm": group in ["Polearm", "Spear"] or Catalog.has_quality(main, "Reach"), "dex": sheet.score("DEX")},
 	}
+
+
+## The Paladin's Fighting Style with this in hand: {defense, damage, protects}.
+static func style_numbers(sheet: CharacterSheet, main: Dictionary, off: Dictionary, worn: Array) -> Dictionary:
+	var out := {"defense": 0.0, "damage": 0.0, "protects": false}
+	match sheet.style:
+		"Defence":
+			if Catalog.is_armour(sheet.armour(worn)):
+				out.defense = 1.0
+		"Duelling":
+			if Catalog.is_weapon(main) and not Catalog.bulky(main) and not Catalog.is_weapon(off):
+				out.damage = 2.0 * HP_SCALE
+		"Great Weapon Fighting":
+			if Catalog.is_weapon(main) and Catalog.has_quality(main, "Heavy"):
+				out.damage = rerolled_gain(String(main.get("damage", ""))) * HP_SCALE
+		"Protection":
+			out.protects = Catalog.is_shield(off)
+	return out
+
+
+## Great Weapon Fighting: what rerolling 1s and 2s once adds to a weapon's dice, on average. "2d6 Slash".
+static func rerolled_gain(damage: String) -> float:
+	var found := RegEx.create_from_string("(\\d+)d(\\d+)").search(damage)
+	if found == null:
+		return 0.0
+	var count := int(found.get_string(1))
+	var sides := float(found.get_string(2))
+	var average := (sides + 1.0) / 2.0
+	var rerolled := (sides * (sides + 1.0) / 2.0 - 3.0 + 2.0 * average) / sides
+	return count * (rerolled - average)
 
 
 ## worn_numbers() for a party member (Run.party), from what's on their figure now.

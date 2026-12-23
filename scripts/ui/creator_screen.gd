@@ -203,12 +203,12 @@ func _build_skills() -> void:
 	_build_feats()
 
 
-## A Fighter's Calling and Feats, after the skills.
+## A Fighter's Calling and Feats, or a Paladin's Oath, after the skills.
 func _build_feats() -> void:
-	if sheet.job != "Fighter":
+	if not sheet.job in ["Fighter", "Paladin"]:
 		return
-	var callings: Array = Feats.CALLINGS.keys()
-	var calling_row := _row("Calling", func() -> String: return sheet.calling_choice)
+	var callings: Array = (Feats.CALLINGS if sheet.job == "Fighter" else Spells.OATHS).keys()
+	var calling_row := _row(_calling_label(), func() -> String: return sheet.calling_choice)
 	calling_row.stepped.connect(func(by: int) -> void:
 		sheet.calling_choice = callings[wrapi(callings.find(sheet.calling_choice) + by, 0, callings.size())]
 		_about = _about_calling()
@@ -232,7 +232,14 @@ func _build_feats() -> void:
 		_skills.add_child(row)
 
 
+func _calling_label() -> String:
+	return "Oath" if sheet.job == "Paladin" else "Calling"
+
+
 func _about_calling() -> String:
+	if sheet.job == "Paladin":
+		var oath: Dictionary = Spells.OATHS[sheet.calling_choice]
+		return "[color=#d8b65a]Oath of the %s[/color]  (%s)\n%s\nMore Oaths come later." % [sheet.calling_choice, oath.colour, oath.text]
 	return "[color=#d8b65a]%s[/color]\n%s" % [sheet.calling_choice, Feats.CALLINGS[sheet.calling_choice]]
 
 
@@ -279,6 +286,8 @@ func finish() -> void:
 
 func _refresh() -> void:
 	var wanted: Array = sheet.skill_slots().map(func(s: Dictionary) -> String: return "Skill (%s)" % s.from)
+	if sheet.job == "Paladin":
+		wanted.append("Oath")
 	if sheet.job == "Fighter":
 		wanted.append("Calling")
 		for i in sheet.feats.size():

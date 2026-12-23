@@ -4,6 +4,7 @@ extends Node
 ##   bash tools/test.sh playthrough -- 20      (20 runs)
 ##   bash tools/test.sh playthrough -- 12 four hound   (with the Hound Below hunting them)
 ##   add "fighter" to any of these and Tamsin is a Fighter instead of a Paladin
+##   add "level2" to "level5" and the party starts at that level, with what it would have chosen
 ##   bash tools/test.sh playthrough -- 12 four barrow [duel] [late]   (the Harrow Barrow instead)
 ##   bash tools/test.sh playthrough -- 12 four cellar [late]   (Fernhollow's cellar instead)
 
@@ -237,4 +238,8 @@ func _party() -> Array[CharacterSheet]:
 	if "fighter" in OS.get_cmdline_user_args():
 		party[1].job = "Fighter"
 		party[1].tidy()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("level"):
+			for sheet in party:
+				sheet.at_level(int(arg.trim_prefix("level")))
 	return party

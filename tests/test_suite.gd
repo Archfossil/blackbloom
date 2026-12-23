@@ -32,6 +32,7 @@ const PARTS := {
 	"gear": ["_test_gear", "_test_shield", "_test_gear_trade"],
 	"repute": ["_test_repute", "_test_law"],
 	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens"],
+	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens"],
 }
 
 var fails := 0
@@ -1600,7 +1601,7 @@ func _test_class_features() -> void:
 	var paladin := _of_class(arena, "Paladin")
 	var friend := _of_class(arena, "Cleric", Vector3(4, 0, 0))
 	var orc := _dummy(arena, Vector3(0, 0, -3))
-	check("challenge" in paladin.abilities and "lay_on_hands" in paladin.abilities and paladin.abilities.size() == 8, "a paladin's abilities replace the body's")
+	check(paladin.abilities == ["challenge", "lay_on_hands"] and paladin.special_list().is_empty(), "a level 1 paladin has Challenge and Lay on Hands, and nothing of the body's")
 	paladin.target = orc
 	check(paladin.use_ability("challenge"), "a paladin can challenge")
 	await ticks(30)
@@ -4021,6 +4022,19 @@ func _test_training() -> void:
 	check(main._sheet_of(0).level == 4 and main._sheet_of(0).hp_gained.size() == 3, "three levels gained")
 	check(Run.party[0].hp == Run.party[0].data.hp and Run.party[0].data.level == 4, "and their numbers follow")
 	menu = main._pause_menu
+	# A Paladin's levels come first: a Fighting Style, then cantrips and spells.
+	var asked: Array[String] = []
+	for k in 12:
+		if menu.heading.ends_with("Improvement"):
+			break
+		asked.append(menu.heading)
+		menu.buttons[0][1].call()
+		await ticks(2)
+		menu = main._pause_menu
+	var grown: CharacterSheet = main._sheet_of(0)
+	check(grown.job != "Paladin" or (asked[0].ends_with("Fighting Style") and grown.style in Spells.STYLES
+		and grown.chosen_spells(true).size() == 2 and grown.chosen_spells(false).size() == 3 and "searing_smite" in grown.spells),
+		"a Paladin chooses a Style, two cantrips and three spells, and the Oath adds Searing Smite (%s)" % str(asked))
 	check(menu.heading.ends_with("Improvement"), "level 4 brings an Improvement")
 	for c in main._ui.get_children():
 		if c is DiceTray:
@@ -4385,7 +4399,7 @@ func _test_fighter_sheet() -> void:
 	var back := CharacterSheet.from_dict(f1.to_dict())
 	check(back.feats == f1.feats and back.calling_choice == f1.calling_choice, "kept on the sheet")
 	var paladin: CharacterSheet = HeroKits.companions()[1]
-	check(paladin.feats.is_empty() and paladin.calling_choice == "", "only Fighters have them")
+	check(paladin.feats.is_empty() and paladin.calling_choice == "Avenger", "only Fighters have Feats; a Paladin's calling is an Oath")
 	var iron := _fighter(1, "Ironclad Protector")
 	check(iron.gear_tier("armory") == 2 and iron.can_use("Nemesis Cuirass") and not f1.can_use("Nemesis Cuirass"), "an Ironclad Protector wears Advanced armour from level 1")
 	var d1 := HeroKits.fighter_data(f1)
@@ -4558,6 +4572,232 @@ func _test_fighter_screens() -> void:
 	main._pause_menu.buttons[0][1].call()
 	await ticks(1)
 	check(main._sheet_of(0).feats[0] != was and main._pause_menu.heading.begins_with("Feats"), "Feats can be swapped in the yard")
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	main.free()
+
+
+func _paladin(level := 1) -> CharacterSheet:
+	var sheet: CharacterSheet = HeroKits.companions()[1]
+	sheet.tidy()
+	sheet.at_level(level)
+	return sheet
+
+
+func _test_paladin_sheet() -> void:
+	section("the Paladin on paper")
+	var p1 := _paladin()
+	check(p1.calling_choice == "Avenger" and p1.style == "" and p1.spells.is_empty() and p1.mana_pool().is_empty(), "level 1: an Oath, and no spells or mana yet")
+	var p2 := _paladin(2)
+	check(p2.style in Spells.STYLES and p2.chosen_spells(true).size() == 1 and p2.chosen_spells(false).size() == 2 and "searing_smite" in p2.spells,
+		"level 2: a Style, a cantrip, two spells, and Searing Smite from the Oath (%s)" % str(p2.spells))
+	check(not p2.mana_pool().is_empty() and p2.mana_pool()[0] >= 1, "and mana dice")
+	var p5 := _paladin(5)
+	check(p5.chosen_spells(true).size() == 2 and p5.chosen_spells(false).size() == 4 and "hold_fast" in p5.spells, "level 5: two cantrips, four spells, and Hold Fast")
+	check(p5.spells.all(func(id: String) -> bool: return Spells.DIVINE[id].colour in ["White", "Red"]), "only White and the Avenger's Red")
+	check(Spells.open_to("Avenger", 4, false).all(func(id: String) -> bool: return Spells.cost(id) <= 1) and "spirit_weapon" in Spells.open_to("Avenger", 5, false), "level 2 spells open at level 5")
+	var back := CharacterSheet.from_dict(p5.to_dict())
+	check(back.spells == p5.spells and back.style == p5.style and back.calling_choice == "Avenger", "kept on the sheet")
+	var d1 := HeroKits.fighter_data(p1)
+	var d2 := HeroKits.fighter_data(p2)
+	var d5 := HeroKits.fighter_data(p5)
+	check(d1.abilities == ["challenge", "lay_on_hands"] and d1.specials.is_empty(), "level 1: Challenge and Lay on Hands, nothing on X or Y")
+	check(not "war_cry" in d2.abilities and not "earthshaker" in d5.abilities and not "shield_bash" in d2.specials, "the Warrior's old powers are gone")
+	check(d2.specials == ["divine_smite", "searing_smite"] and d2.abilities.slice(0, 3) == ["challenge", "lay_on_hands", "refocus"], "level 2: Divine Smite on X, Searing Smite on Y, Refocus on the bar")
+	check(d5.abilities.size() == 8 and d5.features.smite_dice == 2.0 and d5.features.multi_attack == 1.0 and d5.features.aura >= 0.1
+		and d5.features.retribution == 36.0 and not d2.features.has("retribution"), "level 5: a full bar, two smite dice, Multi-Attack and the Aura; Retribution from 4")
+	check(d5.mana[0] == p5.mana_pool()[0] and d5.ess == p5.score("ESS"), "the duel knows the pool")
+	check(is_equal_approx(HeroKits.rerolled_gain("1d10 Slash"), 0.8) and is_equal_approx(HeroKits.rerolled_gain("2d6 Slash"), 4.0 / 3.0), "Great Weapon Fighting, on average")
+	var hands := HeroKits.kit_hands(p2)
+	p2.style = "Duelling"
+	check(HeroKits.worn_numbers(p2, hands).style_damage == 16.0, "Duelling: +2 with the arming sword and a shield")
+	p2.style = "Great Weapon Fighting"
+	check(HeroKits.worn_numbers(p2, hands).style_damage == 0.0, "Great Weapon Fighting does nothing for a sword that isn't Heavy")
+	p2.style = "Protection"
+	check(HeroKits.worn_numbers(p2, hands).protects, "Protection, with a shield")
+	var plain: float = HeroKits.worn_numbers(p2, hands).armor
+	p2.style = "Defence"
+	check(is_equal_approx(HeroKits.worn_numbers(p2, hands).armor - plain, HeroKits.ARMOUR_PER_DEFENSE), "Defence: +1 Defense in armour")
+
+
+func _test_paladin_duel() -> void:
+	section("the Paladin in a duel")
+	var arena := _arena()
+	var hero := Fighter.spawn("warrior", HeroKits.fighter_data(_paladin(5)), Fighter.Faction.PARTY)
+	var friend := Fighter.spawn("cleric", HeroKits.fighter_data(HeroKits.companions()[0]), Fighter.Faction.PARTY)
+	var orc := _dummy(arena, Vector3(0, 0, -1.8))
+	arena.add_child(hero)
+	arena.add_child(friend)
+	hero.global_position = Vector3(0, 0.02, 0)
+	friend.global_position = Vector3(1.2, 0.02, -0.6)
+	orc.rotation.y = PI
+	hero.target = orc
+	orc.target = hero
+	hero.rng.seed = 7
+	await ticks(2)
+	check(hero.mana_dice >= 1 and Spells.ready_dice(hero) == hero.mana_dice, "a full pool to start (%d)" % hero.mana_dice)
+	hero.mana_dice = 3
+	# Divine Smite: dice burn through a blow that lands.
+	var smite := Attack.from_special(Abilities.DATA.divine_smite.attack, Dir.TOP)
+	smite.feat = "divine_smite"
+	var hp := orc.hp
+	Spells.on_hit(hero, orc, smite)
+	check(orc.hp < hp - 70.0 and Spells.ready_dice(hero) == hero.mana_dice - 2, "Divine Smite spends two dice for 2d8 and the Mana Roll")
+	check(not Spells.affordable(hero, "bless") or Spells.ready_dice(hero) > 0, "spells need Ready dice")
+	# Out of the fight, spent dice come back; Refocus brings some back sooner.
+	hero.mana_tapped = 2
+	check(Spells.refocus(hero) == "" and hero.mana_tapped < 2, "Refocus brings dice back")
+	hero.mana_tapped = 2
+	orc.pacified = true
+	for k in 22:
+		Spells.settle(hero, 0.5)
+	check(hero.mana_tapped == 0, "and so does a quiet moment")
+	orc.pacified = false
+	# Corrupt dice, and Mana Burn.
+	hero.mana_sides = 1
+	Spells.spend(hero, 1)
+	check(Spells.corrupt(hero) == 1 and hero.mana_tapped == 0, "a 1 turns a die Corrupt")
+	hp = hero.hp
+	Spells.spend(hero, 1)
+	check(Spells.burned(hero) == 1 and hero.hp < hp, "casting while Corrupt churns it, and a 1 burns: hurt, and the die gone until camp")
+	hero.mana_sides = 4
+	hero.spent.erase("mana_corrupt")
+	hero.spent.erase("mana_burned")
+	hero.mana_tapped = 0
+	hero.hp = hero.max_hp
+	# Searing Smite waits for the next hit, and is Concentration.
+	check(Spells.cast(hero, "searing_smite") == "" and hero.has_effect("searing") and Spells.holding(hero, "searing_smite"), "Searing Smite readies the next blow")
+	Spells.on_hit(hero, orc, Attack.from_weapon(hero.weapon, Dir.TOP, false))
+	check(orc.has_effect("burn") and hero.concentrating.is_empty(), "the hit sets the foe alight, and the spell is done")
+	# Bless, and what ends Concentration.
+	hero.mana_tapped = 0
+	check(Spells.cast(hero, "bless") == "" and hero.has_effect("blessed") and friend.has_effect("blessed"), "Bless takes in a friend")
+	hero._enter(Fighter.State.FREE)
+	hero.guard = Dir.LEFT
+	orc.receive_attack(orc, Attack.new())  # nothing
+	hero.receive_attack(orc, Attack.from_weapon(orc.weapon, Dir.TOP, true))
+	check(not friend.has_effect("blessed") and hero.concentrating.is_empty(), "a heavy blow breaks Concentration")
+	hero._enter(Fighter.State.FREE)
+	# A save: glow, and dodge in time.
+	var landed := [0]
+	var count := func(_v: Fighter) -> void: landed[0] += 1
+	Spells.glow(hero, orc, count)
+	orc.stamina = orc.max_stamina
+	orc._begin_dodge()
+	Spells.land(hero, orc, count)
+	check(landed[0] == 0, "a foe that dodges the glow slips it")
+	orc._enter(Fighter.State.FREE)
+	orc.effects.erase("slipped")
+	Spells.land(hero, orc, count)
+	check(landed[0] == 1, "one that doesn't, doesn't")
+	# Guiding Bolt: no parrying the next blow.
+	orc.add_effect("guided", Spells.TURN)
+	orc._enter(Fighter.State.PARRY)
+	orc.guard = Dir.TOP
+	check(orc.receive_attack(hero, Attack.from_weapon(hero.weapon, Dir.TOP, false)) != Fighter.Result.PARRIED and not orc.has_effect("guided"), "a guided foe can't parry the next blow")
+	orc._enter(Fighter.State.FREE)
+	# Command reads the stick.
+	hero.intent.move = Vector3.ZERO
+	var halt := Spells.command_word(hero)
+	hero.intent.move = hero.forward()
+	var come := Spells.command_word(hero)
+	hero.intent.move = -hero.forward()
+	check(halt == "Halt" and come == "Approach" and Spells.command_word(hero) == "Grovel", "Command: no lean Halts, forward Approaches, back Grovels")
+	hero.intent.move = Vector3.ZERO
+	# The Avenger.
+	ClassFeatures.single_out(hero, orc, "challenged")
+	check(is_equal_approx(ClassFeatures.enmity(hero, orc), Spells.ENMITY), "Oath of Enmity: more against the challenged foe")
+	var other := _dummy(arena, Vector3(0.8, 0, 0.8))
+	check(is_equal_approx(ClassFeatures.enmity(hero, orc), 1.0), "but not with another foe close")
+	other.retire()
+	ClassFeatures.wronged(orc, friend)
+	check(hero.has_effect("retribution") and ClassFeatures.extra_damage(hero, orc, false, false) >= 36.0 and not hero.has_effect("retribution"), "Retribution: it hurt a friend, so the next hit burns")
+	hero.intent.move = hero.global_position.direction_to(orc.global_position)
+	hero.stamina = hero.max_stamina
+	hero._begin_dodge()
+	check(hero.has_effect("pursuing"), "Pursuing Step: a dodge toward it")
+	hero._enter(Fighter.State.FREE)
+	hero.intent.move = Vector3.ZERO
+	# Protection: shield up beside a friend.
+	hero.protects = true
+	hero.add_effect("shield_up", 5.0)
+	var guard_was := hero.shield_guard
+	check(is_equal_approx(Spells.protect(orc, friend, 40.0), 20.0) and hero.shield_guard < guard_was, "Protection halves a blow on a friend beside you, and the shield pays")
+	check(is_equal_approx(Spells.protect(orc, friend, 40.0), 40.0), "once every few seconds")
+	hero.protects = false
+	hero.effects.erase("shield_up")
+	# Warding Bond, the Aura of Protection, and Lay on Hands' cure.
+	friend.bonded_to = hero
+	friend.add_effect("warded", INF)
+	var mine := hero.hp
+	var theirs := friend.hp
+	friend.take_damage(40.0, orc, "Slash")
+	check(hero.hp < mine and is_equal_approx(mine - hero.hp, theirs - friend.hp), "Warding Bond: you take what they take")
+	friend.effects.erase("warded")
+	check(Spells.aura(friend) >= 0.1, "the Aura reaches a friend close by")
+	theirs = friend.hp
+	friend.take_damage(40.0)
+	var eased := theirs - friend.hp
+	friend.global_position = Vector3(8, 0.02, 0)
+	theirs = friend.hp
+	friend.take_damage(40.0)
+	check(eased < theirs - friend.hp, "and turns some of a trap's or a burst's harm")
+	friend.global_position = Vector3(1.2, 0.02, -0.6)
+	friend.hp = friend.max_hp
+	hero.hp = hero.max_hp
+	friend.add_effect("bleed", 6.0)
+	var pool := ClassFeatures.pool(hero)
+	check(ClassFeatures.lay_on_hands(hero) == "" and not friend.has_effect("bleed") and is_equal_approx(pool - ClassFeatures.pool(hero), ClassFeatures.CURE), "Lay on Hands cures bleeding for 5 points")
+	arena.queue_free()
+
+
+func _test_paladin_screens() -> void:
+	section("choosing a Paladin's Oath, Style and spells")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	main.create_character()
+	await ticks(3)
+	var screen: CreatorScreen = main._ui.get_child(0)
+	screen.sheet.job = "Paladin"
+	screen.sheet.tidy()
+	screen._refresh()
+	await ticks(1)
+	var labels: Array = screen._skills.get_children().map(func(r: Control) -> String: return r.label)
+	check("Oath" in labels and not "Calling" in labels and screen._about_calling().contains("Avenger"), "creation asks a Paladin for an Oath")
+	main.free()
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.start_party(HeroKits.fill_party(_paladin()), 36, "barrow", true)
+	Run.coins = 500
+	main.enter_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	Run.party[0].exp = CharacterSheet.exp_for(2)
+	Journey.pending.clear()
+	main._do_training([0])
+	await ticks(2)
+	check(main._pause_menu.heading.ends_with("Fighting Style"), "level 2: a Fighting Style first")
+	main._pause_menu.buttons[2][1].call()
+	await ticks(2)
+	check(main._sheet_of(0).style == "Great Weapon Fighting" and main._pause_menu.heading.ends_with("a new cantrip"), "then a cantrip")
+	for k in 3:
+		main._pause_menu.buttons[0][1].call()
+		await ticks(2)
+	var sheet: CharacterSheet = main._sheet_of(0)
+	check(sheet.spells.size() == 4 and "searing_smite" in sheet.spells and main._pause_menu.heading == "Training", "two spells, and the Oath's Searing Smite (%s)" % str(sheet.spells))
+	check("refocus" in Run.party[0].data.abilities and Run.party[0].data.specials == ["divine_smite", "searing_smite"], "on the bar and on X and Y")
+	main._pause_menu.queue_free()
+	main._paladin_spells(0, "")
+	await ticks(1)
+	var swap: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Swap"))
+	var was: String = main._sheet_of(0).chosen_spells(false)[0]
+	swap[1][1].call()
+	await ticks(1)
+	main._pause_menu.buttons[0][1].call()
+	await ticks(1)
+	check(not was in main._sheet_of(0).spells and main._pause_menu.heading.begins_with("Spells"), "spells can be swapped in the yard")
 	for c in main._ui.get_children():
 		if c is DiceTray:
 			c.free()

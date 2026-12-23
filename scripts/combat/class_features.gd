@@ -10,6 +10,8 @@ const LIGHT_SHARE := 0.5          ## of the quarry's extra damage, for light blo
 const SNEAK_EVERY := 6.0
 const BESIDE := 2.5               ## a friend this close to the foe opens it to a sneak attack
 const QUICK_WIND := 0.67          ## share of Second Wind's time a fighter needs
+const CURE := 5.0 * HeroKits.HP_SCALE  ## Lay on Hands: what curing poison, bleeding or burning takes from the pool
+const AILMENTS := ["poison", "bleed", "burn"]
 
 const HOLY := Color("ffe08a")
 const HUNT := Color("8fd07a")
@@ -27,6 +29,10 @@ static func extra_damage(f: Fighter, victim: Fighter, heavy: bool, unaware: bool
 		extra += f.feature("superiority")  # Villain's Menace
 	if f.has_effect("crushing"):
 		extra += f.feature("crushing")  # Crushing Blow: the CON die and the Superiority Die
+	if f.has_effect("retribution") and f.singled_out == victim:
+		f.effects.erase("retribution")
+		extra += f.feature("retribution")  # the Avenger's Retribution
+		Events.feature_used.emit(f, victim, "RETRIBUTION", HOLY)
 	if f.feature("quarry") > 0.0 and f.singled_out == victim:
 		extra += f.feature("quarry") * (1.0 if heavy else LIGHT_SHARE)
 	if f.feature("sneak_attack") > 0.0 and f.sneak_wait <= 0.0 and (unaware or _beset(f, victim)):
@@ -34,6 +40,25 @@ static func extra_damage(f: Fighter, victim: Fighter, heavy: bool, unaware: bool
 		extra += f.feature("sneak_attack")
 		Events.feature_used.emit(f, victim, "SNEAK ATTACK", KNIFE)
 	return extra
+
+
+## The Avenger's Oath of Enmity: more against the challenged foe, while no other foe is close.
+static func enmity(f: Fighter, victim: Fighter) -> float:
+	if not is_instance_valid(f) or f.feature("enmity") <= 0.0 or f.singled_out != victim:
+		return 1.0
+	for foe in AbilityRunner.foes_within(f, Spells.ENMITY_ALONE):
+		if foe != victim:
+			return 1.0
+	return Spells.ENMITY
+
+
+## The Avenger's Retribution: the challenged foe hurt one of the Paladin's friends.
+static func wronged(source: Fighter, victim: Fighter) -> void:
+	if not is_instance_valid(source) or source.challenger == null or source.challenger == victim:
+		return
+	var paladin := source.challenger
+	if paladin.feature("retribution") > 0.0 and paladin.faction == victim.faction and paladin.is_up():
+		paladin.add_effect("retribution", Spells.TURN)
 
 
 ## Has one of f's friends got their attention?
@@ -102,19 +127,36 @@ static func quarry(f: Fighter) -> String:
 	return ""
 
 
-## The fallen first, then whoever has lost the most.
+## The fallen first, then whoever has lost the most, then whoever is poisoned, bleeding or burning.
+## Curing those takes CURE from the pool; the rest heals.
 static func lay_on_hands(f: Fighter) -> String:
 	var patient := f
 	for hero in AbilityRunner.to_heal(f, TOUCH):
 		if hero.needs_help() and not patient.needs_help() or hero.max_hp - hero.hp > patient.max_hp - patient.hp:
 			patient = hero
+	if patient.max_hp - patient.hp < 1.0 and not patient.needs_help():
+		for hero in AbilityRunner.to_heal(f, TOUCH):
+			if _ailing(hero):
+				patient = hero
+	var cured := false
+	if _ailing(patient) and pool(f) >= CURE:
+		for ailment: String in AILMENTS:
+			patient.effects.erase(ailment)
+		f.use_up("lay_on_hands", CURE)
+		cured = true
+		Events.feature_used.emit(f, patient, "CURED", HOLY)
 	var amount := minf(patient.max_hp - patient.hp, pool(f))
-	if amount < 1.0:
-		return "Nobody beside you is hurt"
+	if amount < 1.0 and not (patient.needs_help() and pool(f) >= 1.0):
+		return "" if cured else "Nobody beside you is hurt"
+	amount = maxf(amount, 1.0)
 	patient.heal(amount)
 	f.use_up("lay_on_hands", amount)
 	Events.feature_used.emit(f, patient, "+%d" % roundi(amount), HOLY)
 	return ""
+
+
+static func _ailing(hero: Fighter) -> bool:
+	return AILMENTS.any(func(a: String) -> bool: return hero.has_effect(a))
 
 
 static func pool(f: Fighter) -> float:

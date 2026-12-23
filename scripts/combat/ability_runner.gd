@@ -26,6 +26,8 @@ static func fire(f: Fighter, id: String) -> void:
 			_or_refund(f, id, ClassFeatures.unstoppable(f))
 		"get_over_here":
 			_or_refund(f, id, ClassFeatures.get_over_here(f))
+		"refocus":
+			_or_refund(f, id, Spells.refocus(f))
 		"crushing_blow":
 			f.add_effect("crushing", 6.0)
 		"rain_of_steel":
@@ -128,6 +130,8 @@ static func fire(f: Fighter, id: String) -> void:
 				if friend.faction == f.faction and friend.flat_distance(f) < 5.0:
 					friend.add_effect("smoked", 3.0)
 					_drop_pursuit(f, friend)
+		_ when Spells.known(id):
+			_or_refund(f, id, Spells.cast(f, id))
 
 
 static func volley_spot(f: Fighter) -> Vector3:

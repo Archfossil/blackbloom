@@ -146,6 +146,8 @@ func _strike(victim: Fighter) -> void:
 		if result == Fighter.Result.HIT:
 			_apply_effects(victim)
 			_arc_onward(victim)
+			if spec.has("spell"):
+				Spells.bolt_hit(source, victim, spec.spell)
 		return
 	if spec.get("sleep", false) and victim.is_unaware():
 		# A clean dart raises no alarm.
@@ -161,7 +163,9 @@ func _wound(victim: Fighter) -> void:
 	# Knives and arrows are weapons. Bursts aren't.
 	var extra := 0.0 if spec.has("blast") else ClassFeatures.extra_damage(source, victim, false, unaware)
 	Sfx.play("hit", victim)
+	victim._blasted = spec.has("blast")
 	FriendlyFire.hurt(source, victim, float(spec.damage) * mult + extra, spec.stagger, spec.get("effects", {}), spec.get("type", "Pierce"))
+	victim._blasted = false
 
 
 func _apply_effects(victim: Fighter) -> void:

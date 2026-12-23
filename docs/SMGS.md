@@ -103,6 +103,22 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - The feats, as duel moves: Reaping Strike, Riposte, Sure Strike, Tide of Iron, Covering Attack; Brute Strike, Steel Serpent Strike, Unstoppable, Villain's Menace; Get Over Here, Rain of Blows (No Openings is cut); Armor-Piercing Thrust, Crushing Blow, Dance of Steel, Sweeping Blow; Crack the Shell, Dizzying Blow, Rain of Steel.
 - Dropped for good: War Cry, Brace, Hand Axe, To My Side, Earthshaker, Loom and Smash Trap. Subclasses and the level 4 Talent wait for the subclasses stage.
 
+## Rulings (2026-12-22, the Paladin)
+
+- **The Warrior's old powers leave the Paladin.** Level 1 is Divine Challenge, Lay on Hands and the shield.
+- **Mana in a fight** (every caster will use this): the pool shows as pips. Casting spends dice and rolls them; the total is the Mana Roll. A 1 turns a die Corrupt. Casting while holding Corrupt dice rolls each again, and a 1 is Mana Burn: 2d10 + 10 - ESS, past armour, and the die is gone until camp. Spent dice come back about 10 seconds after the last foe stops being aware of you; Corrupt and Burned at camp, which is a Long Rest.
+- **Refocus** is a bar ability for casters: held 1.5 seconds, an ESS die's worth of spent dice back, or with none spent, one Corrupt die cleaned (a 1 burns it). 8 seconds to recharge. Empowering and Augments wait for the Wizard.
+- **Spell attacks** are bolts: dodged, blocked or parried as arrows are. **Saves** glow on the target for half a second, and a foe that dodges in that time slips it. Elite foes and bosses shake off control in half the time.
+- **Time:** a minute is 30 seconds; "until your next turn" is 4. **Concentration:** one at a time, and a new one ends the old. Going down, a broken guard or a heavy blow ends it.
+- **Divine Smite** (level 2) is a strike on X: if it lands, it spends dice up to your highest spell level for 1d8 a die and the Mana Roll in Radiant, and 1d8 more on the undead. A miss spends nothing.
+- **Spells:** White, and the Oath's colour; only those that work in a fight. Cantrips: Holy Flame, Hearthflame, Word of Radiance. Level 1: Bless (+15% damage, harm wears off a quarter faster), Command (the word from the stick: forward Approach, back Grovel, left Drop, right Flee, none Halt; half as long on the speechless), Guiding Bolt (the next blow can't be parried), Mend Wounds, Sanctuary, Shield of Faith. Level 2: Spirit Weapon, Warding Bond. Lesser Wonder, Prayer of Mending and Hearth's Welcome come with the Cleric. Known: cantrips 1/1/2/2 and spells 2/3/3/4 at levels 2 to 5, learned in training and swapped in the inn's yard.
+- **The bar:** Challenge, Lay on Hands and Refocus, then the spells in the order the Paladin keeps them; the yard chooses which sit on it when there are more than 8. Searing Smite goes on Y.
+- **Fighting Style** (level 2, in training, for good): Defence +1 Defense in armour; Duelling +16 a blow one-handed with no other weapon; Great Weapon Fighting, Heavy weapons' dice as if 1s and 2s were rerolled; Protection, shield up, a blow on a friend beside you does half and your shield's guard pays, every 3 seconds.
+- **Divine Health** (level 3) waits for diseases. **Lay on Hands** also cures poison, bleeding and burning, for 5 points.
+- **Level 5:** Multi-Attack as the Fighter's. **Aura of Protection:** you and friends within 3 m shake off harm faster, and take less from bursts and traps, 10% a point of ATT Mod Value, at least 10%.
+- **Oath of the Avenger,** the one written on the class page, now; the other seven wait for the subclasses stage. Oath of Enmity: +20% on the challenged foe while no other foe is within 2 m. Pursuing Step: a dodge toward it goes twice as far. Retribution (level 4): when it hurts a friend, your next hit on it within 4 seconds adds 1d8 Radiant. Searing Smite at level 2 (on Y: the next melee hit adds 1d6 and the Mana Roll in Heat, and sets it alight), Hold Fast at level 5 (a root it may break every 3 seconds).
+- **Advantage, from now on:** on one blow, it can't be parried; lasting, +20%.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -116,7 +132,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 9. **Co-op.** *Split screen is in*, for up to four on one PC: a seat per controller or the keyboard, a pane each, everyone choosing their own hero, joining or leaving mid-run from the pause menu, the AI covering for a controller that drops out, and watching another hero once yours is gone. *Online play is in*: by IP address, the host running the game and guests mirroring every place, dungeons, road and towns, with each guest choosing their hero, speaking in parleys and packing their backpack on their own screen, and watching the host's menus and chart. Next: playing it on two real machines. See [DESIGN.md](DESIGN.md).
 10. **Levelling and gear.** Heroes carry over and die for good, Experience capped per node, training at the inn up to level 5, a dice tray for rolls outside combat, every class catalogue at the outfitter, worn gear setting a hero's defence and blows, the shield guard, and gear sold back at the market: *in, tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
 11. **A name in town.** Limelight and Influence per hero and town, ill repute, prices and the stall's offers that follow your name, favours, and shut doors: *in, tested headless*. Then dice in the back room, theft and the watch: *in, tested headless*.
-12. **Class features, one class at a time.** *The Fighter is in*: Calling, Last Stand, Feats, Superiority Die, Battle Stamina, Action Surge and Multi-Attack, replacing the Warrior's old powers. Next: the Paladin.
+12. **Class features, one class at a time.** *The Fighter is in*: Calling, Last Stand, Feats, Superiority Die, Battle Stamina, Action Surge and Multi-Attack, replacing the Warrior's old powers. *The Paladin is in*: mana, Refocus, Divine Smite, Divine spells, Fighting Style, the Aura of Protection and the Oath of the Avenger. Next: the Cleric.
 
 ## How characters work
 
@@ -160,7 +176,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin, Bandit, Bandit Cap
 
 - Many monster traits and all second attacks: no Zombie Grab, no Ooze Engulf, no skeleton archers. The goblins, bandits and orcs have no Omen moves. Resistances that magic gets round are imported (`resists_mundane`) but not used. Leaders don't yet raise their followers' ATK.
 - Levelling past 5, new class features at each level, subclasses and Talents. Elite and Masterwork gear. Thrown and Ranged weapons acting as such in hand. A guest's own hero isn't saved after an online run.
-- Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Apart from the class features, their abilities are still Black Bloom's.
+- Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. The Cleric, Ranger, Rogue and Wizard still have Black Bloom's abilities beside their class features. Diseases, so Divine Health has nothing to do yet. Mana on a guest's screen online.
 - Creation doesn't yet offer: hybrids, buying your own gear, spells and subclasses, Specialist, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).
 - The other four Nemeses (Hollow King, Stone Warden, Fallen Saint, Lantern-Eater). Rituals from scrolls or class lists, and outrunning it at a Fast Pace. Neither contract dungeon has a shrine, so no Nemesis there.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.

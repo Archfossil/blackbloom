@@ -321,6 +321,10 @@ func _use_abilities(foe: Fighter) -> void:
 		_fight_like_a_fighter(foe, distance, crowd)
 		_ability_wait = rng.randf_range(0.8, 1.6)
 		return
+	if fighter.data.get("job", "") == "Paladin":
+		_fight_like_a_paladin(foe, distance, crowd, hurt)
+		_ability_wait = rng.randf_range(0.8, 1.6)
+		return
 	match fighter.id:
 		"warrior":
 			if fighter.hp < fighter.max_hp * 0.45:
@@ -389,6 +393,32 @@ func _fight_like_a_fighter(foe: Fighter, distance: float, crowd: int) -> void:
 			_try(strikes[rng.randi_range(0, strikes.size() - 1)])
 	elif has.call("crushing_blow") and fighter.has_feat("crushing_blow") and distance < 3.0:
 		_try("crushing_blow")
+
+
+## A Paladin's spells: mend the hurt, bless the line, smite what's close, light up what isn't.
+## Mana runs short, so the plain blows do most of the work.
+func _fight_like_a_paladin(foe: Fighter, distance: float, crowd: int, hurt: bool) -> void:
+	var can := func(id: String) -> bool:
+		return (id in fighter.abilities or id in fighter.special_list()) and fighter.cooldown_left(id) <= 0.0 and Spells.affordable(fighter, id)
+	var mana := Spells.ready_dice(fighter)
+	if hurt and can.call("mend_wounds") and not AbilityRunner.to_heal(fighter, ClassFeatures.TOUCH).filter(func(h: Fighter) -> bool:
+			return h.hp < h.max_hp * 0.5).is_empty():
+		_try("mend_wounds")
+	elif fighter.mana_tapped > 0 and mana == 0 and distance > 6.0 and can.call("refocus"):
+		_try("refocus")
+	elif fighter.concentrating.is_empty() and crowd >= 1 and can.call("bless") and rng.randf() < 0.5:
+		_try("bless")
+	elif fighter.concentrating.is_empty() and can.call("searing_smite") and distance < 4.0 and rng.randf() < 0.4:
+		_try("searing_smite")
+	elif distance < 2.4 and crowd >= 2 and can.call("word_of_radiance"):
+		_try("word_of_radiance")
+	elif distance < 2.4 and mana > 0 and can.call("divine_smite") and rng.randf() < 0.5:
+		_try("divine_smite")
+	elif distance > 4.0 and fighter.can_see(foe.chest()):
+		for id: String in ["spirit_weapon", "guiding_bolt", "holy_flame", "hearthflame"]:
+			if can.call(id) and (Spells.cost(id) == 0 or rng.randf() < 0.35):
+				_try(id)
+				break
 
 
 func _use_class_ability(foe: Fighter) -> bool:

@@ -2392,6 +2392,8 @@ func _train(chosen: Array = [], note := "") -> void:
 	for i in Run.party.size():
 		if Run.party[i].alive and Run.party[i].data.get("job", "") == "Fighter":
 			entries.append(["Practise other Feats: %s" % Run.party[i].data.name, _swap_feats.bind(i, "")])
+		if Run.party[i].alive and Run.party[i].data.get("job", "") == "Paladin" and int(Run.party[i].data.get("level", 1)) >= 2:
+			entries.append(["Spells and the ability bar: %s" % Run.party[i].data.name, _paladin_spells.bind(i, "")])
 	entries.append(["Not now", func() -> void: pass])
 	_ask("Training", lines, entries)
 
@@ -2445,6 +2447,86 @@ func _swap_feat(i: int, k: int) -> void:
 	_ask("Instead of %s" % Feats.feat_name(sheet.feats[k]), [] as Array[String], entries)
 
 
+## A Paladin's new level: a Fighting Style at level 2, then new cantrips and spells, then the Oath's.
+func _paladin_growth(i: int) -> void:
+	var sheet := _sheet_of(i)
+	if sheet.level >= 2 and sheet.style.is_empty():
+		var styles: Array = []
+		for style: String in Spells.STYLES:
+			styles.append(["%s: %s" % [style, Spells.STYLES[style]], func() -> void:
+				sheet.style = style
+				_set_sheet(i, sheet)
+				_trained_lines.append("%s fights in the %s style." % [sheet.name, style])
+				_paladin_growth.call_deferred(i)])
+		_ask("%s: Fighting Style" % sheet.name, ["Level 2. Choose one, for good."] as Array[String], styles)
+		return
+	for cantrips: bool in [true, false]:
+		var limit: int = (Spells.PALADIN_CANTRIPS if cantrips else Spells.PALADIN_KNOWN)[sheet.level - 1]
+		if sheet.chosen_spells(cantrips).size() >= limit:
+			continue
+		var entries: Array = []
+		for id in Spells.open_to(sheet.calling_choice, sheet.level, cantrips):
+			if id in sheet.spells:
+				continue
+			entries.append(["%s: %s" % [Spells.spell_name(id), Spells.DIVINE[id].text], func() -> void:
+				sheet.spells.append(id)
+				_set_sheet(i, sheet)
+				_trained_lines.append("%s learns %s." % [sheet.name, Spells.spell_name(id)])
+				_paladin_growth.call_deferred(i)])
+		if entries.is_empty():
+			continue
+		var kind := "cantrip" if cantrips else "level %d spell or lower" % Spells.PALADIN_SPELL_LEVEL[sheet.level - 1]
+		_ask("%s: a new %s" % [sheet.name, "cantrip" if cantrips else "spell"], ["Choose a %s. Known: %s." % [kind,
+			", ".join(sheet.spells.map(Spells.spell_name)) if not sheet.spells.is_empty() else "none yet"]] as Array[String], entries)
+		return
+	var before := sheet.spells.duplicate()
+	sheet.tidy_oath()
+	for id in sheet.spells:
+		if not id in before:
+			_trained_lines.append("%s's Oath gives %s." % [sheet.name, Spells.spell_name(id)])
+	_set_sheet(i, sheet)
+	_next_level_step()
+
+
+## Out of a fight, a Paladin can swap a spell for another, or choose which sit on the bar first.
+func _paladin_spells(i: int, note: String) -> void:
+	var sheet := _sheet_of(i)
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	var bar: Array = HeroKits.paladin_moves(sheet).abilities
+	lines.append("On the bar: %s." % ", ".join(bar.map(func(id: String) -> String: return Abilities.DATA[id].name)))
+	var entries: Array = []
+	for id in sheet.spells:
+		if id == "searing_smite":
+			continue
+		if not id in bar:
+			entries.append(["Put %s on the bar" % Spells.spell_name(id), func() -> void:
+				sheet.spells.erase(id)
+				sheet.spells.push_front(id)
+				_set_sheet(i, sheet)
+				_paladin_spells.call_deferred(i, "%s is on the bar." % Spells.spell_name(id))])
+	for id in sheet.spells:
+		if not Spells.DIVINE[id].has("oath"):
+			entries.append(["Swap %s for another" % Spells.spell_name(id), _swap_spell.bind(i, id)])
+	entries.append(["Done", func() -> void: enter_town.call_deferred()])
+	_ask("Spells: %s" % sheet.name, lines, entries, func() -> void: enter_town())
+
+
+func _swap_spell(i: int, old: String) -> void:
+	var sheet := _sheet_of(i)
+	var entries: Array = []
+	for id in Spells.open_to(sheet.calling_choice, sheet.level, Spells.cost(old) == 0):
+		if id in sheet.spells:
+			continue
+		entries.append(["%s: %s" % [Spells.spell_name(id), Spells.DIVINE[id].text], func() -> void:
+			sheet.spells[sheet.spells.find(old)] = id
+			_set_sheet(i, sheet)
+			_paladin_spells.call_deferred(i, "%s for %s." % [Spells.spell_name(id), Spells.spell_name(old)])])
+	entries.append(["Back", _paladin_spells.bind(i, "")])
+	_ask("Instead of %s" % Spells.spell_name(old), [] as Array[String], entries)
+
+
 func _sheet_of(i: int) -> CharacterSheet:
 	var sheet := CharacterSheet.from_dict(Run.party[i].data.sheet)
 	sheet.exp = Run.party[i].exp
@@ -2483,6 +2565,8 @@ func _do_training(chosen: Array) -> void:
 				"flat": sheet.value("CON"), "total": gained, "dc": 0})
 			if sheet.job == "Fighter":
 				_level_steps.append(_learn_feat.bind(i))
+			if sheet.job == "Paladin":
+				_level_steps.append(_paladin_growth.bind(i))
 			if sheet.level == 4:
 				_level_steps.append(_improve.bind(i))
 			if sheet.level == 5:
