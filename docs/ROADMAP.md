@@ -40,7 +40,7 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 
 1. Subclasses and Talents, one class at a time (every class's done, and the first 23 Talents), rebinding powers to buttons and swapping a Talent at a rest (done)
 2. Gear: Thrown and Ranged weapons in hand, AI companions raising shields, buying gear at creation, and Masterwork armour and shields (done)
-3. A campaign linking the towns: second visits, Lifestyles and Quarters, debts, the lent wagon's return
+3. A campaign linking the towns: the road between them and second visits (done), debts and the lent wagon's return, Lifestyles
 4. The other four Nemeses; more monster traits and Omen moves
 5. Ranger: beasts, treats and bonding (beasts don't speak, so they need their own approach)
 6. More tiles, elevation, secret doors; Tension reshaping cleared ground between visits

@@ -878,9 +878,10 @@ func show_caravan() -> void:
 	_clear()
 	_mouse(false)
 	var j := Run.journey
-	var lines: Array[String] = ["%s lends you a wagon, two horses and %d crew, loaded with %d Camp Supplies." % [_client(), j.crew, j.supplies],
+	var lines: Array[String] = ["%s lends you a wagon, two horses and %d crew, loaded with %d Camp Supplies." % [_client(), j.crew, j.supplies] if not j.to
+		else "The wagon, two horses and %d crew, loaded with the %d Camp Supplies you bought.%s" % [j.crew, j.supplies, "" if j.supplies > 0 else " Nobody will eat at camp."],
 		"Armor %d   Mobility %d   Profile %d (the fewest pips the road can bring it to)" % [j.armor, j.mobility, j.low],
-		"%s: %d cards of road. Each card is eight hours; the second since camp costs Exhaustion." % [_job("trip"), j.deck.size()],
+		"%s: %d cards of road. Each card is eight hours; the second since camp costs Exhaustion." % [_job("trip") if not j.to else "%s is down the road" % _road_end(j), j.deck.size()],
 		"Each of you can take one post on the wagon. Choose a post to change who holds it."]
 	var entries: Array = [["Set out", _next_leg]]
 	for post: String in POSTS:
@@ -930,7 +931,11 @@ func _next_leg() -> void:
 		entries.append(["Make camp", func() -> void: _enter_road("camp")])
 	if j.can_take_side_path():
 		entries.append(["Take a side path", _side_path])
-	_ui.add_child(MenuScreen.create("The way home" if j.home else _job("road"), lines, entries))
+	_ui.add_child(MenuScreen.create("The way home" if j.home else "The road to %s" % _road_end(j) if j.to else _job("road"), lines, entries))
+
+
+func _road_end(j: Journey) -> String:
+	return str(Run.CONTRACTS[j.to].town)
 
 
 ## A Ranger of level 3 who could read the land now, or -1: once a day, with the next card unknown.
@@ -1688,6 +1693,11 @@ func _arrive() -> void:
 		Run.journey = null
 		_home_then.call()
 		return
+	if j.to:
+		Run.journey = null
+		Run.travel_to(j.to)
+		_start_in_town()
+		return
 	Tension.reset(Journey.tension_for(j.profile))
 	show_map()
 
@@ -1720,7 +1730,7 @@ var _asked_around := false
 
 func _start_in_town() -> void:
 	_dice = Journey.new()
-	_dice.rng.seed = hash([Run.seed_value, "town"])
+	_dice.rng.seed = hash([Run.seed_value, "town"]) if Run.settled.is_empty() else hash([Run.seed_value, "town", Run.contract])
 	_offer.assign(["supplies"])  # the client's opening term
 	_picks = 0
 	_haggled = false
@@ -2297,8 +2307,8 @@ func _outfitter(note := "") -> void:
 				Run.light_up()
 				return "%d torches, under a coat and out the door." % TORCH_BUNDLE,
 			_outfitter)])
-	if Run.journey == null and Run.job in ["", "taken"]:
-		lines.append("Camp Supplies bought: %d, on top of the client's." % Run.extra_supplies)
+	if Run.journey == null:
+		lines.append("Camp Supplies bought: %d%s." % [Run.extra_supplies, ", on top of the client's" if Run.job in ["", "taken"] else ", for the road to the next town"])
 		entries.append(["50 Camp Supplies for the wagon (%d coin)" % _cost(SHOP.supplies), _buy.bind("supplies")])
 	for i in Run.party.size():
 		if Run.party[i].alive:
@@ -3447,10 +3457,15 @@ func _leave_town() -> void:
 		"banished", "unfinished":
 			_tell("The road out", ["Report to %s at the inn first." % _client()] as Array[String])
 		_:
-			var lines: Array[String] = ["That's the end of the run for now. You leave with %d coin." % Run.coins]
+			var lines: Array[String] = ["The job here is over. Take the road to another town, or end the run with %d coin." % Run.coins]
 			if not Run.finds.is_empty():
 				lines.append("Treasure unsold: worth %d at Base Price." % Run.finds_value())
-			_ask("Leave %s?" % _job("town"), lines, [["Leave", _leave_for_good], ["Not yet", func() -> void: pass]])
+			var entries: Array = []
+			for next: String in Run.roads():
+				var town: String = Run.CONTRACTS[next].town
+				entries.append(["Take the road to %s (%s)" % [town, "been there" if Run.settled.has(next) else "they have work"], _travel.bind(next)])
+			entries.append_array([["Leave for good: end the run", _leave_for_good], ["Not yet", func() -> void: pass]])
+			_ask("Leave %s?" % _job("town"), lines, entries)
 
 
 ## Walking away: the deadline will pass with the barrow awake, and the steward wants his Advance.
@@ -3458,6 +3473,15 @@ func _give_up() -> void:
 	var back := Run.fail_job()
 	Run.shame(Towns.FAILED_JOB)
 	_leave_for_good("You hand back %d of the Advance on the way out." % back if back > 0 else "")
+
+
+## On to another town: the wagon, with what the party bought for it.
+func _travel(next: String) -> void:
+	Run.rests += 1  # the stay in town is over
+	for gain: Array in Run.invest_limelight():
+		Events.say.call_deferred("%s's name will be remembered in %s: Influence +%d" % [gain[0], _job("town"), gain[1]], Color("d8b65a"))
+	Run.journey = Journey.between(Run.contract, next, Run.seed_value)
+	show_caravan.call_deferred()
 
 
 func _set_out() -> void:

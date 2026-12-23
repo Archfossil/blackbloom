@@ -48,7 +48,8 @@ const RAIDERS := {"fernhollow": ["wolf", "wolf", "wolf"]}
 
 ## Top first. The way home is the same deck backwards.
 const DECKS := {"barrow": ["waystone", "fellow_travellers", "rutted_road"],
-	"fernhollow": ["crossroads_shrine", "deadfall", "woodcutters_camp", "wolf_pack"]}
+	"fernhollow": ["crossroads_shrine", "deadfall", "woodcutters_camp", "wolf_pack"],
+	"between": ["fellow_travellers", "waystone", "rutted_road"]}  # the road between the towns
 ## The side paths a road offers: set the next card aside, choose one of two of these, then a third card
 ## face down. On the way home the side cards are passed instead of the one skipped.
 const SIDES := {"fernhollow": ["the_grove", "webbed_hollow", "tangled_trails"]}

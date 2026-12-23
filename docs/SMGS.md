@@ -43,7 +43,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 
 ## Rulings (2026-12-22, Fernhollow)
 
-- Fernhollow is its own choice on the title screen, starting in Thornwick. A campaign linking the towns comes later.
+- Fernhollow is its own choice on the title screen, starting in Thornwick. The towns are now linked: see the campaign rulings.
 - The reeve lends the town's wagon. Buying wagons waits for Holdings and the Workshops.
 - The deadline is 15 days.
 - **The Wolf Pack** can be fought, defended against, run from, or fed (10 Camp Supplies a wolf). Killing or feeding them settles them for the whole trip: on the way home they're passed with no test. Defending or running doesn't.
@@ -267,6 +267,18 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Refused** if putting it aside would leave another Talent's prerequisite unmet, naming that Talent.
 - **Anyone in the party,** AI companions too.
 
+## Rulings (2026-12-23, the campaign)
+
+- **One campaign:** after a contract is settled, leaving town offers the road to the other town as well as ending the run. Coin, the calendar, finds and heroes carry on.
+- **Second visits:** a town whose contract is done has no new one until more are written. Its shops, healer, training, Workshops and Lifestyles still work; Influence and Limelight carry.
+- **Lifestyles** in 5-day Terms, a menu choice that moves the calendar: Work, Peaceful Rest and Recovery (the Common), Carousing (Tavern), Trade (Market), Crafting (Workshops, a cheaper make-it-yourself beside commissions).
+- **Injuries** are lost max HP and Exhaustion that only Recovery clears. No lost skill points.
+- **The Bloom calls:** past 6 Terms in town, each further day adds Dread the heroes start the next dungeon with.
+- **Debts:** a failed job's Advance that can't be paid back is a debt on each hero's sheet; that town takes Influence until it's paid, and it lasts between runs.
+- **The lent wagon** goes back when the contract is settled. The next client lends one again, until Holdings (250 gp) buy the party their own, later.
+- **Order:** the road between towns and second visits, then debts and the wagon, then Lifestyles, each committed on its own.
+- **As built (the road):** with the job done, the wagon in town offers "Take the road to" the other town, or ending the run. The road is three cards (Fellow Travellers, Waystone, Rutted Road, the other way back), with the Camp Supplies bought at the outfitter and nothing from a client. Arriving is a first visit if that town's job hasn't been taken; going back finds the job as it was left.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -329,6 +341,6 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin, Bandit, Bandit Cap
 - Creation doesn't yet offer: hybrids, spells and subclasses, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).
 - The other four Nemeses (Hollow King, Stone Warden, Fallen Saint, Lantern-Eater). Rituals from scrolls or class lists, and outrunning it at a Fast Pace. Neither contract dungeon has a shrine, so no Nemesis there.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
-- Town: Lifestyles and Quarters between Terms, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, debts when an Advance can't be paid back, the lent wagon's return, and a second visit. Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.
+- Town: Lifestyles and Quarters between Terms, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, debts when an Advance can't be paid back, and the lent wagon's return. Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.
 - The Journey: the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf, The Thing in the Wolfswood and the Unicorn, the Grove's mana for druids, a Negotiator recruiting travellers as crew, Wayfarers turning hostile, Officers who are Followers, upgrades, Convoys, crew loss, Partial Rests, lingering in camp, and the biome decks beyond the River Road's three cards. Tend isn't a camp task yet: a night's rest heals everyone anyway.
 - Balance (2026-12-21): an AI party of four wins 10 runs of the endless dungeon in 12. The barrow (2026-12-22, starting at Tension 40) is easier: 12 in 12, and 11 in 12 if they arrive late (Tension 60, a patrol due). Fernhollow's cellar too: 8 in 8, and 4 in 4 late. Every loss in the endless dungeon is in the last node. Small samples, the same seed can end differently, and an AI party isn't a player.

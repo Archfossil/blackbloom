@@ -181,6 +181,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	rumours.clear()
 	wagon.clear()
 	commissions.clear()
+	settled.clear()
 	approach = Approach.CASE
 	standing = START_STANDING.duplicate()
 	party.clear()
@@ -302,6 +303,8 @@ var limelight_due := 0
 ## Rests taken: campfires, nights on the road, stays in town. A Talent swap is one a rest
 ## (party member's swapped_at).
 var rests := 0
+## The campaign: how each town's job ended, by contract, for the towns already left behind.
+var settled := {}
 ## Masterwork being made at the Workshops: {who, item, ready (the day)}.
 var commissions: Array[Dictionary] = []
 
@@ -463,6 +466,38 @@ func load_net_snapshot(d: Dictionary) -> void:
 		var member := m.duplicate()
 		member.case = Backpack.from_net(m.case)
 		party.append(member)
+
+
+## The other towns, by contract, that a road leads to from here.
+func roads() -> Array[String]:
+	var out: Array[String] = []
+	for other: String in CONTRACTS:
+		if has_town(other) and CONTRACTS[other].town != town():
+			out.append(other)
+	return out
+
+
+## Into another town on the road between: its job as it was left (or a new one), its dungeon,
+## its Factions. The party, its coin, finds and the calendar carry on.
+func travel_to(next: String) -> void:
+	if job in ["done", "failed"]:
+		settled[contract] = job
+	contract = next
+	job = str(settled.get(next, ""))
+	terms.clear()
+	deadline = 0
+	from_town = true
+	extra_supplies = 0
+	extra_crew = 0
+	rumours.clear()
+	depth = 1
+	nemesis = {}
+	boons.clear()
+	omen = 0
+	exp_earned = {}
+	buyers.assign(CONTRACTS[next].buyers)
+	Tension.reset(CONTRACTS[next].tension)
+	_new_map()
 
 
 func descend() -> void:

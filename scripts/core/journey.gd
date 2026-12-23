@@ -18,6 +18,8 @@ const SUPPLIES_PER_HERO := 50        ## what a contract's wagon is loaded with
 const HEAVY_WAGON := 250             ## Treasure at Base Price that leaves deep ruts: Profile +1
 
 var contract := ""
+## On the road between towns: the contract whose town is at the end of it. "" on a job's road.
+var to := ""
 ## Still to come, top first.
 var deck: Array[String] = []
 ## Passed, in the order passed: the way home is this backwards.
@@ -92,6 +94,25 @@ static func out_to(p_contract: String, seed_value: int) -> Journey:
 	j.now = j.time
 	j.now_day = Run.day()
 	j.supplies = Run.extra_supplies + (SUPPLIES_PER_HERO * Run.party.size() if "supplies" in Run.terms else 0)
+	j.crew += Run.extra_crew
+	j.low = j.caravan_profile()
+	j.profile = j.low
+	return j
+
+
+## The road from one town to another: the party's own supplies, and no job at the end of it.
+static func between(from_contract: String, to_contract: String, seed_value: int) -> Journey:
+	var j := Journey.new()
+	j.contract = "between"
+	j.to = to_contract
+	j.deck.assign(JourneyCards.DECKS.between)
+	if to_contract < from_contract:
+		j.deck.reverse()  # the other way along it
+	j.rng.seed = hash([seed_value, "between", Run.watch])
+	j.time = Run.hour()
+	j.now = j.time
+	j.now_day = Run.day()
+	j.supplies = Run.extra_supplies
 	j.crew += Run.extra_crew
 	j.low = j.caravan_profile()
 	j.profile = j.low

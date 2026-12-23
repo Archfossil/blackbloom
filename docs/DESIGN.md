@@ -489,6 +489,7 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 
 ## A name in town: `scripts/data/towns.gd`, the town section of `scripts/main.gd`
 
+- **The campaign.** `Run.roads()` lists the other towns' contracts. `Journey.between` is the road there (`JourneyCards.DECKS.between`, its `to` set); `main._arrive` then calls `Run.travel_to`, which keeps the party, purse, finds and calendar, records how the town left behind ended in `Run.settled`, and sets up the next town's job, dungeon and Factions.
 - **Towns.** `Towns.DATA` gives each town a size (Small to City: the most Influence held there and how fast Limelight drains) and its districts. A Market sells Advanced gear; the Common, Simple only.
 - **Limelight.** `Run.come_home` (on the way back from the contract's dungeon) sets `limelight_due` if there's proof: the job done or Treasure. Arriving in town rolls it for each hero (`Journey.limelight_roll`, in the tray). `Run.invest_limelight`, on leaving town (setting out or for good), turns 2 into 1 Influence and drains the rest.
 - **Influence** lives on the sheet (`CharacterSheet.influence`, by town), so it goes back to the roster with the hero. `Run.influence()` is the best-known present hero's. `Run.shame` takes it from everyone; `Run.spend_influence` from the best known. It stays between `Towns.LEAST` and the town's limit.

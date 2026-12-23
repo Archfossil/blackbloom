@@ -30,6 +30,7 @@ const PARTS := {
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
 	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade", "_test_buying_gear", "_test_masterwork", "_test_workshops"],
+	"campaign": ["_test_campaign_road"],
 	"repute": ["_test_repute", "_test_law"],
 	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens", "_test_fighter_paths_sheet", "_test_fighter_paths_duel"],
 	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens", "_test_oaths_sheet", "_test_oaths_duel"],
@@ -6753,6 +6754,60 @@ func _test_workshops() -> void:
 	Run.party[who].data.sheet = sheet.to_dict()
 	Run._sent_on(who)
 	check(pack.items().any(func(i: Dictionary) -> bool: return Materials.material_of(i) == "Frostlace") and Run.party[who].data.sheet.waiting.is_empty(), "and in the pack next time")
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	main.free()
+
+
+func _test_campaign_road() -> void:
+	section("the road between the towns")
+	var mates := HeroKits.companions()
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.start_party(HeroKits.fill_party(mates[1]), 34, "barrow", true)
+	main._start_in_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	check(Run.roads() == (["fernhollow"] as Array[String]), "from Harrow's Ford, a road to Thornwick")
+	main._leave_town()
+	await ticks(1)
+	check(not main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Take the road")), "not while there's no job done")
+	Run.job = "done"
+	Run.coins = 77
+	Run.extra_supplies = 50
+	main._leave_town()
+	await ticks(1)
+	var road: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Take the road to Thornwick"))
+	check(road.size() == 1, "the job done: the road to Thornwick")
+	road[0][1].call()
+	await ticks(2)
+	var j: Journey = Run.journey
+	check(j != null and j.to == "fernhollow" and j.deck.size() == 3 and j.supplies == 50 and not j.home, "on the road, with the supplies bought")
+	check(main._ui.get_children().any(func(c: Node) -> bool: return c is MenuScreen and c.heading == "The wagon"), "the wagon first")
+	var day := Run.day()
+	j.deck.clear()
+	main._arrive()
+	while main._level == null or not main._level is TownLevel or not main._level.ready_to_play:
+		await get_tree().process_frame
+	check(Run.contract == "fernhollow" and Run.job == "" and Run.settled.get("barrow", "") == "done" and Run.coins == 77, "Thornwick: new work, the same purse")
+	check(Run.town() == "Thornwick" and Run.day() >= day and Run.map != null and Run.extra_supplies == 0, "its own dungeon and its own wagon to load")
+	Run.job = "done"
+	main._travel("barrow")
+	await ticks(2)
+	var back_road: Array[String] = []
+	back_road.assign(JourneyCards.DECKS.between)
+	back_road.reverse()
+	check(Run.journey.deck == back_road, "the same road the other way")
+	Run.journey.deck.clear()
+	main._arrive()
+	while main._level == null or not main._level is TownLevel or not main._level.ready_to_play:
+		await get_tree().process_frame
+	check(Run.contract == "barrow" and Run.job == "done" and Run.settled.get("fernhollow", "") == "done", "back at Harrow's Ford: its job is still done")
+	main._steward()
+	await ticks(1)
+	check(main._pause_menu.heading == Run.CONTRACTS.barrow.client_name, "the steward has nothing more")
 	for c in main._ui.get_children():
 		if c is DiceTray:
 			c.free()
