@@ -2,7 +2,7 @@ class_name TownLevel
 extends JourneyLevel
 ## A town to walk about in: Harrow's Ford, so far. Every place is a RoadMark that asks main.gd
 ## through landmark_requested, as on the road: "steward" at the inn, "outfitter", "healer",
-## "market", "hall:<faction>", "tavern", and "leave" at the road out.
+## "market", "hall:<faction>", "tavern", "terms" (a Term of Lifestyles) and "train" at the inn, and "leave" at the road out.
 ## The dead aren't here: they lie in the healer's back room until they're raised.
 
 const TOWN_TILES := "res://scenes/tiles/town/"
@@ -46,6 +46,7 @@ func _spawn_props() -> void:
 		else "Hold to take the road on")
 	_mark("Inn", "steward", "Hold to see %s at the inn" % Run.CONTRACTS[Run.contract].client_name)
 	_mark("Inn", "train", "Hold to train in the inn's back yard", false, Vector3(2.4, 0, 0.6))
+	_mark("Inn", "terms", "Hold to spend a Term in %s (%d days)" % [town, Lifestyles.DAYS], false, Vector3(-2.4, 0, 0.6))
 	_mark("Outfitter", "outfitter", "Hold to buy light, supplies and gear")
 	_mark("Healer", "healer", "Hold to see the healer")
 	_mark("Market", "market", "Hold to sell at the market stall")

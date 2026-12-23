@@ -183,13 +183,15 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	commissions.clear()
 	settled.clear()
 	wagon_damage = 0
+	terms_spent = 0
+	called = 0.0
 	approach = Approach.CASE
 	standing = START_STANDING.duplicate()
 	party.clear()
 	for hero: Array in heroes:
 		var sheet: Dictionary = hero[1].get("sheet", {})
 		party.append({"id": hero[0], "data": hero[1], "case": _kit(hero[1], sheet), "hp": float(hero[1].hp), "alive": true,
-			"deaths": int(sheet.get("deaths", 0)), "lost": false, "exhaustion": 0.0, "dread": 0.0, "dread_meter": 0.0, "stood": false,
+			"deaths": int(sheet.get("deaths", 0)), "lost": false, "exhaustion": lasting(hero[1]), "dread": 0.0, "dread_meter": 0.0, "stood": false,
 			"spent": {}, "drained": 0.0, "exp": int(sheet.get("exp", 0))})
 		_sent_on(party.size() - 1)
 	lead = 0
@@ -317,6 +319,38 @@ var wagon_damage := 0
 var settled := {}
 ## Masterwork being made at the Workshops: {who, item, ready (the day)}.
 var commissions: Array[Dictionary] = []
+## Terms spent in town since the party last took the road (Lifestyles).
+var terms_spent := 0
+## Dread the Bloom's call has heaped on each hero, carried into the next dungeon.
+var called := 0.0
+
+
+## Days passing in town: a Term of Lifestyles (term), training or a night in the cells. Past
+## Lifestyles.CALLS_AFTER Terms, every day of it is Dread for the next dungeon. Hands back the Dread added.
+func town_days(days: int, term := false) -> float:
+	var calling := terms_spent >= Lifestyles.CALLS_AFTER
+	if term:
+		terms_spent += 1
+	if not calling:
+		return 0.0
+	called += Lifestyles.CALL_DREAD * days
+	return Lifestyles.CALL_DREAD * days
+
+
+## On the road again: the Terms start over. The call waits for the dungeon.
+func left_town() -> void:
+	terms_spent = 0
+
+
+## Reaching the dungeon: what the Bloom's call heaped on, on everyone. Hands back how much.
+func answer_call() -> float:
+	var dread := called
+	called = 0.0
+	if dread > 0.0:
+		for member in party:
+			if member.alive and not member.lost:
+				member.dread = minf(float(member.dread) + dread, Fighter.MAX_STRAIN)
+	return dread
 
 
 func town() -> String:
@@ -439,7 +473,9 @@ func invest_limelight() -> Array:
 		if gained > 0:
 			add_influence(i, gained)
 			out.append([party[i].data.name, gained])
-		set_limelight(i, fame - gained * Towns.LIMELIGHT_PER_INFLUENCE - Towns.drain(town()))
+		var drain := 0 if party[i].get("undrained", false) else Towns.drain(town())  # a lucky night out
+		party[i].erase("undrained")
+		set_limelight(i, fame - gained * Towns.LIMELIGHT_PER_INFLUENCE - drain)
 	return out
 
 
@@ -764,12 +800,17 @@ func _refill(kind: Light) -> bool:
 	return false
 
 
+## Exhaustion from a hero's Injuries, which rest doesn't clear.
+static func lasting(data: Dictionary) -> float:
+	return minf(float(data.get("sheet", {}).get("injuries", 0)), Fighter.MAX_STRAIN)
+
+
 ## Camping: wounds and exhaustion go. Dread stays until you leave the dungeon.
 func rest() -> void:
 	for member in party:
 		if member.alive:
 			member.hp = float(member.data.hp)
-			member.exhaustion = 0.0
+			member.exhaustion = lasting(member.data)
 			member.dread_meter = 0.0
 			member.stood = false
 			member.spent = {}
@@ -996,7 +1037,7 @@ func raise_dead(who: int) -> bool:
 	var member := party[who]
 	member.alive = true
 	member.hp = float(member.data.hp)
-	member.exhaustion = float(member.deaths)
+	member.exhaustion = minf(float(member.deaths) + lasting(member.data), Fighter.MAX_STRAIN)
 	member.dread = 0.0
 	member.dread_meter = 0.0
 	member.stood = false

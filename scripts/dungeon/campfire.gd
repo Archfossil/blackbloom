@@ -41,7 +41,7 @@ func use(_hero: Fighter) -> void:
 			hero.revive()
 		hero.win_back()
 		hero.heal(hero.max_hp)
-		hero.exhaustion = 0.0
+		hero.exhaustion = hero.lasting()
 		hero.dread_meter = 0.0
 		hero.stood = false
 		hero.spent = {}

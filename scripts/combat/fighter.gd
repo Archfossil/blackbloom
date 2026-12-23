@@ -307,6 +307,11 @@ func is_up() -> bool:
 	return not escaped and state != State.DOWNED and state != State.DEAD
 
 
+## Exhaustion from Injuries: rest can't take a hero below it. Only Recovery in town clears it.
+func lasting() -> float:
+	return Run.lasting(data)
+
+
 ## How worn down this fighter is, 0 to MAX_STRAIN.
 func strain() -> float:
 	return minf(exhaustion + dread, MAX_STRAIN)

@@ -358,6 +358,16 @@ func hero_test(who: int, skill: String, dc: int, adv := false, dis := false) -> 
 	return _shut(total, dc)
 
 
+## A plain roll for the tray: count dice of `sides`, and `flat` on top.
+func roll_dice(label: String, sides: int, count := 1, flat := 0) -> int:
+	_open(label)
+	var total := _flat(flat)
+	for i in count:
+		total += _die(sides)
+	_shut(total, 0)
+	return total
+
+
 ## Fame from a job: its Limelight, and the hero's CHA modifier die on top (or off it, for a penalty).
 func limelight_roll(who: int, base: int) -> int:
 	var data: Dictionary = Run.party[who].data

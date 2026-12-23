@@ -30,7 +30,7 @@ const PARTS := {
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
 	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade", "_test_buying_gear", "_test_masterwork", "_test_workshops"],
-	"campaign": ["_test_campaign_road", "_test_debts"],
+	"campaign": ["_test_campaign_road", "_test_debts", "_test_lifestyles"],
 	"repute": ["_test_repute", "_test_law"],
 	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens", "_test_fighter_paths_sheet", "_test_fighter_paths_duel"],
 	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens", "_test_oaths_sheet", "_test_oaths_duel"],
@@ -6808,6 +6808,106 @@ func _test_campaign_road() -> void:
 	main._steward()
 	await ticks(1)
 	check(main._pause_menu.heading == Run.CONTRACTS.barrow.client_name, "the steward has nothing more")
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	main.free()
+
+
+func _test_lifestyles() -> void:
+	section("lifestyles: a Term in town")
+	var mates := HeroKits.companions()
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.start_party(HeroKits.fill_party(mates[1]), 36, "barrow", true)
+	main._start_in_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	check(main._level.marks.has("terms"), "a place at the inn to spend a Term")
+	check(Lifestyles.step("Harrow's Ford") == 2 and Lifestyles.cost("rest", "Harrow's Ford") == 10 and Lifestyles.cost("carousing", "Harrow's Ford") == 20, "a Medium town: Rest 10, Carousing 20")
+	check(Lifestyles.open_in("carousing", "Harrow's Ford") and Lifestyles.open_in("trade", "Harrow's Ford") and not Lifestyles.open_in("crafting", "Harrow's Ford")
+		and Lifestyles.open_in("crafting", "Thornwick") and not Lifestyles.open_in("carousing", "Thornwick"), "each Lifestyle where its district is")
+	check(Lifestyles.stakes("Harrow's Ford") == ([25, 50, 100] as Array[int]), "ventures up to 100")
+	check(Lifestyles.trade_return(50, 9) == 25 and Lifestyles.trade_return(50, 12) == 50 and Lifestyles.trade_return(50, 17) == 75 and Lifestyles.trade_return(50, 20) == 100, "Trade: half, back, half again, double")
+	check(Lifestyles.carouse_influence(14) == 0 and Lifestyles.carouse_influence(15) == 1 and Lifestyles.carouse_influence(22) == 2, "Carousing: Influence at 15 and 20")
+	# Work, for everyone.
+	Run.coins = 0
+	var day := Run.day()
+	var rests := Run.rests
+	main._terms()
+	await ticks(1)
+	check(main._pause_menu.buttons[0][0] == "Spend the Term (0 coin)", "everyone works, by default: nothing up front")
+	main._pause_menu.buttons[0][1].call()
+	await ticks(1)
+	check(Run.day() == day + Lifestyles.DAYS and Run.terms_spent == 1 and Run.rests == rests + 1, "five days pass, and it's a rest")
+	check(Run.coins >= Run.party.size() * Lifestyles.WORK_STEP, "Work pays: the result, and 5 more in a Medium town")
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return b[0] == "Spend another Term"), "another, if you like")
+	main.resume()
+	# Injuries.
+	var full := float(Run.party[0].data.hp)
+	main._injure(0, 2)
+	check(main._sheet_of(0).injuries == 2 and is_equal_approx(float(Run.party[0].data.hp), full - 2 * HeroKits.HP_SCALE), "an Injury is a point off max HP")
+	check(Run.party[0].exhaustion >= 2.0, "and a point of Exhaustion")
+	Run.rest()
+	check(is_equal_approx(Run.party[0].exhaustion, 2.0), "that camping doesn't clear")
+	check(CharacterSheet.from_dict(Run.party[0].data.sheet).injuries == 2, "kept on the sheet, between runs")
+	main._terms()
+	await ticks(1)
+	check(main._pause_menu.lines.any(func(l: String) -> bool: return l.contains("only Recovery clears")), "the Term menu says so")
+	main._pick_life(0)
+	await ticks(1)
+	var picks: Array = main._pause_menu.buttons.map(func(b: Array) -> String: return str(b[0]).get_slice(" ", 0))
+	check("Recovery" in picks and "Carousing" in picks and "Trade:" in picks and not "Crafting:" in picks, "a hero's choices: what this town has")
+	main.resume()
+	main._life[0] = {"id": "recovery"}
+	main._life[1] = {"id": "carousing"}
+	main._life[2] = {"id": "trade", "stake": 25}
+	Run.coins = 200
+	check(main._life_cost(0) == 10 and main._life_cost(1) == 20 and main._life_cost(2) == 25, "what each costs up front")
+	main._spend_term()
+	await ticks(1)
+	check(main._sheet_of(0).injuries < 2 and Run.party[0].exhaustion < 2.0, "Recovery mends 1d4 of them")
+	check(main._pause_menu.lines.any(func(l: String) -> bool: return l.contains("venture of 25")), "the venture comes back as something")
+	main.resume()
+	# The Bloom calls.
+	Run.terms_spent = Lifestyles.CALLS_AFTER
+	main._life.clear()
+	main._spend_term()
+	await ticks(1)
+	check(is_equal_approx(Run.called, Lifestyles.CALL_DREAD * Lifestyles.DAYS), "past 6 Terms, every day is Dread to come")
+	check(is_equal_approx(Run.town_days(5), 5.0) and is_equal_approx(Run.called, 10.0), "training days too")
+	main.resume()
+	Run.left_town()
+	check(Run.terms_spent == 0 and is_equal_approx(Run.called, 10.0), "the road starts the count over; the call waits")
+	check(is_equal_approx(Run.answer_call(), 10.0) and Run.party.all(func(m: Dictionary) -> bool: return is_equal_approx(float(m.dread), 10.0)) and Run.called == 0.0, "the dungeon: Dread on everyone")
+	# A lucky night: Limelight that doesn't fade.
+	Run.set_limelight(0, 1)
+	Run.set_limelight(1, 1)
+	Run.party[1].erase("undrained")  # the night out above may have rolled a six
+	Run.party[0].undrained = true
+	Run.invest_limelight()
+	check(Run.limelight_of(0) == 1 and Run.limelight_of(1) == 0 and not Run.party[0].has("undrained"), "Carousing's six: Limelight kept, once")
+	# Crafting.
+	var sheet: CharacterSheet = main._sheet_of(3)
+	sheet.advances.append(Lifestyles.CRAFT_SKILL)
+	main._set_sheet(3, sheet)
+	check(Lifestyles.craft_tier(main._sheet_of(3)) >= 1, "trained in Crafting")
+	var piece: Dictionary = Catalog.for_sale([sheet.job], 1)[0]
+	var choice := {"id": "crafting", "piece": piece.name, "price": int(piece.entry.price)}
+	main._life[3] = choice
+	check(main._life_cost(3) == int(piece.entry.price) / 2, "materials: half the price, up front")
+	Run.coins = 1000
+	var done := false
+	for i in 30:
+		var line: String = main._craft(3, choice)
+		if line.contains("finished"):
+			done = true
+			break
+		if i == 0:
+			check(not main._sheet_of(3).crafting.is_empty(), "the work carries over")
+	check(done and main._sheet_of(3).crafting.is_empty() and ((Run.party[3].case as Backpack).items().any(func(it: Dictionary) -> bool: return it.get("name", "") == piece.name)
+		or Run.wagon.any(func(it: Dictionary) -> bool: return it.get("name", "") == piece.name)), "made, and handed over")
 	for c in main._ui.get_children():
 		if c is DiceTray:
 			c.free()

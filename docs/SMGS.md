@@ -287,6 +287,19 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **The lent wagon goes back** at settling: 10 gp for each point of Armor it lost, 50 at most, out of the pay. Waived if there's no pay.
 - **Treasure in the wagon** rides on in the carter's wagon, or waits in town (in a hero's pack next run) if the run ends. Nothing is lost to the wagon's return.
 
+## Rulings (2026-12-23, Lifestyles)
+
+- **Where:** "Spend a Term" at the inn. Each hero picks a Lifestyle (the player picks for AI companions), 5 days pass, and the rolls go to the dice tray with a summary. Costs scale with the town's size step (Small 1 to City 4; both towns are Medium, 2).
+- **Work** (the Common): the hero's best trained skill; earn the result, +5 coin a step past Small. No Promotion until there are Assignments.
+- **Peaceful Rest:** 10 coin in a Medium town. Wounds and ordinary Exhaustion go.
+- **Recovery:** a rest that also wins back 1d4 points of Injury. No Caretaker until there's a Temple. (Priced like Peaceful Rest: a ruling of the build.)
+- **Carousing** (Tavern, 20 coin): CHA (Performance) gives 1 Influence at 15, 2 at 20. Then a d6: 1 a brawl (an Injury, 1d4-1 points), 2 lose 1d6x5 coin, 3 a rumour not yet heard, 4 a contact (+1 Influence), 5 a job offered (counts as a 4 while neither town has a second job), 6 Limelight doesn't drain when you next leave.
+- **Trade** (Market): a venture of 25, 50 or 100 coin, and CHA (Oration): under 10 half back, 10-14 the stake back, 15-19 back plus half, 20+ double.
+- **Crafting** (Workshops): a piece from the hero's own class catalogues, Simple when Trained in INT (Crafting), Advanced when Adept. Materials are half the price, up front. Each Term adds the result x5 coin of progress, kept on the sheet between Terms and runs; under 10, no progress and another quarter of the price in materials. Untrained heroes can't take it.
+- **Injuries:** each point is -1 max HP and 1 Exhaustion that rest won't clear, kept on the sheet between runs. Only Recovery clears them. For now only Carousing's brawl gives them.
+- **The Bloom calls:** counted in Terms since the party last took the road. From the 7th Term on, each day in town (Terms, training, a night in the cells) is 1 Dread on every hero, carried into the next dungeon.
+- **The deadline:** Terms are allowed with a job taken; they eat into it, and the Term menu says how many days are left.
+
 - **As built (the road):** with the job done, the wagon in town offers "Take the road to" the other town, or ending the run. The road is three cards (Fellow Travellers, Waystone, Rutted Road, the other way back), with the Camp Supplies bought at the outfitter and nothing from a client. Arriving is a first visit if that town's job hasn't been taken; going back finds the job as it was left.
 
 ## Stages
@@ -351,6 +364,6 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin, Bandit, Bandit Cap
 - Creation doesn't yet offer: hybrids, spells and subclasses, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).
 - The other four Nemeses (Hollow King, Stone Warden, Fallen Saint, Lantern-Eater). Rituals from scrolls or class lists, and outrunning it at a Fast Pace. Neither contract dungeon has a shrine, so no Nemesis there.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
-- Town: Lifestyles and Quarters between Terms, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.
+- Town: Quarters between Terms, Promotions at Work, a Temple's Caretaker for Recovery, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.
 - The Journey: the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf, The Thing in the Wolfswood and the Unicorn, the Grove's mana for druids, a Negotiator recruiting travellers as crew, Wayfarers turning hostile, Officers who are Followers, upgrades, Convoys, crew loss, Partial Rests, lingering in camp, and the biome decks beyond the River Road's three cards. Tend isn't a camp task yet: a night's rest heals everyone anyway.
 - Balance (2026-12-21): an AI party of four wins 10 runs of the endless dungeon in 12. The barrow (2026-12-22, starting at Tension 40) is easier: 12 in 12, and 11 in 12 if they arrive late (Tension 60, a patrol due). Fernhollow's cellar too: 8 in 8, and 4 in 4 late. Every loss in the endless dungeon is in the last node. Small samples, the same seed can end differently, and an AI party isn't a player.

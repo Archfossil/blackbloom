@@ -65,6 +65,10 @@ var bought: Array[String] = []
 var waiting: Array[Dictionary] = []
 ## Debts to clients, by contract: an Advance not paid back. Shared by the party that failed the job.
 var debts := {}
+## Injuries: each point is a point off max HP and a point of Exhaustion that only Recovery clears.
+var injuries := 0
+## A piece being made in Terms of Crafting: {name, price, progress}. Empty: nothing on the bench.
+var crafting := {}
 ## Talents (Talents.DATA), each "id" or "id:choice".
 var talents: Array[String] = []
 ## Gear proficiency steps from Improvements: "arsenal", "armory" or "equipment", one entry a step.
@@ -654,7 +658,7 @@ func max_hp() -> int:
 		hp += gained
 	if has_talent("toughness"):
 		hp += Talents.TOUGH * level
-	return maxi(hp, 1)
+	return maxi(hp - injuries, 1)
 
 
 func hit_dice() -> Array[int]:
@@ -770,7 +774,7 @@ func defense_bonus(worn: Variant = null) -> float:
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
-		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout, "shopped": shopped, "bought": bought, "waiting": waiting, "debts": debts}
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout, "shopped": shopped, "bought": bought, "waiting": waiting, "debts": debts, "injuries": injuries, "crafting": crafting}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -821,6 +825,10 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.waiting.assign(from.get("waiting", []))
 	for key: String in from.get("debts", {}):
 		sheet.debts[key] = int(from.debts[key])  # JSON turns ints into floats
+	sheet.injuries = int(from.get("injuries", 0))
+	var bench: Dictionary = from.get("crafting", {})
+	if not bench.is_empty():
+		sheet.crafting = {"name": str(bench.name), "price": int(bench.price), "progress": int(bench.progress)}
 	if sheet.level >= 4 and not from.has("improved"):
 		sheet.improved.assign(["earlier"])  # improved before there were Talents
 	if sheet.job == "Fighter" and (sheet.feats.is_empty() or sheet.level >= Feats.SUBCLASS_AT and sheet.subclass.is_empty()) or Spells.casts_spells(sheet.job) and sheet.calling_choice.is_empty() \

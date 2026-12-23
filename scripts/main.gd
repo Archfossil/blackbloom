@@ -1439,7 +1439,7 @@ func _offer_at_shrine(find: Dictionary) -> void:
 	for hero in _level.heroes:
 		if hero.is_up():
 			hero.heal(hero.max_hp * 0.25)
-			hero.exhaustion = maxf(hero.exhaustion - 1.0, 0.0)
+			hero.exhaustion = maxf(hero.exhaustion - 1.0, hero.lasting())
 	_tell("The shrine", ["You leave %s on the stone. The ache goes out of you." % find.name] as Array[String])
 
 
@@ -1752,6 +1752,9 @@ func _arrive() -> void:
 		_start_in_town()
 		return
 	Tension.reset(Journey.tension_for(j.profile))
+	var dread := Run.answer_call()
+	if dread > 0.0:
+		Events.say.call_deferred("You stayed too long in town. The Bloom has been calling: Dread %d each" % int(dread), Lexicon.COLOR.watch)
 	show_map()
 
 
@@ -2013,6 +2016,7 @@ func _the_watch(line: String, fine: int) -> void:
 
 func _cells(line: String) -> void:
 	Run.watch += Run.WATCHES_A_DAY
+	Run.town_days(1)
 	Run.shame(Towns.CELLS_INFLUENCE)
 	Run.set_wanted(0)
 	_tell.call_deferred("The cells", [line, "Each of you loses %d Influence here." % Towns.CELLS_INFLUENCE] as Array[String])
@@ -2069,6 +2073,8 @@ func _on_town_place(what: String, _hero: Fighter) -> void:
 			_workshops()
 		"train":
 			_train()
+		"terms":
+			_terms()
 		"leave":
 			_leave_town()
 		_:
@@ -2637,6 +2643,290 @@ func _hear(count: int) -> String:
 
 
 ## The dead lie in the healer's back room. Each death makes the next raising dearer, and leaves a mark.
+# --- Lifestyles: a Term in town ---
+
+## Each hero's choice for the next Term, by party index: {id, stake (Trade), piece and price (a new craft)}.
+var _life := {}
+
+
+func _life_of(i: int) -> Dictionary:
+	var town: String = _job("town")
+	var choice: Dictionary = _life.get(i, {"id": "work"})
+	var sheet := _sheet_of(i)
+	if not Lifestyles.open_in(choice.id, town) or choice.id == "recovery" and sheet.injuries <= 0 \
+			or choice.id == "crafting" and (Lifestyles.craft_tier(sheet) <= 0 or sheet.crafting.is_empty() and not choice.has("piece")) \
+			or choice.id == "trade" and not int(choice.get("stake", 0)) in Lifestyles.stakes(town):
+		choice = {"id": "work"}
+	return choice
+
+
+func _life_heroes() -> Array[int]:
+	var out: Array[int] = []
+	for i in Run.party.size():
+		if Run.party[i].alive and not Run.party[i].lost and Run.party[i].data.has("sheet"):
+			out.append(i)
+	return out
+
+
+## What a hero's choice costs up front: the Lifestyle, a venture's stake, a new craft's materials.
+func _life_cost(i: int) -> int:
+	var choice := _life_of(i)
+	var cost := Lifestyles.cost(choice.id, _job("town"))
+	if choice.id == "trade":
+		cost += int(choice.stake)
+	if choice.id == "crafting" and _sheet_of(i).crafting.is_empty():
+		cost += int(choice.price) / 2
+	return cost
+
+
+func _life_label(i: int) -> String:
+	var choice := _life_of(i)
+	var sheet := _sheet_of(i)
+	var town: String = _job("town")
+	match choice.id:
+		"work":
+			var skill := Lifestyles.best_skill(Run.party[i].data)
+			return "Work, at %s (%s)" % [skill, Journey.bonus_text(Run.party[i].data, skill)]
+		"trade":
+			return "Trade, a venture of %d coin (%s)" % [choice.stake, Journey.bonus_text(Run.party[i].data, Lifestyles.TRADE_SKILL)]
+		"crafting":
+			if not sheet.crafting.is_empty():
+				return "Crafting, the %s (%d of %d done)" % [sheet.crafting.name, sheet.crafting.progress, sheet.crafting.price]
+			return "Crafting, a %s (materials %d coin)" % [choice.piece, int(choice.price) / 2]
+	var cost := Lifestyles.cost(choice.id, town)
+	return "%s%s" % [Lifestyles.DATA[choice.id].name, " (%d coin)" % cost if cost > 0 else ""]
+
+
+func _terms(note := "") -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("A Term is %d days in %s, and each of you spends it one way. It's %s." % [Lifestyles.DAYS, _job("town"), Calendar.long_date(Run.day())])
+	if Run.job == "taken":
+		lines.append(_deadline_line())
+	if Run.terms_spent >= Lifestyles.CALLS_AFTER:
+		lines.append("The Bloom is calling. Every day more here is Dread %d for each of you in the next dungeon: %d so far." % [int(Lifestyles.CALL_DREAD), int(Run.called)])
+	else:
+		lines.append("Terms here since the road: %d. After %d, the Bloom calls: every day more becomes Dread in the next dungeon." % [Run.terms_spent, Lifestyles.CALLS_AFTER])
+	var total := 0
+	var heroes := _life_heroes()
+	for i in heroes:
+		total += _life_cost(i)
+		var sheet := _sheet_of(i)
+		if sheet.injuries > 0:
+			lines.append("%s carries %d Injur%s: %d max HP and %d Exhaustion that only Recovery clears." % [sheet.name, sheet.injuries,
+				"y" if sheet.injuries == 1 else "ies", sheet.injuries, sheet.injuries])
+	lines.append("You have %d coin." % Run.coins)
+	var entries: Array = []
+	if heroes.is_empty():
+		lines.append("Nobody here can spend a Term.")
+	elif total <= Run.coins:
+		entries.append(["Spend the Term (%d coin)" % total, _spend_term])
+	else:
+		lines.append("That's %d coin up front. You have %d." % [total, Run.coins])
+	for i in heroes:
+		entries.append(["%s: %s" % [Run.party[i].data.name, _life_label(i)], _pick_life.bind(i)])
+	entries.append(["Not now", func() -> void: pass])
+	_ask("A Term in %s" % _job("town"), lines, entries)
+
+
+func _pick_life(i: int) -> void:
+	var town: String = _job("town")
+	var sheet := _sheet_of(i)
+	var data: Dictionary = Run.party[i].data
+	var set_to := func(choice: Dictionary) -> void:
+		_life[i] = choice
+		_terms.call_deferred()
+	var lines: Array[String] = ["How does %s spend the Term?" % sheet.name]
+	var entries: Array = []
+	for id: String in Lifestyles.ORDER:
+		if not Lifestyles.open_in(id, town):
+			continue
+		var text: String = Lifestyles.DATA[id].text
+		match id:
+			"work":
+				var skill := Lifestyles.best_skill(data)
+				entries.append(["Work: %s (%s). %s" % [skill, Journey.bonus_text(data, skill), text % Lifestyles.WORK_STEP], set_to.bind({"id": id})])
+			"recovery":
+				if sheet.injuries > 0:
+					entries.append(["Recovery (%d coin). %s" % [Lifestyles.cost(id, town), text], set_to.bind({"id": id})])
+			"trade":
+				for stake in Lifestyles.stakes(town):
+					entries.append(["Trade: a venture of %d coin (%s). %s" % [stake, Journey.bonus_text(data, Lifestyles.TRADE_SKILL), text], set_to.bind({"id": id, "stake": stake})])
+			"crafting":
+				if Lifestyles.craft_tier(sheet) <= 0:
+					lines.append("%s isn't trained in %s, so can't take up Crafting." % [sheet.name, Lifestyles.CRAFT_SKILL])
+				elif not sheet.crafting.is_empty():
+					entries.append(["Crafting: go on with the %s (%d of %d done; %s)" % [sheet.crafting.name, sheet.crafting.progress, sheet.crafting.price,
+						Journey.bonus_text(data, Lifestyles.CRAFT_SKILL)], set_to.bind({"id": id})])
+				else:
+					entries.append(["Crafting: choose a piece to make. %s" % text, _pick_craft.bind(i)])
+			_:
+				var cost := Lifestyles.cost(id, town)
+				entries.append(["%s%s. %s" % [Lifestyles.DATA[id].name, " (%d coin)" % cost if cost > 0 else "", text], set_to.bind({"id": id})])
+	entries.append(["Back", _terms.bind("")])
+	_ask("%s's Term" % sheet.name, lines, entries)
+
+
+## A piece from the hero's own catalogues, up to what their Crafting allows.
+func _pick_craft(i: int) -> void:
+	var sheet := _sheet_of(i)
+	var lines: Array[String] = ["Materials cost half the piece's price, paid when the work starts. Each Term adds %s result x %d coin of progress towards the price; under %d, nothing, and another quarter of the price in materials." % [
+		Lifestyles.CRAFT_SKILL, Lifestyles.CRAFT_PER, Lifestyles.CRAFT_FAILS]]
+	lines.append("%s can make %s pieces." % [sheet.name, "Simple and Advanced" if Lifestyles.craft_tier(sheet) >= 2 else "Simple"])
+	var entries: Array = []
+	for piece: Dictionary in Catalog.for_sale([sheet.job], Lifestyles.craft_tier(sheet)):
+		var price := int(piece.entry.price)
+		entries.append(["%s (price %d, materials %d). %s" % [piece.name, price, price / 2, Items.gear_line(piece.name)], func() -> void:
+			_life[i] = {"id": "crafting", "piece": piece.name, "price": price}
+			_terms.call_deferred()])
+	entries.append(["Back", _pick_life.bind(i)])
+	_ask("%s at the bench" % sheet.name, lines, entries)
+
+
+func _spend_term() -> void:
+	var heroes := _life_heroes()
+	var total := 0
+	for i in heroes:
+		total += _life_cost(i)
+	if total > Run.coins:
+		_terms.call_deferred("You can't pay for that.")
+		return
+	Run.coins -= total
+	Run.watch += Run.WATCHES_A_DAY * Lifestyles.DAYS
+	Run.rests += 1  # five days and nights
+	var lines: Array[String] = ["%d days pass in %s. It's %s." % [Lifestyles.DAYS, _job("town"), Calendar.long_date(Run.day())]]
+	for i in heroes:
+		lines.append_array(_live(i, _life_of(i)))
+	var calling := Run.town_days(Lifestyles.DAYS, true)
+	if calling > 0.0:
+		lines.append("The Bloom is calling, and you're still here: Dread %d each when you reach the next dungeon." % int(Run.called))
+	elif Run.terms_spent == Lifestyles.CALLS_AFTER:
+		lines.append("That's %d Terms in town. Stay longer and the Bloom will call." % Lifestyles.CALLS_AFTER)
+	if Run.job == "taken":
+		lines.append(_deadline_line() if Run.days_left() > 0 else "The deadline has passed.")
+	lines.append_array(Run.collect_commissions())
+	lines.append("You have %d coin." % Run.coins)
+	_ask("A Term in %s" % _job("town"), lines, [["Spend another Term", _terms.bind("")], ["Go on", func() -> void: enter_town.call_deferred()]],
+		func() -> void: enter_town())
+
+
+## One hero's Term. Lines to tell.
+func _live(i: int, choice: Dictionary) -> Array[String]:
+	var member: Dictionary = Run.party[i]
+	var name: String = member.data.name
+	var town: String = _job("town")
+	var lines: Array[String] = []
+	match choice.id:
+		"work":
+			var skill := Lifestyles.best_skill(member.data)
+			var roll := _dice.hero_test(i, skill, 0)
+			var pay := maxi(int(roll[1]), 0) + Lifestyles.WORK_STEP * (Lifestyles.step(town) - 1)
+			Run.coins += pay
+			lines.append("%s works, at %s (%d): %d coin." % [name, skill, roll[1], pay])
+		"rest":
+			_rested(i)
+			lines.append("%s rests. Wounds and ordinary Exhaustion are gone." % name)
+		"recovery":
+			_rested(i)
+			var healed := mini(_dice.roll_dice("%s: Recovery" % name, 4), _sheet_of(i).injuries)
+			_injure(i, -healed)
+			var left := _sheet_of(i).injuries
+			lines.append("%s recovers %d Injur%s%s." % [name, healed, "y" if healed == 1 else "ies", ", and is whole again" if left == 0 else "; %d still to mend" % left])
+		"carousing":
+			var roll := _dice.hero_test(i, Lifestyles.CAROUSE_SKILL, Lifestyles.CAROUSE_ONE)
+			var gained := Lifestyles.carouse_influence(int(roll[1]))
+			if gained > 0:
+				Run.add_influence(i, gained)
+				lines.append("%s is the life of every night (%d): Influence +%d." % [name, roll[1], gained])
+			else:
+				lines.append("%s drinks and sings, and nobody much remembers it (%d)." % [name, roll[1]])
+			lines.append(_night_out(i))
+		"trade":
+			var stake := int(choice.stake)
+			var roll := _dice.hero_test(i, Lifestyles.TRADE_SKILL, 10)
+			var back := Lifestyles.trade_return(stake, int(roll[1]))
+			Run.coins += back
+			lines.append("%s's venture of %d coin (%d) comes back as %d." % [name, stake, roll[1], back])
+		"crafting":
+			lines.append(_craft(i, choice))
+	return lines
+
+
+## Wounds and ordinary Exhaustion go; Injuries stay.
+func _rested(i: int) -> void:
+	var member: Dictionary = Run.party[i]
+	member.hp = float(member.data.hp)
+	member.exhaustion = Run.lasting(member.data)
+	member.drained = 0.0
+
+
+## Injuries gained (or, negative, mended): max HP and the Exhaustion floor follow.
+func _injure(i: int, points: int) -> void:
+	var member: Dictionary = Run.party[i]
+	var sheet := _sheet_of(i)
+	var before := sheet.injuries
+	sheet.injuries = maxi(before + points, 0)
+	var hp := float(member.hp)
+	_set_sheet(i, sheet)
+	member.hp = minf(hp, float(member.data.hp))
+	member.exhaustion = clampf(float(member.exhaustion) + (sheet.injuries - before), Run.lasting(member.data), Fighter.MAX_STRAIN)
+
+
+## Carousing's d6: whatever the nights bring.
+func _night_out(i: int) -> String:
+	var name: String = Run.party[i].data.name
+	match _dice.roll_dice("%s: the nights" % name, 6):
+		1:
+			var points := maxi(_dice.roll_dice("%s: the brawl" % name, 4, 1, -1), 0)
+			if points == 0:
+				return "A brawl breaks out, and %s walks away from it with bruises." % name
+			_injure(i, points)
+			return "A brawl breaks out. %s takes %d Injur%s." % [name, points, "y" if points == 1 else "ies"]
+		2:
+			var lost := mini(_dice.roll_dice("%s: the purse" % name, 6) * 5, Run.coins)
+			Run.coins -= lost
+			return "%s wakes with a lighter purse: %d coin gone." % [name, lost]
+		3:
+			if Rumours.unheard(Run.contract, Run.rumours).is_empty():
+				return "%s hears plenty of talk, none of it new." % name
+			return "%s hears something over the cups. %s" % [name, _hear(1)]
+		4:
+			Run.add_influence(i, 1)
+			return "%s makes a friend worth having: Influence +1." % name
+		5:
+			Run.add_influence(i, 1)  # no other work in town yet: a job offered becomes a friend
+			return "Someone wants to hire %s, but there's no other work here yet. They'll remember the name: Influence +1." % name
+	Run.party[i].undrained = true
+	return "%s is the talk of %s: their Limelight won't fade when you next leave." % [name, _job("town")]
+
+
+## A Term at the bench: progress towards the price, or materials wasted. Done, it goes in the pack.
+func _craft(i: int, choice: Dictionary) -> String:
+	var name: String = Run.party[i].data.name
+	var bench: Dictionary = (Run.party[i].data.sheet.get("crafting", {}) as Dictionary).duplicate()
+	if bench.is_empty():
+		bench = {"name": choice.piece, "price": int(choice.price), "progress": 0}  # materials paid up front
+	var roll := _dice.hero_test(i, Lifestyles.CRAFT_SKILL, Lifestyles.CRAFT_FAILS)
+	var line := ""
+	if not roll[0]:
+		var waste := mini(int(bench.price) / 4, Run.coins)
+		Run.coins -= waste
+		line = "%s botches the %s (%d): no progress, and %d coin more in materials." % [name, bench.name, roll[1], waste]
+	else:
+		bench.progress = int(bench.progress) + int(roll[1]) * Lifestyles.CRAFT_PER
+		line = "%s works on the %s (%d): %d of %d done." % [name, bench.name, roll[1], mini(bench.progress, bench.price), bench.price]
+	if int(bench.progress) >= int(bench.price):
+		Run.party[i].data.sheet.crafting = {}
+		_life[i] = {"id": "work"}
+		if Run.give(Items.gear(bench.name), i):
+			return line + " It's finished, and in %s's pack." % name
+		Run.wagon.append(Items.gear(bench.name))
+		return line + " It's finished. There's no room in the pack, so it's in the wagon."
+	Run.party[i].data.sheet.crafting = bench
+	return line
+
+
 # --- Training ---
 
 const TRAINING_DAYS := 5
@@ -3318,6 +3608,7 @@ func _do_training(chosen: Array) -> void:
 		cost += _sheet_of(i).training_cost()
 	Run.coins -= cost
 	Run.watch += Run.WATCHES_A_DAY * TRAINING_DAYS
+	Run.town_days(TRAINING_DAYS)
 	_level_steps.clear()
 	Run.rests += 1  # days in the yard
 	_trained_lines = ["%d days pass in the inn's back yard. It's %s." % [TRAINING_DAYS, Calendar.long_date(Run.day())]]
@@ -3585,6 +3876,7 @@ func _travel(next: String) -> void:
 		return
 	Run.coins -= _carter()
 	Run.rests += 1  # the stay in town is over
+	Run.left_town()
 	for gain: Array in Run.invest_limelight():
 		Events.say.call_deferred("%s's name will be remembered in %s: Influence +%d" % [gain[0], _job("town"), gain[1]], Color("d8b65a"))
 	Run.journey = Journey.between(Run.contract, next, Run.seed_value)
@@ -3598,6 +3890,7 @@ func _carter() -> int:
 
 func _set_out() -> void:
 	Run.rests += 1  # the stay in town is over
+	Run.left_town()
 	Run.invest_limelight()
 	Run.journey = Journey.out_to(Run.contract, Run.seed_value)
 	show_caravan.call_deferred()
