@@ -16,6 +16,18 @@ Tiles are ordinary scenes in `scenes/tiles/`. The quickest start is to duplicate
 - Put the ceiling **outside** the combiner, on collision layer **2**. Layer 1 is what denizens can walk on.
 - Cover 1.1 m high hides a crouched hero but not a standing one.
 
+## Height
+
+- Doorways stay at y = 0. Floors above or below them are reached by ramps inside the tile.
+- **A ramp's foot must open onto floor, at least 2 m clear.** A body can't step up onto a ramp's side, so put a wall or rail along any side where the ramp stands above the floor next to it. Keep ramps under 35°.
+- A drop of less than 3.05 m (10 ft) is free; deeper drops cost 1d6 per whole 10 ft.
+- Leave 2 m of headroom under anything you can walk beneath.
+- Add any new floor height to the list in `_test_levels`, and a walk up and down to `_test_ramps`.
+
+## Hidden doors
+
+Put a `CSGBox3D` named `Secret…` (outside the combiner, Use Collision on, layer 1) in a gap in a wall, its thin side across the way through. About two in three become hidden doors; the rest are freed and leave an open gap. Name loot markers behind it `SecretLoot…` so they always pay.
+
 ## Markers
 
 | Node | Where | Notes |

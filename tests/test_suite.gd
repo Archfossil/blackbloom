@@ -544,7 +544,7 @@ func _test_levels() -> void:
 		await ticks(30)
 		for f: Fighter in get_tree().get_nodes_in_group("fighters"):
 			var y := f.global_position.y
-			check([0.0, 2.0, -4.0].any(func(floor_y: float) -> bool: return absf(y - floor_y) < 0.6), "seed %d: %s stands on a floor, a gallery or a pit (y=%.2f)" % [s, f.name, y])
+			check([0.0, 2.0, 2.9, -2.5, -4.0].any(func(floor_y: float) -> bool: return absf(y - floor_y) < 0.6), "seed %d: %s stands on a floor, a gallery or a pit (y=%.2f)" % [s, f.name, y])
 		check(level.phase == NodeLevel.Phase.CASING, "seed %d: arriving unseen keeps the casing phase" % s)
 		print("  %s: %d tiles, %d packs, %d denizens, %d traps" % [kind, level.tiles.size(), level.packs.size(), level.enemies_left(), get_tree().get_nodes_in_group("traps").size()])
 		level.free()
@@ -608,7 +608,7 @@ func _test_falls() -> void:
 	hero.global_position = Vector3(0, 5.0, 0)
 	await ticks(90)
 	var lost := 999.0 - hero.hp
-	check(lost >= HeroKits.HP_SCALE and lost <= 6.0 * HeroKits.HP_SCALE, "a 5 m fall hurts: 1d6 Crush (%.0f)" % lost)
+	check(lost > 0.0 and lost <= 6.0 * HeroKits.HP_SCALE, "a 5 m fall hurts: 1d6 Crush, less armour (%.0f)" % lost)
 	# The plunge: swing as you drop onto someone.
 	var orc := Fighter.spawn("orc_raider", Enemies.data("orc_raider"), Fighter.Faction.DENIZEN)
 	arena.add_child(orc)
@@ -711,7 +711,7 @@ func _test_room_doors() -> void:
 ## Every raised or sunken floor can be walked to and from, along the path the nav mesh gives.
 func _test_ramps() -> void:
 	section("ramps up and down")
-	for row in [["pit.tscn", Vector3(-3, -4, 0), Vector3(-7, 0, 7)], ["pit.tscn", Vector3(-7, 0, 7), Vector3(-3, -4, 0)], ["undercroft.tscn", Vector3(4, 0, 6), Vector3(-6, 2, -2)], ["undercroft.tscn", Vector3(-6, 2, -2), Vector3(4, 0, 6)]]:
+	for row in [["pit.tscn", Vector3(-3, -4, 0), Vector3(-7, 0, 7)], ["pit.tscn", Vector3(-7, 0, 7), Vector3(-3, -4, 0)], ["undercroft.tscn", Vector3(4, 0, 6), Vector3(-6, 2, -2)], ["undercroft.tscn", Vector3(-6, 2, -2), Vector3(4, 0, 6)], ["chapel.tscn", Vector3(0, 0, -2.5), Vector3(-3, 2.9, 9)], ["chapel.tscn", Vector3(-3, 2.9, 9), Vector3(0, 0, -2.5)], ["warren.tscn", Vector3(-3, 0, 3), Vector3(3, 0, -3)], ["cistern.tscn", Vector3(-4, 0, -5), Vector3(4, -2.5, 0)], ["cistern.tscn", Vector3(4, -2.5, 0), Vector3(4, 0, 5)]]:
 		var level: NodeLevel = null
 		var tile: Stitcher.Placed = null
 		for s in 40:
@@ -3059,6 +3059,8 @@ func _test_nemesis_hunt() -> void:
 	hero.hp = 9999.0
 	hero.dread = 0.0  # its howl may land between the two bites
 	hero.exhaustion = 0.0
+	hero.effects.clear()  # under load, an earlier knockdown may not have worn off yet
+	hero._enter(Fighter.State.FREE)
 	hero.take_damage(100.0, hound)
 	var plain := 9999.0 - hero.hp
 	hero.hp = 9999.0
@@ -3066,7 +3068,7 @@ func _test_nemesis_hunt() -> void:
 	hero.exhaustion = 0.0
 	hero.stagger(2.0)
 	hero.take_damage(100.0, hound)
-	check(is_equal_approx(9999.0 - hero.hp, plain * Nemeses.PACK_LEADER), "it bites harder at someone staggered")
+	check(is_equal_approx(9999.0 - hero.hp, plain * Nemeses.PACK_LEADER), "it bites harder at someone staggered (%.2f, plain %.2f, effects %s)" % [9999.0 - hero.hp, plain, hero.effects.keys()])
 
 	# Leaving doesn't heal it.
 	hound.hp = hound.max_hp * 0.5
