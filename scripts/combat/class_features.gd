@@ -40,6 +40,9 @@ static func extra_damage(f: Fighter, victim: Fighter, heavy: bool, unaware: bool
 		Events.feature_used.emit(f, victim, "RETRIBUTION", HOLY)
 	if f.feature("quarry") > 0.0 and f.singled_out == victim:
 		extra += quarry_die(f, victim) * (1.0 if heavy or ranged else LIGHT_SHARE)
+		RangerPaths.horde_breaker(f, victim, quarry_die(f, victim))
+	if ranged:
+		extra += f.feature("archer")  # the Stargazer's Archer
 	if f.feature("sneak_attack") > 0.0 and f.sneak_wait <= 0.0 and (ranged or f.gear_tags.get("sneaky", false)) \
 			and (unaware or victim.has_effect("guided") or victim.has_effect("blinded") or _beset(f, victim) or RoguePaths.untouched(f, victim)):
 		f.sneak_wait = SNEAK_EVERY  # a Finesse, Precision or ranged weapon only
@@ -132,6 +135,7 @@ static func quarry(f: Fighter) -> String:
 	if foe == null:
 		return "Nobody there to hunt"
 	single_out(f, foe, "quarry")
+	RangerPaths.marked(f, foe)
 	Events.say("%s hunts the %s" % [f.display_name, foe.display_name], HUNT)
 	if f.feature("slayer") > 0.0:
 		Events.say(lore(foe), HUNT)  # Monster Lore
@@ -140,7 +144,7 @@ static func quarry(f: Fighter) -> String:
 
 ## The Quarry Die, and a size larger for a Monster Slayer against what they hunt.
 static func quarry_die(f: Fighter, victim: Fighter) -> float:
-	return f.feature("quarry") + (HeroKits.HP_SCALE if slays(f, victim) else 0.0)
+	return (f.feature("quarry") + (HeroKits.HP_SCALE if slays(f, victim) else 0.0) + RangerPaths.die_bonus(f, victim)) * RangerPaths.die_mult(f, victim)
 
 
 ## Slayer's Mark: the Monster Slayer's quarry is a Bloomspawn, Demon, Dragon, Spirit or Undead.

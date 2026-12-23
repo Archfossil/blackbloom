@@ -196,10 +196,18 @@ const DOMAINS := {
 	"Forge": {"colour": "Blue", "spells": {1: ["searing_smite", "shield_of_faith"], 3: ["overheat"], 5: ["elemental_protection"]},
 		"text": "Blessing of the Forge: at each camp, bless one hero's weapon (8 more a blow) or armour (+1 Defense) until the next. Smith's Faith: Trained in Knowledge. Soul of the Forge (level 4): Heat does 16 less to you, and Heavy armour gives you 1 more Defense. Artisan's Blessing isn't in the game yet."},
 }
-## The Ranger's subclasses: only the Monster Slayer so far, from level 2. No spells of its own.
+## The Ranger's subclasses, from level 2, chosen in training. No spells of their own.
 const HUNTS := {
 	"Monster Slayer": {"colour": "", "spells": {},
 		"text": "From level 2. Monster Lore: marking a quarry tells you what it resists and what it fears. Slayer's Mark: against a Bloomspawn, Demon, Dragon, Spirit or Undead quarry, your Quarry Die is a size larger and your hits ignore its resistances. Supernatural Defense (level 4): what your quarry puts on you wears off twice as fast."},
+	"Hunter": {"colour": "", "spells": {},
+		"text": "Hunter's Prey, one of: Giant Killer, the Quarry Die a size larger on a Large quarry; Horde Breaker, once every 4s hitting the quarry hurts a foe beside it by the die too; Wounding Shot, the die twice on a quarry below half. Hunter's Eye: when the quarry falls, the nearest foe is marked. Defensive Tactics (level 4), one of: Escape the Horde, hemmed in by two, a dodge can't be caught; Steel Will, Dread fills half as fast; Hard to Pin, +2 Defense for 4s against a foe that just hit you. Changed at camp."},
+	"Stargazer": {"colour": "", "spells": {},
+		"text": "Starlit Mark: your quarry can't lurk or hide, and the Quarry Die is Radiant, twice on a foe weak to it. Constellation, one of: the Archer, ranged blows 8 harder; the Chalice, your healing spells add the Quarry Die; the Lantern, darkness doesn't fill your Dread. Changed at camp. Starfall (level 4): once a node, a star falls where you aim: 108 Radiant within 3m, half if they dodge."},
+	"Witch Hunter": {"colour": "", "spells": {},
+		"text": "Imbued Arrows: a button loads the next arrow, and when it lands it spends a mana die: Silvered, past resistances and 28 more on Bloomspawn; Grasping, rooted 4s; or Seeking, your next shot within 4s can't be dodged. Chosen at camp. Witch Sense: wards within 9m are spotted. Spellbreaking Shot (level 4): once a node, a foe's Omen move near you is shot down."},
+	"Bounty Hunter": {"colour": "", "spells": {},
+		"text": "Bring Them In: a person you hunt, dropped by you, kneels instead of dying, and its purse pays double. No Escape (level 4): a quarry running from you is slowed, and a dodge toward it goes twice as far. Bounties in town aren't in the game yet."},
 }
 ## The Wizard's subclasses: only the Evoker so far, from level 3. Its colour depends on the Wizard's
 ## own (CharacterSheet.spell_colours).
@@ -463,7 +471,7 @@ static func _cast(f: Fighter, id: String) -> String:
 			var healed := AbilityRunner.to_heal(f, spell.range)
 			healed.sort_custom(func(a: Fighter, b: Fighter) -> bool: return a.max_hp - a.hp > b.max_hp - b.hp)
 			for friend in healed.slice(0, 6):
-				friend.heal(roll * HeroKits.HP_SCALE + f.feature("divine_healer") + Domains.disciple(f, id))
+				friend.heal(roll * HeroKits.HP_SCALE + f.feature("divine_healer") + heal_bonus(f, id))
 				Domains.blessed_healer(f, friend, id)
 			Events.say("%s prays over %d" % [f.display_name, mini(healed.size(), 6)], WHITE)
 		"guardian_spirits":
@@ -519,7 +527,7 @@ static func _cast(f: Fighter, id: String) -> String:
 			var patient := _patient(f, spell.range, false)
 			if patient == null:
 				return "Nobody beside you is hurt"
-			var amount := (spend(f, 1) + SOURCE_PB) * HeroKits.HP_SCALE + f.feature("divine_healer") + Domains.disciple(f, id)
+			var amount := (spend(f, 1) + SOURCE_PB) * HeroKits.HP_SCALE + f.feature("divine_healer") + heal_bonus(f, id)
 			patient.heal(amount)
 			Domains.blessed_healer(f, patient, id)
 			Events.feature_used.emit(f, patient, "+%d" % roundi(amount), WHITE)
@@ -620,7 +628,7 @@ static func _cast(f: Fighter, id: String) -> String:
 			var patient := _patient(f, spell.range, false)
 			if patient == null:
 				return "Nobody beside you is hurt"
-			var amount := (9.0 + spend(f, 1)) * HeroKits.HP_SCALE + Domains.disciple(f, id)
+			var amount := (9.0 + spend(f, 1)) * HeroKits.HP_SCALE + heal_bonus(f, id)
 			patient.heal(amount)
 			Domains.blessed_healer(f, patient, id)
 			Events.feature_used.emit(f, patient, "+%d" % roundi(amount), GREEN)
@@ -784,6 +792,11 @@ static func _cast(f: Fighter, id: String) -> String:
 			"void_lash", "arcane_darts", "burning_fan", "thunder_clap", "shatter_note", "fireburst", "grip_of_shadow", "lull", "hushing_word", "scorching_rays", "kindle", "overheat"]:
 		f.effects.erase("sanctuary")  # a harmful spell ends your own
 	return ""
+
+
+## What a healing spell adds: Disciple of Life, and the Stargazer's Chalice.
+static func heal_bonus(f: Fighter, id: String) -> float:
+	return Domains.disciple(f, id) + (f.feature("quarry") if f.feature("chalice") > 0.0 else 0.0)
 
 
 ## Where a patch of ground goes: on the target, if it's in reach, else where the caster aims.

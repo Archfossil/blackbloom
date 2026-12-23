@@ -439,7 +439,7 @@ func _draw_party(me: Fighter) -> void:
 			var status := me.effects.keys().filter(func(e: String) -> bool: return e in ["stalwart", "brace", "vanish", "smoked", "exposed", "camouflage", "hushed", "tongues", "surging", "crushing", "rain_of_steel", "riposte", "hobbled", "rooted",
 				"blessed", "shield_of_faith", "sanctuary", "warded", "searing", "retribution", "daylight", "guardian_spirits", "hearthfire", "feinting", "blinded", "cheap_shot", "guidance", "glowmoss", "resilient",
 				"charged", "warding", "mirrored", "muddled", "quickened", "shroud", "glimmer", "festering", "unparrying",
-				"tide", "ascendant", "agile_parry", "frightened", "sacred_weapon", "guided_strike", "overheated",
+				"tide", "ascendant", "agile_parry", "frightened", "sacred_weapon", "guided_strike", "overheated", "imbued", "escaping", "hard_to_pin",
 				"protected_cold", "protected_heat", "protected_shock", "protected_toxic"])
 			if not status.is_empty():
 				Ui.text(self, at + Vector2(0, 52), ", ".join(status), 16, Color("9ec3dd"))

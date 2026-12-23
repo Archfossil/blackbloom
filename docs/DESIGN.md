@@ -566,6 +566,11 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - **On the sheet:** `calling_choice` from level 2, chosen in `main._rogue_subclass`. `Exploits.GIVEN` adds First Aid or Sabotage free; `chosen_exploits()` leaves them out of the count. `all_specialties()` adds the Scout's two skills.
 - **Hooks:** `RoguePaths.untouched` and `sneak` in `ClassFeatures.extra_damage` (`Fighter.swung` marks a foe that has attacked); `skirmish` in `Fighter._begin_dodge`; `speed` on foot; `tended` on bleeding out; the Field Medic in First Aid and `_cast_time`; `sabotage` in `Exploits.on_hit`; `throw_charge` from `AbilityRunner`; `scout` and `scouts_ahead` in `Journey.level_of` and the camp's Scout Ahead; `secured` in `NodeLevel._check_secured`.
 
+## The Ranger's subclasses: `scripts/combat/ranger_paths.gd`, `Spells.HUNTS`
+
+- **On the sheet:** `calling_choice` from level 2 (`main._ranger_subclass`), and `prey`, `tactic`, `constellation`, `imbue` (`RangerPaths.CHOICES`, `tidy_ranger`), chosen in training and cycled at camp by `main._ranger_entries`; `fighter_data` copies them out.
+- **Hooks:** `die_bonus` and `die_mult` in `ClassFeatures.quarry_die`; `horde_breaker` and the Archer in `extra_damage`; `marked` in `quarry`; `fallen` and `takes_alive` in `Fighter.take_damage`; `escapes_horde` in `_begin_dodge`; `pinned` in `_soaked`, `was_hit` after a blow lands; `imbued_hit` on the damage, `silvered` and `sought` past resistance and the dodge; Steel Will and the Lantern on Dread; `tick` (Witch Sense, Starlit, No Escape) beside `WarPaths.tick`; `breaks_omen` in `NodeLevel._spend_omen`; `Spells.heal_bonus` for the Chalice; `secured` in `_check_secured`.
+
 ## Caster buttons: `HeroKits.caster_moves`, `Fighter.cantrips`
 
 - **Y is the cantrips:** `caster_moves` puts them in `cantrips`; `Fighter.special_list()` puts the loaded one (`loaded_cantrip`, `cantrip_at`) second. `Intent.cantrip` loads one: the player's LB + Y, or `AllyBrain._try` when it wants a cantrip that isn't loaded. `Fighter.has_move` counts the cantrips, and Channel Divinity's two.

@@ -318,10 +318,37 @@ static func ranger_features(sheet: CharacterSheet) -> Dictionary:
 		out.primeval = 1.0
 	if level >= 5:
 		out.multi_attack = 1.0
-	if sheet.calling_choice == "Monster Slayer" and level >= 2:
-		out.slayer = 1.0
-		if level >= 4:
-			out.supernatural_defense = 1.0
+	if level < RangerPaths.SUBCLASS_AT:
+		return out
+	match sheet.calling_choice:
+		"Monster Slayer":
+			out.slayer = 1.0
+			if level >= 4:
+				out.supernatural_defense = 1.0
+		"Hunter":
+			out.hunters_eye = 1.0
+			if level >= 4:
+				var tactic: String = {"Escape the Horde": "escape_horde", "Steel Will": "steel_will", "Hard to Pin": "hard_to_pin"}.get(sheet.tactic, "")
+				if not tactic.is_empty():
+					out[tactic] = 1.0
+		"Stargazer":
+			out.starlit = 1.0
+			match sheet.constellation:
+				"The Archer":
+					out.archer = RangerPaths.ARCHER * HP_SCALE
+				"The Chalice":
+					out.chalice = 1.0
+				"The Lantern":
+					out.lantern_star = 1.0
+		"Witch Hunter":
+			out.witch_sense = 1.0
+			if level >= 4:
+				out.spellbreaker = 1.0
+		"Bounty Hunter":
+			out.bring_in = 1.0
+			if level >= 4:
+				out.no_escape = 1.0
+				out.pursuing = 1.0  # a dodge toward the quarry goes twice as far, as the Avenger's
 	return out
 
 
@@ -391,6 +418,10 @@ static func ranger_moves(sheet: CharacterSheet) -> Dictionary:
 		abilities.append("refocus")
 	if sheet.level >= 3:
 		abilities.append("primeval_awareness")
+	if sheet.calling_choice == "Witch Hunter" and sheet.level >= RangerPaths.SUBCLASS_AT:
+		abilities.append("imbue_arrow")
+	if sheet.calling_choice == "Stargazer" and sheet.level >= 4:
+		abilities.append("starfall")
 	abilities.append_array(_bar_spells(sheet))
 	return {"specials": specials, "abilities": abilities}
 
@@ -472,7 +503,7 @@ const FEATURE_TEXT := {
 		["Wilderness Explorer", "On the wagon, as Guide, Quartermaster or Warden, you count as two levels higher. Foraging and scouting ahead, you roll twice and keep the better."],
 		["Fighting Style", "From level 2: Archery, Duelling or Two-Weapon Fighting."],
 		["Spells", "From level 2: Primordial spells, cast with mana dice from WIS. The cantrip takes Y, so Favoured Quarry moves to the bar, with the spells."],
-		["Subclass", "The Monster Slayer: see Subclass."],
+		["Subclass", "From level 2, chosen in training for good: the Monster Slayer, Hunter, Stargazer, Witch Hunter or Bounty Hunter. See Subclass."],
 		["Primeval Awareness", "From level 3, a mana die tells you which kinds of creature haunt the dungeon. On the road, once a day, it tells you what kind of card comes next."],
 		["Multi-Attack", "From level 5, one more light blow in a chain."]],
 	"Wizard": [["Spellcasting", "Arcane spells, cast with mana dice from WIS: cantrips, and spells prepared from your spellbook at camp or in town. Your cantrips share Y (LB + Y loads the next), your spells go on the ability bar."],
@@ -530,6 +561,8 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 		out.merge(caster_moves(sheet), true)
 	out.channel = sheet.channel
 	out.channels = sheet.channels() if sheet.job == "Cleric" else []
+	for key: String in ["prey", "tactic", "constellation", "imbue"]:
+		out[key] = sheet.get(key)
 	if sheet.job == "Wizard":
 		out.weapon = "light_crossbow"
 		if sheet.level >= 2:  # Scholar: glyphs

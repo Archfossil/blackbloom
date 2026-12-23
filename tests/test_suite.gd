@@ -35,7 +35,7 @@ const PARTS := {
 	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens", "_test_oaths_sheet", "_test_oaths_duel"],
 	"cleric": ["_test_cleric_sheet", "_test_cleric_duel", "_test_cleric_camp", "_test_domains_sheet", "_test_domains_duel"],
 	"rogue": ["_test_rogue_sheet", "_test_rogue_duel", "_test_rogue_kit", "_test_rogue_cant", "_test_rogue_paths_sheet", "_test_rogue_paths_duel"],
-	"ranger": ["_test_ranger_sheet", "_test_ranger_duel"],
+	"ranger": ["_test_ranger_sheet", "_test_ranger_duel", "_test_ranger_paths_sheet", "_test_ranger_paths_duel"],
 	"wizard": ["_test_wizard_sheet", "_test_wizard_duel"],
 }
 
@@ -5529,6 +5529,121 @@ func _test_rogue_cant() -> void:
 
 
 # --- The Ranger ---
+
+func _ranger_path(path: String, level := 5, pick := "") -> CharacterSheet:
+	var sheet := _ranger(level)
+	sheet.calling_choice = path
+	for choice: Array in RangerPaths.CHOICES.get(path, []):
+		if pick in choice[1]:
+			sheet.set(choice[0], pick)
+	sheet.tidy_feats()
+	return sheet
+
+
+func _test_ranger_paths_sheet() -> void:
+	section("the Ranger's subclasses on paper")
+	var five: Array[String] = ["Monster Slayer", "Hunter", "Stargazer", "Witch Hunter", "Bounty Hunter"]
+	check(RangerPaths.subclasses() == five, "five subclasses")
+	var hunter := _ranger_path("Hunter", 5, "Hard to Pin")
+	check(hunter.prey == "Giant Killer" and hunter.tactic == "Hard to Pin" and _ranger_path("Hunter", 3).tactic == "", "Hunter: a Prey, and Tactics from 4")
+	check(HeroKits.fighter_data(hunter).features.hard_to_pin == 1.0 and HeroKits.fighter_data(hunter).features.hunters_eye == 1.0, "Hard to Pin, Hunter's Eye")
+	var star := _ranger_path("Stargazer", 5, "The Archer")
+	var star_data := HeroKits.fighter_data(star)
+	check(star.constellation == "The Archer" and star_data.features.archer == 8.0 and "starfall" in star_data.abilities
+		and not "starfall" in HeroKits.fighter_data(_ranger_path("Stargazer", 3)).abilities, "Stargazer: the Archer, and Starfall from 4")
+	var witch := HeroKits.fighter_data(_ranger_path("Witch Hunter"))
+	check(witch.imbue == "Silvered" and "imbue_arrow" in witch.abilities and witch.features.spellbreaker == 1.0, "Witch Hunter: Imbue Arrow, Silvered unless changed; Spellbreaking Shot")
+	var bounty: Dictionary = HeroKits.fighter_data(_ranger_path("Bounty Hunter")).features
+	check(bounty.bring_in == 1.0 and bounty.no_escape == 1.0 and bounty.pursuing == 1.0, "Bounty Hunter: Bring Them In, No Escape")
+	var back := CharacterSheet.from_dict(star.to_dict())
+	check(back.calling_choice == "Stargazer" and back.constellation == "The Archer", "kept on the sheet")
+	star.calling_choice = "Hunter"
+	star.tidy_feats()
+	check(star.constellation == "" and star.prey == "Giant Killer", "a choice that isn't the subclass's goes")
+
+
+func _test_ranger_paths_duel() -> void:
+	section("the Ranger's subclasses in a duel")
+	get_tree().paused = false  # the screens before leave the game paused
+	var arena := _arena()
+	var orc := _dummy(arena, Vector3(0, 0, -1.6))
+	orc.rotation.y = PI
+	var other := _dummy(arena, Vector3(0.8, 0, -1.8))
+	# Hunter.
+	var hunter := Fighter.spawn("ranger", HeroKits.fighter_data(_ranger_path("Hunter", 5, "Giant Killer")), Fighter.Faction.PARTY)
+	arena.add_child(hunter)
+	hunter.global_position = Vector3(0, 0.02, 0)
+	await ticks(2)
+	var die := hunter.feature("quarry")
+	orc.data.monster = "Ogre"
+	check(ClassFeatures.quarry_die(hunter, orc) == die + HeroKits.HP_SCALE, "Giant Killer: a size larger on a Large foe")
+	orc.data.monster = "Orc"
+	hunter.data.prey = "Wounding Shot"
+	orc.hp = orc.max_hp * 0.4
+	check(ClassFeatures.quarry_die(hunter, orc) == die * 2.0, "Wounding Shot: twice on a quarry below half")
+	orc.hp = orc.max_hp
+	hunter.data.prey = "Horde Breaker"
+	var hp := other.hp
+	RangerPaths.horde_breaker(hunter, orc, die)
+	check(other.hp < hp, "Horde Breaker: the foe beside it is hurt too")
+	ClassFeatures.single_out(hunter, other, "quarry")
+	other.take_damage(other.max_hp * 5.0, hunter)
+	check(hunter.singled_out == orc, "Hunter's Eye: the next foe is marked when the quarry falls")
+	hunter.data.features["hard_to_pin"] = 1.0
+	RangerPaths.was_hit(hunter, orc)
+	check(RangerPaths.pinned(hunter, orc) > 0.0 and RangerPaths.pinned(hunter, null) == 0.0, "Hard to Pin")
+	hunter.retire()
+	# Stargazer.
+	var star := Fighter.spawn("ranger", HeroKits.fighter_data(_ranger_path("Stargazer", 5, "The Lantern")), Fighter.Faction.PARTY)
+	arena.add_child(star)
+	star.global_position = Vector3(0, 0.02, 0)
+	await ticks(2)
+	star.target = orc
+	ClassFeatures.quarry(star)
+	orc.lurking = true
+	await ticks(2)
+	check(not orc.lurking and orc.has_effect("starlit"), "Starlit Mark: the quarry can't lurk")
+	var skel := Fighter.spawn("skeleton", Enemies.data("skeleton"), Fighter.Faction.DENIZEN)
+	arena.add_child(skel)
+	skel.global_position = Vector3(5, 0.02, -5)
+	check(ClassFeatures.quarry_die(star, skel) == star.feature("quarry") * 2.0, "the Quarry Die is Radiant: twice on the undead")
+	skel.retire()
+	star.dread_meter = 0.0
+	star.feel_the_dark(1.0, 1.0, 0.0)
+	check(star.dread_meter == 0.0, "the Lantern: darkness doesn't fill the Dread")
+	hp = orc.hp
+	check(RangerPaths.starfall(star) == "" and RangerPaths.starfall(star) != "", "Starfall, once a node")
+	await ticks(int(Spells.GLOW * 60.0) + 10)
+	check(orc.hp < hp, "the star burns")
+	star.retire()
+	# Witch Hunter.
+	var witch := Fighter.spawn("ranger", HeroKits.fighter_data(_ranger_path("Witch Hunter", 5, "Grasping")), Fighter.Faction.PARTY)
+	arena.add_child(witch)
+	witch.global_position = Vector3(0, 0.02, 0)
+	await ticks(2)
+	var dice := Spells.ready_dice(witch)
+	check(RangerPaths.imbue_arrow(witch) == "" and witch.has_effect("imbued"), "Imbue Arrow")
+	var shot := Attack.from_weapon(witch.weapon, Dir.TOP, false)
+	shot.ranged = true
+	RangerPaths.imbued_hit(witch, orc, shot)
+	check(orc.has_effect("rooted") and Spells.ready_dice(witch) == dice - 1 and not witch.has_effect("imbued"), "a Grasping arrow roots, for a mana die")
+	check(RangerPaths.breaks_omen(orc) and not RangerPaths.breaks_omen(orc), "Spellbreaking Shot, once a node")
+	witch.retire()
+	# Bounty Hunter.
+	var bounty := Fighter.spawn("ranger", HeroKits.fighter_data(_ranger_path("Bounty Hunter")), Fighter.Faction.PARTY)
+	arena.add_child(bounty)
+	bounty.global_position = Vector3(0, 0.02, 0)
+	var bandit := Fighter.spawn("bandit", Enemies.data("bandit"), Fighter.Faction.DENIZEN)
+	arena.add_child(bandit)
+	bandit.global_position = Vector3(2, 0.02, -2)
+	await ticks(2)
+	ClassFeatures.single_out(bounty, bandit, "quarry")
+	var coins := Run.coins
+	bandit.take_damage(bandit.max_hp * 5.0, bounty)
+	check(bandit.state != Fighter.State.DEAD and bandit.pacified and bandit.has_effect("kneeling") and Run.coins > coins, "Bring Them In: the bandit kneels, and pays")
+	bandit.retire()
+	bounty.retire()
+
 
 func _ranger(level := 1) -> CharacterSheet:
 	var sheet: CharacterSheet = HeroKits.companions()[2]

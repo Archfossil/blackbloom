@@ -64,7 +64,8 @@ var stamina := 100.0
 var max_stamina := 100.0
 var exhausted := false
 var damage_mult := 1.0
-var swung := false                ## has swung at someone: no longer open to the Assassin's Assassinate
+var swung := false
+var pinned_by: Fighter             ## Hard to Pin: the foe that last hit this Hunter                ## has swung at someone: no longer open to the Assassin's Assassinate
 var hurt_mult := 1.0             ## share of incoming damage that gets through, before armour
 
 var state := State.FREE
@@ -440,6 +441,8 @@ func sees_by() -> Run.Light:
 func add_dread_meter(amount: float) -> void:
 	if amount > 0.0 and Spells.hearthguarded(self):
 		amount *= Spells.HEARTH_DREAD  # Hearthguard
+	if amount > 0.0 and feature("steel_will") > 0.0:
+		amount *= RangerPaths.STEEL_WILL  # Steel Will
 	dread_meter += amount
 	while dread_meter >= 1.0:
 		dread_meter -= 1.0
@@ -448,7 +451,7 @@ func add_dread_meter(amount: float) -> void:
 
 
 func feel_the_dark(delta: float, fill: float, ease_off: float) -> void:
-	var light := brightness()
+	var light := maxf(brightness(), HALF_LIGHT if feature("lantern_star") > 0.0 else 0.0)  # the Lantern
 	if light >= HALF_LIGHT:
 		dread_meter = maxf(dread_meter - ease_off * delta * (light - HALF_LIGHT) / (1.0 - HALF_LIGHT), 0.0)
 		return
@@ -713,6 +716,8 @@ func _begin_dodge() -> void:
 	if exhausted or has_effect("hobbled") or has_effect("rooted"):
 		return
 	_dodge_dir = intent.move.normalized() if intent.move.length() > 0.2 else -forward()
+	if RangerPaths.escapes_horde(self):
+		add_effect("escaping", DODGE_TIME)  # Escape the Horde
 	if RoguePaths.skirmish(self, _dodge_dir):
 		add_effect("skirmishing", DODGE_TIME)  # Skirmisher: free, and further
 	else:
@@ -835,7 +840,8 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	if not is_up():
 		return Result.MISS
 	var true_strike := Domains.true_strike(source, self, swing)  # Guided Strike: past every defence
-	if state == State.DODGE and state_time >= IFRAMES.x and state_time <= IFRAMES.y and not swing.seeking and not true_strike:
+	if state == State.DODGE and (state_time >= IFRAMES.x and state_time <= IFRAMES.y or has_effect("escaping")) and not swing.seeking \
+			and not true_strike and not (swing.ranged and has_effect("sought")):
 		return Result.DODGED
 	if state == State.DODGE and is_hostile_to(source) and not true_strike and Exploits.slips(self):
 		return Result.DODGED  # Slip Away
@@ -896,6 +902,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		damage *= Oaths.blow_mult(source)  # Sacred Weapon
 		damage *= Domains.flare(self, source, swing)  # Warding Flare
 	damage += ClassFeatures.extra_damage(source, self, swing.heavy, caught_unaware or guided) * source.vigour()
+	damage += RangerPaths.imbued_hit(source, self, swing)  # Imbued Arrows
 	damage *= ClassFeatures.enmity(source, self)
 	damage = Spells.protect(source, self, damage)
 	if is_hostile_to(source):
@@ -905,6 +912,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	_solid_blow = swing.heavy or caught_unaware
 	take_damage(damage, source, swing.type)
 	_solid_blow = false
+	RangerPaths.was_hit(self, source)  # Hard to Pin
 	if source.data.has("drains") and faction == Faction.PARTY:
 		_drain(source, swing, before - hp)
 	Sfx.play("hit", self)
@@ -1084,10 +1092,13 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 		Events.feature_used.emit(source, self, "WON'T STAY DOWN", Color("9fc08a"))
 	elif faction != Faction.PARTY:
 		hp = 0.0
+		if RangerPaths.takes_alive(source, self):
+			return  # Bring Them In
 		if source:
 			WarPaths.on_kill(source, self)
 			Oaths.on_kill(source, self)
 		_die()
+		RangerPaths.fallen(self)  # Hunter's Eye
 	elif has_effect("last_stand"):
 		hp = 1.0
 	elif feature("rally") > 0.0 and ClassFeatures.has_left(self, "rally"):
@@ -1109,7 +1120,7 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 func _soaked(amount: float, source: Fighter, type: String) -> float:
 	if source and amount >= MINION_HURT and data.get("minion", false):
 		amount = max_hp * 5.0
-	var armour := maxf(float(data.get("armor", 0.0)) - armor_lost + Spells.armour_bonus(self), 0.0)
+	var armour := maxf(float(data.get("armor", 0.0)) - armor_lost + Spells.armour_bonus(self) + RangerPaths.pinned(self, source), 0.0)
 	amount *= hurt_mult * (1.0 - armour) * (1.0 + strain() * STRAIN_COST)
 	if source and feature("dr") > 0.0:
 		amount = maxf(amount - feature("dr"), amount * 0.25)  # Ironclad Protector
@@ -1153,7 +1164,7 @@ func _taken_from(type: String, source: Fighter) -> float:
 	elif type in data.get("vulnerable", []):
 		share = 2.0
 		word = "WEAK TO %s"
-	elif type in data.get("resists", []) and not (source and source.singled_out == self and ClassFeatures.slays(source, self)):
+	elif type in data.get("resists", []) and not has_effect("silvered") and not (source and source.singled_out == self and ClassFeatures.slays(source, self)):
 		share = 0.5  # the Monster Slayer's mark ignores it
 		word = "RESISTS %s"
 	if source and not word.is_empty():
@@ -1370,6 +1381,7 @@ func _tick_timers(delta: float) -> void:
 	if mana_tapped > 0:
 		Spells.settle(self, delta)
 	WarPaths.tick(self, delta)
+	RangerPaths.tick(self, delta)
 	if standing and not has_effect("last_stand") and is_up() and hp <= 1.0:
 		_fall()
 	sneak_wait -= delta

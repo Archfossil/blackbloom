@@ -45,6 +45,11 @@ var kensei: Array[String] = []
 var channel := ""
 ## Blessing of the Forge on this hero until the next camp: "", "weapon" or "armour".
 var forge := ""
+## Rangers: the choices their subclass makes, changed at camp (RangerPaths.CHOICES).
+var prey := ""
+var tactic := ""
+var constellation := ""
+var imbue := ""
 ## Wizards: their second colour (Spells.WIZARD_COLOURS), beside Blue. Their School is calling_choice.
 var colour := ""
 ## Rogues: the Exploits they know (Exploits.ROGUE), best first, and their Specialist skills.
@@ -194,6 +199,7 @@ func tidy_feats() -> void:
 		channel = ""
 	elif not channel in channels():
 		channel = channels()[0]
+	tidy_ranger()
 	if Spells.casts_spells(job):
 		feats.clear()
 		tidy_spells()
@@ -229,6 +235,18 @@ func tidy_feats() -> void:
 		if not id in kept:
 			kept.append(id)
 	feats = kept.slice(0, Feats.count(level, subclass))
+
+
+## A Ranger's subclass choices: kept if still theirs, else the first; nobody else has any.
+func tidy_ranger() -> void:
+	var mine: Array = RangerPaths.CHOICES.get(calling_choice, []) if job == "Ranger" else []
+	for key: String in ["prey", "tactic", "constellation", "imbue"]:
+		var options: Array = []
+		for choice: Array in mine:
+			if choice[0] == key and level >= int(choice[3]):
+				options = choice[1]
+		var now := String(get(key))
+		set(key, now if now in options else (String(options[0]) if not options.is_empty() else ""))
 
 
 ## The Oath or Domain, Style, and spells up to the class table, keeping what was chosen.
@@ -585,7 +603,7 @@ func defense_bonus(worn: Variant = null) -> float:
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
-		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties}
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -618,6 +636,10 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.colour = str(from.get("colour", ""))
 	sheet.channel = str(from.get("channel", ""))
 	sheet.forge = str(from.get("forge", ""))
+	sheet.prey = str(from.get("prey", ""))
+	sheet.tactic = str(from.get("tactic", ""))
+	sheet.constellation = str(from.get("constellation", ""))
+	sheet.imbue = str(from.get("imbue", ""))
 	sheet.subclass = str(from.get("subclass", ""))
 	sheet.kensei.assign(from.get("kensei", []))
 	sheet.exploits.assign(from.get("exploits", []))

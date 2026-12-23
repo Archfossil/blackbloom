@@ -1260,6 +1260,7 @@ func _camp() -> void:
 				_welcome = i
 				_camp.call_deferred()])
 	entries.append_array(_forge_entry(_camp))
+	entries.append_array(_ranger_entries(_camp))
 	_ask("Abeyance", lines, entries)
 
 
@@ -2616,6 +2617,58 @@ func _swap_feat(i: int, k: int) -> void:
 	_ask("Instead of %s" % Feats.feat_name(sheet.feats[k]), [] as Array[String], entries)
 
 
+## A Ranger's subclass, at level 2: for good. Then its choice, if it has one.
+func _ranger_subclass(i: int) -> void:
+	var sheet := _sheet_of(i)
+	var entries: Array = []
+	for path in RangerPaths.subclasses():
+		entries.append(["%s: %s" % [path, Spells.HUNTS[path].text], func() -> void:
+			sheet.calling_choice = path
+			sheet.tidy_feats()
+			_set_sheet(i, sheet)
+			_trained_lines.append("%s becomes a %s." % [sheet.name, path])
+			_ranger_choices.call_deferred(i, RangerPaths.SUBCLASS_AT)])
+	_ask("%s: subclass" % sheet.name, ["Level 2. Choose one, for good."] as Array[String], entries)
+
+
+## The choices a Ranger's subclass makes from this level: Hunter's Prey, Defensive Tactics, a
+## Constellation, an Imbued Arrow. They can be changed at camp.
+func _ranger_choices(i: int, at: int) -> void:
+	var sheet := _sheet_of(i)
+	for choice: Array in RangerPaths.CHOICES.get(sheet.calling_choice, []):
+		if int(choice[3]) != at:
+			continue
+		var entries: Array = []
+		for option: String in choice[1]:
+			entries.append([option, func() -> void:
+				sheet.set(choice[0], option)
+				_set_sheet(i, sheet)
+				_trained_lines.append("%s's %s: %s." % [sheet.name, choice[2], option])
+				_next_level_step.call_deferred()])
+		_ask("%s: %s" % [sheet.name, choice[2]], ["See Subclass for each. It can be changed at camp."] as Array[String], entries)
+		return
+	_next_level_step.call_deferred()
+
+
+## At camp, a Ranger's subclass choices can be changed: an entry for each, cycling.
+func _ranger_entries(then: Callable) -> Array:
+	var out: Array = []
+	for i in Run.party.size():
+		if not Run.party[i].alive or Run.party[i].data.get("job", "") != "Ranger" or not Run.party[i].data.has("sheet"):
+			continue
+		var sheet := _sheet_of(i)
+		for choice: Array in RangerPaths.CHOICES.get(sheet.calling_choice, []):
+			if sheet.level < int(choice[3]):
+				continue
+			var options: Array = choice[1]
+			var now := String(sheet.get(choice[0]))
+			out.append(["%s's %s: %s" % [sheet.name, choice[2], now], func() -> void:
+				sheet.set(choice[0], options[(options.find(now) + 1) % options.size()])
+				_set_spells(i, sheet)
+				then.call_deferred()])
+	return out
+
+
 ## A Rogue's subclass, at level 2: for good.
 func _rogue_subclass(i: int) -> void:
 	var sheet := _sheet_of(i)
@@ -2822,6 +2875,7 @@ func _on_camped() -> void:
 	for i in _preparers():
 		entries.append(["Prepare spells: %s" % Run.party[i].data.name, _caster_spells.bind(i, "", _on_camped)])
 	entries.append_array(_forge_entry(_on_camped))
+	entries.append_array(_ranger_entries(_on_camped))
 	if entries.is_empty():
 		return
 	entries.append(["Go on", func() -> void: pass])
@@ -2870,6 +2924,10 @@ func _do_training(chosen: Array) -> void:
 				_level_steps.append(_learn_feat.bind(i))
 			if sheet.job == "Rogue" and sheet.level == RoguePaths.SUBCLASS_AT:
 				_level_steps.append(_rogue_subclass.bind(i))
+			if sheet.job == "Ranger" and sheet.level == RangerPaths.SUBCLASS_AT:
+				_level_steps.append(_ranger_subclass.bind(i))
+			if sheet.job == "Ranger" and sheet.level == RangerPaths.TACTICS_AT:
+				_level_steps.append(_ranger_choices.bind(i, RangerPaths.TACTICS_AT))
 			if sheet.job == "Rogue":
 				_level_steps.append(_rogue_growth.bind(i))
 			if Spells.casts_spells(sheet.job):

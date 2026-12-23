@@ -1081,6 +1081,9 @@ func _spend_omen(pack: Pack) -> void:
 				_add_foe(pack, move.brings[i], _ground(spot)).brain.engage(nearest_hero(spot))
 		pack.omen_spent = true
 		Run.omen -= 1
+		if RangerPaths.breaks_omen(member):
+			Events.say("Omen spent, and shot down before it takes hold.", Color("b98ad9"))
+			return
 		Events.say("Omen spent. %s" % move.text, Color("b98ad9"))
 		Sfx.play("alarm", member, -10.0)
 		return
@@ -1130,6 +1133,7 @@ func _check_secured() -> void:
 		Oaths.secured(hero)  # Sacred Weapon, Rebuke, Blade Techniques
 		Domains.secured(hero)  # War Priest, Warding Flare
 		RoguePaths.secured(hero)  # Killing Blow, Field Medic, charges
+		RangerPaths.secured(hero)  # Starfall, Spellbreaking Shot
 	squad.stand_easy()
 	phase_changed.emit(phase)
 

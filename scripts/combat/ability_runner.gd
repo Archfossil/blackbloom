@@ -137,6 +137,10 @@ static func fire(f: Fighter, id: String) -> void:
 			_or_refund(f, id, Exploits.use(f, id))
 		"throw_charge":
 			_or_refund(f, id, RoguePaths.throw_charge(f))
+		"imbue_arrow":
+			_or_refund(f, id, RangerPaths.imbue_arrow(f))
+		"starfall":
+			_or_refund(f, id, RangerPaths.starfall(f))
 		_ when Spells.known(id):
 			_or_refund(f, id, Spells.cast(f, id))
 
