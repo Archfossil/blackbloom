@@ -156,7 +156,7 @@ func _spring(victim: Fighter) -> void:
 			Events.noise.emit(global_position, 24.0, null)
 		Kind.PIT:
 			Events.say("%s goes through the floor!" % victim.display_name, Color("c2452d"))
-			victim.take_damage(Talents.trap_hurt(victim, 28.0), null, "Crush")
+			victim.take_damage(Materials.falls(victim, Talents.trap_hurt(victim, 28.0)), null, "Crush")  # Windweave
 			victim.stagger(0.8)
 			victim.add_effect("root", 3.0)
 			Events.noise.emit(global_position, 9.0, null)

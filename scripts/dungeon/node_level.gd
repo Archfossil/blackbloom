@@ -1142,6 +1142,7 @@ func _check_secured() -> void:
 		RangerPaths.secured(hero)  # Starfall, Spellbreaking Shot
 		ArcanePaths.secured(hero)  # Bladesong
 		Thrown.secured(hero, _piles)  # thrown weapons found again
+	Materials.secured(heroes)  # Living Bark
 	squad.stand_easy()
 	phase_changed.emit(phase)
 

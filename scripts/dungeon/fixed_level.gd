@@ -182,6 +182,16 @@ func _goods(room: int, id: String, words: String, treasures: Array) -> GraveGood
 	return goods
 
 
+## The last hoard: now and then a masterwork piece one of the party could wear lies in it.
+func _masterwork_in(goods: GraveGoods) -> void:
+	var jobs: Array = []
+	for member: Dictionary in Run.party:
+		jobs.append(String(member.data.get("sheet", {}).get("job", "")))
+	var piece := Materials.hoard_find(_rng, jobs)
+	if not piece.is_empty():
+		goods.gear.append(piece)
+
+
 func _trap(room: int, id: String, kind: Trap.Kind) -> Trap:
 	var snag := Trap.new()
 	snag.kind = kind

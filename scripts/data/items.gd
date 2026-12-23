@@ -120,6 +120,8 @@ static func shape(item: Dictionary) -> Array[Vector2i]:
 			out.assign(TREASURE_SHAPE[item.type])
 		"gear":
 			out.assign(info(item.name).shape)
+			if Materials.material_of(item) == "Bloom-Forged" and out == SLAB and info(item.name).armour == "body":
+				out.assign(BLOCK)  # Bloom-Forged: its weight is strange
 		"torch":
 			out.assign(PAIR)
 		_:
@@ -158,6 +160,8 @@ static func name_of(item: Dictionary) -> String:
 			return "Flask of oil"
 		"lantern":
 			return "Lantern"
+		"gear":
+			return Materials.title(item)
 	return item.name
 
 
@@ -167,6 +171,9 @@ static func describe(item: Dictionary) -> String:
 		"treasure":
 			return "%s %s, worth %d at Base Price" % [item.quality, item.type, Treasure.base_price(item.quality)]
 		"gear":
+			var material := Materials.material_of(item)
+			if material:
+				return "Masterwork (Elite: needs Expert to work). %s, +1. %s. %s" % [gear_line(item.name), Materials.DATA[material].text, "Worth %d" % Materials.price(item)]
 			return gear_line(item.name)
 		"torch":
 			return "Ten minutes of bright light. Goes in the torch tubes"

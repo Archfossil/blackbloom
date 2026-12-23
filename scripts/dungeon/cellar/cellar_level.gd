@@ -179,7 +179,7 @@ func _spawn_props() -> void:
 		[["A farmhand's carved pipe", "Heirlooms", "Low"], ["A dented brass locket", "Heirlooms", "Low"]])
 	_goods(Room.ROOTS, "Blackcaps", "Hold to gather the blackcap mushrooms", [["Blackcap mushrooms", "Flora", "Low"]])
 	_goods(Room.VAULT, "Sickle", "Hold to take the silver sickle", [["A silver harvest sickle", "Ornaments", "High"]])
-	_goods(Room.VAULT, "Silver", "Hold to take the grange's silver", [["The grange's silver", "Coins", "Good"]])
+	_masterwork_in(_goods(Room.VAULT, "Silver", "Hold to take the grange's silver", [["The grange's silver", "Coins", "Good"]]))
 	door = RootDoor.new()
 	door.level = self
 	_place_prop(door, _spot(Room.ROOTS, "Hidden"))

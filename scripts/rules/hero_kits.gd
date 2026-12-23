@@ -693,7 +693,7 @@ static func kit_hands(sheet: CharacterSheet) -> Dictionary:
 	pack.proficiency = sheet.proficiency()
 	for name: String in sheet.gear():
 		pack.wear_anywhere(Items.gear(name))
-	return {"main": pack.in_slot("main"), "off": pack.in_slot("off"), "worn": pack.worn_names()}
+	return pack.hands()
 
 
 ## What's on a hero changes their duel: armour and shield turn blows, the weapon in the main hand
@@ -727,6 +727,8 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 	var weight := String(sheet.armour(hands.worn).get("armour", "None"))
 	if sheet.has_talent("armor_expert") and weight in ["Medium", "Heavy"]:
 		defense += 1.0  # Armor Expert
+	var materials := Materials.working(hands.get("materials", {}), sheet.proficiency())
+	defense += Materials.AR * materials.size()  # Masterwork: +1 AR, a shield +1 Defense
 	var disciplined := sheet.talents.count("weapon_discipline:%s" % String(hands.main))
 	style.damage += Talents.DISCIPLINE * HeroKits.HP_SCALE * disciplined  # Weapon Discipline
 	var guard := Catalog.shield_guard(off)
@@ -752,7 +754,7 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 			"sneaky": Catalog.has_quality(main, "Finesse") or Catalog.has_quality(main, "Precision") or Catalog.has_quality(main, "Ranged"),
 			"polearm": group in ["Polearm", "Spear"] or Catalog.has_quality(main, "Reach"), "dex": sheet.score("DEX"), "kensei": kensei,
 			"armour": weight, "heavy_weapon": Catalog.has_quality(main, "Heavy") or Catalog.bulky(main),
-			"main": String(hands.main), "light": Catalog.has_quality(main, "Light")},
+			"main": String(hands.main), "light": Catalog.has_quality(main, "Light"), "materials": materials},
 	}
 
 
@@ -797,9 +799,7 @@ static func rerolled_gain(damage: String) -> float:
 static func dressed(member: Dictionary) -> Dictionary:
 	if not member.data.has("sheet"):
 		return {}
-	var case: Backpack = member.case
-	var hands := {"main": case.in_slot("main"), "off": case.in_slot("off"), "worn": case.worn_names()}
-	return worn_numbers(CharacterSheet.from_dict(member.data.sheet), hands)
+	return worn_numbers(CharacterSheet.from_dict(member.data.sheet), (member.case as Backpack).hands())
 
 
 static func companions() -> Array[CharacterSheet]:

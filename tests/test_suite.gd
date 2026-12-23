@@ -29,7 +29,7 @@ const PARTS := {
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_cellar"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
-	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade", "_test_buying_gear"],
+	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade", "_test_buying_gear", "_test_masterwork", "_test_workshops"],
 	"repute": ["_test_repute", "_test_law"],
 	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens", "_test_fighter_paths_sheet", "_test_fighter_paths_duel"],
 	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens", "_test_oaths_sheet", "_test_oaths_duel"],
@@ -6644,3 +6644,116 @@ func _test_buying_gear() -> void:
 	await ticks(1)
 	check(made.size() == 1 and made[0].bought == (["Shortbow"] as Array[String]), "Done: the hero, with what they bought")
 	creator.queue_free()
+
+
+func _test_masterwork() -> void:
+	section("Masterwork")
+	check(Materials.DATA.size() == 11, "eleven materials")
+	var light := Materials.fitting("Gambeson")
+	check("Shadowsilk" in light and "Drakescale" in light and "Living Bark" in light and not "Deep-Iron" in light and not "Stormglass" in light, "Light armour takes Light materials")
+	var shield := Materials.fitting("Heater Shield")
+	check(shield.size() == 7 and "Stormglass" in shield and not "Windweave" in shield, "a shield takes what fits Medium")
+	check(Materials.fitting("Spatha").is_empty(), "weapons wait")
+	var splint := Materials.make("Splint", "Bloom-Forged")
+	check(Items.name_of(splint) == "Bloom-Forged Splint" and Items.describe(splint).begins_with("Masterwork"), "named and described")
+	check(Items.shape(splint).size() == 4 and Items.shape(Items.gear("Splint")).size() == 6, "Bloom-Forged: Bulky armour packs smaller")
+	check(Materials.price(splint) == int(Catalog.entry("Splint").price) + 800 and Catalog.resale_item(splint) == floori(Materials.price(splint) * 0.25), "worth the piece and the material")
+	# Only an Expert gets it.
+	var expert := _fighter(1, "Ironclad Protector")
+	expert.gear_steps.assign(["armory"])
+	check(expert.proficiency().armory == 3 and _fighter(1).proficiency().armory == 1, "Ironclad Protector and a gear step: Expert Armory")
+	var plain := {"main": "Spatha", "off": "", "worn": ["Gambeson"], "materials": {}}
+	var drake := {"main": "Spatha", "off": "", "worn": ["Gambeson"], "materials": {"Gambeson": "Drakescale"}}
+	var gain: float = HeroKits.worn_numbers(expert, drake).armor - HeroKits.worn_numbers(expert, plain).armor
+	check(is_equal_approx(gain, HeroKits.ARMOUR_PER_DEFENSE) and HeroKits.worn_numbers(expert, drake).tags.materials == (["Drakescale"] as Array[String]), "+1 AR, and the property")
+	check(HeroKits.worn_numbers(_fighter(1), drake).armor == HeroKits.worn_numbers(_fighter(1), plain).armor
+		and HeroKits.worn_numbers(_fighter(1), drake).tags.materials.is_empty(), "without Expert, the plain piece")
+	var pack := Backpack.new()
+	pack.wear(Materials.make("Gambeson", "Drakescale"), "body")
+	check(pack.hands().materials == {"Gambeson": "Drakescale"}, "the pack knows what it's made of")
+	# The properties, in a fight.
+	get_tree().paused = false
+	var arena := _arena()
+	var hero := Fighter.spawn("warrior", HeroKits.fighter_data(expert), Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	var foe := _foe(arena, "goblin_cutter", Vector3(0, 0, 3))
+	await ticks(2)
+	var hurt := func(type: String) -> float:
+		hero.hp = hero.max_hp
+		hero.take_damage(40.0, null, type)
+		return hero.max_hp - hero.hp
+	var heat: float = hurt.call("Heat")
+	hero.put_on({"tags": {"materials": ["Drakescale"]}})
+	check(is_equal_approx(hurt.call("Heat"), heat * 0.5), "Drakescale: Heat halved")
+	var crush: float = hurt.call("Crush")
+	hero.put_on({"tags": {"materials": ["Deep-Iron"]}})
+	check(absf(crush - hurt.call("Crush") - HeroKits.HP_SCALE) < 0.5, "Deep-Iron: DR 1 off a blow")
+	hero.put_on({"tags": {"materials": ["Stormglass"]}})
+	var before := foe.hp
+	Materials.struck(hero, foe, Attack.new())
+	check(foe.hp < before, "Stormglass: a jolt for whoever hit them in melee")
+	var shot := Attack.new()
+	shot.shot = {"speed": 1.0}
+	before = foe.hp
+	Materials.struck(hero, foe, shot)
+	check(foe.hp == before, "not for a shot")
+	hero.put_on({"tags": {"materials": ["Wyrmbone", "Shadowsilk", "Windweave"]}})
+	check(Materials.steady(hero) and Materials.noise(hero) == Materials.QUIET and Materials.speed(hero) > 1.0 and Materials.falls(hero, 28.0) == 0.0, "Wyrmbone, Shadowsilk, Windweave")
+	hero.put_on({"tags": {"materials": ["Living Bark"]}})
+	hero.hp = 10.0
+	Materials.secured([hero])
+	check(is_equal_approx(hero.hp, 10.0 + HeroKits.HP_SCALE), "Living Bark: HP back as the place is made safe")
+	# A last hoard.
+	var finds := 0
+	var rng := RandomNumberGenerator.new()
+	var fits := true
+	for seed_value in 100:
+		rng.seed = seed_value + 1
+		var piece := Materials.hoard_find(rng, ["Fighter", "Rogue"])
+		if not piece.is_empty():
+			finds += 1
+			fits = fits and Materials.material_of(piece) in Materials.fitting(piece.name) and Catalog.tier(Catalog.entry(piece.name)) <= 2
+	check(finds > 5 and finds < 40 and fits, "now and then, a masterwork piece in the last hoard (%d in 100)" % finds)
+	arena.queue_free()
+
+
+func _test_workshops() -> void:
+	section("the Workshops")
+	var mates := HeroKits.companions()
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.start_party(HeroKits.fill_party(mates[1]), 33, "fernhollow", true)
+	Run.coins = 600
+	main.enter_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var who := 0
+	var pack: Backpack = Run.party[who].case
+	var piece := Items.gear("Gambeson")
+	check(pack.stow(piece), "a piece in the pack")
+	main._workshops()
+	await ticks(1)
+	var name: String = Run.party[who].data.name
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]) == "Rebuild %s's Gambeson" % name), "the Workshops rebuild what's in a pack")
+	main._commission_piece(who, piece)
+	await ticks(1)
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Drakescale (500 coin)")), "materials that fit, at their price")
+	main._commission(who, piece, "Drakescale", 500)
+	await ticks(1)
+	check(Run.coins == 100 and not pack.holds(piece) and Run.commissions.size() == 1 and Run.commissions[0].ready == Run.day() + Materials.DAYS, "paid for, and taken in for three days")
+	check(Run.collect_commissions().is_empty(), "not ready yet")
+	Run.watch += Run.WATCHES_A_DAY * Materials.DAYS
+	var told := Run.collect_commissions()
+	check(told.size() == 1 and pack.items().any(func(i: Dictionary) -> bool: return Materials.material_of(i) == "Drakescale"), "three days on: ready, and in the pack")
+	# Sent on after a hero who left first.
+	var sheet := CharacterSheet.from_dict(Run.party[who].data.sheet)
+	sheet.waiting.assign([Materials.make("Gambeson", "Frostlace")])
+	check(CharacterSheet.from_dict(sheet.to_dict()).waiting.size() == 1, "kept on the sheet")
+	Run.party[who].data.sheet = sheet.to_dict()
+	Run._sent_on(who)
+	check(pack.items().any(func(i: Dictionary) -> bool: return Materials.material_of(i) == "Frostlace") and Run.party[who].data.sheet.waiting.is_empty(), "and in the pack next time")
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	main.free()

@@ -180,6 +180,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	extra_crew = 0
 	rumours.clear()
 	wagon.clear()
+	commissions.clear()
 	approach = Approach.CASE
 	standing = START_STANDING.duplicate()
 	party.clear()
@@ -188,6 +189,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 		party.append({"id": hero[0], "data": hero[1], "case": _kit(hero[1], sheet), "hp": float(hero[1].hp), "alive": true,
 			"deaths": int(sheet.get("deaths", 0)), "lost": false, "exhaustion": 0.0, "dread": 0.0, "dread_meter": 0.0, "stood": false,
 			"spent": {}, "drained": 0.0, "exp": int(sheet.get("exp", 0))})
+		_sent_on(party.size() - 1)
 	lead = 0
 	lexicon.load_from(LEXICON_PATH)
 	boons.clear()
@@ -232,6 +234,33 @@ func earn(amount: int, place: String) -> int:
 	return give
 
 
+## What the Workshops sent on after a hero: in their pack now, or the wagon if it's full.
+func _sent_on(who: int) -> void:
+	var sheet: Dictionary = party[who].data.get("sheet", {})
+	for item: Dictionary in sheet.get("waiting", []):
+		if not party[who].case.stow(item):
+			wagon.append(item)
+	if sheet.has("waiting"):
+		sheet.waiting = []
+
+
+## Commissions ready by today, handed over: into the hero's pack, or the wagon. Lines to tell.
+func collect_commissions() -> Array[String]:
+	var lines: Array[String] = []
+	for job: Dictionary in commissions.duplicate():
+		if day() < int(job.ready):
+			continue
+		commissions.erase(job)
+		var who: int = job.who
+		var name: String = party[who].data.name
+		if party[who].alive and party[who].case.stow(job.item):
+			lines.append("The Workshops send word: %s's %s is ready, and in their pack" % [name, Materials.title(job.item)])
+		else:
+			wagon.append(job.item)
+			lines.append("The Workshops send word: %s's %s is ready. It's in the wagon" % [name, Materials.title(job.item)])
+	return lines
+
+
 ## A hero back for another run brings the pack they left with. Someone new gets their kit.
 static func _kit(data: Dictionary, sheet: Dictionary) -> Backpack:
 	var saved: Variant = str_to_var(str(sheet.get("kit", ""))) if not str(sheet.get("kit", "")).is_empty() else null
@@ -246,7 +275,8 @@ static func _kit(data: Dictionary, sheet: Dictionary) -> Backpack:
 ## The run is over. Heroes from the roster go back to it as they are now; the dead and the lost are gone
 ## for good. Companions and other players' heroes aren't on this roster, and are left alone.
 func settle_roster() -> void:
-	for member in party:
+	for who in party.size():
+		var member := party[who]
 		var saved: Dictionary = member.data.get("sheet", {})
 		var hero_id := str(saved.get("id", ""))
 		if hero_id.is_empty():
@@ -257,8 +287,12 @@ func settle_roster() -> void:
 		var sheet := CharacterSheet.from_dict(saved)
 		sheet.exp = member.exp
 		sheet.deaths = member.deaths
+		for job: Dictionary in commissions:  # not ready when they left: sent on after them
+			if job.who == who and not member.case.stow(job.item):
+				sheet.waiting.append(job.item)
 		sheet.kit = var_to_str((member.case as Backpack).to_net())
 		Roster.update(sheet)
+	commissions.clear()
 
 
 # --- Name in town: Towns ---
@@ -268,6 +302,8 @@ var limelight_due := 0
 ## Rests taken: campfires, nights on the road, stays in town. A Talent swap is one a rest
 ## (party member's swapped_at).
 var rests := 0
+## Masterwork being made at the Workshops: {who, item, ready (the day)}.
+var commissions: Array[Dictionary] = []
 
 
 func town() -> String:

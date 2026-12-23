@@ -95,8 +95,7 @@ static func throw(f: Fighter) -> String:
 static func redress(f: Fighter) -> void:
 	if f.pack == null or not f.data.has("sheet"):
 		return
-	var hands := {"main": f.pack.in_slot("main"), "off": f.pack.in_slot("off"), "worn": f.pack.worn_names()}
-	f.put_on(HeroKits.worn_numbers(CharacterSheet.from_dict(f.data.sheet), hands))
+	f.put_on(HeroKits.worn_numbers(CharacterSheet.from_dict(f.data.sheet), f.pack.hands()))
 	Exploits.refit(f, f.pack)
 
 

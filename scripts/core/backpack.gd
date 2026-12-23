@@ -232,6 +232,16 @@ func worn_names() -> Array:
 	return worn.values().map(func(w: Dictionary) -> String: return w.get("name", ""))
 
 
+## What's in hand and worn, for HeroKits.worn_numbers(): {main, off, worn, materials}, materials
+## naming each worn masterwork piece's material.
+func hands() -> Dictionary:
+	var materials := {}
+	for item: Dictionary in worn.values():
+		if Materials.material_of(item):
+			materials[item.name] = item.material
+	return {"main": in_slot("main"), "off": in_slot("off"), "worn": worn_names(), "materials": materials}
+
+
 ## What's in a slot, by name, or "".
 func in_slot(slot: String) -> String:
 	return String(worn.get(slot, {}).get("name", ""))

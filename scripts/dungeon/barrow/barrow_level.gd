@@ -256,6 +256,7 @@ func _build_the_hall() -> void:
 	_hoard = _goods(Room.HALL, "Hoard", "Hold to take what's in the alcove", [["A bronze sun-disc", "Ornaments", "Good"]])
 	if Run.party.size() >= 5:
 		_hoard.treasures.append(["Harrowmund's plough-blade, set with garnets", "Heirlooms", "High"])
+	_masterwork_in(_hoard)
 	for i in 3:
 		var mural := Mural.new()
 		mural.picture = i as Mural.Scene

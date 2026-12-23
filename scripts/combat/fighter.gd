@@ -491,7 +491,7 @@ func aim_direction() -> Vector3:
 
 
 func make_noise(radius: float) -> void:
-	Events.noise.emit(global_position, radius * (0.35 if has_effect("hushed") else 1.0), self)
+	Events.noise.emit(global_position, radius * (0.35 if has_effect("hushed") else 1.0) * Materials.noise(self), self)
 
 
 func cooldown_left(ability: String) -> float:
@@ -928,6 +928,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	take_damage(damage, source, swing.type)
 	_solid_blow = false
 	RangerPaths.was_hit(self, source)  # Hard to Pin
+	Materials.struck(self, source, swing)  # Stormglass
 	Talents.landed(source, self, swing)  # Slasher, Bludgeoner
 	if source.data.has("drains") and faction == Faction.PARTY:
 		_drain(source, swing, before - hp)
@@ -937,7 +938,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		Spells.lose_focus(self)  # trained in CON (Concentration), only a broken guard or going down ends it
 	if is_up() and not (state == State.WINDUP and attack.armored):
 		stagger(swing.stagger * part)
-	if swing.knockback > 0.0 and not WarPaths.steadfast(self):
+	if swing.knockback > 0.0 and not WarPaths.steadfast(self) and not Materials.steady(self):
 		velocity += source.global_position.direction_to(global_position) * swing.knockback * part * Talents.knockback(self)
 	return Result.HIT
 
@@ -1163,6 +1164,7 @@ func _soaked(amount: float, source: Fighter, type: String) -> float:
 	if has_effect("resilient") and source and type in ["Crush", "Pierce", "Slash"]:
 		amount = maxf(amount - Spells.RESILIENT * HeroKits.HP_SCALE, 0.0)  # Nature's Resilience
 	amount *= _taken_from(type, source)
+	amount = Materials.soak(self, amount, type)  # Deep-Iron
 	amount = Domains.soak(self, amount, type)  # Soul of the Forge, Elemental Protection
 	if source and source.data.get("pack_leader", false) and state == State.STAGGER:
 		amount *= Nemeses.PACK_LEADER  # the Hound goes for whoever is off their feet
@@ -1193,7 +1195,7 @@ func _taken_from(type: String, source: Fighter) -> float:
 	elif type in data.get("vulnerable", []):
 		share = 2.0
 		word = "WEAK TO %s"
-	elif type in data.get("resists", []) and not has_effect("silvered") and not Talents.pierces(source, type) and not (source and source.singled_out == self and ClassFeatures.slays(source, self)):
+	elif (type in data.get("resists", []) or type in Materials.resists(self)) and not has_effect("silvered") and not Talents.pierces(source, type) and not (source and source.singled_out == self and ClassFeatures.slays(source, self)):
 		share = 0.5  # the Monster Slayer's mark ignores it
 		word = "RESISTS %s"
 	if source and not word.is_empty():
@@ -1469,7 +1471,7 @@ func _move(delta: float) -> void:
 				wish *= Feats.HOBBLED
 			if has_effect("quickened"):
 				wish *= Spells.QUICK_STEPS
-			wish *= Oaths.alacrity(self) * RoguePaths.speed(self) * ArcanePaths.speed(self) * Talents.speed(self)
+			wish *= Oaths.alacrity(self) * RoguePaths.speed(self) * ArcanePaths.speed(self) * Talents.speed(self) * Materials.speed(self)
 			Talents.tick(self)  # Furious Charge
 			if has_effect("rooted"):
 				wish = Vector3.ZERO

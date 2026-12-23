@@ -1740,6 +1740,8 @@ func enter_town() -> void:
 	level.party_lost.connect(_on_party_lost)
 	level.rout_requested.connect(_on_rout)
 	_play(level)
+	for line: String in Run.collect_commissions():
+		Events.say.call_deferred(line, Color("d8b65a"))
 	if Run.limelight_due > 0:
 		_homecoming.call_deferred()
 	if Run.banned():
@@ -2001,8 +2003,7 @@ func _on_town_place(what: String, _hero: Fighter) -> void:
 		"tavern":
 			_tavern()
 		"workshops":
-			_tell("The Workshops", ["A wheelwright looks up from a cart bed. \"Wagons are built to order, and paid for with land, not coin.\"",
-				"Nothing here is for sale yet: wagons and their upgrades come with Holdings."] as Array[String])
+			_workshops()
 		"train":
 			_train()
 		"leave":
@@ -2235,17 +2236,17 @@ func _sell_gear(note: String) -> void:
 		if not Run.party[i].alive:
 			continue
 		for item: Dictionary in (Run.party[i].case as Backpack).items():
-			if item.kind != "gear" or Catalog.resale(item.name) <= 0:
+			if item.kind != "gear" or Catalog.resale_item(item) <= 0:
 				continue
 			var total := _haggle_total(item)
-			var price := Catalog.resale(item.name, total, inf)
+			var price := Catalog.resale_item(item, total, inf)
 			var whose: String = Run.party[i].data.name
-			entries.append(["Sell %s from %s's pack for %d%s" % [item.name, whose, price, "" if total > 0 else " (or haggle)"],
+			entries.append(["Sell %s from %s's pack for %d%s" % [Items.name_of(item), whose, price, "" if total > 0 else " (or haggle)"],
 				_gear_sold.bind(i, item, price)])
 			if total == 0:
-				entries.append(["   Haggle over the %s" % item.name, _haggle_over.bind(item, false)])
+				entries.append(["   Haggle over the %s" % Items.name_of(item), _haggle_over.bind(item, false)])
 				if inf >= 1:
-					entries.append(["   Haggle over the %s, with a friend's word (1 Influence, advantage)" % item.name, _haggle_over.bind(item, true)])
+					entries.append(["   Haggle over the %s, with a friend's word (1 Influence, advantage)" % Items.name_of(item), _haggle_over.bind(item, true)])
 	if entries.is_empty():
 		lines.append("There's no gear in your packs to sell.")
 	entries.append(["Back", _trade.bind(Factions.MARKET, "")])
@@ -2266,7 +2267,7 @@ func _haggle_over(item: Dictionary, favour: bool) -> void:
 	var total: int = _dice.hero_test(who, Catalog.HAGGLE_SKILL, 0, favour)[1]
 	_haggles.append([item, maxi(total, 1), Run.day()])
 	_sell_gear.call_deferred("%s haggles: %d. They'll go to %d for the %s." % [Run.party[who].data.name, total,
-		Catalog.resale(item.name, maxi(total, 1), Run.influence()), item.name])
+		Catalog.resale_item(item, maxi(total, 1), Run.influence()), Items.name_of(item)])
 
 
 func _gear_sold(who: int, item: Dictionary, price: int) -> void:
@@ -2334,6 +2335,57 @@ func _arms(who: int, note: String) -> void:
 	entries.append(["Pocket something while the keeper's busy (%s)" % _steal_line(), _steal_arms.bind(who)])
 	entries.append(["Back", _outfitter.bind("")])
 	_ask("The outfitter: %s" % sheet.name, lines, entries)
+
+
+## The Workshops: armour or a shield from a pack, rebuilt in a better material (Materials). The
+## party pays the material's price, and the piece is ready in Materials.DAYS days.
+func _workshops(note := "") -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append_array(Run.collect_commissions())  # waited in town till it's done
+	lines.append("An armourer's yard, with a forge at the back. \"Bring me a piece out of your pack and I'll rebuild it in something better. You pay for the stuff; it's ready in %d days.\"" % Materials.DAYS)
+	lines.append("Masterwork is Elite: only a hero Expert in its catalogue gets more out of it than the plain piece. You have %d coin." % Run.coins)
+	for job: Dictionary in Run.commissions:
+		lines.append("Being made: %s's %s, ready %s." % [Run.party[job.who].data.name, Materials.title(job.item), Calendar.long_date(int(job.ready))])
+	var entries: Array = []
+	for i in Run.party.size():
+		if not Run.party[i].alive:
+			continue
+		for item: Dictionary in (Run.party[i].case as Backpack).items():
+			if item.kind == "gear" and Materials.material_of(item).is_empty() and not Materials.fitting(item.name).is_empty():
+				entries.append(["Rebuild %s's %s" % [Run.party[i].data.name, item.name], _commission_piece.bind(i, item)])
+	if entries.is_empty():
+		lines.append("Nobody has armour or a shield in their pack. Take it off first, from the pack screen.")
+	entries.append(["Leave", func() -> void: pass])
+	_ask("The Workshops", lines, entries)
+
+
+func _commission_piece(who: int, item: Dictionary) -> void:
+	var sheet := CharacterSheet.from_dict(Run.party[who].data.sheet)
+	var lines: Array[String] = ["%s's %s. %s" % [sheet.name, item.name, Items.gear_line(item.name)]]
+	if not Materials.works_for(item.name, sheet.proficiency()):
+		lines.append("%s isn't Expert in it yet: rebuilt, it works as the plain piece for them until they are." % sheet.name)
+	lines.append("You have %d coin." % Run.coins)
+	var entries: Array = []
+	for material: String in Materials.fitting(item.name):
+		var price := _cost(int(Materials.DATA[material].price))
+		entries.append(["%s (%d coin): %s" % [material, price, Materials.DATA[material].text], _commission.bind(who, item, material, price)])
+	entries.append(["Back", _workshops.bind("")])
+	_ask("Rebuild the %s" % item.name, lines, entries)
+
+
+func _commission(who: int, item: Dictionary, material: String, price: int) -> void:
+	if Run.coins < price:
+		_workshops.call_deferred("You can't pay for that.")
+		return
+	if not (Run.party[who].case as Backpack).remove(item):
+		_workshops.call_deferred("That's not in the pack any more.")
+		return
+	Run.coins -= price
+	Run.commissions.append({"who": who, "item": Materials.make(item.name, material), "ready": Run.day() + Materials.DAYS})
+	Sfx.play("coin")
+	_workshops.call_deferred("The armourer takes the %s. \"%s. Come back %s.\"" % [item.name, material, Calendar.long_date(Run.day() + Materials.DAYS)])
 
 
 ## Advanced gear: in a town with a Market, or anywhere today once a favour's been called in.
@@ -3419,6 +3471,8 @@ func _leave_for_good(note := "") -> void:
 	var lines: Array[String] = ["%s." % _job("done") if Run.job == "done" else "%s %s." % [_job("name"), _job("still")]]
 	if note:
 		lines.append(note)
+	for job: Dictionary in Run.commissions:
+		lines.append("The Workshops will send %s's %s on after them." % [Run.party[job.who].data.name, Materials.title(job.item)])
 	for gain: Array in Run.invest_limelight():
 		lines.append("%s's name will be remembered in %s: Influence +%d." % [gain[0], _job("town"), gain[1]])
 	lines.append("You leave %s on %s, with %d coin." % [_job("town"), Calendar.long_date(Run.day()), Run.coins])

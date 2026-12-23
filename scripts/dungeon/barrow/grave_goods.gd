@@ -4,6 +4,8 @@ extends Interactable
 
 ## [[name, type, quality]]
 var treasures: Array = []
+## Gear lying with it: Items.gear() dicts, a masterwork piece now and then.
+var gear: Array[Dictionary] = []
 var words := "Hold to search"
 ## Called when somebody starts taking things. Not everyone here is as dead as they look.
 var disturbed := Callable()
@@ -30,6 +32,8 @@ func use(hero: Fighter) -> void:
 	restore_used()
 	for treasure: Array in treasures:
 		Events.item_found.emit(Items.treasure(treasure), hero, global_position)
+	for item: Dictionary in gear:
+		Events.item_found.emit(item, hero, global_position)
 	Events.noise.emit(global_position, 5.0, null)
 	if disturbed.is_valid():
 		disturbed.call()

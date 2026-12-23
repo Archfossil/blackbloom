@@ -201,3 +201,8 @@ static func resale_share(total: int, influence := 0) -> float:
 
 static func resale(name: String, total := 0, influence := 0) -> int:
 	return floori(int(entry(name).get("price", 0)) * resale_share(total, influence))
+
+
+## The same for a piece in hand: a masterwork one is worth its material too.
+static func resale_item(item: Dictionary, total := 0, influence := 0) -> int:
+	return floori(Materials.price(item) * resale_share(total, influence))
