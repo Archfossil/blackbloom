@@ -40,7 +40,7 @@ static func fire(f: Fighter, id: String) -> void:
 		"rain_of_steel":
 			f.add_effect("rain_of_steel", 4.0)
 		"second_wind":
-			f.heal(40.0 + f.feature("battle_stamina"))
+			f.heal(40.0 + f.feature("battle_stamina") + WarPaths.grim_endurance(f))
 			f.stamina = f.max_stamina
 			f.exhausted = false
 		"brace":

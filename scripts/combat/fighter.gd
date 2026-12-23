@@ -92,6 +92,7 @@ var singled_out: Fighter         ## this hero's quarry, or the foe they challeng
 var challenger: Fighter          ## the paladin who called this one out
 var challenge_wait := 0.0        ## seconds before breaking the challenge burns again
 var sneak_wait := 0.0
+var war_waits := {}               ## the Fighter subclasses' every-few-seconds clocks: WarPaths.ready
 var rival: Fighter               ## in a duel of honour: the only one this fighter will strike or be struck by
 var lurking := false             ## looks like a stain on the floor. Nobody can see it, so nobody can aim at it.
 var drained := 0.0               ## health a hero can't win back until they camp
@@ -764,6 +765,7 @@ func _land_attack() -> void:
 			_landed = true
 			if swing.feat:
 				Feats.on_hit(self, victim, swing)
+			WarPaths.landed(self, victim)
 			Spells.on_hit(self, victim, swing)
 			Exploits.on_hit(self, victim, swing)
 			effects.erase("guidance")
@@ -825,6 +827,10 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		return Result.DODGED
 	if state == State.DODGE and is_hostile_to(source) and Exploits.slips(self):
 		return Result.DODGED  # Slip Away
+	var guard := WarPaths.interposer(self, source)
+	if guard:
+		WarPaths.interpose(guard, source, swing)  # the Guardian steps in
+		return Result.BLOCKED
 	var caught_unaware := is_unaware()
 	var blind := has_effect("blinded")  # Throw Grit: no parrying, no blocking
 	attacked_by.emit(source)
@@ -838,11 +844,14 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		stamina = minf(stamina + 20.0, max_stamina)
 		if has_feat("riposte"):
 			add_effect("riposte", Feats.RIPOSTE_FOR)
+		if feature("agile_parry") > 0.0 and gear_tags.get("kensei", false):
+			add_effect("agile_parry", Spells.TURN)
 		Sfx.play("parry", self, -4.0)
 		make_noise(13.0)
 		return Result.PARRIED
 	if not caught_unaware and not blind and shield_covers(source, swing):
 		_reaped(source, swing, part)
+		WarPaths.through_guard(source, self, swing, part)
 		return _shield_takes(source, swing, part)
 	if not caught_unaware and not blind and _can_block(source, swing, matches):
 		_spend(swing.damage * part * 0.8 * float(weapon.block_cost) * float(hand.block) * (float(weapon.one_handed.block_cost) if holds_torch else 1.0))
@@ -856,6 +865,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		if swing.heavy:
 			take_damage(swing.damage * part * HEAVY_CHIP, source, swing.type)
 		_reaped(source, swing, part)
+		WarPaths.through_guard(source, self, swing, part)
 		return Result.BLOCKED
 	if mirrors > 0 and has_effect("mirrored") and is_hostile_to(source) and rng.randf() < 0.5:
 		mirrors -= 1
@@ -869,6 +879,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 			damage *= 4.0 if swing.ambush else AMBUSH_MULT
 	elif swing.ambush and state == State.STAGGER:
 		damage *= 2.5
+	damage *= WarPaths.blow_mult(source, self)
 	damage += ClassFeatures.extra_damage(source, self, swing.heavy, caught_unaware or guided) * source.vigour()
 	damage *= ClassFeatures.enmity(source, self)
 	damage = Spells.protect(source, self, damage)
@@ -887,7 +898,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		Spells.lose_focus(self)  # trained in CON (Concentration), only a broken guard or going down ends it
 	if is_up() and not (state == State.WINDUP and attack.armored):
 		stagger(swing.stagger * part)
-	if swing.knockback > 0.0:
+	if swing.knockback > 0.0 and not WarPaths.steadfast(self):
 		velocity += source.global_position.direction_to(global_position) * swing.knockback * part
 	return Result.HIT
 
@@ -1056,6 +1067,8 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 		Events.feature_used.emit(source, self, "WON'T STAY DOWN", Color("9fc08a"))
 	elif faction != Faction.PARTY:
 		hp = 0.0
+		if source:
+			WarPaths.on_kill(source, self)
 		_die()
 	elif has_effect("last_stand"):
 		hp = 1.0
@@ -1337,6 +1350,7 @@ func _tick_timers(delta: float) -> void:
 		Spells.tend_spirits(self, delta)
 	if mana_tapped > 0:
 		Spells.settle(self, delta)
+	WarPaths.tick(self, delta)
 	if standing and not has_effect("last_stand") and is_up() and hp <= 1.0:
 		_fall()
 	sneak_wait -= delta
@@ -1474,7 +1488,7 @@ func _footsteps(delta: float) -> void:
 
 ## A lantern on the belt, and the party has lanterns lit.
 func lit_lantern() -> bool:
-	return lantern != null and (has_effect("glimmer") or carries_lantern and Run.light == Run.Light.LANTERN)
+	return lantern != null and (has_effect("glimmer") or has_effect("ascendant") or carries_lantern and Run.light == Run.Light.LANTERN)
 
 
 func _update_lantern(delta: float) -> void:

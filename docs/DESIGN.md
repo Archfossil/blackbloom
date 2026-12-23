@@ -543,6 +543,12 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - **Road:** `Journey.level_of` is the post holder's level, plus `EXPLORER` for a Ranger; `Journey.explorer` and `has_snares` for foraging; `main._land_reader` and `Journey.land_read` for Primeval Awareness.
 - **AI:** `AllyBrain._fight_like_a_ranger`. **Playthrough:** `ranger` puts a Ranger in the Rogue's place.
 
+## The Fighter's subclasses: `scripts/combat/war_paths.gd`, `Feats.SUBCLASSES`
+
+- **On the sheet:** `CharacterSheet.subclass` from level 3 (the Warmonger unless chosen; `main._fighter_subclass` asks in training), and `kensei`, two names from `WarPaths.arsenal()`. `Feats.count` adds Student of War.
+- **Numbers:** `HeroKits.fighter_features` by subclass; Combat Supremacy doubles `superiority` itself, while `war_die` stays one die. `worn_numbers` tags `kensei` and adds its Defense.
+- **Hooks:** `WarPaths.feat_landed` from `Feats.on_hit`; `landed`, `blow_mult` (criticals, Turn the Tide), `interposer`, `through_guard` and `steadfast` in `Fighter.receive_attack`; `extra_damage` in `ClassFeatures.extra_damage`; `on_kill` in `take_damage`; `tick` in `_tick_timers` (the `war_waits` clocks, Survivor, Ascendant); `defense` in `Spells.armour_bonus`; the Herald in `Spells.hearthguarded`; Fresh Fury in `ClassFeatures.action_surge`; `secured` in `NodeLevel._check_secured`.
+
 ## Caster buttons: `HeroKits.caster_moves`, `Fighter.cantrips`
 
 - **Y is the cantrips:** `caster_moves` puts them in `cantrips`; `Fighter.special_list()` puts the loaded one (`loaded_cantrip`, `cantrip_at`) second. `Intent.cantrip` loads one: the player's LB + Y, or `AllyBrain._try` when it wants a cantrip that isn't loaded. `Fighter.has_move` counts the cantrips, and Channel Divinity's two.

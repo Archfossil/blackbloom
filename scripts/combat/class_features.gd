@@ -46,6 +46,7 @@ static func extra_damage(f: Fighter, victim: Fighter, heavy: bool, unaware: bool
 		extra += f.feature("sneak_attack")
 		Events.feature_used.emit(f, victim, "SNEAK ATTACK", KNIFE)
 	extra += Exploits.exposed(f, victim)
+	extra += WarPaths.extra_damage(f, victim)
 	return extra
 
 
@@ -203,7 +204,13 @@ static func pool(f: Fighter) -> float:
 static func action_surge(f: Fighter) -> String:
 	if not has_left(f, "action_surge"):
 		return "Action Surge is spent until you camp"
-	f.use_up("action_surge", 1.0)
+	if f.spent.has("action_surge"):
+		WarPaths.fresh_fury(f)  # the Warmonger: 2 War Dice
+	else:
+		f.use_up("action_surge", 1.0)
+	if f.feature("ascendant") > 0.0:
+		f.add_effect("ascendant", Feats.ASCENDANT_FOR)
+		Events.feature_used.emit(f, f, "ASCENDANT", WarPaths.LIGHT)
 	f.stamina = f.max_stamina
 	f.exhausted = false
 	f.add_effect("surging", Feats.SURGE_FOR)
@@ -238,7 +245,7 @@ static func get_over_here(f: Fighter) -> String:
 static func has_left(f: Fighter, id: String) -> bool:
 	match id:
 		"lay_on_hands": return pool(f) >= 1.0
-		"action_surge": return not f.spent.has(id)
+		"action_surge": return not f.spent.has(id) or WarPaths.fury_ready(f)
 		"rally": return float(f.spent.get(id, 0.0)) < f.feature("rally_uses")
 		"destroy_the_profane", "warmth_of_home", "channel_divinity": return Spells.channel_left(f)
 	return true

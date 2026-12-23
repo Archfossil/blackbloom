@@ -51,6 +51,30 @@ const CALLINGS := {
 	"Professional Soldier": "In Fighter gear, your blows land harder and your armour turns more, by the Superiority Die. A d6 at level 5.",
 	"Ironclad Protector": "Advanced armour from level 1, and every hit you take is 8 health less (24 at level 5), never below a quarter of it.",
 }
+## The Fighter's subclasses, from level 3 (CharacterSheet.subclass). What they do is in war_paths.gd.
+const SUBCLASSES := {
+	"Warmonger": "Student of War: three more Feats. War Dice (3, 4 at level 5, back when a node is secured): a feat strike that lands spends one to add the Superiority Die again and frighten the foe; Second Wind spends one to heal it more; with Action Surge spent, 2 use it again, once a node. Combat Supremacy (level 5): feats add the Superiority Die twice. Turn the Tide (level 5): a kill gives a War Die back, and friends near you hit harder for a moment.",
+	"Champion": "Improved Critical: 1 in 10 of your blows that land is a critical, for double. Remarkable Athlete: a d4 on STR, DEX and CON tests on the road and in town. Survivor (level 5): at half health or less, you heal every few seconds.",
+	"Guardian": "With a shield in hand. Shield Wall: friends beside you are harder to hurt. Interpose: shield raised, a blow at a friend beside you strikes you instead, the Superiority Die less. Hold the Line: a foe you hit as it moves away is rooted a moment. Unbroken (level 5): you and friends beside you can't be pushed, and once a node an interposed blow does half.",
+	"Exalted": "Exalted Strike: every few seconds, a hit adds the Superiority Die in holy light, twice on the undead and demons. Herald's Presence: friends near you fill with dread slower; trained in ATT (Divinity). Ascendant (level 5): Action Surge makes you blaze for 30 seconds: you light the way, every hit is exalted, and friends near you heal.",
+	"Kensei": "Two Kensei weapons from the Fighter Arsenal. With one in hand: +1 Defense, and every few seconds a hit adds the Superiority Die. Agile Parry: a parry gives +2 Defense for 4 seconds. One with the Blade (level 5): every few seconds, a blocked blow still lands for half.",
+}
+const SUBCLASS_AT := 3
+const STUDENT := 3                 ## Student of War: Feats on top
+const WAR_DICE := [0, 0, 3, 3, 4]
+const WAR_FEAR := 2.0              ## Break Their Will: seconds frightened
+const TIDE_FOR := 4.0
+const TIDE := 1.1                  ## Turn the Tide: a friend's next blow
+const CRIT_CHANCE := 0.1           ## Improved Critical
+const GUARD_REACH := 2.0           ## Shield Wall, Interpose, Unbroken
+const WALL_DEFENSE := 1.0
+const HOLD_ROOT := 1.0
+const HERALD_REACH := 3.0
+const ASCENDANT_FOR := 30.0
+const ASCENDANT_REACH := 3.0
+const ASCENDANT_HEAL := 2.5        ## 1d4 every few seconds
+const KENSEI_DEFENSE := 1.0
+const AGILE_DEFENSE := 2.0
 const REAPED := 0.5                ## of a blocked blow, with the Superiority Die
 const RIPOSTE_FOR := 1.5           ## seconds a parry leaves the counter open
 const RIPOSTE_QUICK := 0.7
@@ -75,9 +99,9 @@ static func feat_name(id: String) -> String:
 	return FIGHTER[id].name
 
 
-## How many a Fighter knows at a level: 2, then one more a level.
-static func count(level: int) -> int:
-	return level + 1
+## How many a Fighter knows at a level: 2, then one more a level; three more for a Warmonger.
+static func count(level: int, subclass := "") -> int:
+	return level + 1 + (STUDENT if subclass == "Warmonger" and level >= SUBCLASS_AT else 0)
 
 
 ## Learnable at this level, best first.
@@ -136,3 +160,4 @@ static func on_hit(f: Fighter, victim: Fighter, swing: Attack) -> void:
 			victim.add_effect("bleed", 6.0)
 		"dizzying_blow":
 			victim.add_effect("rooted", 2.0)
+	WarPaths.feat_landed(f, victim, swing)

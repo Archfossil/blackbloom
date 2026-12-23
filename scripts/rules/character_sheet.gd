@@ -38,6 +38,9 @@ var feats: Array[String] = []
 ## the order they sit on the buttons. Paladins: Fighting Style.
 var spells: Array[String] = []
 var style := ""
+## Fighters: their subclass from level 3 (Feats.SUBCLASSES), and a Kensei's two Kensei weapons.
+var subclass := ""
+var kensei: Array[String] = []
 ## Clerics: which Channel Divinity their button calls on, "destroy_the_profane" or "warmth_of_home".
 var channel := ""
 ## Wizards: their second colour (Spells.WIZARD_COLOURS), beside Blue. Their School is calling_choice.
@@ -100,7 +103,28 @@ func given_skills() -> Array[String]:
 	for skill: String in people().skills + past().skills:
 		if skill not in out:
 			out.append(skill)
+	if subclass == "Exalted" and not "ATT (Divinity)" in out:
+		out.append("ATT (Divinity)")  # Herald's Presence
 	return out
+
+
+## A Kensei keeps two Kensei weapons from the Fighter Arsenal, the kit's own first; nobody else has any.
+func tidy_kensei() -> void:
+	if subclass != "Kensei":
+		kensei.clear()
+		return
+	var arsenal := WarPaths.arsenal()
+	var kept: Array[String] = []
+	for name in kensei:
+		if name in arsenal and not name in kept:
+			kept.append(name)
+	var main := String(HeroKits.kit_hands(self).main)
+	for name: String in [main] + arsenal:
+		if kept.size() >= 2:
+			break
+		if name in arsenal and not name in kept:
+			kept.append(name)
+	kensei = kept.slice(0, 2)
 
 
 ## The choices still to make: [{from, options}]. When heritage and origin give the same
@@ -174,21 +198,28 @@ func tidy_feats() -> void:
 		return
 	if job != "Fighter":
 		calling_choice = ""
+		subclass = ""
+		kensei.clear()
 		feats.clear()
 		return
 	if not calling_choice in Feats.CALLINGS:
 		calling_choice = Feats.CALLINGS.keys()[0]
+	if level < Feats.SUBCLASS_AT:
+		subclass = ""
+	elif not subclass in Feats.SUBCLASSES:
+		subclass = "Warmonger"  # training asks; anyone not asked fights as the class page's own
+	tidy_kensei()
 	var open := Feats.open_at(level)
 	var kept: Array[String] = []
 	for id in feats:
 		if id in open and not id in kept:
 			kept.append(id)
 	for id in open:
-		if kept.size() >= Feats.count(level):
+		if kept.size() >= Feats.count(level, subclass):
 			break
 		if not id in kept:
 			kept.append(id)
-	feats = kept.slice(0, Feats.count(level))
+	feats = kept.slice(0, Feats.count(level, subclass))
 
 
 ## The Oath or Domain, Style, and spells up to the class table, keeping what was chosen.
@@ -520,7 +551,7 @@ func defense_bonus(worn: Variant = null) -> float:
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
-		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "exploits": exploits, "specialties": specialties}
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -552,9 +583,11 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.style = str(from.get("style", ""))
 	sheet.colour = str(from.get("colour", ""))
 	sheet.channel = str(from.get("channel", ""))
+	sheet.subclass = str(from.get("subclass", ""))
+	sheet.kensei.assign(from.get("kensei", []))
 	sheet.exploits.assign(from.get("exploits", []))
 	sheet.specialties.assign(from.get("specialties", []))
-	if sheet.job == "Fighter" and sheet.feats.is_empty() or Spells.casts_spells(sheet.job) and sheet.calling_choice.is_empty() \
+	if sheet.job == "Fighter" and (sheet.feats.is_empty() or sheet.level >= Feats.SUBCLASS_AT and sheet.subclass.is_empty()) or Spells.casts_spells(sheet.job) and sheet.calling_choice.is_empty() \
 			or sheet.job == "Wizard" and sheet.colour.is_empty() or sheet.job == "Cleric" and sheet.channel.is_empty() \
 			or sheet.job == "Rogue" and sheet.specialties.is_empty():
 		sheet.tidy_feats()  # saved before Fighters had Feats, casters an Oath or Domain, or Rogues Specialist

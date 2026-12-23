@@ -890,7 +890,7 @@ static func on_hit(f: Fighter, victim: Fighter, swing: Attack) -> void:
 
 ## Armour from spells on this fighter: Shield of Faith, Warding Bond.
 static func armour_bonus(f: Fighter) -> float:
-	var defense := (FAITH_ARMOUR if f.has_effect("shield_of_faith") else 0.0) + (BOND_ARMOUR if f.has_effect("warded") else 0.0)
+	var defense := (FAITH_ARMOUR if f.has_effect("shield_of_faith") else 0.0) + (BOND_ARMOUR if f.has_effect("warded") else 0.0) + WarPaths.defense(f)
 	return defense * HeroKits.ARMOUR_PER_DEFENSE
 
 
@@ -1003,7 +1003,7 @@ static func in_daylight(f: Fighter) -> bool:
 ## Hearthguard: a Hearth Cleric of level 4 close by.
 static func hearthguarded(f: Fighter) -> bool:
 	for other: Fighter in f.get_tree().get_nodes_in_group("fighters"):
-		if other != f and other.faction == f.faction and other.feature("hearthguard") > 0.0 and other.is_up() \
+		if other != f and other.faction == f.faction and (other.feature("hearthguard") > 0.0 or other.feature("herald") > 0.0) and other.is_up() \
 				and other.flat_distance(f) <= HEARTH_REACH:
 			return true
 	return false
@@ -1052,7 +1052,7 @@ static func _burst(f: Fighter, id: String, centre: Vector3, radius: float, ahead
 		var part := FriendlyFire.share(f, other) if other.faction == f.faction else 1.0
 		glow(f, other, func(victim: Fighter) -> void:
 			victim.take_damage(hurt * part, f, type)
-			if push > 0.0 and victim.is_up():
+			if push > 0.0 and victim.is_up() and not WarPaths.steadfast(victim):
 				victim.velocity += centre.direction_to(victim.global_position) * Vector3(1, 0, 1) * push * control_share(victim)
 				victim.stagger(0.6 * control_share(victim)),
 			func(victim: Fighter) -> void: victim.take_damage(hurt * part * 0.5, f, type))

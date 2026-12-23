@@ -129,7 +129,9 @@ static func features(sheet: CharacterSheet) -> Dictionary:
 ## The Fighter's numbers in a duel. The Superiority Die is its average: a d4, a d6 at level 5.
 static func fighter_features(sheet: CharacterSheet) -> Dictionary:
 	var level := sheet.level
-	var superiority := (2.5 if level < 5 else 3.5) * HP_SCALE
+	var die := (2.5 if level < 5 else 3.5) * HP_SCALE
+	# The Warmonger's Combat Supremacy: feats add the die twice. A War Die is always one.
+	var superiority := die * (2.0 if sheet.subclass == "Warmonger" and level >= 5 else 1.0)
 	var con := sheet.value("CON")
 	var con_die := (absi(con) * 2 + 1) / 2.0 * signf(con) if con != 0 else 0.0
 	var out := {
@@ -147,6 +149,32 @@ static func fighter_features(sheet: CharacterSheet) -> Dictionary:
 		out.multi_attack = 1.0
 	if sheet.calling_choice == "Ironclad Protector":
 		out.dr = (1.0 if level < 5 else 3.0) * HP_SCALE
+	match sheet.subclass:
+		"Warmonger":
+			out.war_dice = float(Feats.WAR_DICE[level - 1])
+			out.war_die = die
+			if level >= 5:
+				out.turn_tide = 1.0
+		"Champion":
+			out.champion = 1.0
+			if level >= 5:
+				out.survivor = maxf(3.5 + con, 1.0) * HP_SCALE  # 1d6 + CON
+		"Guardian":
+			out.guardian = 1.0
+			out.interpose = 1.0
+			out.hold_line = 1.0
+			if level >= 5:
+				out.unbroken = 1.0
+		"Exalted":
+			out.exalted = 1.0
+			out.herald = 1.0
+			if level >= 5:
+				out.ascendant = 1.0
+		"Kensei":
+			out.kensei = 1.0
+			out.agile_parry = 1.0
+			if level >= 5:
+				out.one_with_blade = 1.0
 	return out
 
 
@@ -355,7 +383,8 @@ const FEATURE_TEXT := {
 	"Fighter": [["Fighter Calling", "Professional Soldier or Ironclad Protector: see Calling."],
 		["Fighter Feats", "Two combat techniques, and one more each level. Strikes go on X and Y, the rest on the ability bar."],
 		["Last Stand", "Once between camps, when you'd go down, you stay up and get back your Hit Die's worth of health. Every time at level 5, while your Hit Dice last."],
-		["Battle Stamina", "Your Second Wind comes quicker and heals more."]],
+		["Battle Stamina", "Your Second Wind comes quicker and heals more."],
+		["Subclass", "From level 3: the Warmonger, Champion, Guardian, Exalted or Kensei, chosen in training."]],
 	"Cleric": [["Spellcasting", "Divine spells, cast with mana dice: cantrips, and spells prepared from the whole list at camp or in town. The first spell goes on X, the cantrips share Y (LB + Y loads the next), the rest go on the bar."],
 		["Divine Healer", "Every spell of yours that heals, heals more."],
 		["Warpriest", "Heavy armour never gets in the way of your prayers."],
@@ -468,6 +497,9 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 		defense += die
 	var style := style_numbers(sheet, main, off, hands.worn)
 	defense += float(style.defense)
+	var kensei := String(hands.main) in sheet.kensei
+	if kensei:
+		defense += Feats.KENSEI_DEFENSE
 	var types: Array[String] = []
 	for type: String in ["Slash", "Pierce", "Crush", "Rend"]:
 		if String(main.get("damage", "")).contains(type):
@@ -485,7 +517,7 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 		"tags": {"types": types, "defensive": Catalog.has_quality(main, "Defensive"), "shield": Catalog.is_shield(off),
 			"finesse": Catalog.has_quality(main, "Finesse") or group in ["Spear", "Flail"],
 			"sneaky": Catalog.has_quality(main, "Finesse") or Catalog.has_quality(main, "Precision") or Catalog.has_quality(main, "Ranged"),
-			"polearm": group in ["Polearm", "Spear"] or Catalog.has_quality(main, "Reach"), "dex": sheet.score("DEX")},
+			"polearm": group in ["Polearm", "Spear"] or Catalog.has_quality(main, "Reach"), "dex": sheet.score("DEX"), "kensei": kensei},
 	}
 
 

@@ -31,7 +31,7 @@ const PARTS := {
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
 	"gear": ["_test_gear", "_test_shield", "_test_gear_trade"],
 	"repute": ["_test_repute", "_test_law"],
-	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens"],
+	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens", "_test_fighter_paths_sheet", "_test_fighter_paths_duel"],
 	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens"],
 	"cleric": ["_test_cleric_sheet", "_test_cleric_duel", "_test_cleric_camp"],
 	"rogue": ["_test_rogue_sheet", "_test_rogue_duel", "_test_rogue_kit", "_test_rogue_cant"],
@@ -4387,7 +4387,7 @@ func _test_fighter_sheet() -> void:
 	section("the Fighter on paper")
 	var f1 := _fighter()
 	check(f1.feats == (["sure_strike", "tide_of_iron"] as Array[String]) and f1.calling_choice == "Professional Soldier", "two Feats and a Calling to start")
-	check(_fighter(3).feats.size() == 4 and _fighter(5).feats.size() == 6, "one more Feat a level: 6 at level 5")
+	check(_fighter(2).feats.size() == 3 and _fighter_path("Champion", 5).feats.size() == 6, "one more Feat a level: 6 at level 5")
 	check(_fighter(5).feats.all(func(id: String) -> bool: return int(Feats.FIGHTER[id].level) <= 5), "none above their level")
 	var back := CharacterSheet.from_dict(f1.to_dict())
 	check(back.feats == f1.feats and back.calling_choice == f1.calling_choice, "kept on the sheet")
@@ -4400,7 +4400,7 @@ func _test_fighter_sheet() -> void:
 	check(not "war_cry" in d1.abilities and not "shield_bash" in d1.specials and not "earthshaker" in d1.abilities, "the Warrior's old powers are gone")
 	var d5 := HeroKits.fighter_data(_fighter(5))
 	check(d5.specials.size() == 2 and "action_surge" in d5.abilities and d5.abilities.size() <= 8, "level 5: two strikes on X and Y, the rest on the bar (%s / %s)" % [d5.specials, d5.abilities])
-	check(d1.features.superiority == 20.0 and d5.features.superiority == 28.0, "the Superiority Die: a d4, a d6 at level 5")
+	check(d1.features.superiority == 20.0 and HeroKits.fighter_data(_fighter_path("Champion", 5)).features.superiority == 28.0, "the Superiority Die: a d4, a d6 at level 5")
 	check(d5.features.multi_attack == 1.0 and not d1.features.has("multi_attack") and d5.features.has("action_surge") and not d1.features.has("action_surge"), "Action Surge at 2, Multi-Attack at 5")
 	check(HeroKits.fighter_data(iron).features.dr == 8.0 and HeroKits.fighter_data(_fighter(5, "Ironclad Protector")).features.dr == 24.0 and not d1.features.has("dr"), "Ironclad's DR: 8, then 24")
 	var soldier := HeroKits.dressed({"data": d1, "case": Backpack.for_hero(d1)})
@@ -5517,5 +5517,149 @@ func _test_wizard_duel() -> void:
 	check(Spells.burned(wizard) == 1, "once between camps")
 	# Overcharge rolls a highest die again, Red spells only.
 	check(Spells.DIVINE.fireburst.colour.contains("Red") and not Spells.DIVINE.ward.colour.contains("Red"), "Overcharge knows Red from Blue")
+	arena.free()
+
+
+# --- The Fighter's subclasses ---
+
+func _fighter_path(path: String, level := 3) -> CharacterSheet:
+	var sheet := _fighter(level)
+	sheet.subclass = path
+	sheet.tidy()
+	return sheet
+
+
+func _test_fighter_paths_sheet() -> void:
+	section("the Fighter's subclasses on paper")
+	check(_fighter(2).subclass == "" and _fighter(3).subclass == "Warmonger", "none before level 3; the Warmonger unless chosen")
+	var war3 := _fighter_path("Warmonger")
+	var d3 := HeroKits.fighter_data(war3)
+	check(war3.feats.size() == Feats.count(3) + Feats.STUDENT, "Student of War: three more Feats (%d)" % war3.feats.size())
+	check(d3.features.war_dice == 3.0 and is_equal_approx(d3.features.war_die, 2.5 * HeroKits.HP_SCALE), "three War Dice, a d4 each")
+	var d5 := HeroKits.fighter_data(_fighter_path("Warmonger", 5))
+	check(d5.features.war_dice == 4.0 and is_equal_approx(d5.features.superiority, 2.0 * d5.features.war_die) and d5.features.turn_tide == 1.0,
+		"level 5: four War Dice, Combat Supremacy, Turn the Tide")
+	var champ := _fighter_path("Champion", 5)
+	var dc := HeroKits.fighter_data(champ)
+	check(dc.features.champion == 1.0 and dc.features.survivor > 0.0 and not d3.features.has("champion"), "the Champion: criticals, and Survivor at 5")
+	var untrained := ""
+	for skill: String in Rulebook.skills():
+		if skill.get_slice(" ", 0) in ["STR", "DEX", "CON"] and champ.skill_tier(skill) == 0:
+			untrained = skill
+			break
+	check(untrained != "" and 4 in Journey.bonus_dice(dc, untrained) and not 4 in Journey.bonus_dice(HeroKits.fighter_data(_fighter(5)), untrained),
+		"Remarkable Athlete: a d4 on %s" % untrained)
+	var guard := HeroKits.fighter_data(_fighter_path("Guardian", 5))
+	check(guard.features.interpose == 1.0 and guard.features.hold_line == 1.0 and guard.features.unbroken == 1.0, "the Guardian")
+	var exalted := _fighter_path("Exalted", 5)
+	check(exalted.trained("ATT (Divinity)") and HeroKits.fighter_data(exalted).features.ascendant == 1.0, "the Exalted: Divinity, and Ascendant at 5")
+	var kensei := _fighter_path("Kensei")
+	var dk := HeroKits.fighter_data(kensei)
+	var plain := HeroKits.fighter_data(_fighter_path("Champion"))
+	check(kensei.kensei.size() == 2 and kensei.kensei.all(func(n: String) -> bool: return n in WarPaths.arsenal()), "two Kensei weapons from the Fighter Arsenal (%s)" % str(kensei.kensei))
+	check(dk.tags.kensei and dk.armor > plain.armor, "the kit's own weapon among them: +1 Defense")
+	var back := CharacterSheet.from_dict(kensei.to_dict())
+	check(back.subclass == "Kensei" and back.kensei == kensei.kensei, "kept on the sheet")
+	check(_fighter_path("Kensei", 2).subclass == "" and _fighter_path("Kensei", 2).kensei.is_empty(), "nothing before level 3")
+
+
+func _test_fighter_paths_duel() -> void:
+	section("the Fighter's subclasses in a duel")
+	get_tree().paused = false  # the screens before leave the game paused
+	var arena := _arena()
+	var hero := Fighter.spawn("warrior", HeroKits.fighter_data(_fighter_path("Warmonger", 5)), Fighter.Faction.PARTY)
+	var friend := Fighter.spawn("cleric", HeroKits.fighter_data(HeroKits.companions()[0]), Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	arena.add_child(friend)
+	hero.global_position = Vector3(0, 0.02, 0)
+	friend.global_position = Vector3(1.5, 0.02, 0)
+	var orc := _dummy(arena, Vector3(0, 0, -1.8))
+	orc.rotation.y = PI
+	await ticks(2)
+	# War Dice: a feat strike that lands.
+	var sure := Attack.from_special(Abilities.DATA.sure_strike.attack, Dir.TOP)
+	sure.feat = "sure_strike"
+	var hp := orc.hp
+	Feats.on_hit(hero, orc, sure)
+	check(WarPaths.war_left(hero) == 3 and orc.hp < hp and orc.has_effect("frightened"), "Break Their Will: a War Die, more hurt, and frightened")
+	orc.effects.erase("frightened")
+	# Fresh Fury.
+	hero.spent["action_surge"] = 1
+	check(ClassFeatures.has_left(hero, "action_surge") and ClassFeatures.action_surge(hero) == "" and WarPaths.war_left(hero) == 1, "Fresh Fury: two War Dice for another Action Surge")
+	check(not ClassFeatures.has_left(hero, "action_surge"), "once a node")
+	# Grim Endurance.
+	check(is_equal_approx(WarPaths.grim_endurance(hero), hero.feature("war_die")) and WarPaths.war_left(hero) == 0, "Grim Endurance")
+	# Turn the Tide.
+	var weak := _dummy(arena, Vector3(-3, 0, -1.8))
+	weak.take_damage(weak.max_hp * 5.0, hero)
+	check(WarPaths.war_left(hero) == 1 and friend.has_effect("tide"), "Turn the Tide: a War Die back, and a friend ready to hit harder")
+	WarPaths.secured(hero)
+	check(WarPaths.war_left(hero) == 4 and not hero.spent.has("fresh_fury"), "a node secured: War Dice back")
+	hero.retire()
+	# The Champion's criticals.
+	var champ := Fighter.spawn("warrior", HeroKits.fighter_data(_fighter_path("Champion", 5)), Fighter.Faction.PARTY)
+	arena.add_child(champ)
+	champ.global_position = Vector3(0, 0.02, 0)
+	champ.rng.seed = 3
+	await ticks(1)
+	var crits := 0
+	for k in 300:
+		if WarPaths.blow_mult(champ, orc) > 1.5:
+			crits += 1
+	check(crits > 10 and crits < 60, "about 1 in 10 blows is a critical (%d of 300)" % crits)
+	champ.hp = champ.max_hp * 0.4
+	hp = champ.hp
+	await ticks(10)
+	check(champ.hp > hp, "Survivor: knits at half health")
+	champ.retire()
+	# The Guardian.
+	var guard := Fighter.spawn("warrior", HeroKits.fighter_data(_fighter_path("Guardian", 5)), Fighter.Faction.PARTY)
+	arena.add_child(guard)
+	guard.global_position = Vector3(0, 0.02, 0)
+	await ticks(2)
+	check(guard.gear_tags.shield, "the Guardian has a shield")
+	var bare := friend._soaked(100.0, orc, "Slash")
+	friend.global_position = Vector3(5, 0.02, 0)
+	var alone := friend._soaked(100.0, orc, "Slash")
+	friend.global_position = Vector3(1.5, 0.02, 0)
+	check(bare < alone, "Shield Wall: a friend beside the Guardian is harder to hurt")
+	check(WarPaths.steadfast(friend), "Unbroken: and can't be pushed")
+	guard.add_effect("shield_up", 5.0)
+	hp = friend.hp
+	var blow := Attack.from_weapon(orc.weapon, Dir.TOP, true)
+	check(friend.receive_attack(orc, blow) == Fighter.Result.BLOCKED and friend.hp == hp, "Interpose: the blow at a friend strikes the Guardian")
+	check(guard.spent.has("unbroken"), "and once a node, it does half")
+	guard.effects.erase("shield_up")
+	orc.velocity = Vector3(0, 0, -3.0)
+	WarPaths.landed(guard, orc)
+	check(orc.has_effect("rooted"), "Hold the Line: a foe moving away is rooted")
+	orc.effects.erase("rooted")
+	orc.velocity = Vector3.ZERO
+	guard.retire()
+	# The Exalted.
+	var holy := Fighter.spawn("warrior", HeroKits.fighter_data(_fighter_path("Exalted", 5)), Fighter.Faction.PARTY)
+	arena.add_child(holy)
+	holy.global_position = Vector3(0, 0.02, 0)
+	await ticks(1)
+	check(is_equal_approx(WarPaths.extra_damage(holy, orc), holy.feature("superiority")) and WarPaths.extra_damage(holy, orc) == 0.0, "Exalted Strike, once every few seconds")
+	check(Spells.hearthguarded(friend), "Herald's Presence: friends near fill with dread slower")
+	ClassFeatures.action_surge(holy)
+	check(holy.has_effect("ascendant") and WarPaths.extra_damage(holy, orc) > 0.0, "Ascendant: every hit is exalted")
+	friend.hp = friend.max_hp * 0.5
+	hp = friend.hp
+	await ticks(10)
+	check(friend.hp > hp, "and friends near heal")
+	holy.retire()
+	# The Kensei.
+	var blade := Fighter.spawn("warrior", HeroKits.fighter_data(_fighter_path("Kensei", 5)), Fighter.Faction.PARTY)
+	arena.add_child(blade)
+	blade.global_position = Vector3(0, 0.02, 0)
+	await ticks(1)
+	check(blade.gear_tags.kensei and WarPaths.extra_damage(blade, orc) > 0.0, "a Kensei weapon in hand: the Superiority Die on a hit")
+	blade.add_effect("agile_parry", 4.0)
+	check(is_equal_approx(WarPaths.defense(blade), Feats.AGILE_DEFENSE), "Agile Parry: +2 Defense")
+	hp = orc.hp
+	WarPaths.through_guard(blade, orc, Attack.from_weapon(blade.weapon, Dir.TOP, false), 1.0)
+	check(orc.hp < hp, "One with the Blade: a blocked blow still lands for half")
 	arena.free()
 

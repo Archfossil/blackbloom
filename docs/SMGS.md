@@ -173,6 +173,24 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **One Channel Divinity button:** it calls on Destroy the Profane, or for the Hearth, Warmth of Home, whichever the Cleric chose in the yard or at camp. An AI Cleric picks Warmth of Home when two friends near are hurt.
 - **What the Oath or Domain gives counts toward the class table** of cantrips, spells known or prepared, so a level 1 Hearth Cleric chooses two cantrips and no spells beside the Domain's. Camp spells take no button and don't count. With all three, every caster fits at level 5 with a slot or two to spare.
 
+## Rulings (2026-12-22, subclasses and Talents)
+
+- **One class at a time,** Fighter, Paladin, Cleric, Rogue, Ranger, Wizard, then Talents in their own batch, each with its own rulings first.
+- **About five subclasses a class for now,** counting the one each already had: Fighter: Warmonger, Champion, Guardian, Exalted, Kensei. Paladin: Avenger, Glory, Aegis, Virtue, Blade. Cleric: Hearth, Life, War, Solar, Forge. Rogue: Thief, Assassin, Scout, Chirurgeon, Saboteur. Ranger: Monster Slayer, Hunter, Stargazer, Witch Hunter, Bounty Hunter. Wizard: Evoker, Abjurer, Bladesinger (the rest need summons, illusions, Portent, Empowering or Wyrd spells). More later.
+- **Chosen when reached,** in training, for good; Paladins and Clerics at creation. AI companions take the class page's own.
+- **A subclass's spell that isn't in the game** comes in with it, adapted. **Features that lean on missing systems** (Luck, ships, the Help action, opportunity attacks, Initiative) get a natural real-time version, or are shown only.
+- **Level 4 Improvement** becomes the book's "choose two" (a Talent, a class skill, a gear proficiency step, a save step) when Talents arrive; the Attribute Score Increase Talent raises attributes then.
+- **Buttons:** passive features take none; an active one takes a spare bar slot. Later, rebinding at a rest makes the layout the player's own choice.
+
+## Rulings (2026-12-22, the Fighter's subclasses)
+
+- **At level 3,** in training, for good, a step of its own (`CharacterSheet.subclass`, apart from the level 1 Calling). AI Fighters are Warmongers.
+- **Warmonger:** Student of War, three more Feats. War Dice: 3 (4 at level 5), each the Superiority Die, back when a node is secured, shown as pips. A feat strike that lands spends one: the Superiority Die again, and the foe Frightened 2 s (Press the Attack and Break Their Will together). Fresh Fury: with Action Surge spent, pressing it spends 2 to use it again, once a node. Grim Endurance: Second Wind spends one to heal its value more. Combat Supremacy (level 5): feats add the Superiority Die twice. Turn the Tide (level 5): a kill gives a die back, and friends within 9 m hit 10% harder with their next blow within 4 s.
+- **Champion:** Improved Critical: 1 in 10 of their blows that land is a critical, double (only the Champion has criticals). Remarkable Athlete: a d4 on untrained STR, DEX and CON tests on the road and in town; the jump and Initiative are shown only. Survivor (level 5): at half health or less, 1d6 + CON every 4 s.
+- **Guardian,** with a shield in hand: Shield Wall, +1 Defense for friends within 2 m. Interpose: shield raised, a blow at a friend within 2 m strikes the Guardian instead, the Superiority Die less. Hold the Line: a foe hit while moving away is rooted 1 s. Unbroken (level 5): the Guardian and friends within 2 m can't be pushed; once a node, an interposed blow does half.
+- **Exalted:** Exalted Strike, once every 4 s, the Superiority Die more, twice on Undead and Demons. Herald's Presence: friends within 3 m fill with dread slower; Trained in ATT (Divinity). Ascendant (level 5): Action Surge makes them blaze for 30 s, a light like a lantern, every hit exalted, and friends within 3 m heal 1d4 every 4 s.
+- **Kensei:** two Kensei weapons from the Fighter Arsenal, chosen at level 3, changed in the yard. With one in hand, +1 Defense, and once every 4 s a hit adds the Superiority Die. Agile Parry: a parry gives +2 Defense for 4 s. One with the Blade (level 5): once every 4 s, a blocked blow lands for half.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -187,6 +205,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 10. **Levelling and gear.** Heroes carry over and die for good, Experience capped per node, training at the inn up to level 5, a dice tray for rolls outside combat, every class catalogue at the outfitter, worn gear setting a hero's defence and blows, the shield guard, and gear sold back at the market: *in, tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
 11. **A name in town.** Limelight and Influence per hero and town, ill repute, prices and the stall's offers that follow your name, favours, and shut doors: *in, tested headless*. Then dice in the back room, theft and the watch: *in, tested headless*.
 12. **Class features, one class at a time.** *The Fighter is in*: Calling, Last Stand, Feats, Superiority Die, Battle Stamina, Action Surge and Multi-Attack, replacing the Warrior's old powers. *The Paladin is in*: mana, Refocus, Divine Smite, Divine spells, Fighting Style, the Aura of Protection and the Oath of the Avenger. *The Cleric is in*: prepared spells, Channel Divinity (Destroy the Profane, Warmth of Home), Sacred Strike, the Hearth Domain, and a short rest at every node secured. *The Rogue is in*: Sneak Attack, Specialist, Cunning Action, Exploits and Exploit Dice, Uncanny Dodge, Evasion, Rogue's Cant, the kit's buttons and the Thief. *The Ranger is in*: Favoured Quarry, Wilderness Explorer, Fighting Style, Primordial spells, Primeval Awareness, Multi-Attack and the Monster Slayer. *The Wizard is in*: colours, a spellbook and prepared Arcane spells, the Light Crossbow, Arcane Recovery, Scholar, Source Adept and the Evoker. Next: subclasses and Talents.
+13. **Subclasses and Talents, one class at a time.** *The Fighter's are in*: Warmonger, Champion, Guardian, Exalted and Kensei. Next: the Paladin's Oaths.
 
 ## How characters work
 
@@ -229,7 +248,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin, Bandit, Bandit Cap
 ## Not in yet
 
 - Many monster traits and all second attacks: no Zombie Grab, no Ooze Engulf, no skeleton archers. The goblins, bandits and orcs have no Omen moves. Resistances that magic gets round are imported (`resists_mundane`) but not used. Leaders don't yet raise their followers' ATK.
-- Levelling past 5, new class features at each level, subclasses and Talents. Elite and Masterwork gear. Thrown and Ranged weapons acting as such in hand. A guest's own hero isn't saved after an online run.
+- Levelling past 5, new class features at each level. The subclasses past the first five a class, and Talents. Elite and Masterwork gear. Thrown and Ranged weapons acting as such in hand. A guest's own hero isn't saved after an online run.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Divine rituals; a fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet. Mana on a guest's screen online.
 - Creation doesn't yet offer: hybrids, buying your own gear, spells and subclasses, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).
 - The other four Nemeses (Hollow King, Stone Warden, Fallen Saint, Lantern-Eater). Rituals from scrolls or class lists, and outrunning it at a Fast Pace. Neither contract dungeon has a shrine, so no Nemesis there.

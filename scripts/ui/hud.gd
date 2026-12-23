@@ -400,6 +400,12 @@ func _draw_party(me: Fighter) -> void:
 			for k in exploit_dice:
 				draw_rect(Rect2(at + Vector2(w - (exploit_dice - k) * 14 + 4, -18), Vector2(10, 10)), Exploits.COLOR if k < left else Color(Exploits.COLOR, 0.25))
 			Ui.text(self, at + Vector2(w - exploit_dice * 14 - 26, -8), "d%d" % Exploits.sides(hero), 14, Exploits.COLOR)
+		# War Dice: the Warmonger's, left bright, spent dim.
+		var war_dice := int(hero.feature("war_dice"))
+		if mine and war_dice > 0 and hero.is_up():
+			var war_left := WarPaths.war_left(hero)
+			for k in war_dice:
+				draw_rect(Rect2(at + Vector2(w - (war_dice - k) * 14 + 4, -18), Vector2(10, 10)), WarPaths.WAR if k < war_left else Color(WarPaths.WAR, 0.25))
 		# Dread: fills in the dark, empties in the light.
 		if hero.dread_meter > 0.01 and not hero.escaped and hero.state != Fighter.State.DEAD:
 			var filling := hero.brightness() < Fighter.HALF_LIGHT
@@ -418,7 +424,8 @@ func _draw_party(me: Fighter) -> void:
 				Ui.text(self, at + Vector2(w + 18, 12), "hidden" if seen < 0.3 else ("dim" if seen < 0.6 else "lit"), 17, Color("7fa8c9").lerp(Color("e0913a"), seen))
 			var status := me.effects.keys().filter(func(e: String) -> bool: return e in ["stalwart", "brace", "vanish", "smoked", "exposed", "camouflage", "hushed", "tongues", "surging", "crushing", "rain_of_steel", "riposte", "hobbled", "rooted",
 				"blessed", "shield_of_faith", "sanctuary", "warded", "searing", "retribution", "daylight", "guardian_spirits", "hearthfire", "feinting", "blinded", "cheap_shot", "guidance", "glowmoss", "resilient",
-				"charged", "warding", "mirrored", "muddled", "quickened", "shroud", "glimmer", "festering", "unparrying"])
+				"charged", "warding", "mirrored", "muddled", "quickened", "shroud", "glimmer", "festering", "unparrying",
+				"tide", "ascendant", "agile_parry", "frightened"])
 			if not status.is_empty():
 				Ui.text(self, at + Vector2(0, 52), ", ".join(status), 16, Color("9ec3dd"))
 		y -= 78.0 if mine else 56.0

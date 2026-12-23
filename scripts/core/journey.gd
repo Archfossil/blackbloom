@@ -450,6 +450,8 @@ static func bonus_dice(data: Dictionary, skill: String) -> Array[int]:
 		out.append([4, 6, 8, 10][mini(tier, 4) - 1])  # Trained d4, Adept d6, Expert d8
 	if skill in sheet.specialties:
 		out.append(4)  # the Rogue's Specialist
+	if sheet.subclass == "Champion" and tier == 0 and skill.get_slice(" ", 0) in ["STR", "DEX", "CON"]:
+		out.append(4)  # Remarkable Athlete
 	var exploit := Exploits.town_die(data, skill)
 	if exploit > 0:
 		out.append(exploit)

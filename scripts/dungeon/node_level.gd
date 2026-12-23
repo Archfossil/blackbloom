@@ -1126,6 +1126,7 @@ func _check_secured() -> void:
 	for hero in heroes:
 		Spells.short_rest(hero)  # a short rest: Channel Divinity back, Corrupt dice clean
 		Exploits.secured(hero)  # Exploit Dice back, thrown daggers found
+		WarPaths.secured(hero)  # War Dice back
 	squad.stand_easy()
 	phase_changed.emit(phase)
 

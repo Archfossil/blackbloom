@@ -2484,10 +2484,46 @@ func _train(chosen: Array = [], note := "") -> void:
 	_ask("Training", lines, entries)
 
 
-## A Fighter's new Feat, one for each level gained.
+## Level 3: the Fighter's subclass, for good. A Kensei then picks their two weapons.
+func _fighter_subclass(i: int) -> void:
+	var sheet := _sheet_of(i)
+	var entries: Array = []
+	for path: String in Feats.SUBCLASSES:
+		entries.append(["%s: %s" % [path, Feats.SUBCLASSES[path]], func() -> void:
+			sheet.subclass = path
+			sheet.kensei.clear()
+			sheet.tidy_kensei()
+			_set_sheet(i, sheet)
+			_trained_lines.append("%s becomes a %s." % [sheet.name, path])
+			if path == "Kensei":
+				_kensei_weapon.call_deferred(i, 0, _next_level_step)
+			else:
+				_next_level_step.call_deferred()])
+	_ask("%s: subclass" % sheet.name, ["Level 3. Choose one, for good."] as Array[String], entries)
+
+
+## A Kensei's weapon, first or second (k), from the Fighter Arsenal. `then`: what comes after.
+func _kensei_weapon(i: int, k: int, then: Callable) -> void:
+	var sheet := _sheet_of(i)
+	var entries: Array = []
+	for name in WarPaths.arsenal():
+		if name in sheet.kensei and sheet.kensei.find(name) != k:
+			continue
+		entries.append([name, func() -> void:
+			sheet.kensei[k] = name
+			_set_sheet(i, sheet)
+			if k == 0 and then == _next_level_step:
+				_kensei_weapon.call_deferred(i, 1, then)
+			else:
+				_trained_lines.append("%s's Kensei weapons: %s." % [sheet.name, " and ".join(sheet.kensei)])
+				then.call_deferred()])
+	_ask("%s: Kensei weapon %d" % [sheet.name, k + 1], ["Now: %s." % " and ".join(sheet.kensei)] as Array[String], entries)
+
+
+## A Fighter's new Feat, one for each level gained, and the Warmonger's three more.
 func _learn_feat(i: int) -> void:
 	var sheet := _sheet_of(i)
-	if sheet.feats.size() >= Feats.count(sheet.level):
+	if sheet.feats.size() >= Feats.count(sheet.level, sheet.subclass):
 		_next_level_step()
 		return
 	var entries: Array = []
@@ -2499,7 +2535,7 @@ func _learn_feat(i: int) -> void:
 			sheet.feats.append(id)
 			_set_sheet(i, sheet)
 			_trained_lines.append("%s learns %s." % [sheet.name, feat.name])
-			_next_level_step.call_deferred()])
+			_learn_feat.call_deferred(i)])
 	_ask("%s: a new Feat" % sheet.name, ["Known: %s." % ", ".join(sheet.feats.map(Feats.feat_name))] as Array[String], entries)
 
 
@@ -2513,6 +2549,9 @@ func _swap_feats(i: int, note: String) -> void:
 	var entries: Array = []
 	for k in sheet.feats.size():
 		entries.append(["Put aside %s" % Feats.feat_name(sheet.feats[k]), _swap_feat.bind(i, k)])
+	if sheet.subclass == "Kensei":
+		for k in sheet.kensei.size():
+			entries.append(["Change Kensei weapon: %s" % sheet.kensei[k], _kensei_weapon.bind(i, k, _swap_feats.bind(i, "Kensei weapons changed."))])
 	entries.append(["Done", func() -> void: enter_town.call_deferred()])
 	_ask("Feats: %s" % sheet.name, lines, entries, func() -> void: enter_town())
 
@@ -2771,6 +2810,8 @@ func _do_training(chosen: Array) -> void:
 			hp += gained
 			Journey.pending.append({"label": "%s, level %d: Hit Die" % [sheet.name, sheet.level], "dice": [[die, roll, true]],
 				"flat": sheet.value("CON"), "total": gained, "dc": 0})
+			if sheet.job == "Fighter" and sheet.level == Feats.SUBCLASS_AT:
+				_level_steps.append(_fighter_subclass.bind(i))
 			if sheet.job == "Fighter":
 				_level_steps.append(_learn_feat.bind(i))
 			if sheet.job == "Rogue":

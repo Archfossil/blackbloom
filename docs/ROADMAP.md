@@ -38,7 +38,7 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 
 ## Next, roughly in order
 
-1. New class features, one class at a time (all six done); next subclasses and Talents
+1. Subclasses and Talents, one class at a time (the Fighter's done; next the Paladin's Oaths); then rebinding powers to buttons at a rest
 2. Gear: Thrown and Ranged weapons in hand, AI companions raising shields, Elite and Masterwork, buying gear at creation
 3. A campaign linking the towns: second visits, Lifestyles and Quarters, debts, the lent wagon's return
 4. The other four Nemeses; more monster traits and Omen moves
