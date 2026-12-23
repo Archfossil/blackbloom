@@ -412,6 +412,14 @@ func _draw_party(me: Fighter) -> void:
 			var techniques_left := Oaths.techniques_left(hero)
 			for k in techniques:
 				draw_rect(Rect2(at + Vector2(w - (techniques - k) * 14 + 4, -18), Vector2(10, 10)), Oaths.HOLY if k < techniques_left else Color(Oaths.HOLY, 0.25))
+		# War Priest and Warding Flare: a War or Solar Cleric's uses a node.
+		for key: String in ["war_priest", "warding_flare"]:
+			var uses := int(hero.feature(key))
+			if mine and uses > 0 and hero.is_up():
+				var uses_left := Domains.uses_left(hero, key)
+				var tint := Domains.WAR if key == "war_priest" else Domains.SUN
+				for k in uses:
+					draw_rect(Rect2(at + Vector2(w - (uses - k) * 14 + 4, -18), Vector2(10, 10)), tint if k < uses_left else Color(tint, 0.25))
 		# Dread: fills in the dark, empties in the light.
 		if hero.dread_meter > 0.01 and not hero.escaped and hero.state != Fighter.State.DEAD:
 			var filling := hero.brightness() < Fighter.HALF_LIGHT
@@ -431,7 +439,8 @@ func _draw_party(me: Fighter) -> void:
 			var status := me.effects.keys().filter(func(e: String) -> bool: return e in ["stalwart", "brace", "vanish", "smoked", "exposed", "camouflage", "hushed", "tongues", "surging", "crushing", "rain_of_steel", "riposte", "hobbled", "rooted",
 				"blessed", "shield_of_faith", "sanctuary", "warded", "searing", "retribution", "daylight", "guardian_spirits", "hearthfire", "feinting", "blinded", "cheap_shot", "guidance", "glowmoss", "resilient",
 				"charged", "warding", "mirrored", "muddled", "quickened", "shroud", "glimmer", "festering", "unparrying",
-				"tide", "ascendant", "agile_parry", "frightened", "sacred_weapon"])
+				"tide", "ascendant", "agile_parry", "frightened", "sacred_weapon", "guided_strike", "overheated",
+				"protected_cold", "protected_heat", "protected_shock", "protected_toxic"])
 			if not status.is_empty():
 				Ui.text(self, at + Vector2(0, 52), ", ".join(status), 16, Color("9ec3dd"))
 		y -= 78.0 if mine else 56.0
@@ -513,7 +522,7 @@ func _slot(at: Vector2, me: Fighter, id: String, key: String) -> void:
 	if id == "lay_on_hands" and remains:
 		title = "Lay Hands %d" % ceili(ClassFeatures.pool(me))
 	elif not remains:
-		title += " (rest)" if id in ["destroy_the_profane", "warmth_of_home", "channel_divinity"] else " (camp)"
+		title += " (rest)" if id in Spells.CHANNELS or id == "channel_divinity" else " (camp)"
 	elif id == "channel_divinity":
 		title = Abilities.DATA[AbilityRunner.channel_pick(me)].name
 	if not me.hands_free_for(id):

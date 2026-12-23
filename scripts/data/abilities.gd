@@ -101,6 +101,12 @@ const DATA := {
 		"desc": "Destroy the Profane, or your Domain's own: whichever you chose in town or at camp."},
 	"warmth_of_home": {"name": "Warmth of Home", "cooldown": 2.0, "stamina": 0.0, "cast": 0.6,
 		"desc": "Every friend near you heals. Channel Divinity."},
+	"preserve_life": {"name": "Preserve Life", "cooldown": 2.0, "stamina": 0.0, "cast": 0.6,
+		"desc": "Health shared among hurt friends near you, none past half their own. Channel Divinity."},
+	"guided_strike": {"name": "Guided Strike", "cooldown": 2.0, "stamina": 0.0, "cast": 0.3,
+		"desc": "Your next blow within 4s can't be blocked, parried or dodged. Channel Divinity."},
+	"radiance_of_the_dawn": {"name": "Radiance of the Dawn", "cooldown": 2.0, "stamina": 0.0, "cast": 0.6, "noise": 14.0,
+		"desc": "Magical darkness near you ends, and every foe near you burns. Channel Divinity."},
 	# --- Ranger: Primordial spells and Primeval Awareness ---
 	"mold_earth": {"name": "Mold Earth", "cooldown": 2.5, "stamina": 0.0, "cast": 0.35,
 		"desc": "Churned ground where you aim slows foes for 30s."},

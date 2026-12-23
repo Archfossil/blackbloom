@@ -214,7 +214,7 @@ func _build_feats() -> void:
 	var calling_row := _row(_calling_label(), func() -> String: return sheet.calling_choice)
 	calling_row.stepped.connect(func(by: int) -> void:
 		sheet.calling_choice = callings[wrapi(callings.find(sheet.calling_choice) + by, 0, callings.size())]
-		sheet.tidy_spells()  # what the Oath or Domain gives follows it
+		sheet.tidy_feats()  # the spells and Channel Divinity follow the Oath or Domain
 		_about = _about_calling()
 		Sfx.play("tick")
 		_refresh())
@@ -317,7 +317,7 @@ func _spell_labels() -> Array[String]:
 func _about_calling() -> String:
 	if sheet.job == "Cleric":
 		var domain: Dictionary = Spells.DOMAINS[sheet.calling_choice]
-		return "[color=#d8b65a]%s Domain[/color]  (%s)\n%s\nGives: %s.\nMore Domains come later." % [sheet.calling_choice, domain.colour, domain.text,
+		return "[color=#d8b65a]%s Domain[/color]  (%s)\n%s\nGives: %s.\nChosen for good. More Domains come later." % [sheet.calling_choice, domain.colour, domain.text,
 			", ".join(Spells.granted("Cleric", sheet.calling_choice, 5).map(Spells.spell_name))]
 	if sheet.job == "Ranger":
 		return "[color=#d8b65a]%s[/color]\n%s\nMore subclasses come later." % [sheet.calling_choice, Spells.HUNTS[sheet.calling_choice].text]

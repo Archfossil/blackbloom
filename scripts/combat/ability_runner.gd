@@ -31,8 +31,7 @@ static func fire(f: Fighter, id: String) -> void:
 		"sacred_weapon":
 			_or_refund(f, id, Oaths.sacred_weapon(f))
 		"channel_divinity":
-			var pick := channel_pick(f)
-			_or_refund(f, id, Spells.warmth_of_home(f) if pick == "warmth_of_home" else Spells.destroy_the_profane(f))
+			_or_refund(f, id, channel(f, channel_pick(f)))
 		"destroy_the_profane":
 			_or_refund(f, id, Spells.destroy_the_profane(f))
 		"warmth_of_home":
@@ -156,14 +155,37 @@ static func volley_spot(f: Fighter) -> Vector3:
 
 ## Which Channel Divinity the button calls on: the one the Cleric chose, or for a hero the AI
 ## drives, Warmth of Home when two friends near are hurt and Destroy the Profane otherwise.
+static func channel(f: Fighter, pick: String) -> String:
+	match pick:
+		"warmth_of_home":
+			return Spells.warmth_of_home(f)
+		"preserve_life":
+			return Domains.preserve_life(f)
+		"guided_strike":
+			return Domains.guided_strike(f)
+		"radiance_of_the_dawn":
+			return Domains.radiance(f)
+	return Spells.destroy_the_profane(f)
+
+
 static func channel_pick(f: Fighter) -> String:
 	var pick := String(f.data.get("channel", "destroy_the_profane"))
-	if f.feature("keeper") <= 0.0:
-		return "destroy_the_profane"
-	if f.brain is AllyBrain and (f.brain as AllyBrain).active:
+	var channels: Array = f.data.get("channels", [])
+	if f.brain is AllyBrain and (f.brain as AllyBrain).active and channels.size() > 1:
 		var hurt := to_heal(f, 9.0).filter(func(h: Fighter) -> bool: return h.hp < h.max_hp * 0.5 or h.needs_help())
-		return "warmth_of_home" if hurt.size() >= 2 else "destroy_the_profane"
-	return pick
+		var own := String(channels[1])
+		var wanted := false
+		match own:
+			"warmth_of_home":
+				wanted = hurt.size() >= 2
+			"preserve_life":
+				wanted = not hurt.is_empty()
+			"guided_strike":
+				wanted = not foes_within(f, 3.0).is_empty()
+			"radiance_of_the_dawn":
+				wanted = foes_within(f, Domains.REACH).size() >= 2
+		return own if wanted else "destroy_the_profane"
+	return pick if pick in channels else "destroy_the_profane"
 
 
 static func foes_within(f: Fighter, radius: float) -> Array[Fighter]:

@@ -588,7 +588,7 @@ func _use_class_ability(foe: Fighter) -> bool:
 
 
 func _try(id: String) -> void:
-	if id in ["destroy_the_profane", "warmth_of_home"] and "channel_divinity" in fighter.abilities:
+	if id in Spells.CHANNELS and "channel_divinity" in fighter.abilities:
 		id = "channel_divinity"  # one button: AbilityRunner.channel_pick chooses
 	if id in fighter.cantrips and fighter.loaded_cantrip() != id:
 		if fighter.cooldown_left(id) > 0.0 or not FriendlyFire.caught_by_ability(fighter, id, CLEAR_LANE).is_empty():

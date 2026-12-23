@@ -613,8 +613,8 @@ func loaded_cantrip() -> String:
 
 ## Has this on X, Y or the bar, or among the cantrips Y cycles through.
 func has_move(id: String) -> bool:
-	if id in ["destroy_the_profane", "warmth_of_home"] and "channel_divinity" in abilities:
-		return id == "destroy_the_profane" or feature("keeper") > 0.0
+	if id in Spells.CHANNELS and "channel_divinity" in abilities:
+		return id == "destroy_the_profane" or id in data.get("channels", [])
 	return id in abilities or id in special_list() or id in cantrips
 
 
@@ -770,6 +770,7 @@ func _land_attack() -> void:
 			if swing.feat:
 				Feats.on_hit(self, victim, swing)
 			WarPaths.landed(self, victim)
+			Domains.landed(self, victim, swing)  # War Priest
 			Spells.on_hit(self, victim, swing)
 			Exploits.on_hit(self, victim, swing)
 			effects.erase("guidance")
@@ -827,9 +828,10 @@ func _clangs_on_wall(swing: Attack) -> bool:
 func receive_attack(source: Fighter, swing: Attack) -> Result:
 	if not is_up():
 		return Result.MISS
-	if state == State.DODGE and state_time >= IFRAMES.x and state_time <= IFRAMES.y and not swing.seeking:
+	var true_strike := Domains.true_strike(source, self, swing)  # Guided Strike: past every defence
+	if state == State.DODGE and state_time >= IFRAMES.x and state_time <= IFRAMES.y and not swing.seeking and not true_strike:
 		return Result.DODGED
-	if state == State.DODGE and is_hostile_to(source) and Exploits.slips(self):
+	if state == State.DODGE and is_hostile_to(source) and not true_strike and Exploits.slips(self):
 		return Result.DODGED  # Slip Away
 	var guard := WarPaths.interposer(self, source)
 	if guard:
@@ -843,7 +845,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	var guided := has_effect("guided") and is_hostile_to(source)  # Guiding Bolt: the next blow can't be parried
 	if guided:
 		effects.erase("guided")
-	if state == State.PARRY and matches and not swing.unblockable and not swing.sure and not guided and not blind and not has_effect("unparrying") \
+	if state == State.PARRY and matches and not swing.unblockable and not swing.sure and not guided and not blind and not true_strike and not has_effect("unparrying") \
 			and not source.has_effect("feinting") and not source.has_effect("guidance") and is_hostile_to(source):
 		stamina = minf(stamina + 20.0, max_stamina)
 		if has_feat("riposte") or Oaths.riposte(self):
@@ -853,11 +855,11 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		Sfx.play("parry", self, -4.0)
 		make_noise(13.0)
 		return Result.PARRIED
-	if not caught_unaware and not blind and shield_covers(source, swing):
+	if not caught_unaware and not blind and not true_strike and shield_covers(source, swing):
 		_reaped(source, swing, part)
 		WarPaths.through_guard(source, self, swing, part)
 		return _shield_takes(source, swing, part)
-	if not caught_unaware and not blind and _can_block(source, swing, matches):
+	if not caught_unaware and not blind and not true_strike and _can_block(source, swing, matches):
 		_spend(swing.damage * part * 0.8 * float(weapon.block_cost) * float(hand.block) * (float(weapon.one_handed.block_cost) if holds_torch else 1.0))
 		Sfx.play("block", self)
 		make_noise(12.0)
@@ -871,7 +873,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		_reaped(source, swing, part)
 		WarPaths.through_guard(source, self, swing, part)
 		return Result.BLOCKED
-	if mirrors > 0 and has_effect("mirrored") and is_hostile_to(source) and rng.randf() < 0.5:
+	if mirrors > 0 and has_effect("mirrored") and is_hostile_to(source) and not true_strike and rng.randf() < 0.5:
 		mirrors -= 1
 		Events.feature_used.emit(self, self, "A COPY SHATTERS", Spells.BLUE)
 		return Result.DODGED  # Mirror Self
@@ -886,6 +888,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	damage *= WarPaths.blow_mult(source, self)
 	if is_hostile_to(source):
 		damage *= Oaths.blow_mult(source)  # Sacred Weapon
+		damage *= Domains.flare(self, source, swing)  # Warding Flare
 	damage += ClassFeatures.extra_damage(source, self, swing.heavy, caught_unaware or guided) * source.vigour()
 	damage *= ClassFeatures.enmity(source, self)
 	damage = Spells.protect(source, self, damage)
@@ -1115,6 +1118,7 @@ func _soaked(amount: float, source: Fighter, type: String) -> float:
 	if has_effect("resilient") and source and type in ["Crush", "Pierce", "Slash"]:
 		amount = maxf(amount - Spells.RESILIENT * HeroKits.HP_SCALE, 0.0)  # Nature's Resilience
 	amount *= _taken_from(type, source)
+	amount = Domains.soak(self, amount, type)  # Soul of the Forge, Elemental Protection
 	if source and source.data.get("pack_leader", false) and state == State.STAGGER:
 		amount *= Nemeses.PACK_LEADER  # the Hound goes for whoever is off their feet
 	if (source == null or _blasted) and faction == Faction.PARTY:

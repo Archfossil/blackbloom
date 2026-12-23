@@ -230,10 +230,29 @@ static func cleric_features(sheet: CharacterSheet) -> Dictionary:
 		out.sacred_strike = 3.5 * HP_SCALE
 	if level >= 5:
 		out.destroys = 1.0
-	if sheet.calling_choice == "Hearth":
-		out.keeper = 1.0
-		if level >= 4:
-			out.hearthguard = 1.0
+	var att := float(maxi(sheet.value("ATT"), 1))
+	match sheet.calling_choice:
+		"Hearth":
+			out.keeper = 1.0
+			if level >= 4:
+				out.hearthguard = 1.0
+		"Life":
+			out.disciple = 1.0
+			out.preserve = 5.0 * level * HP_SCALE
+			if level >= 4:
+				out.blessed_healer = 1.0
+		"War":
+			out.war_priest = att
+			if level >= 4:
+				out.war_blessing = 1.0
+		"Solar":
+			out.warding_flare = att
+			out.radiance = (11.0 + level) * HP_SCALE  # 2d10 + level
+			if level >= 4:
+				out.sunlit = maxi(sheet.value("ATT"), 0) * HP_SCALE
+		"Forge":
+			if level >= 4:
+				out.forge_soul = 2.0 * HP_SCALE
 	return out
 
 
@@ -417,7 +436,7 @@ const FEATURE_TEXT := {
 	"Cleric": [["Spellcasting", "Divine spells, cast with mana dice: cantrips, and spells prepared from the whole list at camp or in town. The first spell goes on X, the cantrips share Y (LB + Y loads the next), the rest go on the bar."],
 		["Divine Healer", "Every spell of yours that heals, heals more."],
 		["Warpriest", "Heavy armour never gets in the way of your prayers."],
-		["Domain", "The Hearth: see Domain."],
+		["Domain", "Chosen at creation, for good: the Hearth, Life, War, Solar or the Forge. See Domain."],
 		["Channel Divinity", "From level 2, once each node you secure or camp (twice at level 5): Destroy the Profane turns the undead to flight, or your Domain's own. One button: you choose which in town or at camp."],
 		["Sacred Strike", "From level 3, a weapon hit burns with holy light, once every few seconds."]],
 	"Rogue": [["Sneak Attack", "Once every few seconds, a hit with a Finesse, Precision or ranged weapon cuts far deeper, if the foe hasn't noticed you, is guided or blinded, or has one of your friends beside them."],
@@ -490,6 +509,7 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	if Spells.casts_spells(sheet.job):
 		out.merge(caster_moves(sheet), true)
 	out.channel = sheet.channel
+	out.channels = sheet.channels() if sheet.job == "Cleric" else []
 	if sheet.job == "Wizard":
 		out.weapon = "light_crossbow"
 		if sheet.level >= 2:  # Scholar: glyphs
@@ -525,10 +545,17 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 		hand.damage *= 1.0 + die * SOLDIER_PER_POINT
 		defense += die
 	var style := style_numbers(sheet, main, off, hands.worn)
+	if sheet.forge == "weapon" and Catalog.is_weapon(main):
+		style.damage += HP_SCALE  # Blessing of the Forge
 	defense += float(style.defense)
 	var kensei := String(hands.main) in sheet.kensei
 	if sheet.job == "Paladin" and sheet.calling_choice == "Aegis" and Catalog.is_shield(off):
 		defense += 1.0  # Shield Bearer
+	if sheet.job == "Cleric" and sheet.calling_choice == "Forge" and sheet.level >= 4 \
+			and String(sheet.armour(hands.worn).get("armour", "")) == "Heavy":
+		defense += 1.0  # Soul of the Forge
+	if sheet.forge == "armour" and Catalog.is_armour(sheet.armour(hands.worn)):
+		defense += 1.0  # Blessing of the Forge
 	if kensei:
 		defense += Feats.KENSEI_DEFENSE
 	var types: Array[String] = []

@@ -1259,7 +1259,51 @@ func _camp() -> void:
 			entries.append(["%s casts Hearth's Welcome" % Run.party[i].data.name, func() -> void:
 				_welcome = i
 				_camp.call_deferred()])
+	entries.append_array(_forge_entry(_camp))
 	_ask("Abeyance", lines, entries)
+
+
+## A Forge Cleric's Blessing of the Forge: one hero's weapon or armour, until the next camp. The
+## entry cycles through them; with no Forge Cleric left alive, any blessing fades.
+func _forge_entry(then: Callable) -> Array:
+	var smith := -1
+	for i in Run.party.size():
+		var sheet: Dictionary = Run.party[i].data.get("sheet", {})
+		if Run.party[i].alive and sheet.get("job", "") == "Cleric" and sheet.get("calling", "") == "Forge":
+			smith = i
+			break
+	var options: Array = []
+	for i in Run.party.size():
+		if Run.party[i].alive and Run.party[i].data.has("sheet"):
+			options.append([i, "weapon"])
+			options.append([i, "armour"])
+	var at := -1
+	for k in options.size():
+		if Run.party[options[k][0]].data.sheet.get("forge", "") == options[k][1]:
+			at = k
+	if smith < 0:
+		if at >= 0:
+			_bless(-1, "")
+		return []
+	if at < 0:
+		at = options.find([smith, "weapon"])
+		_bless(smith, "weapon")
+	var label := "Blessing of the Forge (%s): %s's %s" % [Run.party[smith].data.name, Run.party[options[at][0]].data.name, options[at][1]]
+	return [[label, func() -> void:
+		var next: Array = options[(at + 1) % options.size()]
+		_bless(next[0], next[1])
+		then.call_deferred()]]
+
+
+## Bless this hero's weapon or armour, and nobody else's. who -1: nobody's.
+func _bless(who: int, what: String) -> void:
+	for i in Run.party.size():
+		if not Run.party[i].data.has("sheet"):
+			continue
+		var was: String = Run.party[i].data.sheet.get("forge", "")
+		Run.party[i].data.sheet["forge"] = what if i == who else ""
+		if was != Run.party[i].data.sheet.forge and _level and i < _level.heroes.size():
+			_level.dress(i)
 
 
 const KEEPER_TASK := 100           ## _work keys from here on are a Keeper of the Hearth's second task
@@ -2768,6 +2812,7 @@ func _on_camped() -> void:
 	var entries: Array = []
 	for i in _preparers():
 		entries.append(["Prepare spells: %s" % Run.party[i].data.name, _caster_spells.bind(i, "", _on_camped)])
+	entries.append_array(_forge_entry(_on_camped))
 	if entries.is_empty():
 		return
 	entries.append(["Go on", func() -> void: pass])

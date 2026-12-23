@@ -33,7 +33,7 @@ const PARTS := {
 	"repute": ["_test_repute", "_test_law"],
 	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens", "_test_fighter_paths_sheet", "_test_fighter_paths_duel"],
 	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens", "_test_oaths_sheet", "_test_oaths_duel"],
-	"cleric": ["_test_cleric_sheet", "_test_cleric_duel", "_test_cleric_camp"],
+	"cleric": ["_test_cleric_sheet", "_test_cleric_duel", "_test_cleric_camp", "_test_domains_sheet", "_test_domains_duel"],
 	"rogue": ["_test_rogue_sheet", "_test_rogue_duel", "_test_rogue_kit", "_test_rogue_cant"],
 	"ranger": ["_test_ranger_sheet", "_test_ranger_duel"],
 	"wizard": ["_test_wizard_sheet", "_test_wizard_duel"],
@@ -4893,6 +4893,127 @@ func _test_paladin_screens() -> void:
 		if c is DiceTray:
 			c.free()
 	main.free()
+
+
+func _domain(domain: String, level := 5) -> CharacterSheet:
+	var sheet := _cleric(level)
+	sheet.calling_choice = domain
+	sheet.tidy_feats()
+	return sheet
+
+
+func _test_domains_sheet() -> void:
+	section("the Cleric's Domains on paper")
+	check(Spells.DOMAINS.size() == 5, "five Domains")
+	for domain: String in Spells.DOMAINS:
+		var sheet := _domain(domain)
+		var granted := Spells.granted("Cleric", domain, 5)
+		check(granted.all(func(id: String) -> bool: return id in sheet.spells) and sheet.chosen_spells(false).size() == sheet.spell_choices(false)
+			and sheet.chosen_spells(true).size() == mini(sheet.spell_choices(true), Spells.open_to("Cleric", domain, 5, true, sheet.spell_colours()).size()), "%s: its spells, and the rest chosen (%s; %d of %d, %d of %d)" % [domain, sheet.spells, sheet.chosen_spells(false).size(), sheet.spell_choices(false), sheet.chosen_spells(true).size(), sheet.spell_choices(true)])
+		check(sheet.channels().size() == (1 if domain == "Forge" else 2) and sheet.channel in sheet.channels(), "%s: its Channel Divinity" % domain)
+	var life: Dictionary = HeroKits.fighter_data(_domain("Life")).features
+	check(life.disciple == 1.0 and life.preserve == 200.0 and life.blessed_healer == 1.0 and not HeroKits.fighter_data(_domain("Life", 3)).features.has("blessed_healer"),
+		"Life: Disciple, Preserve Life (5 x level), Blessed Healer from 4")
+	var war := _domain("War")
+	check(war.gear_tier("arsenal") == _domain("Hearth").gear_tier("arsenal") + 1 and HeroKits.fighter_data(war).features.war_priest >= 1.0
+		and HeroKits.fighter_data(war).features.war_blessing == 1.0, "War: a higher Arsenal tier, War Priest, War God's Blessing")
+	var solar: Dictionary = HeroKits.fighter_data(_domain("Solar")).features
+	check(solar.warding_flare >= 1.0 and solar.radiance == 128.0 and solar.has("sunlit") and "holy_flame" in _domain("Solar").spells,
+		"Solar: Warding Flare, Radiance of the Dawn (2d10 + level), Sunlit Soul, Holy Flame")
+	var forge := _domain("Forge")
+	var hearth_data := HeroKits.fighter_data(_domain("Hearth"))
+	var forge_data := HeroKits.fighter_data(forge)
+	check("INT (Knowledge)" in forge.given_skills() and forge_data.features.forge_soul == 16.0 and forge_data.armor > hearth_data.armor,
+		"Forge: Trained in Knowledge; Soul of the Forge, and more Defense in Heavy armour")
+	forge.forge = "weapon"
+	check(HeroKits.fighter_data(forge).style_damage == forge_data.style_damage + HeroKits.HP_SCALE, "Blessing of the Forge: a weapon hits harder")
+	forge.forge = "armour"
+	check(HeroKits.fighter_data(forge).armor > forge_data.armor, "or armour turns more")
+	check(CharacterSheet.from_dict(forge.to_dict()).forge == "armour", "kept on the sheet")
+
+
+func _test_domains_duel() -> void:
+	section("the Cleric's Domains in a duel")
+	get_tree().paused = false  # the screens before leave the game paused
+	var arena := _arena()
+	var friend := Fighter.spawn("warrior", HeroKits.fighter_data(_paladin(1)), Fighter.Faction.PARTY)
+	arena.add_child(friend)
+	friend.global_position = Vector3(1.5, 0.02, 0)
+	var orc := _dummy(arena, Vector3(0, 0, -1.8))
+	orc.rotation.y = PI
+	# Life.
+	var life := Fighter.spawn("cleric", HeroKits.fighter_data(_domain("Life")), Fighter.Faction.PARTY)
+	arena.add_child(life)
+	life.global_position = Vector3(0, 0.02, 0)
+	await ticks(2)
+	check(Domains.disciple(life, "natural_healing") == 24.0, "Disciple of Life: a level 1 spell heals 24 more")
+	friend.hp = friend.max_hp * 0.2
+	check(Domains.preserve_life(life) == "" and friend.hp > friend.max_hp * 0.2 and friend.hp <= friend.max_hp * 0.5 + 0.01, "Preserve Life: up to half, no further")
+	life.hp = life.max_hp * 0.5
+	var hp := life.hp
+	Domains.blessed_healer(life, friend, "natural_healing")
+	check(life.hp > hp, "Blessed Healer: healing a friend heals the Cleric")
+	friend._die()
+	check(Domains.rekindle_target(life, 2.2) == friend, "Rekindle Life: a friend just dead")
+	Domains.rekindle(life, friend)
+	check(friend.is_up(), "breathes again")
+	life.retire()
+	# War.
+	var war := Fighter.spawn("cleric", HeroKits.fighter_data(_domain("War")), Fighter.Faction.PARTY)
+	arena.add_child(war)
+	war.global_position = Vector3(0, 0.02, 0)
+	await ticks(2)
+	var swing := Attack.from_weapon(war.weapon, Dir.TOP, false)
+	swing.damage = 20.0
+	hp = orc.hp
+	Domains.landed(war, orc, swing)
+	check(orc.hp < hp and Domains.uses_left(war, "war_priest") == int(war.feature("war_priest")) - 1, "War Priest: a blow lands again")
+	hp = orc.hp
+	Domains.landed(war, orc, swing)
+	check(orc.hp == hp, "not again so soon")
+	check(Domains.guided_strike(war) == "" and war.has_effect("guided_strike") and friend.has_effect("guided_strike"), "Guided Strike, and War God's Blessing")
+	check(Domains.true_strike(war, orc, swing) and not war.has_effect("guided_strike"), "the guided blow gets past every defence, once")
+	Domains.secured(war)
+	check(Domains.uses_left(war, "war_priest") == int(war.feature("war_priest")), "a node secured: War Priest back")
+	war.retire()
+	friend.effects.erase("guided_strike")
+	# Solar.
+	var solar := Fighter.spawn("cleric", HeroKits.fighter_data(_domain("Solar")), Fighter.Faction.PARTY)
+	arena.add_child(solar)
+	solar.global_position = Vector3(0, 0.02, 0)
+	await ticks(2)
+	var heavy := Attack.from_weapon(orc.weapon, Dir.TOP, true)
+	check(Domains.flare(friend, orc, heavy) == Domains.FLARE and solar.spent.get("warding_flare", 0) == 1, "Warding Flare: a heavy blow at a friend is dazzled")
+	check(Domains.flare(friend, orc, Attack.from_weapon(orc.weapon, Dir.TOP, false)) == 1.0, "a light one isn't")
+	hp = orc.hp
+	check(Domains.radiance(solar) == "" and orc.has_effect("glowing"), "Radiance of the Dawn: foes near glow")
+	await ticks(int(Spells.GLOW * 60.0) + 10)
+	check(orc.hp < hp, "and burn")
+	solar.target = orc
+	solar.mana_dice = 8
+	hp = orc.hp
+	check(Spells.cast(solar, "kindle") == "", "Kindle")
+	await ticks(int(Spells.GLOW * 60.0) + 10)
+	check(orc.hp < hp, "the foe catches fire (%s)" % str(orc.effects.keys()))
+	solar.retire()
+	# Forge.
+	var forge := Fighter.spawn("cleric", HeroKits.fighter_data(_domain("Forge")), Fighter.Faction.PARTY)
+	arena.add_child(forge)
+	forge.global_position = Vector3(0, 0.02, 0)
+	await ticks(2)
+	check(Domains.soak(forge, 100.0, "Heat") == 84.0 and Domains.soak(forge, 100.0, "Cold") == 100.0, "Soul of the Forge: Heat does 16 less")
+	Domains.protect(forge, "elemental_protection")
+	check(forge.has_effect("protected_heat") and friend.has_effect("protected_heat") and Domains.soak(friend, 100.0, "Heat") == 50.0,
+		"Elemental Protection: Heat, with no foe dealing another element")
+	hp = orc.hp
+	Domains.overheat(forge, orc, 2)
+	check(orc.hp < hp and orc.has_effect("overheated") and Spells.holding(forge, "overheat"), "Overheat: the foe's metal burns")
+	check(not friend.has_effect("protected_heat"), "and the protection, held before, ends")
+	hp = orc.hp
+	await ticks(int(Spells.TURN * 60.0) + 10)
+	check(orc.hp < hp, "and burns again while held")
+	Spells.lose_focus(forge)
+	forge.retire()
 
 
 func _cleric(level := 1) -> CharacterSheet:

@@ -40,6 +40,9 @@ const HUMANOID := ["goblin", "bandit", "orc", "keeper", "watch", "wight"]
 ## Who Divine Smite hurts more: the undead. There are no demons yet.
 const UNHOLY := ["undead", "wight"]
 
+## Every Channel Divinity: Destroy the Profane, then each Domain's own.
+const CHANNELS: Array[String] = ["destroy_the_profane", "warmth_of_home", "preserve_life", "guided_strike", "radiance_of_the_dawn"]
+
 const WHITE := Color("fff2c2")
 const RED := Color("ff8a3d")
 const GREEN := Color("9fdc6a")
@@ -105,6 +108,14 @@ const DIVINE := {
 		"text": "Heal a friend beside you, or yourself: 9 and the Mana Roll, eight times over."},
 	"spike_growth": {"name": "Spike Growth", "level": 2, "colour": "Green", "source": "Primordial", "range": 27.0, "focus": true, "lasts": INF,
 		"text": "Hidden spikes over a patch 6m across, while you hold it: foes moving through it are slowed, and take 40 every 1.5m."},
+	"kindle": {"name": "Kindle", "level": 1, "colour": "Red", "source": "Primordial", "range": 18.0,
+		"text": "A foe catches fire: 56 Heat and the Mana Roll, and it burns a while. Half, and no burning, if it dodges."},
+	"overheat": {"name": "Overheat", "level": 2, "colour": "Red", "source": "Primordial", "range": 18.0, "focus": true,
+		"text": "An armed foe's metal glows red-hot: 72 Heat and the Mana Roll, then 72 every 4s for 30s while you hold it."},
+	"elemental_protection": {"name": "Elemental Protection", "level": 3, "colour": "White", "source": "Primordial", "range": 3.0, "focus": true, "lasts": 300.0,
+		"text": "You and two friends beside you take half from the element the foes here deal most (Cold, Heat, Shock or Toxic; Heat if none) for 5 minutes, while you hold it."},
+	"rekindle_life": {"name": "Rekindle Life", "level": 3, "colour": "Green", "source": "Primordial", "range": 2.2,
+		"text": "A friend beside you who died in the last 30 seconds breathes again, with a little health."},
 	"natures_resilience": {"name": "Nature's Resilience", "level": 2, "colour": "Green", "source": "Primordial", "range": 2.2, "focus": true, "lasts": INF,
 		"text": "A friend beside you, or you: Crush, Pierce and Slash blows do 16 less, while you hold it."},
 	# --- Arcane, for the Wizard ---
@@ -156,7 +167,7 @@ const PREFERRED: Array[String] = ["holy_flame", "bless", "guiding_bolt", "mend_w
 	"mold_earth", "guidance", "grasping_roots", "natural_healing", "ground_tremor", "gale_burst", "glowmoss_dust", "spike_growth", "natures_resilience",
 	"spark_lance", "frost_needle", "glimmer", "void_lash", "charged_edge", "arcane_darts", "burning_fan", "lull", "thunder_clap", "ward",
 	"grip_of_shadow", "scorching_rays", "blink_step", "mirror_self", "shatter_note", "hushing_word", "starless_shroud", "fireburst", "quickening",
-	"dispelling_touch"]
+	"dispelling_touch", "kindle", "overheat", "elemental_protection", "rekindle_life"]
 
 ## Oaths: colour, text, and their spells by Paladin level. Only the Avenger so far.
 const OATHS := {
@@ -171,11 +182,19 @@ const OATHS := {
 	"Blade": {"colour": "Red", "spells": {2: ["charged_edge"], 5: ["spirit_weapon"]},
 		"text": "Blade Techniques: a Superiority Die (d4, d6 at level 5), ATT + 1 uses a node. A parry opens a quick counter that adds it; a heavy blow that lands adds it in holy light. Blade Saint (level 4): Divine Smite adds it too, and a kill with Divine Smite gives a use back."},
 }
-## Domains: colour, text, and their spells by Cleric level. Only the Hearth so far. Its cantrip
-## doesn't count against the Cleric's, nor its spells against those prepared.
+## Domains: colour, text, and their spells by Cleric level. They count toward the Cleric's own,
+## as an Oath's do (CharacterSheet.spell_choices).
 const DOMAINS := {
 	"Hearth": {"colour": "Red", "spells": {1: ["hearthflame", "sanctuary", "mend_wounds"], 3: ["hearths_welcome"], 5: ["wall_of_hearthfire"]},
 		"text": "Keeper of the Hearth: your road camps lower the Profile 1 more, past the Caravan's floor, and you take a second camp task. Warmth of Home: Channel Divinity heals every friend near you. Hearthguard (level 4): Cold hurts you half, and friends near you fill with dread slower."},
+	"Life": {"colour": "Green", "spells": {1: ["bless", "natural_healing"], 3: ["prayer_of_mending"], 5: ["rekindle_life"]},
+		"text": "Disciple of Life: your healing spells heal 2 + the spell's level more, eight times over. Preserve Life: Channel Divinity shares 40 per level of health among hurt friends near you, none past half their own. Blessed Healer (level 4): healing someone else heals you as much as Disciple adds."},
+	"War": {"colour": "Red", "spells": {1: ["searing_smite", "shield_of_faith"], 3: ["spirit_weapon"], 5: ["guardian_spirits"]},
+		"text": "War Priest: your Cleric Arsenal tier counts one higher, and ATT times a node a blow that lands strikes again at once. Guided Strike: Channel Divinity makes your next blow within 4s impossible to block, parry or dodge. War God's Blessing (level 4): friends near you are guided too."},
+	"Solar": {"colour": "Red", "spells": {1: ["holy_flame", "guiding_bolt", "kindle"], 3: ["scorching_rays"], 5: ["searing_daylight"]},
+		"text": "Warding Flare: ATT times a node, a heavy blow at you or a friend near you is dazzled and lands for half. Radiance of the Dawn: Channel Divinity ends magical darkness near you, and every foe near you burns for 2d10 + your level Radiant, eight times over; half if it dodges. Sunlit Soul (level 4): your Radiant and Heat cantrips add your ATT, eight times over."},
+	"Forge": {"colour": "Blue", "spells": {1: ["searing_smite", "shield_of_faith"], 3: ["overheat"], 5: ["elemental_protection"]},
+		"text": "Blessing of the Forge: at each camp, bless one hero's weapon (8 more a blow) or armour (+1 Defense) until the next. Smith's Faith: Trained in Knowledge. Soul of the Forge (level 4): Heat does 16 less to you, and Heavy armour gives you 1 more Defense. Artisan's Blessing isn't in the game yet."},
 }
 ## The Ranger's subclasses: only the Monster Slayer so far, from level 2. No spells of its own.
 const HUNTS := {
@@ -444,7 +463,8 @@ static func _cast(f: Fighter, id: String) -> String:
 			var healed := AbilityRunner.to_heal(f, spell.range)
 			healed.sort_custom(func(a: Fighter, b: Fighter) -> bool: return a.max_hp - a.hp > b.max_hp - b.hp)
 			for friend in healed.slice(0, 6):
-				friend.heal(roll * HeroKits.HP_SCALE + f.feature("divine_healer"))
+				friend.heal(roll * HeroKits.HP_SCALE + f.feature("divine_healer") + Domains.disciple(f, id))
+				Domains.blessed_healer(f, friend, id)
 			Events.say("%s prays over %d" % [f.display_name, mini(healed.size(), 6)], WHITE)
 		"guardian_spirits":
 			f.spirit_roll = spend(f, 3)
@@ -465,16 +485,16 @@ static func _cast(f: Fighter, id: String) -> String:
 			if foe == null:
 				return "Nobody there to burn"
 			glow(f, foe, func(victim: Fighter) -> void:
-				victim.take_damage(SMITE_DIE * HeroKits.HP_SCALE * f.vigour(), f, "Radiant"))
+				victim.take_damage((SMITE_DIE * HeroKits.HP_SCALE + Domains.sunlit(f)) * f.vigour(), f, "Radiant"))
 		"word_of_radiance":
 			var foes := AbilityRunner.foes_within(f, spell.range)
 			if foes.is_empty():
 				return "Nobody close enough"
 			for foe in foes:
 				glow(f, foe, func(victim: Fighter) -> void:
-					victim.take_damage(3.5 * HeroKits.HP_SCALE * f.vigour(), f, "Radiant"))
+					victim.take_damage((3.5 * HeroKits.HP_SCALE + Domains.sunlit(f)) * f.vigour(), f, "Radiant"))
 		"hearthflame":
-			_bolt(f, id, 4.5, "Heat", RED, 0)
+			_bolt(f, id, 4.5 + Domains.sunlit(f) / HeroKits.HP_SCALE, "Heat", RED, 0)
 		"guiding_bolt":
 			_bolt(f, id, 7.0, "Radiant", WHITE, spend(f, 1))
 		"bless":
@@ -499,8 +519,9 @@ static func _cast(f: Fighter, id: String) -> String:
 			var patient := _patient(f, spell.range, false)
 			if patient == null:
 				return "Nobody beside you is hurt"
-			var amount := (spend(f, 1) + SOURCE_PB) * HeroKits.HP_SCALE + f.feature("divine_healer")
+			var amount := (spend(f, 1) + SOURCE_PB) * HeroKits.HP_SCALE + f.feature("divine_healer") + Domains.disciple(f, id)
 			patient.heal(amount)
+			Domains.blessed_healer(f, patient, id)
 			Events.feature_used.emit(f, patient, "+%d" % roundi(amount), WHITE)
 		"sanctuary":
 			var ward := _patient(f, spell.range, true)
@@ -599,8 +620,9 @@ static func _cast(f: Fighter, id: String) -> String:
 			var patient := _patient(f, spell.range, false)
 			if patient == null:
 				return "Nobody beside you is hurt"
-			var amount := (9.0 + spend(f, 1)) * HeroKits.HP_SCALE
+			var amount := (9.0 + spend(f, 1)) * HeroKits.HP_SCALE + Domains.disciple(f, id)
 			patient.heal(amount)
+			Domains.blessed_healer(f, patient, id)
 			Events.feature_used.emit(f, patient, "+%d" % roundi(amount), GREEN)
 		"natures_resilience":
 			var ward := _patient(f, spell.range, true)
@@ -608,6 +630,30 @@ static func _cast(f: Fighter, id: String) -> String:
 			ward.add_effect("resilient", INF)
 			focus(f, id, [ward] as Array[Fighter], "resilient")
 			Events.feature_used.emit(f, ward, "NATURE'S RESILIENCE", GREEN)
+		"kindle":
+			var foe := ClassFeatures._pick(f, spell.range)
+			if foe == null:
+				return "Nobody there to kindle"
+			var hurt := (7.0 + spend(f, 1)) * HeroKits.HP_SCALE * f.vigour()
+			glow(f, foe, func(victim: Fighter) -> void:
+				victim.take_damage(hurt, f, "Heat")
+				victim.add_effect("burn", ABLAZE * 2.0)
+				Events.feature_used.emit(f, victim, "ABLAZE", RED),
+				func(victim: Fighter) -> void: victim.take_damage(hurt * 0.5, f, "Heat"))
+		"overheat":
+			var foe := Domains.overheat_target(f, spell.range)
+			if foe == null:
+				return "Nobody there with metal to heat"
+			Domains.overheat(f, foe, spend(f, 2))
+		"elemental_protection":
+			spend(f, 3)
+			Domains.protect(f, id)
+		"rekindle_life":
+			var friend := Domains.rekindle_target(f, spell.range)
+			if friend == null:
+				return "Nobody beside you died in the last 30 seconds"
+			spend(f, 3)
+			Domains.rekindle(f, friend)
 		"spark_lance":
 			_bolt(f, id, 3.5, "Heat", RED, 0, {}, {"potent": f.feature("potent") > 0.0})
 		"frost_needle":
@@ -735,7 +781,7 @@ static func _cast(f: Fighter, id: String) -> String:
 			Events.feature_used.emit(f, friend, "WARDING BOND", WHITE)
 	if id in ["holy_flame", "word_of_radiance", "hearthflame", "guiding_bolt", "command", "hold_fast", "spirit_weapon",
 			"gale_burst", "ground_tremor", "glowmoss_dust", "grasping_roots", "spike_growth", "mold_earth", "spark_lance", "frost_needle",
-			"void_lash", "arcane_darts", "burning_fan", "thunder_clap", "shatter_note", "fireburst", "grip_of_shadow", "lull", "hushing_word", "scorching_rays"]:
+			"void_lash", "arcane_darts", "burning_fan", "thunder_clap", "shatter_note", "fireburst", "grip_of_shadow", "lull", "hushing_word", "scorching_rays", "kindle", "overheat"]:
 		f.effects.erase("sanctuary")  # a harmful spell ends your own
 	return ""
 

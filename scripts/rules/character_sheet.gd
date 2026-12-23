@@ -41,8 +41,10 @@ var style := ""
 ## Fighters: their subclass from level 3 (Feats.SUBCLASSES), and a Kensei's two Kensei weapons.
 var subclass := ""
 var kensei: Array[String] = []
-## Clerics: which Channel Divinity their button calls on, "destroy_the_profane" or "warmth_of_home".
+## Clerics: which Channel Divinity their button calls on, Destroy the Profane or the Domain's own (channels()).
 var channel := ""
+## Blessing of the Forge on this hero until the next camp: "", "weapon" or "armour".
+var forge := ""
 ## Wizards: their second colour (Spells.WIZARD_COLOURS), beside Blue. Their School is calling_choice.
 var colour := ""
 ## Rogues: the Exploits they know (Exploits.ROGUE), best first, and their Specialist skills.
@@ -105,6 +107,8 @@ func given_skills() -> Array[String]:
 			out.append(skill)
 	if subclass == "Exalted" and not "ATT (Divinity)" in out:
 		out.append("ATT (Divinity)")  # Herald's Presence
+	if job == "Cleric" and calling_choice == "Forge" and not "INT (Knowledge)" in out:
+		out.append("INT (Knowledge)")  # Smith's Faith
 	return out
 
 
@@ -279,8 +283,9 @@ func chosen_spells(cantrips: bool) -> Array[String]:
 ## What a Cleric's Channel Divinity button can call on: Destroy the Profane, and the Domain's own.
 func channels() -> Array[String]:
 	var out: Array[String] = ["destroy_the_profane"]
-	if calling_choice == "Hearth":
-		out.append("warmth_of_home")
+	var own: String = {"Hearth": "warmth_of_home", "Life": "preserve_life", "War": "guided_strike", "Solar": "radiance_of_the_dawn"}.get(calling_choice, "")
+	if not own.is_empty():
+		out.append(own)
 	return out
 
 
@@ -414,6 +419,8 @@ func gear_tier(catalog: String) -> int:
 	var adept: Dictionary = HeroKits.ADEPT_AT.get(job, {})
 	if adept.has(catalog) and level >= int(adept[catalog]):
 		tier += 1
+	if catalog == "arsenal" and job == "Cleric" and calling_choice == "War":
+		tier += 1  # War Priest
 	return tier
 
 
@@ -551,7 +558,7 @@ func defense_bonus(worn: Variant = null) -> float:
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
-		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties}
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -583,6 +590,7 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.style = str(from.get("style", ""))
 	sheet.colour = str(from.get("colour", ""))
 	sheet.channel = str(from.get("channel", ""))
+	sheet.forge = str(from.get("forge", ""))
 	sheet.subclass = str(from.get("subclass", ""))
 	sheet.kensei.assign(from.get("kensei", []))
 	sheet.exploits.assign(from.get("exploits", []))

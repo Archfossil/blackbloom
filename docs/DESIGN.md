@@ -555,6 +555,12 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - **Numbers:** `HeroKits.paladin_features` by Oath; `paladin_moves` adds `aegis_bash` or `sacred_weapon` after Lay on Hands; `worn_numbers` gives the Aegis its shield Defense.
 - **Hooks:** the Aegis is the Guardian's Interpose (`interpose` feature), with `bulwark` and a Challenge in `WarPaths.interpose`. `Oaths.blow_mult` (Sacred Weapon) and `riposte` in `Fighter.receive_attack`; `rebuke` and `on_kill` in `take_damage`; `alacrity` on foot speed; `sacred_edge` in `ClassFeatures.extra_damage`; Blade Saint in the smite of `Spells.on_hit`; `spared` where `EnemyBrain` flees or kneels; `advantage` in `Journey.hero_test`; `secured` in `NodeLevel._check_secured`.
 
+## The Cleric's Domains: `scripts/combat/domains.gd`, `Spells.DOMAINS`
+
+- **On the sheet:** `calling_choice`, set at creation; `channels()` gives Destroy the Profane and the Domain's own, and `fighter_data` passes them on as `channels`. `forge` holds a Blessing of the Forge ("weapon" or "armour"), set by `main._forge_entry` at either camp; `worn_numbers` reads it.
+- **Channel Divinity:** `Spells.CHANNELS` lists them all; `AbilityRunner.channel` runs the pick, and `channel_pick` chooses for an AI hero.
+- **Hooks:** `Domains.true_strike` (Guided Strike) at the top of `Fighter.receive_attack`, and `flare` (Warding Flare) on the damage; `landed` (War Priest) beside `WarPaths.landed`; `soak` (Soul of the Forge, Elemental Protection) in `_soaked`; `disciple` and `blessed_healer` in the healing spells; `sunlit` in the Radiant and Heat cantrips; `secured` in `NodeLevel._check_secured`. Rekindle Life reads `state_time` on a dead hero, and uses `rise`.
+
 ## Caster buttons: `HeroKits.caster_moves`, `Fighter.cantrips`
 
 - **Y is the cantrips:** `caster_moves` puts them in `cantrips`; `Fighter.special_list()` puts the loaded one (`loaded_cantrip`, `cantrip_at`) second. `Intent.cantrip` loads one: the player's LB + Y, or `AllyBrain._try` when it wants a cantrip that isn't loaded. `Fighter.has_move` counts the cantrips, and Channel Divinity's two.
