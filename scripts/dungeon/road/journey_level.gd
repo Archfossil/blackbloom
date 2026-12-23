@@ -314,6 +314,7 @@ func rest_party() -> void:
 		hero.spent = {}
 		hero.mana_tapped = 0
 	Talents.camped(heroes)  # Inspiring Leader
+	Run.rests += 1
 
 
 ## Eight hours lost on the spot still wear you down.

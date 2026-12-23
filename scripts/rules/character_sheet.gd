@@ -491,6 +491,8 @@ func talent_choices(id: String) -> Array[String]:
 
 ## Take a Talent. choice: a weapon, colour, damage type or class, if it asks for one. raise: the
 ## attribute it raises, if it offers a few. The Attribute Score Increase's choice reads "STR+2,DEX+1".
+## The entry keeps what it really gave (none past 20), so a swap can take exactly that off:
+## "slasher:DEX", "war_caster:CON+1,WIS+1", "attribute_increase:STR+1,DEX+1"; "none" for nothing.
 func take_talent(id: String, choice := "", raise := "") -> void:
 	var t: Dictionary = Talents.DATA[id]
 	var ups := {}
@@ -503,11 +505,68 @@ func take_talent(id: String, choice := "", raise := "") -> void:
 	elif t.has("raise"):
 		raise = raise if raise else Talents.raises(self, id)[0]
 		ups[raise] = 1
-		choice = raise
+	var given: Array[String] = []
 	for attribute: String in ups:
-		var room := maxi(Talents.MOST - score(attribute), 0)
-		bonus[attribute] = int(bonus.get(attribute, 0)) + mini(int(ups[attribute]), room)
+		var gain := mini(int(ups[attribute]), maxi(Talents.MOST - score(attribute), 0))
+		if gain > 0:
+			bonus[attribute] = int(bonus.get(attribute, 0)) + gain
+			given.append("%s+%d" % [attribute, gain])
+	if id == "attribute_increase" or t.get("both", false):
+		choice = ",".join(given) if not given.is_empty() else "none"
+	elif t.has("raise"):
+		choice = raise if not given.is_empty() else ""
 	talents.append(id + (":" + choice if choice else ""))
+
+
+## What a Talent entry gave: attribute -> points. Ones taken before entries kept it gave it all.
+func talent_gains(entry: String) -> Dictionary:
+	var id := Talents.id_of(entry)
+	var choice := Talents.choice_of(entry)
+	var out := {}
+	if choice.contains("+"):
+		for part in choice.split(","):
+			out[part.get_slice("+", 0)] = int(part.get_slice("+", 1))
+	elif id == "war_caster" and choice.is_empty():
+		for attribute in Talents.raises(self, id):
+			out[attribute] = 1  # from before War Caster kept what it gave
+	elif Talents.DATA[id].has("raise") and choice in Rulebook.ATTRIBUTES:
+		out[choice] = 1
+	return out
+
+
+## Put the k-th Talent aside: what it raised comes off.
+func drop_talent(k: int) -> void:
+	var gains := talent_gains(talents[k])
+	for attribute: String in gains:
+		var left := maxi(int(bonus.get(attribute, 0)) - int(gains[attribute]), 0)
+		if left > 0:
+			bonus[attribute] = left
+		else:
+			bonus.erase(attribute)
+	talents.remove_at(k)
+
+
+## Why the k-th Talent can't be swapped for this one, or "".
+func swap_problem(k: int, id: String, choice := "", raise := "") -> String:
+	var trial := CharacterSheet.from_dict(to_dict())
+	trial.drop_talent(k)
+	var why := Talents.refusal(trial, id)
+	if not why.is_empty():
+		return "%s %s" % [Talents.title(id), why]
+	if Talents.DATA[id].has("choice") and not choice in Talents.choices(trial, id):
+		return "%s can't be taken for %s" % [Talents.title(id), choice]
+	trial.take_talent(id, choice, raise)
+	for entry in trial.talents:
+		var unmet := Talents.unmet(trial, Talents.id_of(entry))
+		if not unmet.is_empty():
+			return "%s %s" % [Talents.title(Talents.id_of(entry)), unmet]
+	return ""
+
+
+## The k-th Talent for another. Check swap_problem first.
+func swap_talent(k: int, id: String, choice := "", raise := "") -> void:
+	drop_talent(k)
+	take_talent(id, choice, raise)
 
 
 ## A companion past level 4 who never chose: Talents.DEFAULTS, or Toughness and Durable.

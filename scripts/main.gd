@@ -1262,6 +1262,8 @@ func _camp() -> void:
 	entries.append_array(_forge_entry(_camp))
 	entries.append_array(_ranger_entries(_camp))
 	entries.append(["Buttons", _buttons_who.bind(_camp)])
+	if _any_talents():
+		entries.append(["Talents", _talents_who.bind(_camp)])
 	_ask("Abeyance", lines, entries)
 
 
@@ -2527,6 +2529,8 @@ func _train(chosen: Array = [], note := "") -> void:
 		if Run.party[i].alive and Spells.casts_spells(job) and Spells.table(job, "mana", int(Run.party[i].data.get("level", 1))) + Spells.table(job, "cantrips", int(Run.party[i].data.get("level", 1))) > 0:
 			entries.append(["%s: %s" % ["Prepare spells" if job in PREPARE else "Spells", Run.party[i].data.name], _caster_spells.bind(i, "")])
 	entries.append(["Buttons", _buttons_who.bind(func() -> void: _train.call_deferred())])
+	if _any_talents():
+		entries.append(["Talents", _talents_who.bind(func() -> void: _train.call_deferred())])
 	entries.append(["Not now", func() -> void: pass])
 	_ask("Training", lines, entries)
 
@@ -2889,6 +2893,120 @@ func _set_spells(i: int, sheet: CharacterSheet) -> void:
 		hero.cantrip_at = 0
 
 
+# --- Talents, at a rest ---
+
+## The sheet as it would be with the k-th Talent put aside; the sheet itself for k < 0.
+func _without_talent(sheet: CharacterSheet, k: int) -> CharacterSheet:
+	if k < 0 or k >= sheet.talents.size():
+		return sheet
+	var trial := CharacterSheet.from_dict(sheet.to_dict())
+	trial.drop_talent(k)
+	return trial
+
+
+func _has_swapped(i: int) -> bool:
+	return int(Run.party[i].get("swapped_at", -1)) == Run.rests
+
+
+## Heroes with Talents, for a swap. `back`: where Done goes.
+func _talents_who(back: Callable) -> void:
+	var entries: Array = []
+	for i in Run.party.size():
+		if Run.party[i].alive and Run.party[i].data.has("sheet") and not _sheet_of(i).talents.is_empty():
+			entries.append(["%s%s" % [Run.party[i].data.name, " (swapped this rest)" if _has_swapped(i) else ""], _talent_swap.bind(i, _talents_who.bind(back))])
+	entries.append(["Done", back])
+	_ask("Talents", ["Each hero can swap one Talent for another at each rest: a campfire, a night on the road, or a stay in town."] as Array[String], entries, back)
+
+
+func _any_talents() -> bool:
+	for i in Run.party.size():
+		if Run.party[i].alive and not Array(Run.party[i].data.get("sheet", {}).get("talents", [])).is_empty():
+			return true
+	return false
+
+
+func _talent_swap(i: int, back: Callable, note := "") -> void:
+	var sheet := _sheet_of(i)
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	var entries: Array = []
+	if _has_swapped(i):
+		lines.append("%s has swapped a Talent this rest. The next rest brings another." % sheet.name)
+	else:
+		lines.append("Put one Talent aside for another. What it raised comes off; the new one's goes on.")
+		for k in sheet.talents.size():
+			entries.append(["Put aside %s" % Talents.label(sheet.talents[k]), _talent_instead.bind(i, k, back)])
+	entries.append(["Done", back])
+	_ask("%s: Talents" % sheet.name, lines, entries, back)
+
+
+## What could replace the k-th Talent.
+func _talent_instead(i: int, k: int, back: Callable) -> void:
+	var sheet := _sheet_of(i)
+	var trial := _without_talent(sheet, k)
+	var entries: Array = []
+	for id in Talents.open_for(trial):
+		entries.append(["%s (%s): %s" % [Talents.title(id), Talents.DATA[id].list, Talents.DATA[id].text], _talent_chosen.bind(i, id, back, "", "", k)])
+	entries.append(["Back", _talent_swap.bind(i, back, "")])
+	_ask("Instead of %s" % Talents.label(sheet.talents[k]), ["Without it: %s." % _scores_line(trial)] as Array[String], entries, _talent_swap.bind(i, back, ""))
+
+
+func _scores_line(sheet: CharacterSheet) -> String:
+	return ", ".join(Rulebook.ATTRIBUTES.map(func(a: String) -> String: return "%s %d" % [a, sheet.score(a)]))
+
+
+## The swap made: numbers follow without healing anyone, and gear they can't use now comes off,
+## into the pack, or onto the floor if it's full.
+func _swap_done(i: int, k: int, id: String, choice: String, raise: String, back: Callable) -> void:
+	var sheet := _sheet_of(i)
+	var old := Talents.label(sheet.talents[k])
+	sheet.swap_talent(k, id, choice, raise)
+	Run.party[i].swapped_at = Run.rests
+	var lines: Array[String] = ["%s puts aside %s for %s." % [sheet.name, old, Talents.label(sheet.talents[-1])]]
+	lines.append_array(_refit_hero(i, sheet))
+	_talent_swap.call_deferred(i, back, "\n".join(lines))
+
+
+## A hero's sheet changed out of training: numbers follow, health and mana capped but not
+## refilled, and worn gear they can't use any more taken off. Hands back what was moved, in words.
+func _refit_hero(i: int, sheet: CharacterSheet) -> Array[String]:
+	var member: Dictionary = Run.party[i]
+	var hero: Fighter = _level.heroes[i] if _level and i < _level.heroes.size() else null
+	_set_spells(i, sheet)
+	var data: Dictionary = member.data
+	member.hp = minf(float(member.hp), float(data.hp))
+	var said: Array[String] = []
+	var case: Backpack = member.get("case")
+	if case:
+		case.proficiency = data.proficiency
+		for slot: String in case.worn.keys():
+			var item: Dictionary = case.worn[slot]
+			if case.trained_for(item):
+				continue
+			case.remove(item)
+			var named := Items.name_of(item)
+			if case.stow(item):
+				said.append("%s can't use the %s now: it's off, and in their pack." % [sheet.name, named])
+			elif hero and _level:
+				_level.drop_pile([item], hero.global_position)
+				said.append("%s can't use the %s now: it's off, and with no room in their pack, it's on the floor." % [sheet.name, named])
+			else:
+				Run.wagon.append(item)
+				said.append("%s can't use the %s now: it's off, and with no room in their pack, it's in the wagon." % [sheet.name, named])
+	if hero:
+		hero.max_hp = maxf(float(data.hp) - hero.drained, 1.0)  # Toughness, CON
+		hero.hp = minf(hero.hp, hero.max_hp)
+		var mana: Array = data.get("mana", [])
+		if not mana.is_empty():
+			hero.mana_dice = int(mana[0])
+			hero.mana_sides = int(mana[1])
+		hero.put_on(HeroKits.dressed(member))
+	for line in said:
+		Events.say(line, Color("d8b65a"))
+	return said
+
+
 # --- Buttons, at a rest ---
 
 ## Who to change the buttons of. `back`: where Done goes.
@@ -3012,6 +3130,8 @@ func _on_camped() -> void:
 	entries.append_array(_forge_entry(_on_camped))
 	entries.append_array(_ranger_entries(_on_camped))
 	entries.append(["Buttons", _buttons_who.bind(_on_camped)])
+	if _any_talents():
+		entries.append(["Talents", _talents_who.bind(_on_camped)])
 	entries.append(["Go on", func() -> void: pass])
 	_ask("The camp", ["The fire is low. Before you go on, a Cleric can pray over other spells, a Wizard study their spellbook, and anyone can change which move is on which button."] as Array[String], entries, func() -> void: pass)
 
@@ -3039,6 +3159,7 @@ func _do_training(chosen: Array) -> void:
 	Run.coins -= cost
 	Run.watch += Run.WATCHES_A_DAY * TRAINING_DAYS
 	_level_steps.clear()
+	Run.rests += 1  # days in the yard
 	_trained_lines = ["%d days pass in the inn's back yard. It's %s." % [TRAINING_DAYS, Calendar.long_date(Run.day())]]
 	for i: int in chosen:
 		var sheet := _sheet_of(i)
@@ -3144,29 +3265,39 @@ func _pick_talent(i: int, then: Callable) -> void:
 
 
 ## What the Talent still needs chosen, then take it.
-func _talent_chosen(i: int, id: String, then: Callable, choice := "", raise := "") -> void:
+## swap: the Talent it replaces, at a rest (-1 at the Improvement).
+func _talent_chosen(i: int, id: String, then: Callable, choice := "", raise := "", swap := -1) -> void:
 	var sheet := _sheet_of(i)
+	var base := _without_talent(sheet, swap)
+	var back := _pick_talent.bind(i, then) if swap < 0 else _talent_instead.bind(i, swap, then)
 	var t: Dictionary = Talents.DATA[id]
 	if id == "attribute_increase" and choice.is_empty():
 		_ask("%s: %s" % [sheet.name, t.name], [String(t.text)] as Array[String], [
-			["+2 to one attribute, +1 to another", _attribute_increase.bind(i, then, [2, 1], [])],
-			["+1 to three attributes", _attribute_increase.bind(i, then, [1, 1, 1], [])],
-			["Back", _pick_talent.bind(i, then)]])
+			["+2 to one attribute, +1 to another", _attribute_increase.bind(i, then, [2, 1], [], swap)],
+			["+1 to three attributes", _attribute_increase.bind(i, then, [1, 1, 1], [], swap)],
+			["Back", back]])
 		return
 	if t.has("choice") and choice.is_empty():
 		var entries: Array = []
-		for option in Talents.choices(sheet, id):
-			entries.append([option, _talent_chosen.bind(i, id, then, option)])
-		entries.append(["Back", _pick_talent.bind(i, then)])
+		for option in Talents.choices(base, id):
+			entries.append([option, _talent_chosen.bind(i, id, then, option, "", swap)])
+		entries.append(["Back", back])
 		_ask("%s: %s" % [sheet.name, t.name], ["Choose the %s." % String(t.choice)] as Array[String], entries)
 		return
-	var ups := Talents.raises(sheet, id)
+	var ups := Talents.raises(base, id)
 	if ups.size() > 1 and not t.get("both", false) and raise.is_empty():
 		var entries: Array = []
 		for attribute in ups:
-			entries.append(["+1 %s (%d)" % [attribute, sheet.score(attribute)], _talent_chosen.bind(i, id, then, choice, attribute)])
-		entries.append(["Back", _pick_talent.bind(i, then)])
+			entries.append(["+1 %s (%d)" % [attribute, base.score(attribute)], _talent_chosen.bind(i, id, then, choice, attribute, swap)])
+		entries.append(["Back", back])
 		_ask("%s: %s" % [sheet.name, t.name], ["Which attribute does it raise?"] as Array[String], entries)
+		return
+	if swap >= 0:
+		var problem := sheet.swap_problem(swap, id, choice, raise)
+		if not problem.is_empty():
+			_ask("%s: Talents" % sheet.name, ["Not that one: %s." % problem] as Array[String], [["Back", back]], back)
+			return
+		_swap_done(i, swap, id, choice, raise, then)
 		return
 	sheet.take_talent(id, choice, raise)
 	sheet.improved.append("talent")
@@ -3176,20 +3307,21 @@ func _talent_chosen(i: int, id: String, then: Callable, choice := "", raise := "
 
 
 ## The Attribute Score Increase: plan is the points, one attribute each; chosen, those picked so far.
-func _attribute_increase(i: int, then: Callable, plan: Array, chosen: Array) -> void:
+func _attribute_increase(i: int, then: Callable, plan: Array, chosen: Array, swap := -1) -> void:
 	if chosen.size() == plan.size():
 		var parts: Array[String] = []
 		for k in plan.size():
 			parts.append("%s+%d" % [chosen[k], plan[k]])
-		_talent_chosen(i, "attribute_increase", then, ",".join(parts))
+		_talent_chosen(i, "attribute_increase", then, ",".join(parts), "", swap)
 		return
 	var sheet := _sheet_of(i)
+	var base := _without_talent(sheet, swap)
 	var entries: Array = []
 	for attribute: String in Rulebook.ATTRIBUTES:
-		if attribute in chosen or sheet.score(attribute) >= Talents.MOST:
+		if attribute in chosen or base.score(attribute) >= Talents.MOST:
 			continue
-		entries.append(["%s %d" % [attribute, sheet.score(attribute)], _attribute_increase.bind(i, then, plan, chosen + [attribute])])
-	entries.append(["Back", _pick_talent.bind(i, then)])
+		entries.append(["%s %d" % [attribute, base.score(attribute)], _attribute_increase.bind(i, then, plan, chosen + [attribute], swap)])
+	entries.append(["Back", _pick_talent.bind(i, then) if swap < 0 else _talent_instead.bind(i, swap, then)])
 	_ask("%s: Attribute Score Increase" % sheet.name, ["The attribute to raise by %d. None past %d." % [plan[chosen.size()], Talents.MOST]] as Array[String], entries)
 
 
@@ -3277,6 +3409,7 @@ func _give_up() -> void:
 
 
 func _set_out() -> void:
+	Run.rests += 1  # the stay in town is over
 	Run.invest_limelight()
 	Run.journey = Journey.out_to(Run.contract, Run.seed_value)
 	show_caravan.call_deferred()

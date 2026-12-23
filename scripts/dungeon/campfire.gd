@@ -47,6 +47,7 @@ func use(_hero: Fighter) -> void:
 		hero.spent = {}
 		hero.mana_tapped = 0
 	Talents.camped(level.heroes)  # Inspiring Leader
+	Run.rests += 1
 	Tension.add(Tension.REST, "Hours pass")
 	Events.say("The party rests a while", Color("e0913a"))
 	level.camped.emit()

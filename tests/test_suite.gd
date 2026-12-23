@@ -37,7 +37,7 @@ const PARTS := {
 	"rogue": ["_test_rogue_sheet", "_test_rogue_duel", "_test_rogue_kit", "_test_rogue_cant", "_test_rogue_paths_sheet", "_test_rogue_paths_duel"],
 	"ranger": ["_test_ranger_sheet", "_test_ranger_duel", "_test_ranger_paths_sheet", "_test_ranger_paths_duel"],
 	"wizard": ["_test_wizard_sheet", "_test_wizard_duel", "_test_wizard_paths_sheet", "_test_wizard_paths_duel"],
-	"talents": ["_test_talents_sheet", "_test_talents_duel"],
+	"talents": ["_test_talents_sheet", "_test_talents_duel", "_test_talent_swap_sheet", "_test_talent_swap_screen"],
 	"buttons": ["_test_buttons_sheet", "_test_buttons_screen"],
 }
 
@@ -6413,4 +6413,106 @@ func _test_buttons_screen() -> void:
 	check(after.specials[0] == before.abilities[0] and after.abilities[0] == before.specials[0], "X and D-Up swapped")
 	check(main._level.heroes[0].special_list()[0] == before.abilities[0] and Run.party[0].data.abilities[0] == before.specials[0], "the hero in front of you has it now")
 	check(main._pause_menu.heading.begins_with("Buttons: "), "and back to the buttons")
+	main.free()
+
+
+func _test_talent_swap_sheet() -> void:
+	section("swapping a Talent on paper")
+	var sheet := _unimproved(_paladin(3))
+	var dex := sheet.score("DEX")
+	var strength := sheet.score("STR")
+	sheet.take_talent("slasher", "", "DEX")
+	check(sheet.swap_problem(0, "impaler", "", "STR").is_empty(), "Slasher for Impaler: fine")
+	sheet.swap_talent(0, "impaler", "", "STR")
+	check(sheet.score("DEX") == dex and sheet.score("STR") == mini(strength + 1, 20) and sheet.talents == (["impaler:STR"] as Array[String]),
+		"what Slasher raised comes off, and Impaler's goes on")
+	var wizard := _unimproved(_wizard(3))
+	wizard.take_talent("war_caster")
+	var gains := wizard.talent_gains(wizard.talents[0])
+	check(Talents.choice_of(wizard.talents[0]).contains("+") and gains.size() == 2, "War Caster keeps what it gave (%s)" % wizard.talents[0])
+	check(wizard.talent_gains("war_caster").size() == 2 and wizard.talent_gains("toughness").is_empty(), "one taken before it kept that gave it all")
+	var con := wizard.score("CON")
+	wizard.drop_talent(0)
+	check(wizard.score("CON") == con - int(gains.get("CON", 0)) and wizard.talents.is_empty(), "put aside, it comes off")
+	# A Talent another one stands on.
+	var quick := _unimproved(_paladin(3))
+	quick.bonus["DEX"] = int(quick.bonus.get("DEX", 0)) + 14 - quick.score("DEX")
+	quick.take_talent("slasher", "", "DEX")
+	quick.take_talent("speedy", "", "CON")
+	check(quick.score("DEX") == 15 and quick.has_talent("speedy"), "Speedy, on Slasher's DEX")
+	var why := quick.swap_problem(0, "toughness")
+	check(why.contains("Speedy") and why.contains("DEX 15"), "so Slasher can't go: %s" % why)
+	check(quick.swap_problem(0, "slasher", "", "DEX").is_empty() and not quick.swap_problem(0, "bludgeoner", "", "STR").is_empty(), "unless DEX stays")
+	# A choice changed.
+	var fighter := _fighter(5)
+	var k := fighter.talents.find("weapon_discipline:%s" % String(HeroKits.kit_hands(fighter).main))
+	var other: String = Talents.weapons(fighter).filter(func(w: String) -> bool: return w != String(HeroKits.kit_hands(fighter).main))[0]
+	check(k >= 0 and fighter.swap_problem(k, "weapon_discipline", other).is_empty(), "Weapon Discipline for another weapon")
+	check(not fighter.swap_problem(k, "weapon_discipline", "Nothing").is_empty(), "but only one they can use")
+
+
+func _test_talent_swap_screen() -> void:
+	section("swapping a Talent at a rest")
+	Run.start_party(HeroKits.fill_party(_fighter(5)), 37, "barrow", true)
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.enter_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	main._on_camped()
+	await ticks(1)
+	var entry: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]) == "Talents")
+	check(entry.size() == 1, "a camp offers Talents")
+	entry[0][1].call()
+	await ticks(1)
+	main._pause_menu.buttons[0][1].call()  # the Fighter
+	await ticks(1)
+	var put_aside: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Put aside Weapon Discipline"))
+	check(put_aside.size() == 1, "their Talents, to put one aside")
+	put_aside[0][1].call()
+	await ticks(1)
+	var durable: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Durable"))
+	check(durable.size() == 1, "what could take its place")
+	var hp: float = Run.party[0].hp
+	durable[0][1].call()
+	await ticks(2)
+	var sheet: CharacterSheet = main._sheet_of(0)
+	check(sheet.has_talent("durable") and not sheet.has_talent("weapon_discipline") and Run.party[0].swapped_at == Run.rests, "swapped")
+	check(Run.party[0].hp <= hp and main._level.heroes[0].data.talents == Run.party[0].data.talents, "nobody healed by it, and the hero in front of you has it")
+	check(main._pause_menu.buttons.size() == 1 and str(main._pause_menu.lines).contains("this rest"), "one a rest")
+	Run.rests += 1
+	main._talent_swap(0, func() -> void: pass)
+	await ticks(1)
+	check(main._pause_menu.buttons.size() > 1, "the next rest brings another")
+	# Gear they can't use any more comes off.
+	var case: Backpack = Run.party[0].case
+	sheet.take_talent("quartermaster", "Wizard")
+	main._refit_hero(0, sheet)
+	var blade := ""
+	var wizard_gear: Dictionary = Rulebook.classes().Wizard.gear
+	for name: String in wizard_gear:
+		if Catalog.is_weapon(wizard_gear[name]) and Catalog.catalogue_of(wizard_gear[name]) == "arsenal" and Catalog.tier(wizard_gear[name]) == 1 \
+				and not Rulebook.classes().Fighter.gear.has(name) and Items.fits_slot(Items.gear(name), "main"):
+			blade = name
+			break
+	var item := Items.gear(blade)
+	case.wear(item, "main")
+	check(not blade.is_empty() and case.in_slot("main") == blade, "a Quartermaster wears a Wizard's %s" % blade)
+	var k := sheet.talents.find("quartermaster:Wizard")
+	sheet.swap_talent(k, "toughness") if not sheet.has_talent("toughness") else sheet.swap_talent(k, "quick")
+	var said: Array[String] = main._refit_hero(0, sheet)
+	check(case.in_slot("main") != blade and case.holds(item) and said.size() == 1 and said[0].contains("in their pack"), "swapped out, it comes off into the pack: %s" % str(said))
+	sheet = main._sheet_of(0)
+	var k2 := sheet.talents.size()
+	sheet.take_talent("quartermaster", "Wizard")
+	main._refit_hero(0, sheet)
+	case.wear(item, "main")
+	var cols := case.cols
+	case.cols = 0
+	sheet.swap_talent(k2, "dungeon_dweller")
+	said = main._refit_hero(0, sheet)
+	case.cols = cols
+	check(not case.holds(item) and said.size() == 1 and said[0].contains("on the floor") and main._level._piles.any(func(p: TreasurePile) -> bool: return item in p.pieces),
+		"with no room in the pack, onto the floor: %s" % str(said))
 	main.free()

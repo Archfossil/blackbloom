@@ -127,6 +127,19 @@ static func refusal(sheet: CharacterSheet, id: String) -> String:
 	var t: Dictionary = DATA[id]
 	if not String(t.list) in lists_for(sheet.job):
 		return "not a %s's" % sheet.job
+	var unmet := unmet(sheet, id)
+	if not unmet.is_empty():
+		return unmet
+	if not t.get("again", false) and sheet.has_talent(id):
+		return "taken"
+	if t.has("choice") and choices(sheet, id).is_empty():
+		return "nothing left to choose"
+	return ""
+
+
+## What it takes that this hero doesn't have: level, scores, Spellcasting. "" if nothing.
+static func unmet(sheet: CharacterSheet, id: String) -> String:
+	var t: Dictionary = DATA[id]
 	if sheet.level < int(t.get("level", 1)):
 		return "takes level %d" % int(t.level)
 	for attribute: String in t.get("scores", {}):
@@ -134,10 +147,6 @@ static func refusal(sheet: CharacterSheet, id: String) -> String:
 			return "takes %s %d" % [attribute, int(t.scores[attribute])]
 	if t.get("casts", false) and not sheet.casts():
 		return "takes Spellcasting"
-	if not t.get("again", false) and sheet.has_talent(id):
-		return "taken"
-	if t.has("choice") and choices(sheet, id).is_empty():
-		return "nothing left to choose"
 	return ""
 
 
@@ -199,7 +208,7 @@ static func raises(sheet: CharacterSheet, id: String) -> Array[String]:
 static func inspiration(sheet: CharacterSheet) -> int:
 	for entry in sheet.talents:
 		if id_of(entry) == "inspiring_leader":
-			return sheet.level + maxi(sheet.value(choice_of(entry) if choice_of(entry) else "CHA"), 0)
+			return sheet.level + maxi(sheet.value(choice_of(entry) if choice_of(entry) in Rulebook.ATTRIBUTES else "CHA"), 0)
 	return 0
 
 

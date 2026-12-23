@@ -265,6 +265,9 @@ func settle_roster() -> void:
 
 ## Limelight earned on the way home, waiting to be rolled in town. 0: none.
 var limelight_due := 0
+## Rests taken: campfires, nights on the road, stays in town. A Talent swap is one a rest
+## (party member's swapped_at).
+var rests := 0
 
 
 func town() -> String:
