@@ -1134,6 +1134,7 @@ func _check_secured() -> void:
 		Domains.secured(hero)  # War Priest, Warding Flare
 		RoguePaths.secured(hero)  # Killing Blow, Field Medic, charges
 		RangerPaths.secured(hero)  # Starfall, Spellbreaking Shot
+		ArcanePaths.secured(hero)  # Bladesong
 	squad.stand_easy()
 	phase_changed.emit(phase)
 

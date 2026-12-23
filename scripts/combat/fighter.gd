@@ -364,6 +364,8 @@ func body_line() -> Array[Vector3]:
 func _cast_time() -> float:
 	var quick := _casting == "second_wind" and feature("battle_stamina") > 0.0
 	var medic := _casting == "first_aid" and feature("field_medic") > 0.0  # Field Medic
+	if has_effect("song_casting") and Spells.known(_casting):
+		return 0.05  # the Bladesinger's Extra Attack
 	return float(Abilities.DATA[_casting].get("cast", 0.3)) * (ClassFeatures.QUICK_WIND if quick else 1.0) * (RoguePaths.MEDIC_CAST if medic else 1.0)
 
 
@@ -636,7 +638,8 @@ func use_ability(ability: String) -> bool:
 			Events.say("That takes both hands. Put the torch away with [%s]" % Controls.label("light_swap"))
 		return false
 	var spec: Dictionary = Abilities.DATA[ability]
-	if cooldown_left(ability) > 0.0:
+	var quick := ArcanePaths.quick_cantrip(self, ability)  # the Bladesinger's Extra Attack
+	if cooldown_left(ability) > 0.0 and not quick:
 		return false
 	if Feats.known(ability) and not Feats.ready(ability, gear_tags):
 		if brain is AllyBrain and not brain.active:
@@ -782,6 +785,7 @@ func _land_attack() -> void:
 				Feats.on_hit(self, victim, swing)
 			WarPaths.landed(self, victim)
 			Domains.landed(self, victim, swing)  # War Priest
+			ArcanePaths.landed(self, swing)  # Extra Attack
 			Spells.on_hit(self, victim, swing)
 			Exploits.on_hit(self, victim, swing)
 			effects.erase("guidance")
@@ -917,7 +921,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		_drain(source, swing, before - hp)
 	Sfx.play("hit", self)
 	ClassFeatures.wronged(source, self)
-	if swing.heavy and not data.get("steady", false):
+	if swing.heavy and not data.get("steady", false) and not has_effect("bladesong"):
 		Spells.lose_focus(self)  # trained in CON (Concentration), only a broken guard or going down ends it
 	if is_up() and not (state == State.WINDUP and attack.armored):
 		stagger(swing.stagger * part)
@@ -1071,6 +1075,8 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 		_pure = false
 	else:
 		amount = _soaked(amount, source, type)
+	if faction == Faction.PARTY:
+		amount = ArcanePaths.ward(self, amount)  # Arcane Ward, Projected Ward
 	if temp_hp > 0.0:
 		var soaked := minf(temp_hp, amount)
 		temp_hp -= soaked
@@ -1382,6 +1388,7 @@ func _tick_timers(delta: float) -> void:
 		Spells.settle(self, delta)
 	WarPaths.tick(self, delta)
 	RangerPaths.tick(self, delta)
+	ArcanePaths.tick(self)
 	if standing and not has_effect("last_stand") and is_up() and hp <= 1.0:
 		_fall()
 	sneak_wait -= delta
@@ -1439,7 +1446,7 @@ func _move(delta: float) -> void:
 				wish *= Feats.HOBBLED
 			if has_effect("quickened"):
 				wish *= Spells.QUICK_STEPS
-			wish *= Oaths.alacrity(self) * RoguePaths.speed(self)
+			wish *= Oaths.alacrity(self) * RoguePaths.speed(self) * ArcanePaths.speed(self)
 			if has_effect("rooted"):
 				wish = Vector3.ZERO
 		State.WINDUP:

@@ -141,6 +141,8 @@ static func fire(f: Fighter, id: String) -> void:
 			_or_refund(f, id, RangerPaths.imbue_arrow(f))
 		"starfall":
 			_or_refund(f, id, RangerPaths.starfall(f))
+		"bladesong":
+			_or_refund(f, id, ArcanePaths.bladesong(f))
 		_ when Spells.known(id):
 			_or_refund(f, id, Spells.cast(f, id))
 

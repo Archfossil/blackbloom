@@ -360,11 +360,24 @@ static func wizard_features(sheet: CharacterSheet) -> Dictionary:
 		out.scholar = 1.0
 	if level >= 5:
 		out.source_adept = 1.0
-	if sheet.calling_choice == "Evoker" and level >= 3:
-		out.sculpt = 1.0
-		out.potent = 1.0
-		if level >= 5:
-			out.overcharge = 1.0
+	if level < ArcanePaths.SUBCLASS_AT:
+		return out
+	var wis := sheet.value("WIS")
+	match sheet.calling_choice:
+		"Evoker":
+			out.sculpt = 1.0
+			out.potent = 1.0
+			if level >= 5:
+				out.overcharge = 1.0
+		"Abjurer":
+			out.arcane_ward = maxf(2.0 * level + wis, 1.0) * HP_SCALE
+			if level >= 5:
+				out.projected_ward = 1.0
+		"Bladesinger":
+			out.bladesong = float(maxi(wis, 1))
+			out.song_defense = wis + 0.5 if wis > 0 else 0.0  # the WIS die, on average
+			if level >= 5:
+				out.song_strike = 1.0
 	return out
 
 
@@ -401,6 +414,8 @@ static func _bar_spells(sheet: CharacterSheet) -> Array[String]:
 ## A Wizard's buttons: Ready Crossbow on X; Refocus, then the spells.
 static func wizard_moves(sheet: CharacterSheet) -> Dictionary:
 	var abilities: Array[String] = ["refocus"]
+	if sheet.calling_choice == "Bladesinger" and sheet.level >= ArcanePaths.SUBCLASS_AT:
+		abilities.append("bladesong")
 	abilities.append_array(_bar_spells(sheet))
 	return {"specials": ["draw_crossbow"], "abilities": abilities}
 
@@ -511,7 +526,7 @@ const FEATURE_TEXT := {
 		["Light Crossbow", "On X: draw it to shoot, put it up to swing it."],
 		["Arcane Recovery", "Once between camps, when a node is secured, a Burned mana die comes back. Two at level 5."],
 		["Scholar", "From level 2, warding glyphs take you half the time to disarm, and you roll twice to use a magic device in town."],
-		["Subclass", "The Evoker: see Subclass."],
+		["Subclass", "From level 3, chosen in training for good: the Evoker, Abjurer or Bladesinger. See Subclass."],
 		["Source Adept", "From level 5, foes get less time to dodge your spells."]],
 }
 
@@ -628,7 +643,8 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 		"tags": {"types": types, "defensive": Catalog.has_quality(main, "Defensive"), "shield": Catalog.is_shield(off),
 			"finesse": Catalog.has_quality(main, "Finesse") or group in ["Spear", "Flail"],
 			"sneaky": Catalog.has_quality(main, "Finesse") or Catalog.has_quality(main, "Precision") or Catalog.has_quality(main, "Ranged"),
-			"polearm": group in ["Polearm", "Spear"] or Catalog.has_quality(main, "Reach"), "dex": sheet.score("DEX"), "kensei": kensei},
+			"polearm": group in ["Polearm", "Spear"] or Catalog.has_quality(main, "Reach"), "dex": sheet.score("DEX"), "kensei": kensei,
+			"armour": String(sheet.armour(hands.worn).get("armour", "None")), "heavy_weapon": Catalog.has_quality(main, "Heavy") or Catalog.bulky(main)},
 	}
 
 

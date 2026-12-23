@@ -181,6 +181,8 @@ const DATA := {
 		"attack": {"type": "Slash", "damage": 12.0, "windup": 0.34, "recover": 0.42, "reach": 2.0, "arc": 50.0, "stagger": 0.4}},
 	"imbue_arrow": {"name": "Imbue Arrow", "cooldown": 1.0, "stamina": 0.0, "cast": 0.2,
 		"desc": "Your next arrow, within 30s, carries the imbuement chosen at camp. It spends a mana die when it lands."},
+	"bladesong": {"name": "Bladesong", "cooldown": 2.0, "stamina": 0.0, "cast": 0.3,
+		"desc": "For 30s: more Defense, quicker on foot, and heavy blows don't break your concentration. A few times a node."},
 	"starfall": {"name": "Starfall", "cooldown": 2.0, "stamina": 0.0, "cast": 0.5, "noise": 14.0,
 		"desc": "Once a node: a star falls where you aim, burning foes within 3m."},
 	"throw_charge": {"name": "Throw Charge", "cooldown": 3.0, "stamina": 6.0, "cast": 0.35, "noise": 16.0,

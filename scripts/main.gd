@@ -2617,6 +2617,37 @@ func _swap_feat(i: int, k: int) -> void:
 	_ask("Instead of %s" % Feats.feat_name(sheet.feats[k]), [] as Array[String], entries)
 
 
+## A Wizard's subclass, at level 3: for good. A Bladesinger then chooses their weapon.
+func _wizard_subclass(i: int) -> void:
+	var sheet := _sheet_of(i)
+	var entries: Array = []
+	for path in ArcanePaths.subclasses():
+		entries.append(["%s: %s" % [path, Spells.SCHOOLS[path].text], func() -> void:
+			sheet.calling_choice = path
+			sheet.tidy_feats()
+			_set_sheet(i, sheet)
+			_trained_lines.append("%s becomes %s %s." % [sheet.name, "an" if path in ["Evoker", "Abjurer"] else "a", path])
+			if path == "Bladesinger":
+				_blade.call_deferred(i)
+			else:
+				_next_level_step.call_deferred()])
+	_ask("%s: subclass" % sheet.name, ["Level 3. Choose one, for good."] as Array[String], entries)
+
+
+## A Bladesinger's weapon: one-handed, from any Arsenal in the game. Bought at the outfitter.
+func _blade(i: int) -> void:
+	var sheet := _sheet_of(i)
+	var entries: Array = []
+	for name in Catalog.blades():
+		var e := Catalog.entry(name)
+		entries.append(["%s (%s, %s)" % [name, e.get("damage", ""), e.get("qualities", "")], func() -> void:
+			sheet.blade = name
+			_set_sheet(i, sheet)
+			_trained_lines.append("%s trains with the %s. The outfitter sells one." % [sheet.name, name])
+			_next_level_step.call_deferred()])
+	_ask("%s: Training in War and Song" % sheet.name, ["One weapon to sing with. Their own Dagger and Quarterstaff serve too."] as Array[String], entries)
+
+
 ## A Ranger's subclass, at level 2: for good. Then its choice, if it has one.
 func _ranger_subclass(i: int) -> void:
 	var sheet := _sheet_of(i)
@@ -2782,8 +2813,8 @@ func _caster_growth(i: int) -> void:
 	for id in sheet.spells:
 		if not id in before:
 			_trained_lines.append("%s's %s gives %s." % [sheet.name, {"Cleric": "Domain", "Paladin": "Oath"}.get(sheet.job, "Subclass"), Spells.spell_name(id)])
-	if sheet.job == "Wizard" and sheet.level == 3 and sheet.spell_colours().size() > 1:
-		_trained_lines.append("%s becomes an Evoker, and their spellbook opens to %s." % [sheet.name, sheet.spell_colours()[1]])
+	if sheet.job == "Wizard" and sheet.level == 3 and sheet.calling_choice == "Evoker" and sheet.spell_colours().size() > 1:
+		_trained_lines.append("%s's spellbook opens to %s." % [sheet.name, sheet.spell_colours()[1]])
 	_set_sheet(i, sheet)
 	_next_level_step()
 
@@ -2924,6 +2955,8 @@ func _do_training(chosen: Array) -> void:
 				_level_steps.append(_learn_feat.bind(i))
 			if sheet.job == "Rogue" and sheet.level == RoguePaths.SUBCLASS_AT:
 				_level_steps.append(_rogue_subclass.bind(i))
+			if sheet.job == "Wizard" and sheet.level == ArcanePaths.SUBCLASS_AT:
+				_level_steps.append(_wizard_subclass.bind(i))
 			if sheet.job == "Ranger" and sheet.level == RangerPaths.SUBCLASS_AT:
 				_level_steps.append(_ranger_subclass.bind(i))
 			if sheet.job == "Ranger" and sheet.level == RangerPaths.TACTICS_AT:

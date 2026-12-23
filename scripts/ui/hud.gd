@@ -373,6 +373,9 @@ func _draw_party(me: Fighter) -> void:
 		Ui.bar(self, Rect2(at, Vector2(w, 15 if mine else 9)), hero.hp / hero.max_hp, Ui.BLOOD)
 		Ui.bar(self, Rect2(at + Vector2(0, 19 if mine else 12), Vector2(w, 7 if mine else 4)), hero.stamina / hero.max_stamina,
 			Color("6f6f6f") if hero.exhausted else Color("b9a86a"))
+		# The Abjurer's Arcane Ward, over the health.
+		if ArcanePaths.ward_left(hero) > 0.0 and hero.feature("arcane_ward") > 0.0:
+			Ui.bar(self, Rect2(at + Vector2(0, -2), Vector2(w, 3 if mine else 2)), ArcanePaths.ward_left(hero) / hero.feature("arcane_ward"), ArcanePaths.WARD)
 		# The shield's guard: chipped while it's up, back when it's down.
 		if mine and not hero.shield.is_empty() and hero.is_up():
 			Ui.bar(self, Rect2(at + Vector2(w + 18, 19), Vector2(90, 7)), hero.shield_guard / float(hero.shield.capacity),
@@ -439,7 +442,7 @@ func _draw_party(me: Fighter) -> void:
 			var status := me.effects.keys().filter(func(e: String) -> bool: return e in ["stalwart", "brace", "vanish", "smoked", "exposed", "camouflage", "hushed", "tongues", "surging", "crushing", "rain_of_steel", "riposte", "hobbled", "rooted",
 				"blessed", "shield_of_faith", "sanctuary", "warded", "searing", "retribution", "daylight", "guardian_spirits", "hearthfire", "feinting", "blinded", "cheap_shot", "guidance", "glowmoss", "resilient",
 				"charged", "warding", "mirrored", "muddled", "quickened", "shroud", "glimmer", "festering", "unparrying",
-				"tide", "ascendant", "agile_parry", "frightened", "sacred_weapon", "guided_strike", "overheated", "imbued", "escaping", "hard_to_pin",
+				"tide", "ascendant", "agile_parry", "frightened", "sacred_weapon", "guided_strike", "overheated", "imbued", "escaping", "hard_to_pin", "bladesong", "song_cast",
 				"protected_cold", "protected_heat", "protected_shock", "protected_toxic"])
 			if not status.is_empty():
 				Ui.text(self, at + Vector2(0, 52), ", ".join(status), 16, Color("9ec3dd"))

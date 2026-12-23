@@ -69,6 +69,19 @@ static func is_shield(e: Dictionary) -> bool:
 	return e.has("shield")
 
 
+## A Bladesinger's choices: Simple or Advanced, one-handed, not ranged and not a shield, from the
+## Arsenals of the classes in the game.
+static func blades() -> Array[String]:
+	var out: Array[String] = []
+	for job: String in HeroKits.KITS:
+		for name: String in Rulebook.classes().get(job, {}).get("gear", {}):
+			var e: Dictionary = Rulebook.classes()[job].gear[name]
+			if e.get("catalog", "") == "arsenal" and tier(e) <= 2 and is_weapon(e) and not is_shield(e) and not bulky(e) \
+					and not has_quality(e, "Heavy") and not has_quality(e, "Ranged") and not name in out:
+				out.append(name)
+	return out
+
+
 static func is_armour(e: Dictionary) -> bool:
 	return e.has("armour")
 
@@ -148,7 +161,9 @@ static func usable(name: String, proficiency: Dictionary) -> bool:
 	var own: Dictionary = Rulebook.classes().get(proficiency.get("job", ""), {}).get("gear", {})
 	if not own.has(name):
 		var other := entry(name)
-		return other.is_empty() or proficiency.get("magpie", false) and tier(other) <= 1  # the Thief's Magpie: Simple gear of any class
+		return other.is_empty() or proficiency.get("magpie", false) and tier(other) <= 1 \
+			or name == proficiency.get("blade", "") \
+			or proficiency.get("light_armour", false) and String(other.get("armour", "")) == "Light"  # the Thief's Magpie; the Bladesinger's
 	var e: Dictionary = own[name]
 	return tier(e) <= int(proficiency.get(catalogue_of(e), 1))
 

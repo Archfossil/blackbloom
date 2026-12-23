@@ -50,6 +50,8 @@ var prey := ""
 var tactic := ""
 var constellation := ""
 var imbue := ""
+## A Bladesinger's chosen weapon, from any class's Arsenal.
+var blade := ""
 ## Wizards: their second colour (Spells.WIZARD_COLOURS), beside Blue. Their School is calling_choice.
 var colour := ""
 ## Rogues: the Exploits they know (Exploits.ROGUE), best first, and their Specialist skills.
@@ -200,6 +202,8 @@ func tidy_feats() -> void:
 	elif not channel in channels():
 		channel = channels()[0]
 	tidy_ranger()
+	if job != "Wizard" or calling_choice != "Bladesinger" or not blade in Catalog.blades():
+		blade = ""
 	if Spells.casts_spells(job):
 		feats.clear()
 		tidy_spells()
@@ -293,6 +297,8 @@ func spell_colours() -> Array[String]:
 	out.append(colour)
 	if calling_choice == "Evoker" and level >= 3:
 		out.append("Black" if colour == "Red" else "Red")
+	if calling_choice == "Abjurer" and level >= 3:
+		out.append("Green" if colour == "White" else "White")
 	return out
 
 
@@ -472,7 +478,9 @@ func gear_tier(catalog: String) -> int:
 ## What Catalog.usable() needs to know about this hero.
 func proficiency() -> Dictionary:
 	return {"job": job, "arsenal": gear_tier("arsenal"), "armory": gear_tier("armory"), "equipment": gear_tier("equipment"),
-		"magpie": calling_choice == "Thief" and level >= 4}
+		"magpie": calling_choice == "Thief" and level >= 4,
+		"blade": blade if job == "Wizard" and calling_choice == "Bladesinger" and level >= ArcanePaths.SUBCLASS_AT else "",
+		"light_armour": job == "Wizard" and calling_choice == "Bladesinger" and level >= ArcanePaths.SUBCLASS_AT}
 
 
 func can_use(item_name: String) -> bool:
@@ -603,7 +611,7 @@ func defense_bonus(worn: Variant = null) -> float:
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
-		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties}
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -640,6 +648,7 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.tactic = str(from.get("tactic", ""))
 	sheet.constellation = str(from.get("constellation", ""))
 	sheet.imbue = str(from.get("imbue", ""))
+	sheet.blade = str(from.get("blade", ""))
 	sheet.subclass = str(from.get("subclass", ""))
 	sheet.kensei.assign(from.get("kensei", []))
 	sheet.exploits.assign(from.get("exploits", []))

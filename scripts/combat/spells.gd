@@ -214,6 +214,10 @@ const HUNTS := {
 const SCHOOLS := {
 	"Evoker": {"colour": "", "spells": {},
 		"text": "From level 3. You gain Red, or Black if you had Red. Sculpt Spells: your area spells never hurt friends. Potent Cantrip: a dodged Red cantrip still does half. Overcharge (level 5): a die in a Red spell's Mana Roll that rolls its highest rolls again, once. Evocation Savant: copying Red spells comes cheaper, once there are spells to copy."},
+	"Abjurer": {"colour": "", "spells": {},
+		"text": "From level 3. You gain White (no White Arcane spells yet). Arcane Ward: your first spell of level 1 or more each camp weaves a ward of 2 x your level + WIS, eight times over, that takes damage before you; each later spell mends it by twice its level, eight times over. Projected Ward (level 5): once every 4s, it takes a blow meant for a friend near you. Alteration isn't in the game yet."},
+	"Bladesinger": {"colour": "", "spells": {},
+		"text": "From level 3. Light armour of any class, and one one-handed weapon you choose. Bladesong: WIS times a node, for 30s, more Defense, 15% quicker, and heavy blows don't break your concentration; not in heavier armour, with a shield or a heavy weapon. Extra Attack (level 5): mid-song, a blow that lands makes your next cantrip within 2s instant."},
 }
 const CALLINGS := {"Paladin": OATHS, "Cleric": DOMAINS, "Ranger": HUNTS, "Wizard": SCHOOLS}
 ## Which spells each class draws on, and the colours it always has.
@@ -450,6 +454,8 @@ static func cast(f: Fighter, id: String) -> String:
 	_overcharge = f.feature("overcharge") > 0.0 and String(DIVINE[id].colour).contains("Red")
 	var problem := _cast(f, id)
 	_overcharge = false
+	if problem.is_empty():
+		ArcanePaths.on_cast(f, id)  # Arcane Ward
 	return problem
 
 
@@ -958,7 +964,8 @@ static func on_hit(f: Fighter, victim: Fighter, swing: Attack) -> void:
 
 ## Armour from spells on this fighter: Shield of Faith, Warding Bond.
 static func armour_bonus(f: Fighter) -> float:
-	var defense := (FAITH_ARMOUR if f.has_effect("shield_of_faith") else 0.0) + (BOND_ARMOUR if f.has_effect("warded") else 0.0) + WarPaths.defense(f)
+	var defense := (FAITH_ARMOUR if f.has_effect("shield_of_faith") else 0.0) + (BOND_ARMOUR if f.has_effect("warded") else 0.0) + WarPaths.defense(f) \
+		+ ArcanePaths.defense(f)
 	return defense * HeroKits.ARMOUR_PER_DEFENSE
 
 

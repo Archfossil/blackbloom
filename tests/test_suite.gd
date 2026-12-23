@@ -36,7 +36,7 @@ const PARTS := {
 	"cleric": ["_test_cleric_sheet", "_test_cleric_duel", "_test_cleric_camp", "_test_domains_sheet", "_test_domains_duel"],
 	"rogue": ["_test_rogue_sheet", "_test_rogue_duel", "_test_rogue_kit", "_test_rogue_cant", "_test_rogue_paths_sheet", "_test_rogue_paths_duel"],
 	"ranger": ["_test_ranger_sheet", "_test_ranger_duel", "_test_ranger_paths_sheet", "_test_ranger_paths_duel"],
-	"wizard": ["_test_wizard_sheet", "_test_wizard_duel"],
+	"wizard": ["_test_wizard_sheet", "_test_wizard_duel", "_test_wizard_paths_sheet", "_test_wizard_paths_duel"],
 }
 
 var fails := 0
@@ -5538,6 +5538,87 @@ func _ranger_path(path: String, level := 5, pick := "") -> CharacterSheet:
 			sheet.set(choice[0], pick)
 	sheet.tidy_feats()
 	return sheet
+
+
+func _wizard_path(path: String, level := 5) -> CharacterSheet:
+	var sheet := HeroKits.companions()[3]
+	sheet.tidy()
+	sheet.at_level(level)
+	sheet.calling_choice = path
+	sheet.tidy_feats()
+	return sheet
+
+
+func _test_wizard_paths_sheet() -> void:
+	section("the Wizard's subclasses on paper")
+	var three: Array[String] = ["Evoker", "Abjurer", "Bladesinger"]
+	check(ArcanePaths.subclasses() == three, "three subclasses")
+	var abjurer := _wizard_path("Abjurer")
+	check(abjurer.job == "Wizard" and "White" in abjurer.spell_colours() and HeroKits.fighter_data(abjurer).features.arcane_ward > 0.0
+		and HeroKits.fighter_data(abjurer).features.projected_ward == 1.0, "Abjurer: White, the Arcane Ward, Projected Ward")
+	var singer := _wizard_path("Bladesinger")
+	singer.blade = "Rapier"
+	singer.tidy_feats()
+	var data := HeroKits.fighter_data(singer)
+	check(singer.blade == "Rapier" and singer.can_use("Rapier") and singer.can_use("Padded Leathers") and not _wizard_path("Evoker").can_use("Rapier"),
+		"Bladesinger: their chosen weapon and light armour")
+	check(not singer.can_use("Splint") and not "Greatsword" in Catalog.blades() and not "Shortbow" in Catalog.blades() and "Dagger" in Catalog.blades(), "but not heavy armour, two-handers or bows")
+	check("bladesong" in data.abilities and data.features.bladesong >= 1.0 and data.features.song_strike == 1.0, "Bladesong on the bar, and Extra Attack")
+	var back := CharacterSheet.from_dict(singer.to_dict())
+	check(back.calling_choice == "Bladesinger" and back.blade == "Rapier", "kept on the sheet")
+	singer.calling_choice = "Evoker"
+	singer.tidy_feats()
+	check(singer.blade == "", "no weapon for anyone else")
+
+
+func _test_wizard_paths_duel() -> void:
+	section("the Wizard's subclasses in a duel")
+	get_tree().paused = false  # the screens before leave the game paused
+	var arena := _arena()
+	var friend := Fighter.spawn("warrior", HeroKits.fighter_data(_paladin(1)), Fighter.Faction.PARTY)
+	arena.add_child(friend)
+	friend.global_position = Vector3(1.5, 0.02, 0)
+	var orc := _dummy(arena, Vector3(0, 0, -1.8))
+	# Abjurer.
+	var abjurer := Fighter.spawn("mage", HeroKits.fighter_data(_wizard_path("Abjurer")), Fighter.Faction.PARTY)
+	arena.add_child(abjurer)
+	abjurer.global_position = Vector3(0, 0.02, 0)
+	await ticks(2)
+	ArcanePaths.on_cast(abjurer, "frost_needle")
+	check(ArcanePaths.ward_left(abjurer) == 0.0, "a cantrip weaves no ward")
+	ArcanePaths.on_cast(abjurer, "ward")
+	var cap := abjurer.feature("arcane_ward")
+	check(ArcanePaths.ward_left(abjurer) == cap, "a spell weaves the Arcane Ward")
+	var hp := abjurer.hp
+	abjurer.take_damage(16.0, orc)
+	check(abjurer.hp == hp and ArcanePaths.ward_left(abjurer) < cap, "it takes the damage first")
+	ArcanePaths.on_cast(abjurer, "ward")
+	check(ArcanePaths.ward_left(abjurer) == cap, "a spell mends it")
+	hp = friend.hp
+	friend.take_damage(10.0, orc)
+	check(friend.hp == hp and ArcanePaths.ward_left(abjurer) < cap, "Projected Ward: it takes a friend's damage too")
+	friend.take_damage(10.0, orc)
+	check(friend.hp < hp, "once every few seconds")
+	abjurer.retire()
+	# Bladesinger.
+	var sheet := _wizard_path("Bladesinger")
+	var singer := Fighter.spawn("mage", HeroKits.fighter_data(sheet), Fighter.Faction.PARTY)
+	arena.add_child(singer)
+	singer.global_position = Vector3(0, 0.02, 0)
+	await ticks(2)
+	var before := Spells.armour_bonus(singer)
+	check(ArcanePaths.bladesong(singer) == "" and singer.has_effect("bladesong") and Spells.armour_bonus(singer) >= before and ArcanePaths.speed(singer) > 1.0,
+		"Bladesong: Defense and speed")
+	var swing := Attack.from_weapon(singer.weapon, Dir.TOP, false)
+	ArcanePaths.landed(singer, swing)
+	check(ArcanePaths.quick_cantrip(singer, "frost_needle") and not ArcanePaths.quick_cantrip(singer, "frost_needle"), "Extra Attack: a blow readies one instant cantrip")
+	singer.gear_tags.shield = true
+	await ticks(2)
+	check(not singer.has_effect("bladesong"), "a shield ends the song")
+	singer.gear_tags.shield = false
+	ArcanePaths.secured(singer)
+	check(ArcanePaths.songs_left(singer) == int(singer.feature("bladesong")), "a node secured: the songs back")
+	singer.retire()
 
 
 func _test_ranger_paths_sheet() -> void:

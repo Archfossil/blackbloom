@@ -571,6 +571,11 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - **On the sheet:** `calling_choice` from level 2 (`main._ranger_subclass`), and `prey`, `tactic`, `constellation`, `imbue` (`RangerPaths.CHOICES`, `tidy_ranger`), chosen in training and cycled at camp by `main._ranger_entries`; `fighter_data` copies them out.
 - **Hooks:** `die_bonus` and `die_mult` in `ClassFeatures.quarry_die`; `horde_breaker` and the Archer in `extra_damage`; `marked` in `quarry`; `fallen` and `takes_alive` in `Fighter.take_damage`; `escapes_horde` in `_begin_dodge`; `pinned` in `_soaked`, `was_hit` after a blow lands; `imbued_hit` on the damage, `silvered` and `sought` past resistance and the dodge; Steel Will and the Lantern on Dread; `tick` (Witch Sense, Starlit, No Escape) beside `WarPaths.tick`; `breaks_omen` in `NodeLevel._spend_omen`; `Spells.heal_bonus` for the Chalice; `secured` in `_check_secured`.
 
+## The Wizard's subclasses: `scripts/combat/arcane_paths.gd`, `Spells.SCHOOLS`
+
+- **On the sheet:** `calling_choice` from level 3 (`main._wizard_subclass`); `blade`, a Bladesinger's weapon from `Catalog.blades()`, chosen in `main._blade`. `proficiency()` passes `blade` and `light_armour` on to `Catalog.usable`. `worn_numbers` tags the armour's weight and a Heavy weapon.
+- **Hooks:** `on_cast` after a spell in `Spells.cast`; `ward` in `Fighter.take_damage` for heroes (the ward lives in `spent`, so camp clears it); `defense` in `Spells.armour_bonus`; `speed` on foot; Bladesong spares concentration from a heavy blow; `tick` ends the song in the wrong gear; `landed` and `quick_cantrip` in the hit loop, `use_ability` and `_cast_time`; `secured` in `_check_secured`.
+
 ## Caster buttons: `HeroKits.caster_moves`, `Fighter.cantrips`
 
 - **Y is the cantrips:** `caster_moves` puts them in `cantrips`; `Fighter.special_list()` puts the loaded one (`loaded_cantrip`, `cantrip_at`) second. `Intent.cantrip` loads one: the player's LB + Y, or `AllyBrain._try` when it wants a cantrip that isn't loaded. `Fighter.has_move` counts the cantrips, and Channel Divinity's two.
