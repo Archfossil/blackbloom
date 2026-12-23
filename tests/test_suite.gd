@@ -37,6 +37,7 @@ const PARTS := {
 	"rogue": ["_test_rogue_sheet", "_test_rogue_duel", "_test_rogue_kit", "_test_rogue_cant", "_test_rogue_paths_sheet", "_test_rogue_paths_duel"],
 	"ranger": ["_test_ranger_sheet", "_test_ranger_duel", "_test_ranger_paths_sheet", "_test_ranger_paths_duel"],
 	"wizard": ["_test_wizard_sheet", "_test_wizard_duel", "_test_wizard_paths_sheet", "_test_wizard_paths_duel"],
+	"talents": ["_test_talents_sheet", "_test_talents_duel"],
 }
 
 var fails := 0
@@ -4033,14 +4034,27 @@ func _test_training() -> void:
 		if c is DiceTray:
 			c.free()
 	var str_before: int = main._sheet_of(0).score("STR")
-	menu.buttons[0][1].call()
+	var advances: int = main._sheet_of(0).advances.size()
+	check(str(menu.buttons[0][0]) == "A Talent" and str(menu.buttons[1][0]) == "A Skill Advance", "a Talent, a Skill Advance or a gear step")
+	menu.buttons[0][1].call()  # a Talent
+	await ticks(2)
+	check(str(main._pause_menu.buttons[0][0]).begins_with("Attribute Score Increase"), "the Talents open to them")
+	main._pause_menu.buttons[0][1].call()  # Attribute Score Increase
+	await ticks(2)
+	main._pause_menu.buttons[0][1].call()  # +2 and +1
 	await ticks(2)
 	main._pause_menu.buttons[0][1].call()  # STR
 	await ticks(2)
 	main._pause_menu.buttons[0][1].call()  # the next one along
 	await ticks(2)
+	check(main._pause_menu.heading.ends_with("Improvement"), "then the second pick")
+	main._pause_menu.buttons[1][1].call()  # a Skill Advance
+	await ticks(2)
+	main._pause_menu.buttons[0][1].call()
+	await ticks(2)
 	var after: CharacterSheet = main._sheet_of(0)
-	check(after.score("STR") == str_before + 1 and after.bonus.size() == 2, "two attributes up a point (%s)" % str(after.bonus))
+	check(after.score("STR") == mini(str_before + 2, 20) and after.bonus.size() == 2 and after.talents.size() == 1
+		and after.advances.size() == advances + 1 and after.improved.size() == 2, "+2 STR and +1 to another, and a skill up a tier (%s)" % str(after.bonus))
 	check(main._pause_menu.heading == "Training" and main._pause_menu.lines.size() >= 3, "then what came of it")
 	main.free()
 
@@ -6178,3 +6192,144 @@ func _test_fighter_paths_duel() -> void:
 	check(orc.hp < hp, "One with the Blade: a blocked blow still lands for half")
 	arena.free()
 
+
+
+# --- Talents ---
+
+## A hero at level 4 who hasn't made the Improvement yet: no Talents.
+func _unimproved(sheet: CharacterSheet) -> CharacterSheet:
+	while sheet.level < 4:
+		sheet.gain_level(5)
+	return sheet
+
+
+func _test_talents_sheet() -> void:
+	section("Talents on paper")
+	check(Talents.lists_for("Fighter") == (["General", "Technical", "Martial"] as Array[String]) and "Magic" in Talents.lists_for("Wizard")
+		and not "Martial" in Talents.lists_for("Wizard") and Talents.lists_for("Paladin").size() == 4, "Martial, Magic, or both for Paladins and Rangers")
+	var paladin := _unimproved(_paladin(3))
+	check(paladin.talents.is_empty() and paladin.improved.is_empty(), "training to level 4 leaves the choice to the player")
+	var open := Talents.open_for(paladin)
+	check("slasher" in open and "arcanist" in open and "toughness" in open, "a Paladin sees Martial and Magic Talents")
+	check(not Talents.refusal(_paladin(3), "slasher").is_empty() and Talents.refusal(_paladin(3), "toughness").is_empty(), "some take level 4")
+	var wizard := _unimproved(_wizard(3))
+	check(not "slasher" in Talents.open_for(wizard) and "war_caster" in Talents.open_for(wizard), "a Wizard sees no Martial ones")
+	# Raises.
+	var dex := paladin.score("DEX")
+	paladin.take_talent("slasher", "", "DEX")
+	check(paladin.score("DEX") == mini(dex + 1, 20) and paladin.talents == (["slasher:DEX"] as Array[String]) and not "slasher" in Talents.open_for(paladin), "Slasher: +1 DEX, once")
+	var strength := paladin.score("STR")
+	var con := paladin.score("CON")
+	paladin.take_talent("attribute_increase", "STR+2,CON+1")
+	check(paladin.score("STR") == mini(strength + 2, 20) and paladin.score("CON") == mini(con + 1, 20) and "attribute_increase" in Talents.open_for(paladin),
+		"Attribute Score Increase: +2 and +1, and again if wanted")
+	# Toughness, Arcanist, Mana Specialization.
+	var hp := wizard.max_hp()
+	var mana := wizard.mana_pool()[0]
+	wizard.take_talent("toughness")
+	wizard.take_talent("arcanist")
+	wizard.take_talent("mana_specialization", "Green")
+	check(wizard.max_hp() == hp + 12 and 12 in wizard.hit_dice(), "Toughness: 3 HP a level and a d12 Hit Die")
+	check(wizard.mana_pool()[0] == mana + 1, "Arcanist: a mana die more")
+	check("Green" in wizard.spell_colours() and not "Green" in Talents.choices(wizard, "mana_specialization"), "Mana Specialization: a colour more, once each")
+	# Gear: Quartermaster, a gear step.
+	var fighter_weapon := ""
+	var fighter_gear: Dictionary = Rulebook.classes().Fighter.gear
+	for name: String in fighter_gear:
+		if Catalog.is_weapon(fighter_gear[name]) and Catalog.tier(fighter_gear[name]) == 1 and not wizard.can_use(name):
+			fighter_weapon = name
+			break
+	wizard.take_talent("quartermaster", "Fighter")
+	check(not fighter_weapon.is_empty() and wizard.can_use(fighter_weapon) and fighter_weapon in Talents.weapons(wizard), "Quartermaster: another class's Simple weapons (%s)" % fighter_weapon)
+	var armory := paladin.gear_tier("armory")
+	paladin.gear_steps.append("armory")
+	check(paladin.gear_tier("armory") == mini(armory + 1, 3), "a gear step")
+	# In the numbers.
+	var plain := HeroKits.fighter_data(_unimproved(_paladin(3)))
+	var steady := _unimproved(_paladin(3))
+	var main := String(HeroKits.kit_hands(steady).main)
+	steady.take_talent("combat_casting")
+	steady.take_talent("weapon_discipline", main)
+	steady.take_talent("skulker", "", "DEX")
+	steady.take_talent("dungeon_dweller")
+	var data := HeroKits.fighter_data(steady)
+	check(data.steady and data.style_damage > plain.style_damage and data.noise < plain.noise, "Combat Casting, Weapon Discipline (%s), Skulker" % main)
+	check(data.spot_traps > plain.spot_traps and data.disarm[0] < plain.disarm[0] and data.talents.size() == 4, "Dungeon Dweller")
+	# Companions choose for themselves.
+	var cleric := _cleric(4)
+	check(cleric.talents.has("combat_casting") and cleric.has_talent("toughness") and cleric.improved.size() == 2, "a companion takes its usual two (%s)" % str(cleric.talents))
+	var fighter := _fighter(4)
+	check(fighter.talents.has("weapon_discipline:%s" % String(HeroKits.kit_hands(fighter).main)), "a Fighter, Weapon Discipline with their own weapon")
+	var back := CharacterSheet.from_dict(wizard.to_dict())
+	check(back.talents == wizard.talents and back.improved.is_empty(), "kept on the sheet")
+	var old := wizard.to_dict()
+	old.erase("improved")
+	old.erase("talents")
+	var before := CharacterSheet.from_dict(old)
+	before.tidy_talents()
+	check(before.talents.is_empty() and before.improved == (["earlier"] as Array[String]), "a hero who improved before Talents keeps what they chose")
+
+
+func _test_talents_duel() -> void:
+	section("Talents in a duel")
+	get_tree().paused = false
+	var arena := _arena()
+	var data := HeroKits.fighter_data(_paladin(1))
+	data.talents = ["slasher:STR", "bludgeoner:STR", "impaler:DEX", "furious_charge", "weapon_discipline:Longsword", "durable", "field_medic",
+		"quick", "defensive_duelist:DEX", "armor_expert", "shield_mastery", "war_caster", "elemental_adept:Heat", "mana_specialization:Red", "dungeon_dweller"]
+	data.inspiration = 6
+	var hero := Fighter.spawn("warrior", data, Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	hero.global_position = Vector3(0, 0.02, 0)
+	var friend := Fighter.spawn("warrior", HeroKits.fighter_data(_paladin(1)), Fighter.Faction.PARTY)
+	arena.add_child(friend)
+	friend.global_position = Vector3(1.5, 0.02, 0)
+	var orc := _dummy(arena, Vector3(0, 0, -1.8))
+	await ticks(2)
+	var swing := Attack.new()
+	swing.type = "Slash"
+	Talents.landed(hero, orc, swing)
+	check(orc.has_effect("slashed"), "Slasher: a Slash hit slows")
+	orc.velocity = Vector3.ZERO
+	swing.type = "Crush"
+	Talents.landed(hero, orc, swing)
+	check(orc.velocity.length() > 1.0, "Bludgeoner: a Crush hit knocks back")
+	swing.type = "Pierce"
+	check(is_equal_approx(Talents.extra(hero, orc, swing, 10.0), 10.0 * Talents.IMPALED), "Impaler: a Pierce hit goes deeper")
+	swing.type = "Slash"
+	hero.gear_tags.light = false
+	hero.add_effect("charging", 1.0)
+	check(Talents.extra(hero, orc, swing, 10.0) > 10.0 and not hero.has_effect("charging"), "Furious Charge: once, out of a sprint")
+	check(is_equal_approx(Talents.extra(hero, orc, swing, 10.0), 10.0), "and not without one")
+	hero.gear_tags.main = "Longsword"
+	hero.temp_hp = 0.0
+	Talents.on_kill(hero, orc)
+	check(hero.temp_hp > 0.0, "Weapon Discipline: temporary HP from a kill")
+	check(Talents.bleed(hero) < 1.0 and Talents.bleed(friend) == 1.0, "Durable: a slower bleed")
+	friend.tended = 0.0
+	friend.tend(0.1, hero)
+	var quick_tend := friend.tended
+	friend.tended = 0.0
+	friend.tend(0.1, friend)
+	check(is_equal_approx(quick_tend, friend.tended * Talents.MEDIC), "Field Medic: twice as fast to stabilize")
+	friend.tended = 0.0
+	hero.gear_tags.armour = "Light"
+	check(Talents.speed(hero) > 1.0 and Talents.knockback(hero) == 1.0, "Quick, out of heavy armour")
+	hero.gear_tags.armour = "Heavy"
+	check(Talents.speed(hero) == 1.0 and Talents.knockback(hero) == 0.5, "Armor Expert, in it")
+	hero.gear_tags.finesse = true
+	check(Talents.parry_window(hero) > 1.0 and Talents.parry_window(friend) == 1.0, "Defensive Duelist: a later parry with a Finesse weapon")
+	hero.add_effect("shield_up", 5.0)
+	orc.velocity = Vector3.ZERO
+	Talents.shield_shove(hero, orc)
+	check(Talents.behind_shield(hero) == 0.5 and orc.velocity.length() > 1.0, "Shield Mastery: half from bursts, and a shove")
+	check(Talents.keeps_focus(hero) and not Talents.keeps_focus(friend), "War Caster: a broken guard keeps Concentration")
+	check(Talents.pierces(hero, "Heat") and not Talents.pierces(hero, "Cold") and not Talents.pierces(null, "Heat"), "Elemental Adept: through Heat resistance")
+	check(Talents.mana_bonus(hero, "Red or Black") == 1 and Talents.mana_bonus(hero, "Blue") == 0, "Mana Specialization: Red spells roll higher")
+	check(Talents.trap_hurt(hero, 20.0) == 10.0 and Talents.trap_hurt(friend, 20.0) == 20.0, "Dungeon Dweller: half from traps")
+	friend.temp_hp = 0.0
+	Talents.camped([hero, friend])
+	check(friend.temp_hp == 6.0 * HeroKits.HP_SCALE, "Inspiring Leader: temporary HP for the party at camp")
+	hero.retire()
+	friend.retire()
+	orc.retire()

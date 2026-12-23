@@ -98,7 +98,7 @@ func _help_the_fallen(delta: float) -> bool:
 		if lying:
 			fighter.pick_up(fallen)
 		else:
-			fallen.tend(delta)
+			fallen.tend(delta, fighter)
 	return true
 
 

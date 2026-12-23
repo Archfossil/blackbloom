@@ -162,10 +162,20 @@ static func usable(name: String, proficiency: Dictionary) -> bool:
 	if not own.has(name):
 		var other := entry(name)
 		return other.is_empty() or proficiency.get("magpie", false) and tier(other) <= 1 \
-			or name == proficiency.get("blade", "") \
+			or name == proficiency.get("blade", "") or _quartermaster(name, proficiency) \
 			or proficiency.get("light_armour", false) and String(other.get("armour", "")) == "Light"  # the Thief's Magpie; the Bladesinger's
 	var e: Dictionary = own[name]
 	return tier(e) <= int(proficiency.get(catalogue_of(e), 1))
+
+
+## Quartermaster: another class's Arsenal and Armory, at the tier the Talent reached.
+static func _quartermaster(name: String, proficiency: Dictionary) -> bool:
+	var also: Dictionary = proficiency.get("also", {})
+	for job: String in also:
+		var gear: Dictionary = Rulebook.classes().get(job, {}).get("gear", {})
+		if gear.has(name) and catalogue_of(gear[name]) in ["arsenal", "armory"] and tier(gear[name]) <= int(also[job]):
+			return true
+	return false
 
 
 ## Why not, for the screen. Empty if it can be worn.

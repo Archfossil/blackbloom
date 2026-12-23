@@ -2983,33 +2983,114 @@ func _next_level_step() -> void:
 	step.call()
 
 
-## Level 4: two attributes up a point each, or a skill up a tier.
+## Level 4, the Improvement: two picks from a Talent, a Skill Advance and a step in gear proficiency.
+## The same one twice is fine. CharacterSheet.improved counts them.
 func _improve(i: int) -> void:
 	var sheet := _sheet_of(i)
-	_ask("%s: Improvement" % sheet.name, ["Level 4. Choose one."] as Array[String], [
-		["+1 to two different attributes", _raise_attributes.bind(i, "")],
-		["A Skill Advance", _advance_skill.bind(i, "Improvement: a Skill Advance")]])
+	var left := 2 - sheet.improved.size()
+	if left <= 0:
+		_next_level_step.call_deferred()
+		return
+	var again := _improve.bind(i)
+	var entries: Array = []
+	if not Talents.open_for(sheet).is_empty():
+		entries.append(["A Talent", _pick_talent.bind(i, again)])
+	entries.append(["A Skill Advance", _advance_skill.bind(i, "Improvement: a Skill Advance", again, "skill")])
+	if not _gear_catalogs(sheet).is_empty():
+		entries.append(["A step in gear proficiency", _gear_step.bind(i, again)])
+	_ask("%s: Improvement" % sheet.name, ["Level 4. Choose two, or the same one twice: %d to go." % left] as Array[String], entries)
 
 
-func _raise_attributes(i: int, first: String) -> void:
+const GEAR_TIERS: Array[String] = ["", "Simple", "Advanced", "Elite"]
+const CATALOGS := {"arsenal": "Arsenal", "armory": "Armory", "equipment": "Equipment"}
+
+
+## The class's catalogues not yet at Elite.
+func _gear_catalogs(sheet: CharacterSheet) -> Array[String]:
+	var out: Array[String] = []
+	var gear: Dictionary = Rulebook.classes().get(sheet.job, {}).get("gear", {})
+	for catalog: String in CATALOGS:
+		if sheet.gear_tier(catalog) < 3 and gear.values().any(func(e: Dictionary) -> bool: return Catalog.catalogue_of(e) == catalog):
+			out.append(catalog)
+	return out
+
+
+func _gear_step(i: int, then: Callable) -> void:
+	var sheet := _sheet_of(i)
+	var entries: Array = []
+	for catalog in _gear_catalogs(sheet):
+		var tier := sheet.gear_tier(catalog)
+		entries.append(["%s: %s to %s" % [CATALOGS[catalog], GEAR_TIERS[tier], GEAR_TIERS[tier + 1]], func() -> void:
+			sheet.gear_steps.append(catalog)
+			sheet.improved.append("gear")
+			_set_sheet(i, sheet)
+			_trained_lines.append("%s can use %s gear from the %s now." % [sheet.name, GEAR_TIERS[tier + 1], CATALOGS[catalog]])
+			then.call_deferred()])
+	entries.append(["Back", then])
+	_ask("%s: Improvement" % sheet.name, ["A step up in one of your class's gear catalogues."] as Array[String], entries)
+
+
+func _pick_talent(i: int, then: Callable) -> void:
+	var sheet := _sheet_of(i)
+	var entries: Array = []
+	for id in Talents.open_for(sheet):
+		entries.append(["%s (%s): %s" % [Talents.title(id), Talents.DATA[id].list, Talents.DATA[id].text], _talent_chosen.bind(i, id, then)])
+	entries.append(["Back", then])
+	var lists := ", ".join(Talents.lists_for(sheet.job))
+	_ask("%s: a Talent" % sheet.name, ["A %s chooses from the %s Talents." % [sheet.job, lists]] as Array[String], entries)
+
+
+## What the Talent still needs chosen, then take it.
+func _talent_chosen(i: int, id: String, then: Callable, choice := "", raise := "") -> void:
+	var sheet := _sheet_of(i)
+	var t: Dictionary = Talents.DATA[id]
+	if id == "attribute_increase" and choice.is_empty():
+		_ask("%s: %s" % [sheet.name, t.name], [String(t.text)] as Array[String], [
+			["+2 to one attribute, +1 to another", _attribute_increase.bind(i, then, [2, 1], [])],
+			["+1 to three attributes", _attribute_increase.bind(i, then, [1, 1, 1], [])],
+			["Back", _pick_talent.bind(i, then)]])
+		return
+	if t.has("choice") and choice.is_empty():
+		var entries: Array = []
+		for option in Talents.choices(sheet, id):
+			entries.append([option, _talent_chosen.bind(i, id, then, option)])
+		entries.append(["Back", _pick_talent.bind(i, then)])
+		_ask("%s: %s" % [sheet.name, t.name], ["Choose the %s." % String(t.choice)] as Array[String], entries)
+		return
+	var ups := Talents.raises(sheet, id)
+	if ups.size() > 1 and not t.get("both", false) and raise.is_empty():
+		var entries: Array = []
+		for attribute in ups:
+			entries.append(["+1 %s (%d)" % [attribute, sheet.score(attribute)], _talent_chosen.bind(i, id, then, choice, attribute)])
+		entries.append(["Back", _pick_talent.bind(i, then)])
+		_ask("%s: %s" % [sheet.name, t.name], ["Which attribute does it raise?"] as Array[String], entries)
+		return
+	sheet.take_talent(id, choice, raise)
+	sheet.improved.append("talent")
+	_set_sheet(i, sheet)
+	_trained_lines.append("%s takes the %s Talent." % [sheet.name, Talents.label(sheet.talents[-1])])
+	then.call_deferred()
+
+
+## The Attribute Score Increase: plan is the points, one attribute each; chosen, those picked so far.
+func _attribute_increase(i: int, then: Callable, plan: Array, chosen: Array) -> void:
+	if chosen.size() == plan.size():
+		var parts: Array[String] = []
+		for k in plan.size():
+			parts.append("%s+%d" % [chosen[k], plan[k]])
+		_talent_chosen(i, "attribute_increase", then, ",".join(parts))
+		return
 	var sheet := _sheet_of(i)
 	var entries: Array = []
 	for attribute: String in Rulebook.ATTRIBUTES:
-		if attribute == first or sheet.score(attribute) >= 20:
+		if attribute in chosen or sheet.score(attribute) >= Talents.MOST:
 			continue
-		entries.append(["%s %d" % [attribute, sheet.score(attribute)], func() -> void:
-			if first.is_empty():
-				_raise_attributes.call_deferred(i, attribute)
-				return
-			for chosen: String in [first, attribute]:
-				sheet.bonus[chosen] = int(sheet.bonus.get(chosen, 0)) + 1
-			_set_sheet(i, sheet)
-			_trained_lines.append("%s: +1 %s and +1 %s." % [sheet.name, first, attribute])
-			_next_level_step.call_deferred()])
-	_ask("%s: Improvement" % sheet.name, ["%s attribute to raise by 1." % ("First" if first.is_empty() else "Second")] as Array[String], entries)
+		entries.append(["%s %d" % [attribute, sheet.score(attribute)], _attribute_increase.bind(i, then, plan, chosen + [attribute])])
+	entries.append(["Back", _pick_talent.bind(i, then)])
+	_ask("%s: Attribute Score Increase" % sheet.name, ["The attribute to raise by %d. None past %d." % [plan[chosen.size()], Talents.MOST]] as Array[String], entries)
 
 
-func _advance_skill(i: int, why: String) -> void:
+func _advance_skill(i: int, why: String, then := Callable(), mark := "") -> void:
 	var sheet := _sheet_of(i)
 	var tiers: Array[String] = ["untrained", "Trained", "Adept", "Expert"]
 	var entries: Array = []
@@ -3019,9 +3100,13 @@ func _advance_skill(i: int, why: String) -> void:
 		var tier := sheet.skill_tier(skill)
 		entries.append(["%s: %s to %s" % [skill, tiers[tier], tiers[tier + 1]], func() -> void:
 			sheet.advances.append(skill)
+			if mark:
+				sheet.improved.append(mark)
 			_set_sheet(i, sheet)
 			_trained_lines.append("%s: %s is %s now." % [sheet.name, skill, tiers[tier + 1]])
-			_next_level_step.call_deferred()])
+			(then if then.is_valid() else _next_level_step).call_deferred()])
+	if then.is_valid():
+		entries.append(["Back", then])
 	_ask("%s: %s" % [sheet.name, why], ["Choose a skill to step up a tier."] as Array[String], entries)
 
 

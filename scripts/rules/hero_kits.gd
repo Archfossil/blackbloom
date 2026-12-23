@@ -584,7 +584,15 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 			out.disarm[2] = float(out.disarm[2]) * SCHOLAR
 	if sheet.job == "Cleric" and sheet.level >= 4 and sheet.calling_choice == "Hearth":
 		out.resists = out.get("resists", []) + ["Cold"]  # Hearthguard
-	out.steady = sheet.trained("CON (Concentration)")
+	out.steady = sheet.trained("CON (Concentration)") or sheet.has_talent("combat_casting") or sheet.has_talent("war_caster")
+	out.talents = sheet.talents.duplicate()
+	out.arsenal_pbv = Rulebook.TRAINED * sheet.gear_tier("arsenal")
+	out.inspiration = Talents.inspiration(sheet)  # Inspiring Leader
+	if sheet.has_talent("skulker"):
+		out.noise *= Talents.SKULKER_NOISE
+	if sheet.has_talent("dungeon_dweller"):
+		out.spot_traps *= Talents.DWELLER_SIGHT
+		out.disarm = out.disarm.map(func(seconds: float) -> float: return seconds * Talents.DWELLER_DISARM)
 	out.last_stand = maxf(LAST_STAND.get(sheet.job, 0.0), LINEAGE_STAND.get(sheet.people().lineage, 0.0))
 	return out
 
@@ -626,6 +634,14 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 		defense += 1.0  # Blessing of the Forge
 	if kensei:
 		defense += Feats.KENSEI_DEFENSE
+	var weight := String(sheet.armour(hands.worn).get("armour", "None"))
+	if sheet.has_talent("armor_expert") and weight in ["Medium", "Heavy"]:
+		defense += 1.0  # Armor Expert
+	var disciplined := sheet.talents.count("weapon_discipline:%s" % String(hands.main))
+	style.damage += Talents.DISCIPLINE * HeroKits.HP_SCALE * disciplined  # Weapon Discipline
+	var guard := Catalog.shield_guard(off)
+	if sheet.has_talent("shield_mastery") and not guard.is_empty():
+		guard.capacity = float(guard.capacity) * Talents.SHIELD_HOLDS  # Shield Mastery
 	var types: Array[String] = []
 	for type: String in ["Slash", "Pierce", "Crush", "Rend"]:
 		if String(main.get("damage", "")).contains(type):
@@ -634,7 +650,7 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 	return {
 		"armor": clampf(defense * ARMOUR_PER_DEFENSE, 0.0, 0.4),
 		"hand": hand,
-		"shield": Catalog.shield_guard(off),
+		"shield": guard,
 		"bash": Catalog.is_shield(off) and Catalog.has_quality(off, "Bash"),
 		"style_damage": style.damage,
 		"protects": style.protects,
@@ -644,7 +660,8 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 			"finesse": Catalog.has_quality(main, "Finesse") or group in ["Spear", "Flail"],
 			"sneaky": Catalog.has_quality(main, "Finesse") or Catalog.has_quality(main, "Precision") or Catalog.has_quality(main, "Ranged"),
 			"polearm": group in ["Polearm", "Spear"] or Catalog.has_quality(main, "Reach"), "dex": sheet.score("DEX"), "kensei": kensei,
-			"armour": String(sheet.armour(hands.worn).get("armour", "None")), "heavy_weapon": Catalog.has_quality(main, "Heavy") or Catalog.bulky(main)},
+			"armour": weight, "heavy_weapon": Catalog.has_quality(main, "Heavy") or Catalog.bulky(main),
+			"main": String(hands.main), "light": Catalog.has_quality(main, "Light")},
 	}
 
 

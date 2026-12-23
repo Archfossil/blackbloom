@@ -440,7 +440,7 @@ func _interact(delta: float) -> void:
 		_claimed = true
 		prompt = "[%s] Hold to stabilize %s" % [key, fallen.display_name]
 		if seat.pressed("interact") and fighter.state != Fighter.State.STAGGER:
-			fallen.tend(delta)
+			fallen.tend(delta, fighter)
 		else:
 			fallen.tended = 0.0
 		hold_progress = fallen.tended if not fallen.stable else 0.0

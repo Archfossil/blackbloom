@@ -116,7 +116,10 @@ static func looks_out(hero: Fighter) -> bool:
 
 ## How near this hero has to be to notice a trap. Good light helps; haste, exhaustion and dread don't.
 static func sight(hero: Fighter) -> float:
-	return float(hero.data.spot_traps) * hero.vigour() * float(Run.TRAP_SIGHT[hero.sees_by()]) * (SPRINT_SIGHT if hero.sprinting else 1.0)
+	var light := hero.sees_by()
+	if light == Run.Light.DARK and Talents.has(hero, "skulker"):
+		light = Run.Light.TORCH  # Skulker: Keensense
+	return float(hero.data.spot_traps) * hero.vigour() * float(Run.TRAP_SIGHT[light]) * (SPRINT_SIGHT if hero.sprinting else 1.0)
 
 
 func spot() -> void:
@@ -142,18 +145,18 @@ func _spring(victim: Fighter) -> void:
 			Events.noise.emit(global_position, 30.0, null)
 		Kind.SPIKES:
 			Events.say("Spikes!", Color("c2452d"))
-			victim.take_damage(28.0)
+			victim.take_damage(Talents.trap_hurt(victim, 28.0))
 			victim.stagger(0.8)
 			Events.noise.emit(global_position, 9.0, null)
 		Kind.LINTEL:
 			Events.say("The lintel comes down!", Color("c2452d"))
 			Sfx.play("block", self)
-			victim.take_damage(36.0, null, "Crush")
+			victim.take_damage(Talents.trap_hurt(victim, 36.0), null, "Crush")
 			victim.stagger(1.2)
 			Events.noise.emit(global_position, 24.0, null)
 		Kind.PIT:
 			Events.say("%s goes through the floor!" % victim.display_name, Color("c2452d"))
-			victim.take_damage(28.0, null, "Crush")
+			victim.take_damage(Talents.trap_hurt(victim, 28.0), null, "Crush")
 			victim.stagger(0.8)
 			victim.add_effect("root", 3.0)
 			Events.noise.emit(global_position, 9.0, null)
@@ -163,11 +166,11 @@ func _spring(victim: Fighter) -> void:
 			Events.noise.emit(global_position, 18.0, null)
 			for fighter: Fighter in get_tree().get_nodes_in_group("fighters"):
 				if fighter.global_position.distance_to(global_position) < 3.0:
-					fighter.take_damage(56.0, null, "Cold")
+					fighter.take_damage(Talents.trap_hurt(fighter, 56.0), null, "Cold")
 					fighter.add_effect("slowed", 5.0)
 		Kind.SNARE:
 			Events.say("A root whips round %s's ankle and drags them down!" % victim.display_name, Color("c2452d"))
-			victim.take_damage(14.0, null, "Crush")
+			victim.take_damage(Talents.trap_hurt(victim, 14.0), null, "Crush")
 			victim.stagger(1.0)
 			victim.add_effect("root", 4.0)
 			Events.noise.emit(global_position, 9.0, null)
@@ -177,7 +180,7 @@ func _spring(victim: Fighter) -> void:
 			Events.noise.emit(global_position, 12.0, null)
 			for fighter: Fighter in get_tree().get_nodes_in_group("fighters"):
 				if fighter.global_position.distance_to(global_position) < 3.5:
-					fighter.take_damage(30.0, null, "Poison")
+					fighter.take_damage(Talents.trap_hurt(fighter, 30.0), null, "Poison")
 					fighter.add_effect("slowed", 6.0)
 		Kind.WARD:
 			Events.say("The ward bursts", COLOR[kind])
@@ -185,5 +188,5 @@ func _spring(victim: Fighter) -> void:
 			Events.noise.emit(global_position, 18.0, null)
 			for fighter: Fighter in get_tree().get_nodes_in_group("fighters"):
 				if fighter.global_position.distance_to(global_position) < 3.5:
-					fighter.take_damage(24.0)
+					fighter.take_damage(Talents.trap_hurt(fighter, 24.0))
 					fighter.stagger(1.0)

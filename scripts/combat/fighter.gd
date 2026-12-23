@@ -276,7 +276,7 @@ func _physics_process(delta: float) -> void:
 				_enter(State.FREE)
 		State.DOWNED:
 			if not stable:
-				bleed_out -= delta * RoguePaths.tended(self)  # Vivisection
+				bleed_out -= delta * RoguePaths.tended(self) * Talents.bleed(self)  # Vivisection, Durable
 			if bleed_out <= 0.0:
 				_die()
 	_consume_buffer()
@@ -363,7 +363,7 @@ func body_line() -> Array[Vector3]:
 
 func _cast_time() -> float:
 	var quick := _casting == "second_wind" and feature("battle_stamina") > 0.0
-	var medic := _casting == "first_aid" and feature("field_medic") > 0.0  # Field Medic
+	var medic := _casting == "first_aid" and (feature("field_medic") > 0.0 or Talents.has(self, "field_medic"))  # Field Medic
 	if has_effect("song_casting") and Spells.known(_casting):
 		return 0.05  # the Bladesinger's Extra Attack
 	return float(Abilities.DATA[_casting].get("cast", 0.3)) * (ClassFeatures.QUICK_WIND if quick else 1.0) * (RoguePaths.MEDIC_CAST if medic else 1.0)
@@ -740,7 +740,7 @@ func _try_parry() -> bool:
 	for other: Fighter in get_tree().get_nodes_in_group("fighters"):
 		if not other.is_hostile_to(self) or other.state != State.WINDUP or other.attack.unblockable:
 			continue
-		if other.time_to_impact() <= PARRY_WINDOW and guards_against(other, other.attack.dir) \
+		if other.time_to_impact() <= PARRY_WINDOW * Talents.parry_window(self) and guards_against(other, other.attack.dir) \
 				and flat_distance(other) <= other.attack.reach + 0.8:
 			_enter(State.PARRY)
 			return true
@@ -882,7 +882,8 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		if exhausted:
 			take_damage(swing.damage * part * 0.5, source, swing.type)
 			stagger(1.0)
-			Spells.lose_focus(self)
+			if not Talents.keeps_focus(self):
+				Spells.lose_focus(self)  # War Caster keeps it
 			return Result.GUARD_BROKEN
 		if swing.heavy:
 			take_damage(swing.damage * part * HEAVY_CHIP, source, swing.type)
@@ -907,6 +908,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		damage *= Domains.flare(self, source, swing)  # Warding Flare
 	damage += ClassFeatures.extra_damage(source, self, swing.heavy, caught_unaware or guided) * source.vigour()
 	damage += RangerPaths.imbued_hit(source, self, swing)  # Imbued Arrows
+	damage = Talents.extra(source, self, swing, damage)  # Impaler, Furious Charge
 	damage *= ClassFeatures.enmity(source, self)
 	damage = Spells.protect(source, self, damage)
 	if is_hostile_to(source):
@@ -917,6 +919,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	take_damage(damage, source, swing.type)
 	_solid_blow = false
 	RangerPaths.was_hit(self, source)  # Hard to Pin
+	Talents.landed(source, self, swing)  # Slasher, Bludgeoner
 	if source.data.has("drains") and faction == Faction.PARTY:
 		_drain(source, swing, before - hp)
 	Sfx.play("hit", self)
@@ -926,7 +929,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	if is_up() and not (state == State.WINDUP and attack.armored):
 		stagger(swing.stagger * part)
 	if swing.knockback > 0.0 and not WarPaths.steadfast(self):
-		velocity += source.global_position.direction_to(global_position) * swing.knockback * part
+		velocity += source.global_position.direction_to(global_position) * swing.knockback * part * Talents.knockback(self)
 	return Result.HIT
 
 
@@ -1022,10 +1025,12 @@ func _shield_takes(source: Fighter, swing: Attack, part: float) -> Result:
 	Sfx.play("block", self)
 	make_noise(12.0)
 	if shield_guard > 0.0:
+		Talents.shield_shove(self, source)  # Shield Mastery
 		return Result.BLOCKED
 	shield_guard = 0.0
 	lower_shield(SHIELD_MENDS)
-	Spells.lose_focus(self)
+	if not Talents.keeps_focus(self):
+		Spells.lose_focus(self)  # War Caster keeps it
 	Sfx.play("parry", self, -4.0)
 	stagger(PARRY_STAGGER)
 	return Result.GUARD_BROKEN
@@ -1103,6 +1108,7 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 		if source:
 			WarPaths.on_kill(source, self)
 			Oaths.on_kill(source, self)
+			Talents.on_kill(source, self)  # Weapon Discipline
 		_die()
 		RangerPaths.fallen(self)  # Hunter's Eye
 	elif has_effect("last_stand"):
@@ -1146,6 +1152,7 @@ func _soaked(amount: float, source: Fighter, type: String) -> float:
 		amount *= Nemeses.PACK_LEADER  # the Hound goes for whoever is off their feet
 	if (source == null or _blasted) and faction == Faction.PARTY:
 		amount *= 1.0 - Spells.aura(self)  # the Aura of Protection: bursts and traps
+		amount *= Talents.behind_shield(self)  # Shield Mastery
 		if feature("evasion") > 0.0:
 			amount *= 0.0 if state == State.DODGE else 0.5  # Evasion
 	if has_effect("warded") and is_instance_valid(bonded_to) and bonded_to.is_up() and bonded_to != self:
@@ -1170,7 +1177,7 @@ func _taken_from(type: String, source: Fighter) -> float:
 	elif type in data.get("vulnerable", []):
 		share = 2.0
 		word = "WEAK TO %s"
-	elif type in data.get("resists", []) and not has_effect("silvered") and not (source and source.singled_out == self and ClassFeatures.slays(source, self)):
+	elif type in data.get("resists", []) and not has_effect("silvered") and not Talents.pierces(source, type) and not (source and source.singled_out == self and ClassFeatures.slays(source, self)):
 		share = 0.5  # the Monster Slayer's mark ignores it
 		word = "RESISTS %s"
 	if source and not word.is_empty():
@@ -1220,9 +1227,9 @@ func _fall() -> void:
 
 
 ## Someone works on this hero for a moment. True once they're stable.
-func tend(delta: float) -> bool:
+func tend(delta: float, by: Fighter = null) -> bool:
 	if not stable:
-		tended += delta / TEND_TIME
+		tended += delta / TEND_TIME * Talents.tending(by)  # Field Medic
 		if tended >= 1.0:
 			stabilize()
 	return stable
@@ -1446,7 +1453,8 @@ func _move(delta: float) -> void:
 				wish *= Feats.HOBBLED
 			if has_effect("quickened"):
 				wish *= Spells.QUICK_STEPS
-			wish *= Oaths.alacrity(self) * RoguePaths.speed(self) * ArcanePaths.speed(self)
+			wish *= Oaths.alacrity(self) * RoguePaths.speed(self) * ArcanePaths.speed(self) * Talents.speed(self)
+			Talents.tick(self)  # Furious Charge
 			if has_effect("rooted"):
 				wish = Vector3.ZERO
 		State.WINDUP:
@@ -1467,6 +1475,8 @@ func _move(delta: float) -> void:
 			wish = intent.move.limit_length() * CRAWL_SPEED
 	if has_effect("slowed"):
 		wish *= 0.5
+	if has_effect("slashed"):
+		wish *= Talents.SLASHED  # Slasher
 	if has_effect("root") or has_effect("sleep"):
 		wish = Vector3.ZERO
 	if is_up():

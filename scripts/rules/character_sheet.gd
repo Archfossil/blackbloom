@@ -58,6 +58,12 @@ var colour := ""
 ## Their Thief subclass, from level 2, is calling_choice.
 var exploits: Array[String] = []
 var specialties: Array[String] = []
+## Talents (Talents.DATA), each "id" or "id:choice".
+var talents: Array[String] = []
+## Gear proficiency steps from Improvements: "arsenal", "armory" or "equipment", one entry a step.
+var gear_steps: Array[String] = []
+## What each pick of the level 4 Improvement was: "talent", "skill" or "gear". Empty until it's made.
+var improved: Array[String] = []
 ## {town: Influence there}: what that settlement owes this hero. Towns.LEAST to the town's limit.
 var influence := {}
 ## Fame from the last job, fading by the town's drain whenever the party leaves.
@@ -292,6 +298,9 @@ func tidy_spells() -> void:
 ## an Evoker's other one of Red and Black.
 func spell_colours() -> Array[String]:
 	var out: Array[String] = []
+	if casts():
+		for c in talent_choices("mana_specialization"):
+			out.append(c)  # Mana Specialization
 	if job != "Wizard" or colour.is_empty():
 		return out
 	out.append(colour)
@@ -459,6 +468,63 @@ func at_level(p_level: int) -> void:
 	while level < mini(p_level, MAX_LEVEL):
 		gain_level(int(calling().hit_die) / 2 + 1)
 	tidy_feats()
+	tidy_talents()
+
+
+# --- Talents ---
+
+func has_talent(id: String) -> bool:
+	return talents.any(func(entry: String) -> bool: return Talents.id_of(entry) == id)
+
+
+## What was chosen with each time this Talent was taken.
+func talent_choices(id: String) -> Array[String]:
+	var out: Array[String] = []
+	for entry in talents:
+		if Talents.id_of(entry) == id and entry.contains(":"):
+			out.append(Talents.choice_of(entry))
+	return out
+
+
+## Take a Talent. choice: a weapon, colour, damage type or class, if it asks for one. raise: the
+## attribute it raises, if it offers a few. The Attribute Score Increase's choice reads "STR+2,DEX+1".
+func take_talent(id: String, choice := "", raise := "") -> void:
+	var t: Dictionary = Talents.DATA[id]
+	var ups := {}
+	if id == "attribute_increase":
+		for part in choice.split(","):
+			ups[part.get_slice("+", 0)] = int(part.get_slice("+", 1))
+	elif t.get("both", false):
+		for attribute in Talents.raises(self, id):
+			ups[attribute] = 1
+	elif t.has("raise"):
+		raise = raise if raise else Talents.raises(self, id)[0]
+		ups[raise] = 1
+		choice = raise
+	for attribute: String in ups:
+		var room := maxi(Talents.MOST - score(attribute), 0)
+		bonus[attribute] = int(bonus.get(attribute, 0)) + mini(int(ups[attribute]), room)
+	talents.append(id + (":" + choice if choice else ""))
+
+
+## A companion past level 4 who never chose: Talents.DEFAULTS, or Toughness and Durable.
+func tidy_talents() -> void:
+	if level < 4 or not improved.is_empty():
+		return
+	var wanted: Array = Talents.DEFAULTS.get(job, []).duplicate()
+	wanted.append_array(["toughness", "durable"])
+	for id: String in wanted:
+		if improved.size() >= 2:
+			break
+		if not Talents.refusal(self, id).is_empty():
+			continue
+		var options := Talents.choices(self, id)
+		if id == "weapon_discipline":
+			var main := String(HeroKits.kit_hands(self).main)
+			if main in options:
+				options.assign([main])
+		take_talent(id, options[0] if not options.is_empty() else "")
+		improved.append("talent")
 
 
 ## 1 Simple, 2 Advanced, 3 Elite: what this hero can use from the class's Arsenal (weapons and shields)
@@ -466,13 +532,13 @@ func at_level(p_level: int) -> void:
 func gear_tier(catalog: String) -> int:
 	var tier := 1
 	if catalog == "armory" and calling_choice == "Ironclad Protector":
-		return 2  # starts Adept in the Fighter Armory
+		return mini(2 + gear_steps.count(catalog), 3)  # starts Adept in the Fighter Armory
 	var adept: Dictionary = HeroKits.ADEPT_AT.get(job, {})
 	if adept.has(catalog) and level >= int(adept[catalog]):
 		tier += 1
 	if catalog == "arsenal" and job == "Cleric" and calling_choice == "War":
 		tier += 1  # War Priest
-	return tier
+	return mini(tier + gear_steps.count(catalog), 3)  # the Improvement's gear steps
 
 
 ## What Catalog.usable() needs to know about this hero.
@@ -480,7 +546,16 @@ func proficiency() -> Dictionary:
 	return {"job": job, "arsenal": gear_tier("arsenal"), "armory": gear_tier("armory"), "equipment": gear_tier("equipment"),
 		"magpie": calling_choice == "Thief" and level >= 4,
 		"blade": blade if job == "Wizard" and calling_choice == "Bladesinger" and level >= ArcanePaths.SUBCLASS_AT else "",
-		"light_armour": job == "Wizard" and calling_choice == "Bladesinger" and level >= ArcanePaths.SUBCLASS_AT}
+		"light_armour": job == "Wizard" and calling_choice == "Bladesinger" and level >= ArcanePaths.SUBCLASS_AT,
+		"also": quartermaster()}
+
+
+## Quartermaster: another class -> the tier of its Arsenal and Armory this hero can use.
+func quartermaster() -> Dictionary:
+	var out := {}
+	for job_name in talent_choices("quartermaster"):
+		out[job_name] = int(out.get(job_name, 0)) + 1
+	return out
 
 
 func can_use(item_name: String) -> bool:
@@ -499,6 +574,8 @@ func max_hp() -> int:
 		hp += 2
 	for gained in hp_gained:
 		hp += gained
+	if has_talent("toughness"):
+		hp += Talents.TOUGH * level
 	return maxi(hp, 1)
 
 
@@ -508,6 +585,10 @@ func hit_dice() -> Array[int]:
 		out.append(6)
 	if people().lineage == "Dwarf":
 		out.append(6 if heritage == "Cragmaw" else 4)
+	if has_talent("toughness"):
+		out.append(12)
+		if level >= 5:
+			out.append(12)
 	return out
 
 
@@ -537,7 +618,7 @@ func class_mana_dice() -> int:
 
 ## [how many, how many sides]. Empty if this character has no mana at level 1.
 func mana_pool() -> Array[int]:
-	var bonus := (1 if people().lineage == "Elf" else 0) + (1 if heritage == "Ash Elf" else 0)
+	var bonus := (1 if people().lineage == "Elf" else 0) + (1 if heritage == "Ash Elf" else 0) + (1 if has_talent("arcanist") else 0)
 	var sides := maxi(value("ESS") * 2, 4)
 	var out: Array[int] = []
 	if casts():
@@ -611,7 +692,7 @@ func defense_bonus(worn: Variant = null) -> float:
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
-		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties}
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -653,6 +734,11 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.kensei.assign(from.get("kensei", []))
 	sheet.exploits.assign(from.get("exploits", []))
 	sheet.specialties.assign(from.get("specialties", []))
+	sheet.talents.assign(from.get("talents", []))
+	sheet.gear_steps.assign(from.get("gear_steps", []))
+	sheet.improved.assign(from.get("improved", []))
+	if sheet.level >= 4 and not from.has("improved"):
+		sheet.improved.assign(["earlier"])  # improved before there were Talents
 	if sheet.job == "Fighter" and (sheet.feats.is_empty() or sheet.level >= Feats.SUBCLASS_AT and sheet.subclass.is_empty()) or Spells.casts_spells(sheet.job) and sheet.calling_choice.is_empty() \
 			or sheet.job == "Wizard" and sheet.colour.is_empty() or sheet.job == "Cleric" and sheet.channel.is_empty() \
 			or sheet.job == "Rogue" and sheet.specialties.is_empty():

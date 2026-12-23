@@ -357,7 +357,7 @@ static func spend(f: Fighter, dice: int) -> int:
 	for i in corrupt(f):
 		if f.rng.randi_range(1, f.mana_sides) == 1:
 			_burn(f)
-	var total := 0
+	var total := _specialised
 	var soured := 0
 	for i in mini(dice, ready_dice(f)):
 		var roll := f.rng.randi_range(1, f.mana_sides)
@@ -447,13 +447,17 @@ static func holding(f: Fighter, id: String) -> bool:
 
 ## Overcharge: the spell being cast is an Evoker's Red one.
 static var _overcharge := false
+## Mana Specialization: what the spell being cast adds to its Mana Roll.
+static var _specialised := 0
 
 
 ## "" when it worked, or why it didn't. Mana is spent only once there's someone to cast it on.
 static func cast(f: Fighter, id: String) -> String:
 	_overcharge = f.feature("overcharge") > 0.0 and String(DIVINE[id].colour).contains("Red")
+	_specialised = Talents.mana_bonus(f, String(DIVINE[id].get("colour", "")))
 	var problem := _cast(f, id)
 	_overcharge = false
+	_specialised = 0
 	if problem.is_empty():
 		ArcanePaths.on_cast(f, id)  # Arcane Ward
 	return problem

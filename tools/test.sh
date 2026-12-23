@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the headless checks. GODOT may point at any Godot 4.7+ binary.
+# Run the headless checks. GODOT may point at any Godot 4.8+ binary.
 #   bash tools/test.sh                      every part of the suite, side by side
 #   bash tools/test.sh test_suite -- combat one part
 #   bash tools/test.sh playthrough -- 20    20 AI runs by pairs, shared between 4 processes
@@ -9,7 +9,7 @@
 #   bash tools/test.sh playthrough -- 12 four barrow    the Harrow Barrow; add "duel" to fight the king alone, "late" for a slow party
 # Every process gets its own throwaway user folder: they can't collide or touch a real save.
 cd "$(dirname "$0")/.." || exit 1
-godot="${GODOT:-$HOME/tools/godot/Godot_v4.7.2-stable_win64_console.exe}"
+godot="${GODOT:-$HOME/tools/godot/Godot_v4.8-stable_win64_console.exe}"
 scene="${1:-test_suite}"
 # Seconds before a part is killed and counted as failed: a script that fails to load hangs forever.
 limit=90

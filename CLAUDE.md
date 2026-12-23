@@ -1,6 +1,6 @@
 # The Black Bloom
 
-Godot 4.7, GDScript with static types. Co-op dungeon crawler, currently a single-player vertical slice. It is being turned into the digital version of the tabletop RPG *Silver Moons & Golden Suns*: read docs/SMGS.md first for the plan and rules sources, and docs/DESIGN.md before changing a system.
+Godot 4.8, GDScript with static types. Co-op dungeon crawler, currently a single-player vertical slice. It is being turned into the digital version of the tabletop RPG *Silver Moons & Golden Suns*: read docs/SMGS.md first for the plan and rules sources, and docs/DESIGN.md before changing a system.
 
 ## Commands
 

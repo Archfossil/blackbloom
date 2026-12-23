@@ -472,7 +472,7 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 
 - **The roster.** Each saved hero has an id. A run starts from the roster as it is; when it ends, `Run.settle_roster` writes each hero back with their Experience, deaths and packed kit, and takes the dead and the Lost off it for good. Companions and other players' heroes are left alone.
 - **Experience.** `Run.earn` gives every living hero the same amount, capped at `EXP_CAP` (20) a place: entering a node gives `EXP_ENTER` (10), each deed `EXP_DEED` (2). A place is a node, a room of a hand-made dungeon, or a day on the road (`exp_key`), where the night's camp gives `EXP_DAY` (10). Towns give nothing.
-- **Training,** in the inn's back yard: 20 coin x the new level, 5 days however many train. Each level rolls the Hit Die plus CON (at least 1). Level 4 gives an Improvement (two attributes +1, or a Skill Advance); level 5 a Skill Advance. Skill tiers give the d4, d6 or d8 proficiency die.
+- **Training,** in the inn's back yard: 20 coin x the new level, 5 days however many train. Each level rolls the Hit Die plus CON (at least 1). Level 4 gives an Improvement (two picks: a Talent, a Skill Advance or a gear step); level 5 a Skill Advance. Skill tiers give the d4, d6 or d8 proficiency die.
 - **Class features grow** with level in `HeroKits.features`: the Paladin's challenge and Lay on Hands, the Fighter's stamina, the Cleric's healing, the Rogue's sneak dice, the Ranger's quarry.
 - **The dice tray** (`scripts/ui/dice_tray.gd`). Rolls outside combat go into `Journey.pending`, and the next menu opens a tray over itself: its own little world with real 3D dice, which tumble, settle on the rolled face, and show the sum against the DC. Any press skips the tumbling; the next closes it.
 
@@ -575,6 +575,13 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 
 - **On the sheet:** `calling_choice` from level 3 (`main._wizard_subclass`); `blade`, a Bladesinger's weapon from `Catalog.blades()`, chosen in `main._blade`. `proficiency()` passes `blade` and `light_armour` on to `Catalog.usable`. `worn_numbers` tags the armour's weight and a Heavy weapon.
 - **Hooks:** `on_cast` after a spell in `Spells.cast`; `ward` in `Fighter.take_damage` for heroes (the ward lives in `spent`, so camp clears it); `defense` in `Spells.armour_bonus`; `speed` on foot; Bladesong spares concentration from a heavy blow; `tick` ends the song in the wrong gear; `landed` and `quick_cantrip` in the hit loop, `use_ability` and `_cast_time`; `secured` in `_check_secured`.
+
+## Talents: `scripts/combat/talents.gd`
+
+- **On the sheet:** `talents`, each "id" or "id:choice" (a weapon, colour, damage type, class, or the attribute raised); `take_talent` applies the raises to `bonus`. `gear_steps` add to `gear_tier`. `improved` counts the level 4 picks; `tidy_talents` (from `at_level`) gives a companion `Talents.DEFAULTS`, and a save from before Talents reads as already improved. Quartermaster passes `also` in `proficiency()` to `Catalog.usable`.
+- **Screens:** `main._improve`, `_pick_talent`, `_talent_chosen`, `_attribute_increase`, `_gear_step`; `_advance_skill` takes a `then`.
+- **Numbers:** `HeroKits.fighter_data` copies `talents` and sets `arsenal_pbv`, `inspiration`, `steady`, noise and traps; `worn_numbers` adds Armor Expert, Weapon Discipline and Shield Mastery, and tags the weapon's name and Light.
+- **Hooks:** `extra` and `landed` in the hit loop, `on_kill` with the other kill hooks, `pierces` in `_taken_from`, `behind_shield` and `shield_shove` around the shield, `keeps_focus` where a broken guard drops Concentration, `parry_window`, `speed` and `tick` on foot, `bleed` and `tending` for the fallen, `mana_bonus` in `Spells.spend`, `trap_hurt` in `Trap`, `camped` at campfires and the road's rest.
 
 ## Caster buttons: `HeroKits.caster_moves`, `Fighter.cantrips`
 
