@@ -208,6 +208,8 @@ const HUNTS := {
 		"text": "Imbued Arrows: a button loads the next arrow, and when it lands it spends a mana die: Silvered, past resistances and 28 more on Bloomspawn; Grasping, rooted 4s; or Seeking, your next shot within 4s can't be dodged. Chosen at camp. Witch Sense: wards within 9m are spotted. Spellbreaking Shot (level 4): once a node, a foe's Omen move near you is shot down."},
 	"Bounty Hunter": {"colour": "", "spells": {},
 		"text": "Bring Them In: a person you hunt, dropped by you, kneels instead of dying, and its purse pays double. No Escape (level 4): a quarry running from you is slowed, and a dodge toward it goes twice as far. Bounties in town aren't in the game yet."},
+	"Master of Hounds": {"colour": "", "spells": {},
+		"text": "Hound: a hound walks with you, with 5 x your level + 5 health (eight times over), Defense 11 + WIS and a bite of 1d6 + WIS. It bites your quarry, adding your Quarry Die and knocking a Medium one down; with no quarry it follows you and defends itself. Bond with a beast you've soothed and it takes the hound's place, the one before waiting at the stable in town. If yours dies, a Term in town raises a new hound. Pack Tactics: you and your beast hit harder beside the same foe. Coordinated Hunt (level 4): hitting your quarry, your beast beside it bites at once; and once every 4s a blow on your beast lands for half while you're near."},
 }
 ## The Wizard's subclasses: only the Evoker so far, from level 3. Its colour depends on the Wizard's
 ## own (CharacterSheet.spell_colours).

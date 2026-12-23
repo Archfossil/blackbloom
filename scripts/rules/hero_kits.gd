@@ -349,6 +349,10 @@ static func ranger_features(sheet: CharacterSheet) -> Dictionary:
 			if level >= 4:
 				out.no_escape = 1.0
 				out.pursuing = 1.0  # a dodge toward the quarry goes twice as far, as the Avenger's
+		"Master of Hounds":
+			out.hounds = 1.0  # the beast itself is Beasts', from the sheet
+			if level >= 4:
+				out.coordinated = 1.0
 	return out
 
 
@@ -608,7 +612,7 @@ const FEATURE_TEXT := {
 		["Wilderness Explorer", "On the wagon, as Guide, Quartermaster or Warden, you count as two levels higher. Foraging and scouting ahead, you roll twice and keep the better."],
 		["Fighting Style", "From level 2: Archery, Duelling or Two-Weapon Fighting."],
 		["Spells", "From level 2: Primordial spells, cast with mana dice from WIS. The cantrip takes Y, so Favoured Quarry moves to the bar, with the spells."],
-		["Subclass", "From level 2, chosen in training for good: the Monster Slayer, Hunter, Stargazer, Witch Hunter or Bounty Hunter. See Subclass."],
+		["Subclass", "From level 2, chosen in training for good: the Monster Slayer, Hunter, Stargazer, Witch Hunter, Bounty Hunter or Master of Hounds. See Subclass."],
 		["Primeval Awareness", "From level 3, a mana die tells you which kinds of creature haunt the dungeon. On the road, once a day, it tells you what kind of card comes next."],
 		["Multi-Attack", "From level 5, one more light blow in a chain."]],
 	"Wizard": [["Spellcasting", "Arcane spells, cast with mana dice from WIS: cantrips, and spells prepared from your spellbook at camp or in town. Your cantrips share Y (LB + Y loads the next), your spells go on the ability bar."],

@@ -1,6 +1,6 @@
 class_name RangerPaths
 ## The Ranger's subclasses past the Monster Slayer (Spells.HUNTS), in a duel: Hunter, Stargazer,
-## Witch Hunter and Bounty Hunter. Numbers come from HeroKits.ranger_features, the choices
+## Witch Hunter and Bounty Hunter. The Master of Hounds is in Beasts. Numbers come from HeroKits.ranger_features, the choices
 ## (Hunter's Prey, Defensive Tactics, Constellation, Imbued Arrow) from fighter_data; the hooks are in
 ## Fighter, ClassFeatures, Spells, NodeLevel and main.
 

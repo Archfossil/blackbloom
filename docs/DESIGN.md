@@ -414,7 +414,11 @@ Add lines in `parley_lines.gd`; new words join the vocabulary automatically.
 
 ## Dungeons: `scripts/dungeon/`
 
-`DungeonMap` makes the node chart from a seed. `Stitcher` chains tiles door to door inside a node: all three appear in random order before any repeats, leftover doorways become dead ends with loot or get rubbled over. Same seed, same dungeon.
+`DungeonMap` makes the node chart from a seed. `Stitcher` chains tiles door to door inside a node: every chain tile appears in random order before any repeats, leftover doorways become dead ends with loot or get rubbled over. Same seed, same dungeon.
+
+- The Undercroft is the first tile with height. Its west gallery stands 2 m up, reached by a ramp from the south. Its parapet hides a crouched hero, and a gap in the parapet lets you drop onto the floor below. Denizens can stand watch up there.
+- Doorways stay on the ground.
+- `NodeLevel._ground` snaps to whichever floor is nearest the point, ground or gallery.
 
 ## Hand-made dungeons: `scripts/dungeon/fixed_level.gd`
 
@@ -607,6 +611,15 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - **On the sheet:** `calling_choice` from level 2 (`main._ranger_subclass`), and `prey`, `tactic`, `constellation`, `imbue` (`RangerPaths.CHOICES`, `tidy_ranger`), chosen in training and cycled at camp by `main._ranger_entries`; `fighter_data` copies them out.
 - **Hooks:** `die_bonus` and `die_mult` in `ClassFeatures.quarry_die`; `horde_breaker` and the Archer in `extra_damage`; `marked` in `quarry`; `fallen` and `takes_alive` in `Fighter.take_damage`; `escapes_horde` in `_begin_dodge`; `pinned` in `_soaked`, `was_hit` after a blow lands; `imbued_hit` on the damage, `silvered` and `sought` past resistance and the dodge; Steel Will and the Lantern on Dread; `tick` (Witch Sense, Starlit, No Escape) beside `WarPaths.tick`; `breaks_omen` in `NodeLevel._spend_omen`; `Spells.heal_bonus` for the Chalice; `secured` in `_check_secured`.
 
+## Beasts, treats and bonding: `scripts/data/beasts.gd`, `scripts/control/beast_brain.gd`
+
+- **Treats** are pack items (`Items.GEAR`, `Beasts.TREATS`), bought by `main._treats` and foraged by `Beasts.forage` (`NodeLevel.forage_treats` at a campfire, `main._after_the_night` on the road).
+- **The pause:** `Pack.notice` makes a `Beasts.wary` pack WARY for `WARY_TIME`. **Soothing:** `PlayerController._beast_prompt` (hold for a Ranger, `_soothe_candidate`), then `NodeLevel.soothe` → `Beasts.soothe` → `Pack.soothe` ("soothed" earns like a parley). `parley_spent` marks the one try.
+- **Throwing:** `Beasts.toss` puts `eating` on beasts near the bait; `EnemyBrain` walks to `treat_at`, `Pack.tick` holds the wait, `_on_attacked` ends it.
+- **The beast:** on the sheet as `beast` and `kennel`. `NodeLevel.spawn_beast` builds it from `Beasts.companion` on its Ranger's numbers; `Fighter.master` and `Fighter.beast` link them; `beasts` is in `party_fighters()` (foes see it) but not `heroes` (seats, orders, saving). `member.beast_hp` carries its wounds between nodes; rests erase it. `bond` swaps in a soothed one; `_beast_died` clears the sheet.
+- **Hooks:** `Beasts.bite` on the damage, `pack_tactics` in `MonsterMoves.blow` (Pack Hunter now counts only its own side), `coordinated` after a blow lands, `shielded` in `take_damage`. A beast isn't carried, has no body to recover and no Dread.
+- **Town:** `main._stable` (from the Market) swaps beasts; `_raise_hounds` after a Term gives a dead beast's Ranger a new hound.
+
 ## The Wizard's subclasses: `scripts/combat/arcane_paths.gd`, `Spells.SCHOOLS`
 
 - **On the sheet:** `calling_choice` from level 3 (`main._wizard_subclass`); `blade`, a Bladesinger's weapon from `Catalog.blades()`, chosen in `main._blade`. `proficiency()` passes `blade` and `light_armour` on to `Catalog.usable`. `worn_numbers` tags the armour's weight and a Heavy weapon.
@@ -640,3 +653,18 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - **Mana:** `Spells.cast` wraps `_cast` to switch on Overcharge for Red spells; `arcane_recovery` runs first in `short_rest`. `glow` is shorter with `source_adept`.
 - **Gear:** the `light_crossbow` weapon and `draw_crossbow`; Scholar halves `disarm[2]` (glyphs) in `fighter_data`, and `Journey.scholar` gives advantage on Use Magic Device.
 - **AI:** `AllyBrain._fight_like_a_wizard`: no area spell with a friend in it.
+
+## Menus: `scripts/ui/menu_screen.gd`, `scripts/ui/creator_screen.gd`
+
+- A menu entry is `[label, Callable, detail]`. The detail shows in a panel beside the list while that entry is highlighted, so a choice explains itself before you make it. An entry with an empty `Callable()` is a heading.
+- Anything you assign picks from a list, never cycles in place. Wagon posts, camp work, treasure buyers, Ranger camp choices and Forge blessings each open a "Who…?" or "What…?" picker. Each name in it shows class, level and what the choice is worth.
+- Character creation is a set of pages turned with the shoulder buttons, Q/E or Tab: People, Origin, Class, Attributes, Skills, Calling, Beliefs, Name. Each choice is a row. Step it left or right, or press to open the full list. The middle panel explains whatever is highlighted, and the right panel holds the sheet as it stands plus what's still to do.
+- Online guests watching a host's menu get the headings and details too.
+
+## Graphics: `scripts/core/graphics.gd`
+
+- There are three looks, picked from the title or pause menu and kept in `user://graphics.json`. Plain is the original look and the default. Atmospheric adds volumetric fog, screen-space bounced light, soft shadows, an ACES grade that drains colour, and a vignette with grain. Cinematic adds SDFGI indoors.
+- Tension makes the lit fog glow Bloom-purple (`Graphics.bloom_air`).
+- Changing the look relights a level in place (`NodeLevel.restyle`). Fires and lanterns get soft shadows through `Graphics.dress_light`.
+- The vignette sits under the HUD. With split screen, the panes cover it.
+- docs/GRAPHICS.md has the plan for going further.

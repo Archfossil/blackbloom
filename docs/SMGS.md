@@ -316,6 +316,20 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Later:** skeleton archers, the ooze's corrosion, and players spending Omen dice.
 - **The Stone Warden is a higher-level boss** (after AI playthroughs won 3 of 6 against it, and never put it down): its numbers stay, but no shrine offers it until the party's best hero is level 3.
 
+## Rulings (2026-12-23, beasts, treats and bonding)
+
+- **The wiki has no beast-bonding rules;** the white sheet's Ranger idea and the Master of Hounds page are the sources.
+- **Soothing is every Ranger's,** not a subclass's; AI Rangers don't soothe. **Keeping a beast is the Master of Hounds',** a sixth Ranger subclass at level 2: a hound to start, or a soothed beast bonded in its place.
+- **Which:** beasts and Bloomspawn (wolves, giant rats, giant spiders, the Bloom ooze). Not bosses, Nemeses, undead, people or beasts led by people; a pack's elite leader can be soothed with it, not kept.
+- **Treats:** Raw Meat (wolves, hounds), Grain Cake (rats), Live Grubs (spiders), Bloom-Sap (the ooze). One a try; 2 coin at the Market; a Ranger forages one a night at camp, INT (Survival) DC 12 (their own beast's treat, else meat).
+- **The pause:** beast packs that make you out stop and watch about 6 s, as people challenge; the Bloom-mad skip it.
+- **The try:** hold 2 s kneeling; INT (Animal Handling) against 10 + 2 × level, +2 for Bloomspawn; one try a pack. Won: the pack settles (Tension −9, a won parley's Experience) and a Master of Hounds may bond one. Lost: it attacks; failing by 5 adds an alarm's Tension.
+- **Anyone can throw one:** the beasts near where it lands stop to eat 6 s; a blow ends it.
+- **The beast:** the AI drives it; it bites the Ranger's quarry (the Quarry Die, and a Medium one knocked down), else follows and defends itself. The Master of Hounds' numbers (health 5 × level + 5, Defense 11 + WIS, bite 1d6 + WIS, ATK 13 + level) on its own kind's body, moves and traits. Pack Tactics. Coordinated Hunt (level 4): the free bite when the Ranger hits the quarry, and once every 4 s a blow on the beast halved while the Ranger is within 9 m.
+- **Falling:** it bleeds out as a hero does unless stabilised (being "hit again" doesn't apply: nothing in the game strikes the fallen); stabilised, it gets up on 1 once the fighting stops. A rest heals it. No Dread, no Exhaustion, no seat, no pack.
+- **For good:** on the sheet across nodes, towns and runs until it dies. Others wait at the stable behind the Market, swapped in town. Dead, a Term in town raises a new hound. No upkeep.
+- **Later:** Companion Gear, the Drakewarden, Swarmkeeper, Pack Master and Wrangler, the Primordial beast spells, and bears, dire wolves and hounds as foes.
+
 - **As built (the road):** with the job done, the wagon in town offers "Take the road to" the other town, or ending the run. The road is three cards (Fellow Travellers, Waystone, Rutted Road, the other way back), with the Camp Supplies bought at the outfitter and nothing from a client. Arriving is a first visit if that town's job hasn't been taken; going back finds the job as it was left.
 
 ## Stages

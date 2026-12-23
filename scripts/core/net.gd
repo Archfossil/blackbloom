@@ -297,6 +297,7 @@ func mirror(l: NodeLevel) -> void:
 			f.remove_from_group("fighters")
 			f.queue_free()
 	l.heroes.clear()
+	l.beasts.clear()
 	l.packs.clear()
 	fighters.clear()
 	var heroes := {}
@@ -345,7 +346,9 @@ func share_screen(screen: Control) -> void:
 	if screen is MenuScreen:
 		var menu := screen as MenuScreen
 		view = {"kind": "menu", "heading": menu.heading, "lines": menu.lines, "dim": menu.dim, "focus": menu.focus,
-			"labels": menu.buttons.map(func(b: Array) -> String: return str(b[0]))}
+			"labels": menu.buttons.map(func(b: Array) -> String: return str(b[0])),
+			"details": menu.buttons.map(func(b: Array) -> String: return str(b[2]) if b.size() > 2 else ""),
+			"headings": range(menu.buttons.size()).filter(func(i: int) -> bool: return MenuScreen.is_heading(menu.buttons[i]))}
 	elif screen is MapScreen:
 		view = {"kind": "map", "run": Run.net_snapshot(), "nodes": Run.map.nodes, "depth": Run.map.depth,
 			"current": Run.current_id, "tension": Tension.value}

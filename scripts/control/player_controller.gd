@@ -38,6 +38,7 @@ var _lock_toggled := false
 var _mouse_guard := Vector2.ZERO
 var _interactable: Interactable
 var _used_hold := false
+var _soothing: Pack
 ## Everyone locked since you last locked on afresh. Changing target skips them.
 var _indicated: Array[Fighter] = []
 ## How long B has been down, and whether this hold has given an order.
@@ -418,6 +419,8 @@ func _interact(delta: float) -> void:
 		if pressed:
 			level.start_parley(pack, fighter)
 		return
+	if not dying and fighter.carrying == null and _beast_prompt(key, pressed, delta):
+		return
 	if locked:
 		if _nearest_interactable() is DungeonDoor:
 			prompt = "Let go of lock-on to use the door"
@@ -468,6 +471,90 @@ func _interact(delta: float) -> void:
 	hold_progress = 0.0
 
 
+## Beasts and treats (Beasts): a Ranger holds to soothe a pack, a Master of Hounds bonds with one that
+## was, and anyone can throw a treat to keep beasts busy. True if one of them has the button.
+func _beast_prompt(key: String, pressed: bool, delta: float) -> bool:
+	var soothe := _soothe_candidate()
+	if soothe:
+		_claimed = true
+		var treat := Beasts.treat_for(soothe.race)
+		prompt = "[%s] Hold to kneel and offer %s to the %s (%s, DC %d)" % [key, treat, Enemies.PEOPLE[soothe.race], Beasts.SKILL, Beasts.dc(soothe)]
+		if fighter.state == Fighter.State.STAGGER or soothe != _soothing:
+			hold_progress = 0.0
+		_soothing = soothe
+		if seat.pressed("interact") and not _used_hold:
+			fighter.intent.crouch = true
+			hold_progress += delta / Beasts.SOOTHE_TIME
+			if hold_progress >= 1.0:
+				hold_progress = 0.0
+				_used_hold = true
+				_soothing = null
+				var why := level.soothe(soothe, fighter)
+				if not why.is_empty():
+					Events.say(why, Color("c9a24b"))
+		else:
+			hold_progress = 0.0
+		return true
+	_soothing = null
+	var friend := _bond_candidate()
+	if friend:
+		_claimed = true
+		hold_progress = 0.0
+		prompt = "[%s] Bond with the %s: it walks with you%s" % [key, friend.display_name.to_lower(),
+			", and %s goes to the stable" % fighter.beast.display_name if is_instance_valid(fighter.beast) and fighter.beast.state != Fighter.State.DEAD else ""]
+		if pressed:
+			level.bond(friend, fighter)
+		return true
+	var hungry := _toss_candidate()
+	if hungry:
+		_claimed = true
+		hold_progress = 0.0
+		prompt = "[%s] Throw %s to the %s" % [key, Beasts.treat_for(hungry.race), Enemies.PEOPLE[hungry.race]]
+		if pressed:
+			level.toss_treat(hungry, fighter)
+		return true
+	return false
+
+
+## A beast pack that hasn't come to blows, that this Ranger has the treat for and can see.
+func _soothe_candidate() -> Pack:
+	if not Beasts.is_ranger(fighter):
+		return null
+	for pack in level.packs:
+		if pack.parley_spent or not pack.state in [Pack.State.CALM, Pack.State.WARY] or not Beasts.soothable(pack) \
+				or not Beasts.has_treat(fighter, pack.race):
+			continue
+		var head := pack.leader()
+		if not head.lurking and fighter.flat_distance(head) < Beasts.SOOTHE_RANGE and fighter.can_see(head.chest()) and _in_view(head.global_position):
+			return pack
+	return null
+
+
+## A soothed beast beside a Master of Hounds, while its pack hasn't given one up yet.
+func _bond_candidate() -> Fighter:
+	if not Beasts.is_master(fighter.data):
+		return null
+	for pack in level.packs:
+		if not pack.soothed or pack.bonded:
+			continue
+		for member in pack.members:
+			if member.is_up() and member.visible and Beasts.bondable(member) and fighter.flat_distance(member) < Beasts.BOND_REACH:
+				return member
+	return null
+
+
+## Beasts that would stop for a treat in your pack: any but the soothed, in throwing range.
+func _toss_candidate() -> Pack:
+	for pack in level.packs:
+		if pack.soothed or pack.state in [Pack.State.PACIFIED, Pack.State.GONE] or not Beasts.soothable(pack) or not Beasts.has_treat(fighter, pack.race):
+			continue
+		for member in pack.active_members():
+			if not member.lurking and not member.has_effect("eating") and fighter.flat_distance(member) < Beasts.TOSS_RANGE \
+					and fighter.can_see(member.chest()) and _in_view(member.global_position):
+				return pack
+	return null
+
+
 func _parley_candidate() -> Pack:
 	for pack in level.packs:
 		if not pack.will_talk():
@@ -489,7 +576,7 @@ func _in_view(point: Vector3) -> bool:
 func _fallen_ally() -> Fighter:
 	var best: Fighter = null
 	for hero in level.party_fighters():
-		if hero != fighter and (hero.needs_help() or hero.body_left()) and fighter.flat_distance(hero) < 2.0 \
+		if hero != fighter and (hero.needs_help() and not (hero.is_beast() and hero.stable) or hero.body_left()) and fighter.flat_distance(hero) < 2.0 \
 				and (best == null or level._sooner(hero, best)):
 			best = hero
 	return best

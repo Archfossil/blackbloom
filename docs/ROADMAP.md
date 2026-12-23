@@ -42,8 +42,8 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 2. Gear: Thrown and Ranged weapons in hand, AI companions raising shields, buying gear at creation, and Masterwork armour and shields (done)
 3. A campaign linking the towns: the road between them, second visits, debts and the lent wagon's return, Lifestyles (done)
 4. The other four Nemeses; more monster traits and Omen moves (done)
-5. Ranger: beasts, treats and bonding (beasts don't speak, so they need their own approach)
-6. More tiles, elevation, secret doors; Tension reshaping cleared ground between visits
+5. Ranger: beasts, treats and bonding (done)
+6. More tiles, elevation, secret doors; Tension reshaping cleared ground between visits (started: the Undercroft, a tile with a raised gallery)
 7. Support crew: porters, guards, engineers, scribes, morale and supply lines
 8. Combat feel pass and art, from playtesting
 9. Online co-op: in everywhere; last, a playtest on two real machines

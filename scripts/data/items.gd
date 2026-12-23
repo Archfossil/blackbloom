@@ -68,6 +68,11 @@ const GEAR := {
 	"Smoke Pellet": {"shape": SQUARE, "slots": []},
 	"Caltrops": {"shape": SQUARE, "slots": []},
 	"Snare Kit": {"shape": CORNER, "slots": []},
+	# Treats for beasts (Beasts.TREATS): one soothes or distracts a pack, and is gone.
+	"Raw Meat": {"shape": SQUARE, "slots": []},
+	"Grain Cake": {"shape": SQUARE, "slots": []},
+	"Live Grubs": {"shape": SQUARE, "slots": []},
+	"Bloom-Sap": {"shape": SQUARE, "slots": []},
 }
 const GEAR_COLOR := {"body": Color("8a6a48"), "shield": Color("7a5a3a"), "": Color("9aa0a6")}
 

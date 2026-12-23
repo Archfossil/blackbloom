@@ -69,6 +69,10 @@ var debts := {}
 var injuries := 0
 ## A piece being made in Terms of Crafting: {name, price, progress}. Empty: nothing on the bench.
 var crafting := {}
+## A Master of Hounds' beast, walking with them: {kind, name} (Beasts). Empty: none, or it died.
+var beast := {}
+## The beasts they've bonded that wait at the stable in town: [{kind, name}].
+var kennel: Array = []
 ## Talents (Talents.DATA), each "id" or "id:choice".
 var talents: Array[String] = []
 ## Gear proficiency steps from Improvements: "arsenal", "armory" or "equipment", one entry a step.
@@ -774,7 +778,7 @@ func defense_bonus(worn: Variant = null) -> float:
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
-		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout, "shopped": shopped, "bought": bought, "waiting": waiting, "debts": debts, "injuries": injuries, "crafting": crafting}
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout, "shopped": shopped, "bought": bought, "waiting": waiting, "debts": debts, "injuries": injuries, "crafting": crafting, "beast": beast, "kennel": kennel}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -829,6 +833,11 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	var bench: Dictionary = from.get("crafting", {})
 	if not bench.is_empty():
 		sheet.crafting = {"name": str(bench.name), "price": int(bench.price), "progress": int(bench.progress)}
+	var walking: Dictionary = from.get("beast", {})
+	if not walking.is_empty():
+		sheet.beast = {"kind": str(walking.kind), "name": str(walking.name)}
+	for kept: Dictionary in from.get("kennel", []):
+		sheet.kennel.append({"kind": str(kept.kind), "name": str(kept.name)})
 	if sheet.level >= 4 and not from.has("improved"):
 		sheet.improved.assign(["earlier"])  # improved before there were Talents
 	if sheet.job == "Fighter" and (sheet.feats.is_empty() or sheet.level >= Feats.SUBCLASS_AT and sheet.subclass.is_empty()) or Spells.casts_spells(sheet.job) and sheet.calling_choice.is_empty() \

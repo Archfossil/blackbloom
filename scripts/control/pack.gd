@@ -17,7 +17,9 @@ var members: Array[Fighter] = []
 var disposition := 0.0           ## -100 murderous to 100 friendly
 var state := State.CALM
 var speaker: Fighter             ## the hero talking to them
-var parley_spent := false        ## one conversation per pack
+var parley_spent := false        ## one conversation per pack, or one treat offered to beasts
+var soothed := false             ## beasts a Ranger calmed with a treat (Beasts)
+var bonded := false              ## and a Master of Hounds took one of them home
 var bloodthirsty := false        ## Bloom-touched. Never talks.
 var level: NodeLevel
 
@@ -66,6 +68,9 @@ func tick(delta: float) -> void:
 	var head := leader()
 	if head == null:
 		return
+	if head.has_effect("eating"):
+		_standoff += delta  # busy with a treat: the wait holds, and you can slip by
+		return
 	var seen := false
 	for hero in level.party_fighters():
 		if not hero.is_up():
@@ -107,6 +112,13 @@ func notice(_who: EnemyBrain, hero: Fighter) -> void:
 	if state == State.CALM and will_talk() and disposition > CHALLENGE_FLOOR:
 		state = State.WARY
 		_standoff = STANDOFF_TIME + maxf(disposition, 0.0) * 0.1
+		for member in active_members():
+			member.brain.become_wary(hero)
+		Events.pack_challenged.emit(self)
+	elif Beasts.wary(self):
+		# Beasts don't talk, but they stop and watch a moment: time for a treat, or to back off.
+		state = State.WARY
+		_standoff = Beasts.WARY_TIME
 		for member in active_members():
 			member.brain.become_wary(hero)
 		Events.pack_challenged.emit(self)
@@ -186,6 +198,15 @@ func _watch_duel() -> void:
 		Events.pack_resolved.emit(self, "yielded")
 	elif not champion.is_up() or champion.flat_distance(king) > DUEL_GROUND:
 		turn_hostile(null)
+
+
+## A Ranger's treat worked: the beasts settle and let you by.
+func soothe() -> void:
+	soothed = true
+	state = State.PACIFIED
+	for member in active_members():
+		member.brain.pacify()
+	Events.pack_resolved.emit(self, "soothed")
 
 
 ## how: "passage", "duel", "fled", "walked_away", "hostile"

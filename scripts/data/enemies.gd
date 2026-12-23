@@ -105,6 +105,13 @@ const DATA := {
 		"omen_move": {"text": "A howl, and more wolves answer it", "brings": ["wolf"], "roll": 4, "delay": 6.0},
 		"look": {"form": "wolf", "body": Color("5a5650"), "skin": Color("3a3632"), "scale": 0.85, "eyes": Color("e8c040")},
 	},
+	# A Master of Hounds' hound (Beasts). Never met as a foe.
+	"hound": {
+		"monster": "Hound", "attack": "Bite", "race": "hound", "stamina": 80.0, "speed": 1.2, "weapon": "wolf_teeth",
+		"block": 0.0, "parry": 0.0, "react": 0.26, "heavy": 0.3, "rest": [0.6, 1.3], "cost": 1, "noise": 0.5,
+		"dirs": [1.0, 1.3, 1.3, 1.3], "courage": 0.8,
+		"look": {"form": "wolf", "body": Color("6a4a32"), "skin": Color("3a2a1e"), "scale": 0.8, "eyes": Color("d8b070")},
+	},
 	"giant_spider": {
 		"monster": "Giant Spider", "attack": "Bite", "race": "spider", "stamina": 100.0, "speed": 1.0, "weapon": "spider_fangs",
 		"block": 0.0, "parry": 0.0, "react": 0.3, "heavy": 0.4, "rest": [0.9, 1.8], "cost": 2, "noise": 0.3,
@@ -166,7 +173,7 @@ const LEADER := {"goblin": "goblin_boss", "bandit": "bandit_captain", "orc": "or
 ## What a group of them is called.
 const PEOPLE := {"goblin": "goblins", "bandit": "bandits", "orc": "orcs",
 	"rat": "rats", "undead": "dead", "ooze": "Bloom ooze", "wight": "barrow-king", "nemesis": "Nemesis",
-	"wolf": "wolves", "spider": "giant spiders", "keeper": "seed-keeper's household", "watch": "the watch"}
+	"wolf": "wolves", "hound": "hounds", "spider": "giant spiders", "keeper": "seed-keeper's household", "watch": "the watch"}
 ## The Bloom made these orcs. They can't speak, so they can't be talked to. (Free orcs are a playable people.)
 ## Nor can beasts, slime or most of the dead. A wight keeps his wits.
 ## The watch speaks, but not to bargain: you pay, serve or fight, at the moment they come for you.

@@ -105,6 +105,7 @@ func show_title() -> void:
 		["Players: %d" % Controls.local_seats().size(), show_players],
 		["Online", show_online],
 		["Controls", show_controls],
+		["Graphics: %s" % Graphics.label(), _choose_graphics.bind(show_title), "How the world is lit and graded.\n\n" + Graphics.TEXT[Graphics.current()]],
 		["Quit", get_tree().quit],
 	]))
 
@@ -185,8 +186,7 @@ func _watch_screen(view: Dictionary) -> void:
 	else:
 		var lines: Array[String] = []
 		lines.assign(view.lines)
-		var entries: Array = view.labels.map(func(label: String) -> Array: return [label, func() -> void: pass])
-		var menu := MenuScreen.create(view.heading, lines, entries, _ask_to_leave, view.dim)
+		var menu := MenuScreen.create(view.heading, lines, _watched_entries(view), _ask_to_leave, view.dim)
 		menu.focus = maxi(view.focus, 0)
 		_watched = menu
 	_ui.add_child(_watched)
@@ -200,14 +200,23 @@ func _watch_over(view: Dictionary) -> void:
 		return
 	var lines: Array[String] = []
 	lines.assign(view.lines)
-	var entries: Array = view.labels.map(func(label: String) -> Array: return [label, func() -> void: pass])
-	var menu := MenuScreen.create(view.heading, lines, entries, Callable(), view.dim)
+	var menu := MenuScreen.create(view.heading, lines, _watched_entries(view), Callable(), view.dim)
 	menu.focus = maxi(view.focus, 0)
 	_watched = menu
 	_watched_note = _watching_note("The host chooses.")
 	_ui.add_child(menu)
 	_ui.add_child(_watched_note)
 	_mouse(false)
+
+
+## The host's entries, to watch: the same buttons, headings and details, pressing nothing.
+func _watched_entries(view: Dictionary) -> Array:
+	var out: Array = []
+	var details: Array = view.get("details", [])
+	var headings: Array = view.get("headings", [])
+	for i in view.labels.size():
+		out.append([view.labels[i], Callable() if i in headings else func() -> void: pass, details[i] if i < details.size() else ""])
+	return out
 
 
 func _unwatch() -> void:
@@ -506,6 +515,7 @@ func pause() -> void:
 			resume()
 			open_case(_level.player)],
 		["Lock-on: %s" % ("toggle" if Controls.lock_is_toggle else "hold"), _toggle_lock_mode],
+		["Graphics: %s" % Graphics.label(), _choose_graphics.bind(pause), "How the world is lit and graded.\n\n" + Graphics.TEXT[Graphics.current()]],
 		["Players: %d" % Controls.local_seats().size(), _change_players],
 		["Leave the game" if Net.is_guest() else "Abandon the run", _abandon],
 	], resume, 0.88))
@@ -649,6 +659,31 @@ func _fit_split() -> void:
 		_ui.move_child(split, _hud.get_index())
 	elif split:
 		split.dissolve()
+
+
+## Pick a look; it applies at once to the level you're in, and is kept for next time.
+func _choose_graphics(back: Callable) -> void:
+	var entries: Array = []
+	for i in Graphics.NAMES.size():
+		entries.append([("● " if i == Graphics.current() else "○ ") + Graphics.NAMES[i], func() -> void:
+			Graphics.choose(i)
+			if _level:
+				_level.restyle()
+			_reopen(back), Graphics.TEXT[i]])
+	entries.append(["Back", _reopen.bind(back)])
+	var menu := MenuScreen.create("Graphics", ["Fog, light and grade. Changes show at once."] as Array[String], entries, _reopen.bind(back), 0.88)
+	if get_tree().paused:
+		_paused_with(menu)
+	else:
+		_clear()
+		_ui.add_child(menu)
+	menu.show_focus(Graphics.current())
+
+
+func _reopen(back: Callable) -> void:
+	if get_tree().paused:
+		resume()
+	back.call()
 
 
 func _toggle_lock_mode() -> void:
@@ -808,11 +843,9 @@ func _show_sale(heading: String, before: Array[String], choice := [], focus := 0
 		total += price
 		var offers := Factions.offers(find, Run.buyers)
 		entries.append(["%s (%s %s): %d from %s%s" % [find.name, find.quality, find.type, price, Factions.display_name(choice[i]),
-			"" if offers.size() > 1 else ", nobody else will take it"], func() -> void:
-				var next := choice.duplicate()
-				var at := offers.find(choice[i])
-				next[i] = offers[(at + 1) % offers.size()]
-				_show_sale(heading, before, next, i + 1)])
+			"" if offers.size() > 1 else ", nobody else will take it"], _choose_buyer.bind(heading, before, choice, i),
+			"[color=#d8b65a]%s[/color]  (%s %s)\n%s\n\nPress to choose who buys it." % [find.name, find.quality, find.type, "\n".join(offers.map(func(o: String) -> String:
+				return "  %s: %d%s" % [Factions.display_name(o), Factions.price(o, find), "  (chosen)" if o == choice[i] else ""]))]])
 	entries.push_front(["Sell it all for %d" % total, func() -> void:
 		var lines: Array[String] = before.duplicate()
 		var sold := Run.sell_to(choice)
@@ -824,6 +857,24 @@ func _show_sale(heading: String, before: Array[String], choice := [], focus := 0
 	var menu := MenuScreen.create("Selling the Treasure", lines, entries)
 	menu.focus = focus
 	_ui.add_child(menu)
+
+
+## Who buys one piece: everyone who'll take it, with what they pay and why.
+func _choose_buyer(heading: String, before: Array[String], choice: Array, i: int) -> void:
+	var find: Dictionary = Run.finds[i]
+	var entries: Array = []
+	for o: String in Factions.offers(find, Run.buyers):
+		var why := "The market pays Base Price for anything."
+		if Factions.DATA.has(o):
+			var f: Dictionary = Factions.DATA[o]
+			why = "Pays double for %s and half for %s; won't touch %s." % [f.favours, f.reduced, f.rejects]
+		entries.append(["%s: %d%s" % [Factions.display_name(o), Factions.price(o, find), "  (chosen)" if o == choice[i] else ""], func() -> void:
+			var next := choice.duplicate()
+			next[i] = o
+			_show_sale.call_deferred(heading, before, next, i + 1), "[color=#d8b65a]%s[/color]\n%s" % [Factions.display_name(o), why]])
+	_clear()
+	_ui.add_child(MenuScreen.create("Who buys the %s?" % find.name, ["%s, %s %s." % [find.name, find.quality, find.type]] as Array[String], entries,
+		func() -> void: _show_sale.call_deferred(heading, before, choice, i + 1)))
 
 
 func _the_dead() -> Array[String]:
@@ -874,6 +925,12 @@ const POSTS := {"guide": "Guide: their level on Mobility, and you can't get lost
 	"wainwright": "Wainwright: mends the wagon each night",
 	"quartermaster": "Quartermaster: everyone eats half, and they forage a d6 for each level"}
 const CAMP_WORK: Array[String] = ["Keep watch", "Forage", "Scout ahead", "Repair"]
+const CAMP_WORK_TEXT := {
+	"Keep watch": "If something finds the camp in the night, the watch sees it coming and you're on your feet. With nobody watching, it's at the fire before you wake.",
+	"Forage": "INT (Survival): Camp Supplies, the roll rounded down to tens (snares add more). A Quartermaster forages a d6 x 10 for each of their levels instead.",
+	"Scout ahead": "INT (Survival) against 15: see the next card of road before you draw it.",
+	"Repair": "INT (Crafting) against 15: the wagon's Armor up by 1, to 5 at most.",
+}
 
 ## What happens when the road home ends: the pay, or the sale.
 var _home_then: Callable
@@ -898,25 +955,70 @@ func show_caravan() -> void:
 		else "A carter's wagon, two horses and %d crew, loaded with the %d Camp Supplies you bought.%s" % [j.crew, j.supplies, "" if j.supplies > 0 else " Nobody will eat at camp."],
 		"Armor %d   Mobility %d   Profile %d (the fewest pips the road can bring it to)" % [j.armor, j.mobility, j.low],
 		"%s: %d cards of road. Each card is eight hours; the second since camp costs Exhaustion." % [_job("trip") if not j.to else "%s is down the road" % _road_end(j), j.deck.size()],
-		"Each of you can take one post on the wagon. Choose a post to change who holds it."]
-	var entries: Array = [["Set out", _next_leg]]
+		"Each of you can take one post on the wagon. Choose a post to see who could hold it."]
+	var entries: Array = [["Set out", _next_leg, "[color=#d8b65a]Set out[/color]\nOn to the first card of road, with the posts as they are:\n%s" % "\n".join(
+		POSTS.keys().map(func(post: String) -> String: return "  %s: %s" % [_post_name(post), _post_holder(post)]))]]
+	entries.append(["Posts on the wagon", Callable()])
 	for post: String in POSTS:
-		var holder: String = Run.party[j.posts[post]].data.name if j.posts.has(post) else "nobody"
-		entries.append(["%s: %s" % [POSTS[post], holder], func() -> void:
-			_cycle_post(post)
-			show_caravan()])
+		entries.append(["%s:  %s" % [_post_name(post), _post_holder(post)], _choose_post.bind(post), _post_text(post)])
 	_ui.add_child(MenuScreen.create("The wagon", lines, entries))
 
 
-## Nobody, then each hero who holds no other post.
-func _cycle_post(post: String) -> void:
+func _post_name(post: String) -> String:
+	return POSTS[post].get_slice(":", 0)
+
+
+func _post_holder(post: String) -> String:
 	var j := Run.journey
-	var from: int = j.posts.get(post, -1)
-	j.posts.erase(post)
-	for i in range(from + 1, Run.party.size()):
-		if Run.party[i].alive and not i in j.posts.values():
+	return "%s (works at level %d)" % [Run.party[j.posts[post]].data.name, j.level_of(post)] if j.posts.has(post) else "nobody"
+
+
+## What a post does, who holds it, and what each hero would bring to it.
+func _post_text(post: String) -> String:
+	var what: String = POSTS[post].get_slice(": ", 1)
+	var out := "[color=#d8b65a]%s[/color]\n%s.\nEach post works at its holder's level: a Ranger counts two higher as Guide, Quartermaster or Warden, a Scout two higher as Guide." % [
+		_post_name(post), what.left(1).to_upper() + what.substr(1)]
+	out += "\n\nHeld by: %s." % _post_holder(post)
+	return out
+
+
+## The level a hero would hold a post at.
+func _post_level(post: String, i: int) -> int:
+	var data: Dictionary = Run.party[i].data
+	return int(data.get("level", 1)) + (Journey.EXPLORER if data.get("job", "") == "Ranger" and post in Journey.EXPLORER_POSTS else 0) \
+		+ (Journey.EXPLORER if post == "guide" and RoguePaths.scout(data) else 0)
+
+
+## Who takes a post: each hero, what they'd bring, and what they hold now.
+func _choose_post(post: String) -> void:
+	var j := Run.journey
+	var lines: Array[String] = [POSTS[post] + ".", "Choose who holds it. Someone already on another post moves here."]
+	var entries: Array = []
+	for i in Run.party.size():
+		if not Run.party[i].alive:
+			continue
+		var data: Dictionary = Run.party[i].data
+		var now := ""
+		for other: String in j.posts:
+			if j.posts[other] == i:
+				now = other
+		var label := "%s, %s %d: works at level %d" % [data.name, data.get("job", ""), int(data.get("level", 1)), _post_level(post, i)]
+		if now == post:
+			label += "  (holds it)"
+		elif now:
+			label += "  (now %s)" % _post_name(now)
+		entries.append([label, func() -> void:
+			if now and now != post:
+				j.posts.erase(now)
 			j.posts[post] = i
-			return
+			show_caravan.call_deferred(), "[color=#d8b65a]%s as %s[/color]\n%s, level %d. As %s they work at level %d.%s" % [data.name, _post_name(post),
+				data.get("job", ""), int(data.get("level", 1)), _post_name(post), _post_level(post, i),
+				"\nThey leave the %s post empty." % _post_name(now) if now and now != post else ""]])
+	entries.append(["Nobody", func() -> void:
+		j.posts.erase(post)
+		show_caravan.call_deferred()])
+	_clear()
+	_ui.add_child(MenuScreen.create("Who is %s?" % _post_name(post), lines, entries, show_caravan))
 
 
 ## Between legs: the road so far, and what's next.
@@ -1053,10 +1155,13 @@ func _ask(heading: String, lines: Array[String], entries: Array, on_leave := Cal
 	_hud.hide()
 	var wrapped: Array = []
 	for entry: Array in entries:
+		if MenuScreen.is_heading(entry):
+			wrapped.append([entry[0], Callable()])
+			continue
 		var act: Callable = entry[1]
 		wrapped.append([entry[0], func() -> void:
 			_answered()
-			act.call()])
+			act.call(), entry[2] if entry.size() > 2 else ""])
 	var leave := func() -> void:
 		_answered()
 		if on_leave.is_valid():
@@ -1264,7 +1369,8 @@ func _camp() -> void:
 		lines.append("%s keeps the hearth: the Profile drops 1 more, past the Caravan's floor." % Run.party[_keeper()].data.name)
 	if _welcome >= 0:
 		lines.append("%s casts Hearth's Welcome: everyone eats 5, nothing that finds you gets in, and the Profile drops 1 more." % Run.party[_welcome].data.name)
-	var entries: Array = [["Sleep", _sleep]]
+	var entries: Array = [["Sleep", _sleep, "[color=#d8b65a]Sleep[/color]\nEat, do the night's work, and rest till morning. Tonight:\n%s" % "\n".join(_tonight())]]
+	entries.append(["Before sleeping", Callable()])
 	for i in _level.heroes.size():
 		if _level.heroes[i].state == Fighter.State.DEAD:
 			continue
@@ -1272,9 +1378,13 @@ func _camp() -> void:
 		for key: int in ([i, i + KEEPER_TASK] if i == _keeper() else [i]):
 			var task: String = _work.get(key, CAMP_WORK[0])
 			_work[key] = task
-			entries.append(["%s%s: %s" % [Run.party[i].data.name, " (second task)" if key >= KEEPER_TASK else "", task], func() -> void:
-				_work[key] = CAMP_WORK[(CAMP_WORK.find(task) + 1) % CAMP_WORK.size()]
-				_camp.call_deferred()])
+			entries.append(["%s%s:  %s" % [Run.party[i].data.name, " (second task)" if key >= KEEPER_TASK else "", task], _choose_work.bind(key),
+				"[color=#d8b65a]%s: %s[/color]\n%s\n\nPress to choose another task." % [Run.party[i].data.name, task, CAMP_WORK_TEXT[task]]])
+	entries[0][2] = "[color=#d8b65a]Sleep[/color]\nEat, do the night's work, and rest till morning. Tonight:\n%s" % "\n".join(_tonight())
+	entries.append(["At the fire", Callable()])
+	for i in _level.heroes.size():
+		if _level.heroes[i].state == Fighter.State.DEAD:
+			continue
 		if i in _preparers():
 			entries.append(["Prepare spells: %s" % Run.party[i].data.name, _caster_spells.bind(i, "", _camp)])
 		var sheet: Dictionary = Run.party[i].data.get("sheet", {})
@@ -1288,6 +1398,34 @@ func _camp() -> void:
 	if _any_talents():
 		entries.append(["Talents", _talents_who.bind(_camp)])
 	_ask("Abeyance", lines, entries)
+
+
+## Who does what tonight, a line each.
+func _tonight() -> Array[String]:
+	var out: Array[String] = []
+	for key: int in _work:
+		var i := key % KEEPER_TASK
+		if i < Run.party.size():
+			out.append("  %s: %s" % [Run.party[i].data.name, _work[key]])
+	return out
+
+
+## One hero's task for the night: each, with what it does.
+func _choose_work(key: int) -> void:
+	var i := key % KEEPER_TASK
+	var name: String = Run.party[i].data.name
+	var entries: Array = []
+	for task: String in CAMP_WORK:
+		var bonus := ""
+		match task:
+			"Forage", "Scout ahead":
+				bonus = " (%s)" % Journey.bonus_text(Run.party[i].data, "INT (Survival)")
+			"Repair":
+				bonus = " (%s)" % Journey.bonus_text(Run.party[i].data, "INT (Crafting)")
+		entries.append(["%s%s%s" % [task, bonus, "  (now)" if _work.get(key, "") == task else ""], func() -> void:
+			_work[key] = task
+			_camp.call_deferred(), "[color=#d8b65a]%s[/color]\n%s" % [task, CAMP_WORK_TEXT[task]]])
+	_ask("What does %s do tonight?" % name, ["One task before sleeping."] as Array[String], entries, _camp)
 
 
 ## A Forge Cleric's Blessing of the Forge: one hero's weapon or armour, until the next camp. The
@@ -1317,9 +1455,16 @@ func _forge_entry(then: Callable) -> Array:
 		_bless(smith, "weapon")
 	var label := "Blessing of the Forge (%s): %s's %s" % [Run.party[smith].data.name, Run.party[options[at][0]].data.name, options[at][1]]
 	return [[label, func() -> void:
-		var next: Array = options[(at + 1) % options.size()]
-		_bless(next[0], next[1])
-		then.call_deferred()]]
+		var entries: Array = []
+		for option: Array in options:
+			var whose: String = Run.party[option[0]].data.name
+			entries.append(["%s's %s%s" % [whose, option[1], "  (now)" if option == options[at] else ""], func() -> void:
+				_bless(option[0], option[1])
+				then.call_deferred(), "[color=#d8b65a]%s's %s[/color]\n%s, until the next camp." % [whose, option[1],
+					"Their weapon hits 8 harder" if option[1] == "weapon" else "Their armour gives 1 more Defense"]])
+		_ask("Blessing of the Forge", ["%s blesses one hero's weapon or armour until the next camp." % Run.party[smith].data.name] as Array[String], entries, then),
+		"[color=#d8b65a]Blessing of the Forge[/color]\n%s blesses one hero's weapon (8 more a blow) or armour (+1 Defense) until the next camp. Now: %s's %s." % [
+			Run.party[smith].data.name, Run.party[options[at][0]].data.name, options[at][1]]]]
 
 
 ## Bless this hero's weapon or armour, and nobody else's. who -1: nobody's.
@@ -1402,6 +1547,12 @@ func _after_the_night() -> void:
 					if r[0]:
 						j.armor += 1
 					lines.append("%s %s (%d)." % [name, "mends the wagon: Armor +1" if r[0] else "can't mend the wagon", r[1]])
+	for i in _level.heroes.size():
+		if _level.heroes[i].state == Fighter.State.DEAD or Run.party[i].data.get("job", "") != "Ranger":
+			continue
+		var found := Beasts.forage(Run.party[i].data, j.rng)
+		if not found.is_empty() and Run.give(Items.gear(found), i):
+			lines.append("%s finds %s for the beasts (INT (Survival))." % [Run.party[i].data.name, found.to_lower()])
 	if _night.get("hungry", false):
 		lines.append("There wasn't enough to eat. Nobody is rested.")
 	else:
@@ -2311,7 +2462,11 @@ func _trade(buyer: String, note := "") -> void:
 		lines.append(note)
 	if buyer == Factions.MARKET and claimed:
 		lines.append(claim + " Your own gear is yours to sell.")
-		_ask(where, lines, [["Sell gear", _sell_gear.bind("")], ["That's all", func() -> void: pass]])
+		var short: Array = [["Sell gear", _sell_gear.bind("")], ["Buy treats for beasts", _treats.bind("")]]
+		if _masters().any(func(i: int) -> bool: return not _sheet_of(i).kennel.is_empty()):
+			short.append(["The stable behind the market", _stable.bind("")])
+		short.append(["That's all", func() -> void: pass])
+		_ask(where, lines, short)
 		return
 	if buyer == Factions.MARKET:
 		lines.append("The stall pays Base Price for anything, and buys gear back.")
@@ -2338,6 +2493,9 @@ func _trade(buyer: String, note := "") -> void:
 		lines.append("You have no Treasure to sell.")
 	if buyer == Factions.MARKET:
 		entries.append(["Sell gear", _sell_gear.bind("")])
+		entries.append(["Buy treats for beasts", _treats.bind("")])
+		if _masters().any(func(i: int) -> bool: return not _sheet_of(i).kennel.is_empty()):
+			entries.append(["The stable behind the market", _stable.bind("")])
 		var purse := _dice.rng.randi_range(2, 6) * 5
 		entries.append(["Lift a purse from the stall's till (%s)" % _steal_line(), _steal.bind("a purse from the till", purse, func() -> String:
 			Run.coins += purse
@@ -2345,6 +2503,107 @@ func _trade(buyer: String, note := "") -> void:
 			func(n: String) -> void: _trade(Factions.MARKET, n))])
 	entries.append(["That's all", func() -> void: pass])
 	_ask(where, lines, entries)
+
+
+# --- Beasts ---
+
+## Treats from the stall, one at a time, into a Ranger's pack if there's room, else anyone's.
+func _treats(note: String) -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("Treats for beasts. A Ranger can kneel and offer one to a pack that hasn't come to blows (%s); anyone can throw one to keep beasts busy a few seconds. You have %d coin." % [Beasts.SKILL, Run.coins])
+	var entries: Array = []
+	for treat: String in Beasts.TREAT_TEXT:
+		entries.append(["%s, for %s (%d coin)" % [treat, Beasts.TREAT_TEXT[treat], _cost(Beasts.TREAT_PRICE)], _buy_treat.bind(treat)])
+	entries.append(["Back", _trade.bind(Factions.MARKET, "")])
+	_ask("Treats", lines, entries)
+
+
+func _buy_treat(treat: String) -> void:
+	var cost := _cost(Beasts.TREAT_PRICE)
+	if Run.coins < cost:
+		_treats.call_deferred("You can't pay for that.")
+		return
+	var order: Array[int] = []
+	for i in Run.party.size():
+		if Run.party[i].alive and not Run.party[i].lost:
+			if Run.party[i].data.get("job", "") == "Ranger":
+				order.push_front(i)
+			else:
+				order.append(i)
+	for i in order:
+		if Run.give(Items.gear(treat), i):
+			Run.coins -= cost
+			Sfx.play("coin")
+			_treats.call_deferred("Bought: %s, in %s's pack." % [treat, Run.party[i].data.name])
+			return
+	_treats.call_deferred("There's no room in anyone's pack.")
+
+
+## Masters of Hounds in the party, by place.
+func _masters() -> Array[int]:
+	var out: Array[int] = []
+	for i in Run.party.size():
+		if Run.party[i].alive and not Run.party[i].lost and Beasts.is_master(Run.party[i].data):
+			out.append(i)
+	return out
+
+
+## The beasts each Master of Hounds has bonded wait here. One walks with them; any can be swapped in.
+func _stable(note: String) -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	var entries: Array = []
+	for i in _masters():
+		var sheet := _sheet_of(i)
+		var walking := "%s the %s walks with them" % [sheet.beast.name, _beast_kind(sheet.beast)] if not sheet.beast.is_empty() else "nothing walks with them"
+		lines.append("%s: %s. At the stable: %s." % [sheet.name, walking, ", ".join(sheet.kennel.map(func(b: Dictionary) -> String:
+			return "%s the %s" % [b.name, _beast_kind(b)])) if not sheet.kennel.is_empty() else "none"])
+		for k in sheet.kennel.size():
+			var kept: Dictionary = sheet.kennel[k]
+			entries.append(["%s takes %s the %s" % [sheet.name, kept.name, _beast_kind(kept)], _swap_beast.bind(i, k)])
+	entries.append(["Back", _trade.bind(Factions.MARKET, "")])
+	_ask("The stable", lines, entries)
+
+
+func _beast_kind(bond: Dictionary) -> String:
+	return String(Enemies.data(String(bond.get("kind", "hound"))).name).to_lower()
+
+
+func _swap_beast(i: int, k: int) -> void:
+	var sheet := _sheet_of(i)
+	var taken: Dictionary = sheet.kennel[k]
+	sheet.kennel.remove_at(k)
+	if not sheet.beast.is_empty():
+		sheet.kennel.append(sheet.beast)
+	sheet.beast = taken
+	_keep_beasts(i, sheet)
+	Run.party[i].erase("beast_hp")  # rested at the stable
+	_stable.call_deferred("%s the %s walks with %s now." % [taken.name, _beast_kind(taken), sheet.name])
+
+
+## The beasts on a changed sheet, into the hero's own: nothing else about them changes.
+func _keep_beasts(i: int, sheet: CharacterSheet) -> void:
+	var kept: Dictionary = Run.party[i].data.sheet
+	kept.beast = sheet.beast
+	kept.kennel = sheet.kennel
+
+
+## A Term passes: a Master of Hounds whose beast died raises a new hound.
+func _raise_hounds() -> Array[String]:
+	var out: Array[String] = []
+	for i in _masters():
+		var sheet := _sheet_of(i)
+		if not sheet.beast.is_empty():
+			continue
+		var taken: Array = sheet.kennel.map(func(b: Dictionary) -> String: return String(b.name))
+		sheet.beast = {"kind": "hound", "name": Beasts.name_for(sheet.name + str(Run.day()), taken)}
+		_keep_beasts(i, sheet)
+		Run.party[i].erase("beast_hp")
+		out.append("%s raises a new hound: %s." % [sheet.name, sheet.beast.name])
+	return out
 
 
 ## [item, haggled total, day]: one haggle a piece a day.
@@ -2732,6 +2991,9 @@ func _terms(note := "") -> void:
 		if sheet.injuries > 0:
 			lines.append("%s carries %d Injur%s: %d max HP and %d Exhaustion that only Recovery clears." % [sheet.name, sheet.injuries,
 				"y" if sheet.injuries == 1 else "ies", sheet.injuries, sheet.injuries])
+	for i in _masters():
+		if _sheet_of(i).beast.is_empty():
+			lines.append("%s has no beast: this Term raises a new hound." % _sheet_of(i).name)
 	lines.append("You have %d coin." % Run.coins)
 	var entries: Array = []
 	if heroes.is_empty():
@@ -2814,6 +3076,7 @@ func _spend_term() -> void:
 	var lines: Array[String] = ["%d days pass in %s. It's %s." % [Lifestyles.DAYS, _job("town"), Calendar.long_date(Run.day())]]
 	for i in heroes:
 		lines.append_array(_live(i, _life_of(i)))
+	lines.append_array(_raise_hounds())
 	var calling := Run.town_days(Lifestyles.DAYS, true)
 	if calling > 0.0:
 		lines.append("The Bloom is calling, and you're still here: Dread %d each when you reach the next dungeon." % int(Run.called))
@@ -2875,6 +3138,7 @@ func _rested(i: int) -> void:
 	member.hp = float(member.data.hp)
 	member.exhaustion = Run.lasting(member.data)
 	member.drained = 0.0
+	member.erase("beast_hp")
 
 
 ## Injuries gained (or, negative, mended): max HP and the Exhaustion floor follow.
@@ -3127,6 +3391,9 @@ func _ranger_subclass(i: int) -> void:
 	for path in RangerPaths.subclasses():
 		entries.append(["%s: %s" % [path, Spells.HUNTS[path].text], func() -> void:
 			sheet.calling_choice = path
+			if path == Beasts.SUBCLASS and sheet.beast.is_empty():
+				Beasts.first_hound(sheet)
+				_trained_lines.append("A hound comes with them: %s." % sheet.beast.name)
 			sheet.tidy_feats()
 			_set_sheet(i, sheet)
 			_trained_lines.append("%s becomes a %s." % [sheet.name, path])
@@ -3165,11 +3432,22 @@ func _ranger_entries(then: Callable) -> Array:
 				continue
 			var options: Array = choice[1]
 			var now := String(sheet.get(choice[0]))
-			out.append(["%s's %s: %s" % [sheet.name, choice[2], now], func() -> void:
-				sheet.set(choice[0], options[(options.find(now) + 1) % options.size()])
-				_set_spells(i, sheet)
-				then.call_deferred()])
+			out.append(["%s's %s: %s" % [sheet.name, choice[2], now], _ranger_choice.bind(i, choice, then),
+				"[color=#d8b65a]%s's %s: %s[/color]\n%s\n\nPress to choose another." % [sheet.name, choice[2], now, Spells.HUNTS[sheet.calling_choice].text]])
 	return out
+
+
+## One of a Ranger's subclass choices, at camp: each option, the subclass's text beside it.
+func _ranger_choice(i: int, choice: Array, then: Callable) -> void:
+	var sheet := _sheet_of(i)
+	var now := String(sheet.get(choice[0]))
+	var entries: Array = []
+	for option: String in choice[1]:
+		entries.append([option + ("  (now)" if option == now else ""), func() -> void:
+			sheet.set(choice[0], option)
+			_set_spells(i, sheet)
+			then.call_deferred(), "[color=#d8b65a]%s[/color]\n%s" % [option, Spells.HUNTS[sheet.calling_choice].text]])
+	_ask("%s's %s" % [sheet.name, choice[2]], ["Changed at any camp."] as Array[String], entries, then)
 
 
 ## A Rogue's subclass, at level 2: for good.

@@ -815,6 +815,7 @@ func rest() -> void:
 			member.stood = false
 			member.spent = {}
 			member.drained = 0.0
+			member.erase("beast_hp")  # a Master of Hounds' beast rests too
 	Tension.add(Tension.REST, "Hours pass")
 
 

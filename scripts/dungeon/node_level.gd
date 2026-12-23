@@ -49,6 +49,8 @@ var info := {}
 var phase := Phase.CASING
 var clock := 0.0
 var heroes: Array[Fighter] = []
+## Masters of Hounds' beasts (Beasts): on the party's side, but not heroes, so not in `heroes`.
+var beasts: Array[Fighter] = []
 var packs: Array[Pack] = []
 ## The host: the first seat. Alone, the only player.
 var player: PlayerController
@@ -115,6 +117,8 @@ func _ready() -> void:
 		Tension.held = false
 	Brain.tokens.clear()
 	_build_environment()
+	Graphics.dress(_environment, outdoors())
+	_grade()
 	tiles = _lay_out()
 	add_child(_region)
 	Stitcher.build(_region, tiles)
@@ -175,8 +179,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if mirror:
 		if not outdoors():
-			_environment.fog_light_color = Color("0b0c0f").lerp(Color("2a1238"), Tension.value / 100.0)
-			_environment.fog_density = 0.035 + Tension.value * 0.0004
+			Graphics.bloom_air(_environment, Tension.value)
 		return
 	clock += delta
 	if burns_light():
@@ -203,8 +206,7 @@ func _physics_process(delta: float) -> void:
 	squad.tick(delta)
 	# The Bloom thickens the air.
 	if not outdoors():
-		_environment.fog_light_color = Color("0b0c0f").lerp(Color("2a1238"), Tension.value / 100.0)
-		_environment.fog_density = 0.035 + Tension.value * 0.0004
+		Graphics.bloom_air(_environment, Tension.value)
 	_raise_the_mended(delta)
 	if anyone_up():
 		_lost_timer = 0.0
@@ -287,8 +289,8 @@ func _hand_over(hero: Fighter) -> void:
 ## The fallen hero this one should see to, if nobody nearer will. The player is free to do it too.
 func casualty_for(helper: Fighter) -> Fighter:
 	var best: Fighter = null
-	for fallen in heroes:
-		if not fallen.needs_help() and not fallen.body_left():
+	for fallen in party_fighters():
+		if not fallen.needs_help() and not fallen.body_left() or fallen.is_beast() and fallen.stable:
 			continue
 		if fallen.body_left() and enemies_left() == 0:
 			continue  # the porters will fetch them
@@ -586,8 +588,13 @@ func banner() -> String:
 
 
 
+## Everyone on the party's side that foes see and strike: the heroes, and their beasts.
 func party_fighters() -> Array[Fighter]:
-	return heroes
+	if beasts.is_empty():
+		return heroes
+	var out := heroes.duplicate()
+	out.append_array(beasts)
+	return out
 
 
 func nearest_hero(to: Vector3) -> Fighter:
@@ -996,6 +1003,8 @@ func _pack_up() -> void:
 		if member.alive:
 			member.drained = hero.drained
 			member.hp = hero.max_hp * CARRIED_OUT if hero.state == Fighter.State.DOWNED else hero.hp
+		if is_instance_valid(hero.beast) and hero.beast.state != Fighter.State.DEAD:
+			member.beast_hp = hero.beast.hp if hero.beast.is_up() else 0.0
 	if not Run.party[Run.lead].alive and Run.anyone_alive():
 		Run.lead = Run.party.find_custom(func(m: Dictionary) -> bool: return m.alive)
 	Run.lose_packs()
@@ -1287,11 +1296,14 @@ func _on_pack_alerted(pack: Pack) -> void:
 
 
 func _on_pack_challenged(pack: Pack) -> void:
+	if Beasts.soothable(pack) and not pack.will_talk():
+		Events.say("The %s have your scent, and stop to watch. Back off, or offer a treat." % Enemies.PEOPLE[pack.race], Color("c9a24b"))
+		return
 	Events.say("The %s have made you out. Talk, back off, or draw." % (Enemies.PEOPLE[pack.race]), Color("c9a24b"))
 
 
 func _on_pack_resolved(pack: Pack, how: String) -> void:
-	if how in ["passage", "yielded"]:
+	if how in ["passage", "yielded", "soothed"]:
 		earn(Run.EXP_DEED, pack.leader().global_position if pack.leader() else _door_in)
 	_check_secured()
 
@@ -1310,6 +1322,9 @@ func earn(amount: int, at: Vector3) -> void:
 func _on_fighter_died(fighter: Fighter) -> void:
 	if fighter.data.has("nemesis"):
 		_put_down(fighter)
+		return
+	if fighter.is_beast():
+		_beast_died(fighter)
 		return
 	if fighter.has_meta("body"):
 		_lay_down(fighter)
@@ -1360,7 +1375,7 @@ func _drop_purse(fighter: Fighter) -> void:
 func _on_fighter_downed(fighter: Fighter) -> void:
 	Events.say("%s is down!" % fighter.display_name, Color("c2452d"))
 	var place := heroes.find(fighter)
-	if "mending" in info.boons and not place in info.get_or_add("mended", []):
+	if place >= 0 and "mending" in info.boons and not place in info.get_or_add("mended", []):
 		info.mended.append(place)
 		_rising.append([fighter, Boons.RISE_AFTER])
 
@@ -1409,6 +1424,41 @@ func _build_environment() -> void:
 	var world := WorldEnvironment.new()
 	world.environment = _environment
 	add_child(world)
+
+
+## The graphics setting changed: relight the air and the fires without rebuilding anything.
+func restyle() -> void:
+	_build_environment_again()
+	_grade()
+	for light in find_children("*", "Light3D", true, false):
+		if light is OmniLight3D and (light as OmniLight3D).shadow_enabled:
+			Graphics.dress_light(light as Light3D)
+	for sparks in get_tree().get_nodes_in_group("embers"):
+		var fire := sparks.get_parent()
+		sparks.visible = Graphics.fancy()
+		(sparks as GPUParticles3D).emitting = Graphics.fancy() and (not fire is Torch or (fire as Torch).lit)
+
+
+## Vignette and grain, with the fancier looks.
+func _grade() -> void:
+	var old := get_node_or_null("Grade")
+	if old:
+		old.free()
+	if Graphics.fancy():
+		add_child(Graphics.grade())
+
+
+func _build_environment_again() -> void:
+	for node in get_children():
+		if node is WorldEnvironment:
+			node.queue_free()
+		if node is DirectionalLight3D:
+			node.queue_free()
+	_environment = Environment.new()
+	_build_environment()
+	Graphics.dress(_environment, outdoors())
+	if not outdoors():
+		Graphics.bloom_air(_environment, Tension.value)
 
 
 func _seal_doors() -> void:
@@ -1481,10 +1531,14 @@ func _collect_solids(node: Node, source: NavigationMeshSourceGeometryData3D) -> 
 		_collect_solids(child, source)
 
 
+## The walkable floor nearest a point: the ground, or a raised gallery if the point is up there.
 func _ground(point: Vector3) -> Vector3:
 	var map := get_world_3d().navigation_map
-	var spot := NavigationServer3D.map_get_closest_point(map, Vector3(point.x, 0.2, point.z))
-	return Vector3(spot.x, 0.0, spot.z)  # floors are always y=0
+	var spot := NavigationServer3D.map_get_closest_point(map, Vector3(point.x, point.y + 0.2, point.z))
+	# The nav mesh floats a little over the floor; the stone itself is what to stand on.
+	var ray := PhysicsRayQueryParameters3D.create(spot + Vector3.UP * 0.6, spot + Vector3.DOWN * 1.0, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	return Vector3(spot.x, (hit.position as Vector3).y if hit else 0.0, spot.z)
 
 
 func _place_torches() -> void:
@@ -1524,6 +1578,113 @@ func _spawn_heroes() -> void:
 			hero.process_mode = Node.PROCESS_MODE_DISABLED
 			hero.state = Fighter.State.DEAD
 			hero.remove_from_group("fighters")
+	for i in heroes.size():
+		var beast := spawn_beast(i)
+		if beast:
+			beast.global_position = _ground(entry * Vector3(-0.7 + 1.4 * (beasts.size() % 2), 0, 5.0 + 1.3 * (beasts.size() / 2))) + Vector3.UP * 0.05
+			beast.rotation.y = entry.basis.get_euler().y + PI
+
+
+# --- Beasts ---
+
+## A Master of Hounds' beast, by their side. Hurt at the last node, it keeps its wounds; fallen there, it
+## limps in on 1. Null if they have none.
+func spawn_beast(i: int) -> Fighter:
+	var member := Run.party[i]
+	var hero := heroes[i]
+	var bond: Dictionary = member.data.get("sheet", {}).get("beast", {})
+	if not member.alive or hero.state == Fighter.State.DEAD or bond.is_empty() or not Beasts.is_master(member.data):
+		return null
+	var beast := Fighter.spawn(String(bond.kind), Beasts.companion(bond, member.data), Fighter.Faction.PARTY)
+	beast.master = hero
+	add_child(beast)
+	beast.global_position = _ground(hero.global_position + hero.global_basis.x * 1.0) + Vector3.UP * 0.05
+	beast.rotation.y = hero.rotation.y
+	beast.hp = clampf(float(member.get("beast_hp", beast.max_hp)), 1.0, beast.max_hp)
+	beast.brain = BeastBrain.new(beast, self, hero)
+	beast.add_child(beast.brain)
+	hero.beast = beast
+	beasts.append(beast)
+	return beast
+
+
+## The hold is done. "" when it was tried, or why it wasn't.
+func soothe(pack: Pack, hero: Fighter) -> String:
+	return Beasts.soothe(self, pack, hero)
+
+
+func toss_treat(pack: Pack, hero: Fighter) -> bool:
+	return Beasts.toss(self, pack, hero)
+
+
+## A Master of Hounds takes a soothed beast home: it walks with them from now on, and the one that did
+## goes back to the stable in town.
+func bond(member: Fighter, hero: Fighter) -> void:
+	var i := heroes.find(hero)
+	var pack: Pack = null
+	for p in packs:
+		if member in p.members:
+			pack = p
+	if i < 0 or pack == null or not pack.soothed or pack.bonded or not Beasts.bondable(member) or not Beasts.is_master(Run.party[i].data):
+		return
+	pack.bonded = true
+	var sheet := CharacterSheet.from_dict(Run.party[i].data.sheet)
+	var before := String(sheet.beast.get("name", ""))
+	var name := Beasts.bond(sheet, member.id)
+	var kept: Dictionary = Run.party[i].data.sheet  # the hero's own data shares it
+	kept.beast = sheet.beast
+	kept.kennel = sheet.kennel
+	Run.party[i].erase("beast_hp")
+	var at := member.global_position
+	var facing := member.rotation.y
+	pack.members.erase(member)
+	member.retire()
+	pack.member_resolved(member)
+	if is_instance_valid(hero.beast):
+		hero.beast.retire()
+		beasts.erase(hero.beast)
+		hero.beast = null
+	var beast := spawn_beast(i)
+	if beast:
+		beast.global_position = at
+		beast.rotation.y = facing
+	Events.say("The %s follows %s now. They call it %s.%s" % [member.display_name.to_lower(), hero.display_name, name,
+		" %s goes back to the stable in town." % before if before else ""], Beasts.CALM)
+
+
+## A long rest in front of you: beasts get up and heal, as the heroes do.
+func rest_beasts() -> void:
+	for beast in beasts:
+		if beast.state == Fighter.State.DEAD or beast.process_mode == Node.PROCESS_MODE_DISABLED:
+			continue
+		if beast.state == Fighter.State.DOWNED:
+			beast.revive()
+		beast.heal(beast.max_hp)
+
+
+## At a campfire, each Ranger looks for a treat (INT (Survival)).
+func forage_treats() -> void:
+	if mirror:
+		return
+	for i in heroes.size():
+		if heroes[i].state == Fighter.State.DEAD or heroes[i].escaped:
+			continue
+		var found := Beasts.forage(Run.party[i].data, heroes[i].rng)
+		if found.is_empty():
+			continue
+		if Run.give(Items.gear(found), i):
+			Events.say("%s forages %s" % [heroes[i].display_name, found.to_lower()], Beasts.CALM)
+
+
+func _beast_died(beast: Fighter) -> void:
+	Events.say("%s is dead" % beast.display_name, Color("c2452d"))
+	var i := heroes.find(beast.master)
+	if mirror or i < 0 or beast.process_mode == Node.PROCESS_MODE_DISABLED:
+		return
+	var sheet: Dictionary = Run.party[i].data.get("sheet", {})
+	if String(sheet.get("beast", {}).get("name", "")) == beast.display_name:
+		sheet.beast = {}
+	Run.party[i].erase("beast_hp")
 
 
 func _spawn_props() -> void:

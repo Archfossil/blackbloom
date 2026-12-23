@@ -8,7 +8,7 @@ const PARTS := {
 	"rules": ["_test_map", "_test_stitcher", "_test_lexicon", "_test_tension", "_test_parley_rules", "_test_sheets", "_test_monsters", "_test_omen"],
 	"combat": ["_test_combat", "_test_flanks", "_test_ranged"],
 	"friends": ["_test_friendly_fire"],
-	"levels": ["_test_levels", "_test_stealth", "_test_escape"],
+	"levels": ["_test_levels", "_test_stealth", "_test_escape", "_test_graphics"],
 	"orders": ["_test_one_hero", "_test_hold_and_regroup"],
 	"marches": ["_test_forward", "_test_retreat_orders"],
 	"places": ["_test_traps", "_test_retreat", "_test_parley_in_level"],
@@ -27,6 +27,7 @@ const PARTS := {
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits"],
+	"beasts": ["_test_beasts_sheet", "_test_beasts_level", "_test_beasts_town"],
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_cellar"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
@@ -129,7 +130,8 @@ func _test_stitcher() -> void:
 			for i in 3:
 				names.append(tiles[i].path.get_file().get_basename())
 			orders[">".join(names)] = true
-	check(orders.size() == 6, "all 6 orders of the 3 tiles turn up (saw %d)" % orders.size())
+	var n := Stitcher.CHAIN_TILES.size()
+	check(orders.size() >= mini(n * (n - 1) * (n - 2), 20), "orders of 3 tiles vary freely (saw %d of %d)" % [orders.size(), n * (n - 1) * (n - 2)])
 
 
 func _test_lexicon() -> void:
@@ -540,10 +542,55 @@ func _test_levels() -> void:
 		check(level.enemies_left() > 0, "seed %d has denizens" % s)
 		await ticks(30)
 		for f: Fighter in get_tree().get_nodes_in_group("fighters"):
-			check(absf(f.global_position.y) < 0.6, "seed %d: %s stands on the floor (y=%.2f)" % [s, f.name, f.global_position.y])
+			var y := f.global_position.y
+			check(absf(y) < 0.6 or absf(y - 2.0) < 0.6, "seed %d: %s stands on the floor or a gallery (y=%.2f)" % [s, f.name, y])
 		check(level.phase == NodeLevel.Phase.CASING, "seed %d: arriving unseen keeps the casing phase" % s)
 		print("  %s: %d tiles, %d packs, %d denizens, %d traps" % [kind, level.tiles.size(), level.packs.size(), level.enemies_left(), get_tree().get_nodes_in_group("traps").size()])
 		level.free()
+
+
+func _test_graphics() -> void:
+	section("graphics looks")
+	var had := FileAccess.get_file_as_string(Graphics.PATH) if FileAccess.file_exists(Graphics.PATH) else ""
+	Graphics.choose(Graphics.Preset.PLAIN)
+	var level := await _level(3, "den", Run.Approach.CASE)
+	var env: Environment = (level.find_children("*", "WorldEnvironment", false, false)[0] as WorldEnvironment).environment
+	check(not env.volumetric_fog_enabled and env.tonemap_mode == Environment.TONE_MAPPER_FILMIC and level.get_node_or_null("Grade") == null, "Plain keeps the old look")
+	Graphics.choose(Graphics.Preset.CINEMATIC)
+	level.restyle()
+	await ticks(3)
+	var worlds := level.find_children("*", "WorldEnvironment", false, false).filter(func(w: Node) -> bool: return not w.is_queued_for_deletion())
+	check(worlds.size() == 1, "restyling leaves one sky, not two")
+	env = (worlds[0] as WorldEnvironment).environment
+	check(env.volumetric_fog_enabled and env.ssil_enabled and env.sdfgi_enabled and env.tonemap_mode == Environment.TONE_MAPPER_ACES, "Cinematic lights the fog and bounces the light")
+	check(level.get_node_or_null("Grade") != null, "with a vignette over it")
+	var torch := get_tree().get_nodes_in_group("torches")[0] as Node
+	var light := torch.find_children("*", "OmniLight3D", true, false)[0] as OmniLight3D
+	check(light.light_size > 0.0, "torches cast soft shadows")
+	var sparks := torch.get_node("Embers") as GPUParticles3D
+	if not torch.lit:
+		torch.use(null)
+	check(sparks.visible and sparks.emitting, "and throw embers")
+	torch.use(null)
+	check(not sparks.emitting, "until snuffed")
+	torch.use(null)
+	Tension.value = 80.0
+	await ticks(3)
+	check(env.volumetric_fog_emission_energy > 0.05, "the Bloom makes the fog glow")
+	Tension.value = 0.0
+	Graphics.choose(Graphics.Preset.ATMOSPHERIC)
+	Graphics._loaded = false
+	check(Graphics.current() == Graphics.Preset.ATMOSPHERIC, "the choice is kept for next time")
+	level.free()
+	var journey_env := Environment.new()
+	Graphics.dress(journey_env, true)
+	check(not journey_env.sdfgi_enabled and journey_env.volumetric_fog_density < Graphics.FOG_INDOORS, "outdoors the fog is thin and needs no bounce")
+	Graphics.choose(Graphics.Preset.PLAIN)
+	if had.is_empty():
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Graphics.PATH))
+	else:
+		FileAccess.open(Graphics.PATH, FileAccess.WRITE).store_string(had)
+	Graphics._loaded = false
 
 
 func _test_stealth() -> void:
@@ -889,7 +936,7 @@ func _test_screens() -> void:
 	print("  at 1080p: %d apart, %d different in height, camera %.1fm back" % [(theirs.x - mine.x) * scale, absf(theirs.y - mine.y) * scale, level.player.camera._reach])
 	check((theirs.x - mine.x) * scale > 185.0 and (theirs.x - mine.x) * scale < 300.0, "the roses are apart but close")
 	check(absf(theirs.y - mine.y) * scale < 70.0, "and level with each other")
-	check(mine.distance_to(raw) < 60.0, "yours is on your body")
+	check(mine.distance_to(raw) * scale < 60.0, "yours is on your body (%d off at 1080p)" % (mine.distance_to(raw) * scale))
 	second.global_position = foe.global_position + me.global_basis.x * 0.9
 	second.pacified = false
 	# Three foes round the first: near left, right, and further off.
@@ -1463,33 +1510,55 @@ func _test_creator() -> void:
 	check_fills(screen, "creation")
 	screen.finish()
 	check(main._ui.get_child(0) == screen, "an unfinished character can't leave")
-	# Down the whole chain until it comes back round.
-	var seen := {}
-	for i in 60:
-		var focus := get_viewport().gui_get_focus_owner()
-		if focus == null or seen.has(focus):
-			break
-		seen[focus] = true
-		await _tap_ui("ui_down")
-	var rows := screen._choices.get_child_count() + screen._skills.get_child_count() + screen._numbers.get_child_count()
-	check(seen.size() == rows, "down reaches every row (%d of %d)" % [seen.size(), rows])
+	# Every page: down goes round every row and comes back.
+	for page in CreatorScreen.TABS.size():
+		screen.show_tab(page)
+		await ticks(1)
+		var seen := {}
+		for i in 80:
+			var focus := get_viewport().gui_get_focus_owner()
+			if focus == null or seen.has(focus):
+				break
+			seen[focus] = true
+			await _tap_ui("ui_down")
+		check(seen.size() == screen._chain().size() and seen.size() >= 3, "%s: down reaches every row (%d of %d)" % [CreatorScreen.TABS[page], seen.size(), screen._chain().size()])
 	check("Armor" in screen._summary.get_parsed_text() and not "d20" in screen._summary.get_parsed_text(), "the sheet shows armor, not a die")
-	(screen._choices.get_child(1) as Control).grab_focus()
+	check("Still to do" in screen._summary.get_parsed_text() and "name" in screen._summary.get_parsed_text(), "and what's still to do")
+	screen.show_tab(0)
+	screen._input(_key(KEY_E))
+	check(screen.tab == 1, "E turns the page")
+	screen._input(_key(KEY_Q))
+	screen._input(_key(KEY_Q))
+	check(screen.tab == CreatorScreen.TABS.size() - 1, "Q turns it back, and wraps")
+	screen.show_tab(0)
+	await ticks(1)
+	var heritage_row: Control = screen._rows[1]
+	heritage_row.grab_focus()
 	var before := screen.sheet.heritage
 	await _tap_ui("ui_right")
 	check(screen.sheet.heritage != before, "right changes the heritage")
 	await _tap_ui("ui_left")
 	check(screen.sheet.heritage == before, "left changes it back")
-	# Every heritage and class must fit on the screen.
-	for heritage: String in Rulebook.heritages():
-		for job: String in HeroKits.KITS:
-			screen.sheet.heritage = heritage
-			screen.sheet.job = job
-			screen.sheet.tidy()
-			screen._refresh()
+	var lineage_row: Button = screen._rows[0]
+	var rows_before := screen._chain().size()
+	lineage_row.pressed.emit()
+	await ticks(1)
+	check(screen._chain().size() == rows_before + screen._lineages().size(), "pressing Lineage opens it, like a dropdown")
+	var other: String = screen._lineages().filter(func(l: String) -> bool: return l != screen.sheet.people().lineage)[0]
+	var option: Button = screen._chain().filter(func(c: Control) -> bool: return c.get_meta("option", "") == other)[0]
+	option.grab_focus()
+	check(screen._info.get_parsed_text().contains(other), "highlighting an option explains it before you take it")
+	option.pressed.emit()
+	await ticks(1)
+	check(screen.sheet.people().lineage == other and screen._chain().size() == rows_before, "taking it shuts the list")
+	# Every class's pages build, and say what each choice means.
+	for job: String in HeroKits.KITS:
+		screen.pick("Class", job)
+		for page in CreatorScreen.TABS.size():
+			screen.show_tab(page)
 			await get_tree().process_frame
-			var last: Control = screen._skills.get_child(-1)
-			check(last.get_global_rect().end.y < screen.size.y - 45, "%s %s: the rows fit" % [heritage, job])
+			for c in screen.choices_on(CreatorScreen.TABS[page]):
+				check(not c.options.is_empty() and String(c.about.call(c.get.call())).length() > 20, "%s: %s has options and says what it is" % [job, c.title])
 	screen.randomise()
 	screen.sheet.name = "Testing Tess"
 	screen.finish()
@@ -1516,6 +1585,13 @@ func _test_creator() -> void:
 	await ticks(2)
 	main.queue_free()
 	await ticks(2)
+
+
+func _key(code: Key) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.pressed = true
+	return e
 
 
 func _tap_ui(action: String) -> void:
@@ -2267,7 +2343,12 @@ func _test_peoples() -> void:
 	var level := await _enter(_nodeinfo())
 	_clear_out(level)
 	var me := level.player.fighter
-	var spot := level._ground(level.tiles[1].box.get_center())
+	# The roomiest tile, so there's space to charge across.
+	var room := level.tiles[1]
+	for placed in level.tiles:
+		if placed.box.size.x * placed.box.size.z > room.box.size.x * room.box.size.z:
+			room = placed
+	var spot := level._ground(room.box.get_center() - Vector3(3, 0, 0))
 	var orcs := level._make_pack("orc", ["orc_raider"] as Array[String], [spot])
 	check(not orcs.will_talk(), "orcs can't be talked to")
 	orcs.notice(orcs.leader().brain, me)
@@ -2785,6 +2866,8 @@ func _test_nemesis_hunt() -> void:
 
 	# Pack Leader: harder on someone off their feet.
 	var hero := level.heroes[1]
+	for other: Fighter in get_tree().get_nodes_in_group("fighters"):
+		other.process_mode = Node.PROCESS_MODE_DISABLED  # nobody else's blow lands between the two bites
 	hero.hp = 9999.0
 	hero.dread = 0.0  # its howl may land between the two bites
 	hero.exhaustion = 0.0
@@ -2921,7 +3004,13 @@ func _test_nemesis_shapes() -> void:
 	var hp := hero.hp
 	MonsterMoves.fire(warden, "quake", hero)
 	check(is_equal_approx(hero.hp, hp), "unless you dodged it")
-	warden.global_position = level._ground(hero.global_position + Vector3(16.0, 0, 0))
+	# Somewhere well away, whichever way the rooms run.
+	var away := level._ground(hero.global_position + Vector3(16.0, 0, 0))
+	for dir in [Vector3(-16, 0, 0), Vector3(0, 0, 16), Vector3(0, 0, -16), Vector3(12, 0, 12), Vector3(-12, 0, -12), Vector3(12, 0, -12), Vector3(-12, 0, 12)]:
+		var other := level._ground(hero.global_position + dir)
+		if other.distance_to(hero.global_position) > away.distance_to(hero.global_position):
+			away = other
+	warden.global_position = away
 	await ticks(1)
 	warden._enter(Fighter.State.FREE)
 	var burst: bool = warden.brain._through_the_wall(hero, MonsterMoves.BURST_AFTER + 0.1)
@@ -3012,8 +3101,9 @@ func _test_omen_moves() -> void:
 	MonsterMoves.frenzy(orcs, orcs.members[0])
 	check(orcs.members[1].state == Fighter.State.WINDUP and orcs.members[1].attack.heavy, "an orc that sees one fall swings a heavy at once")
 	var spiders := level._make_pack("spider", ["giant_spider"] as Array[String], [near.call(-6.0)])
+	var prey := level.nearest_hero(spiders.members[0].global_position)
 	spend.call(spiders, 0.0)
-	check(spiders.omen_spent and hero.state == Fighter.State.STAGGER and spiders.members[0].flat_distance(hero) < 2.0, "Drop: at the start of the fight, onto a hero")
+	check(spiders.omen_spent and prey.state == Fighter.State.STAGGER and spiders.members[0].flat_distance(prey) < 2.0, "Drop: at the start of the fight, onto the nearest hero (spent %s, state %d, %.1f m)" % [spiders.omen_spent, prey.state, spiders.members[0].flat_distance(prey)])
 	var wolves := level._make_pack("wolf", ["wolf"] as Array[String], [near.call(-3.0)])
 	spend.call(wolves)
 	check(wolves.members.size() == 1, "Howl: nobody yet")
@@ -3269,9 +3359,14 @@ func _test_journey_road() -> void:
 	await ticks(2)
 	var screen: MenuScreen = main._ui.get_child(-1)
 	check(screen.heading == "The wagon" and Run.journey != null, "the contract starts at the wagon")
-	screen.buttons[1][1].call()
+	check(MenuScreen.is_heading(screen.buttons[1]) and screen.buttons[2][0].begins_with("Guide:"), "the posts, under a heading")
+	screen.buttons[2][1].call()
 	await ticks(2)
-	check(Run.journey.posts.get("guide") == 0, "a hero takes the Guide's post")
+	screen = main._ui.get_child(-1)
+	check(screen.heading == "Who is Guide?" and screen.buttons.size() == Run.party.size() + 1 and screen.buttons[0][0].contains("works at level"), "a post asks who takes it, and what each would bring")
+	screen.buttons[0][1].call()
+	await ticks(2)
+	check(Run.journey.posts.get("guide") == 0 and main._ui.get_child(-1).heading == "The wagon", "a hero takes the Guide's post")
 	main._ui.get_child(-1).buttons[0][1].call()
 	await ticks(2)
 	screen = main._ui.get_child(-1)
@@ -3374,8 +3469,14 @@ func _test_selling() -> void:
 	screen.buttons[1][1].call()
 	await ticks(2)
 	screen = main._ui.get_child(-1)
+	check(screen.heading.begins_with("Who buys") and screen.buttons.size() == 3, "pressing a piece asks who buys it, from everyone who'll take it")
+	screen.buttons.filter(func(b: Array) -> bool: return str(b[0]).contains("25"))[0][1].call()
+	await ticks(2)
+	screen = main._ui.get_child(-1)
 	check(screen.buttons[0][0] == "Sell it all for 25" and screen.focus == 1, "the Saltway Company pays half, and the list keeps its place")
 	screen.buttons[1][1].call()
+	await ticks(2)
+	main._ui.get_child(-1).buttons.filter(func(b: Array) -> bool: return str(b[0]).contains("50"))[0][1].call()
 	await ticks(2)
 	screen = main._ui.get_child(-1)
 	check(screen.buttons[0][0] == "Sell it all for 50", "the market pays Base Price")
@@ -3673,7 +3774,7 @@ func _test_wolfswood() -> void:
 	main.begin_with(HeroKits.companions()[0], 21, false)
 	await ticks(2)
 	var screen: MenuScreen = main._ui.get_child(-1)
-	check(screen.heading == "The wagon" and screen.buttons.size() == 5, "the reeve's wagon, with a Quartermaster's post")
+	check(screen.heading == "The wagon" and screen.buttons.size() == 6, "the reeve's wagon, with a Quartermaster's post")
 	var j := Run.journey
 	j.supplies = 100
 	j.now = Journey.Hour.DAY
@@ -4888,9 +4989,10 @@ func _test_fighter_screens() -> void:
 	screen.sheet.tidy()
 	screen._refresh()
 	await ticks(1)
-	var labels: Array = screen._skills.get_children().map(func(r: Control) -> String: return r.label)
+	var labels := screen.titles()
 	check("Calling" in labels and "Feat 1" in labels and "Feat 2" in labels, "creation asks a Fighter for a Calling and two Feats")
-	var row: Control = screen._skills.get_children().filter(func(r: Control) -> bool: return r.label == "Feat 1")[0]
+	screen.show_tab(CreatorScreen.TABS.find("Calling"))
+	var row: CreatorScreen.OptionRow = screen._rows.filter(func(r: CreatorScreen.OptionRow) -> bool: return r.label == "Feat 1")[0]
 	row.stepped.emit(1)
 	check(screen.sheet.feats[0] != "sure_strike" and screen.sheet.feats[0] != screen.sheet.feats[1], "and the Feats can be changed, never to the same one twice")
 	main.free()
@@ -5209,7 +5311,7 @@ func _test_paladin_screens() -> void:
 	screen.sheet.tidy()
 	screen._refresh()
 	await ticks(1)
-	var labels: Array = screen._skills.get_children().map(func(r: Control) -> String: return r.label)
+	var labels := screen.titles()
 	check("Oath" in labels and not "Calling" in labels and screen._about_calling().contains("Avenger"), "creation asks a Paladin for an Oath")
 	main.free()
 	main = load("res://scenes/main.tscn").instantiate()
@@ -5978,8 +6080,8 @@ func _test_wizard_paths_duel() -> void:
 
 func _test_ranger_paths_sheet() -> void:
 	section("the Ranger's subclasses on paper")
-	var five: Array[String] = ["Monster Slayer", "Hunter", "Stargazer", "Witch Hunter", "Bounty Hunter"]
-	check(RangerPaths.subclasses() == five, "five subclasses")
+	var six: Array[String] = ["Monster Slayer", "Hunter", "Stargazer", "Witch Hunter", "Bounty Hunter", "Master of Hounds"]
+	check(RangerPaths.subclasses() == six, "six subclasses")
 	var hunter := _ranger_path("Hunter", 5, "Hard to Pin")
 	check(hunter.prey == "Giant Killer" and hunter.tactic == "Hard to Pin" and _ranger_path("Hunter", 3).tactic == "", "Hunter: a Prey, and Tactics from 4")
 	check(HeroKits.fighter_data(hunter).features.hard_to_pin == 1.0 and HeroKits.fighter_data(hunter).features.hunters_eye == 1.0, "Hard to Pin, Hunter's Eye")
@@ -7254,6 +7356,190 @@ func _test_debts() -> void:
 	main._travel("fernhollow")
 	await ticks(2)
 	check(Run.journey != null and Run.coins == 100 - Run.CARTER * 4, "paid, and on the road")
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	main.free()
+
+
+# --- Beasts, treats and bonding ---
+
+func _hound_master(level := 5) -> CharacterSheet:
+	var sheet := _ranger_path(Beasts.SUBCLASS, level)
+	Beasts.first_hound(sheet)
+	return sheet
+
+
+## The hero's own dice, seeded so the next Animal Handling roll is at least (or below) the DC.
+func _rig_roll(hero: Fighter, dc: int, pass_it: bool) -> void:
+	for s in 500:
+		var probe := RandomNumberGenerator.new()
+		probe.seed = s
+		var got := Beasts.roll(hero.data, Beasts.SKILL, probe)
+		if (got >= dc) == pass_it and (pass_it or got <= dc - Beasts.FAIL_BADLY):
+			hero.rng.seed = s
+			return
+
+
+func _test_beasts_sheet() -> void:
+	section("beasts on paper")
+	check(RangerPaths.subclasses().size() == 6 and Beasts.SUBCLASS in RangerPaths.subclasses(), "six Ranger subclasses, with the Master of Hounds")
+	var master := _hound_master()
+	check(master.beast.kind == "hound" and master.beast.name in Beasts.NAMES, "a Master of Hounds starts with a hound")
+	var data := HeroKits.fighter_data(master)
+	check(Beasts.is_master(data) and data.features.hounds == 1.0 and data.features.coordinated == 1.0, "Coordinated Hunt from level 4")
+	check(not HeroKits.fighter_data(_hound_master(3)).features.has("coordinated"), "not before")
+	check(not Beasts.is_master(HeroKits.fighter_data(_ranger_path("Hunter"))), "other Rangers soothe, but keep nothing")
+	var hound := Beasts.companion(master.beast, data)
+	var wis := float(master.value("WIS"))
+	check(is_equal_approx(hound.hp, 30.0 * HeroKits.HP_SCALE), "health: 5 x level + 5, eight times over")
+	check(is_equal_approx(hound.armor, maxf(1.0 + wis, 0.0) * Enemies.ARMOUR_PER_DEF), "Defense 11 + WIS")
+	check(not hound.minion and not hound.has("omen_move") and not hound.has("swarm") and hound.look.has("collar"), "never a Minion, no Omen move, and a collar")
+	var ooze := Beasts.companion({"kind": "bloom_ooze", "name": "Moss"}, data)
+	check(ooze.engulfs and not ooze.has("dormant") and not ooze.has("splits") and ooze.speed >= 1.0, "an ooze keeps its Engulf, not its lurking or splitting, and keeps up")
+	var rat := Beasts.companion({"kind": "giant_rat", "name": "Burr"}, data)
+	check(not rat.minion and is_equal_approx(rat.hp, hound.hp), "a rat gets the full numbers")
+	var walking: String = master.beast.name
+	var named := Beasts.bond(master, "wolf")
+	check(master.beast == {"kind": "wolf", "name": named} and master.kennel.size() == 1 and master.kennel[0].name == walking and named != walking,
+		"bonding: the new beast walks with them, the hound goes to the stable")
+	var back := CharacterSheet.from_dict(master.to_dict())
+	check(back.beast == master.beast and back.kennel == master.kennel, "kept on the sheet, between runs")
+	check(Beasts.TREATS.wolf == "Raw Meat" and Beasts.TREATS.spider == "Live Grubs" and Items.GEAR.has("Bloom-Sap"), "a treat for each kind, in the pack")
+	check(not "hound" in Enemies.BY_RACE.values().reduce(func(a: Array, b: Array) -> Array: return a + b, []), "hounds are never met as foes")
+
+
+func _test_beasts_level() -> void:
+	section("beasts in a node")
+	var mates := HeroKits.companions()
+	var master := _hound_master()
+	Run.start_party([master, mates[0], mates[1], mates[3]] as Array[CharacterSheet], 5)
+	var level := await _enter(_nodeinfo())
+	_clear_out(level)
+	var hero := level.heroes[0]
+	var other := level.heroes[1]
+	for h in level.heroes:
+		h.max_hp = 9999.0
+		h.hp = 9999.0
+	check(level.beasts.size() == 1 and hero.beast == level.beasts[0] and hero.beast.master == hero and hero.beast.faction == Fighter.Faction.PARTY, "the hound comes in with its Ranger")
+	var hound := hero.beast
+	check(hound in level.party_fighters() and not hound in level.heroes and not hound in level.squad.members(), "foes see it; orders and seats don't count it")
+	var at := func(dx: float, dz := 0.0) -> Vector3: return level._ground(hero.global_position + Vector3(dx, 0, dz))
+	# The wary moment, and soothing.
+	var wolves := level._make_pack("wolf", ["wolf", "wolf"] as Array[String], [at.call(0.0, -6.0), at.call(1.0, -6.0)])
+	for w in wolves.members:
+		w.global_position = at.call(w.get_index() % 2, -6.0)
+	await ticks(1)
+	wolves.notice(wolves.members[0].brain, hero)
+	check(wolves.state == Pack.State.WARY, "beasts that make you out stop and watch")
+	check(Beasts.dc(wolves) == 12, "the wolves: DC 10 + 2 a level")
+	Run.give(Items.gear("Raw Meat"), 0)
+	check(Beasts.has_treat(hero, "wolf") and not Beasts.has_treat(other, "wolf"), "the meat is in the Ranger's pack")
+	_rig_roll(hero, 12, true)
+	var tension := Tension.value
+	check(level.soothe(wolves, hero) == "", "the Ranger offers it")
+	check(wolves.state == Pack.State.PACIFIED and wolves.soothed and wolves.parley_spent and not Beasts.has_treat(hero, "wolf"), "it's eaten, and the wolves settle")
+	check(Tension.value < tension and wolves.members[0].has_node("Calm"), "Tension falls, and they show it")
+	check(level.soothe(wolves, hero) != "", "one try a pack")
+	# Bonding.
+	var wolf := wolves.members[0]
+	level.bond(wolf, hero)
+	check(hero.beast != hound and hero.beast.id == "wolf" and hero.beast in level.beasts and not hound in level.beasts, "a Master of Hounds bonds with a soothed wolf")
+	check(not wolf.visible and wolves.bonded and String(Run.party[0].data.sheet.beast.kind) == "wolf" and Run.party[0].data.sheet.kennel.size() == 1, "the hound goes back to the stable")
+	level.bond(wolves.members[0], hero)
+	check(String(Run.party[0].data.sheet.beast.kind) == "wolf" and Run.party[0].data.sheet.kennel.size() == 1, "one beast a pack")
+	var mine := hero.beast
+	# A failed try.
+	var rats := level._make_pack("rat", ["giant_rat", "giant_rat"] as Array[String], [at.call(-8.0), at.call(-9.0)])
+	Run.give(Items.gear("Grain Cake"), 0)
+	_rig_roll(hero, Beasts.dc(rats), false)
+	tension = Tension.value
+	level.soothe(rats, hero)
+	check(rats.state == Pack.State.HOSTILE and rats.parley_spent, "failing, the rats take it and come for you")
+	check(Tension.value >= tension + Tension.ALARM - 0.5, "failing by 5 is as loud as an alarm")
+	check(Beasts.dc(level._make_pack("spider", ["giant_spider"] as Array[String], [at.call(20.0)])) == 16, "Bloomspawn are harder: a spider is DC 16")
+	# Anyone can throw one.
+	var spiders := level._make_pack("spider", ["giant_spider", "giant_spider"] as Array[String], [at.call(6.0), at.call(7.0)])
+	spiders.members[0].global_position = at.call(6.0)
+	spiders.members[1].global_position = at.call(7.0)
+	await ticks(1)
+	spiders.notice(spiders.members[0].brain, other)
+	Run.give(Items.gear("Live Grubs"), 1)
+	check(level.toss_treat(spiders, other), "a Fighter throws the grubs")
+	check(spiders.members.all(func(s: Fighter) -> bool: return s.has_effect("eating")) and not Beasts.has_treat(other, "spider"), "the spiders stop to eat")
+	var share := spiders.standoff_share()
+	spiders.tick(1.0)
+	check(spiders.state == Pack.State.WARY and spiders.standoff_share() >= share, "and the wait holds while they do")
+	spiders.members[0].brain._on_attacked(other)
+	check(not spiders.members[0].has_effect("eating"), "a blow ends the meal")
+	# The beast in a fight.
+	var foes := level._make_pack("goblin", ["goblin_cutter"] as Array[String], [at.call(0.0, 3.0)])
+	var cutter := foes.members[0]
+	cutter.global_position = at.call(0.0, 3.0)
+	mine.global_position = at.call(0.8, 3.0)
+	await ticks(1)
+	check((mine.brain as BeastBrain).pick_foe() == null, "with no quarry, it leaves the goblin alone")
+	ClassFeatures.single_out(hero, cutter, "quarry")
+	check((mine.brain as BeastBrain).pick_foe() == cutter, "it goes for the quarry")
+	check(Beasts.bite(mine, cutter, true) > 0.0 and cutter.state == Fighter.State.STAGGER, "its bite adds the Quarry Die, and knocks a Medium one down")
+	hero.global_position = at.call(-0.8, 3.0)
+	await ticks(1)
+	check(is_equal_approx(Beasts.pack_tactics(hero, cutter), Beasts.PACK_TACTICS) and is_equal_approx(Beasts.pack_tactics(mine, cutter), Beasts.PACK_TACTICS), "Pack Tactics, both ways")
+	var hp := cutter.hp
+	Beasts.coordinated(hero, cutter)
+	check(cutter.hp < hp and mine.cooldown_left("coordinated") > 0.0, "Coordinated Hunt: it bites when you hit your quarry")
+	check(is_equal_approx(Beasts.shielded(mine, 10.0), 5.0) and is_equal_approx(Beasts.shielded(mine, 10.0), 10.0), "and a blow on it lands for half, once every few seconds")
+	# Down, up, and dead.
+	mine.add_dread_meter(5.0)
+	check(is_zero_approx(mine.dread_meter), "beasts don't feel Dread")
+	mine._fall()
+	check(mine.needs_help() and not mine.carriable() and level.casualty_for(other) in [mine, null], "fallen, it can be stabilised, never carried")
+	mine.stabilize()
+	_clear_out(level)
+	await ticks(2)
+	check(mine.is_up() and is_equal_approx(mine.hp, 1.0), "stable, it limps up once the fighting stops")
+	level.rest_beasts()
+	check(is_equal_approx(mine.hp, mine.max_hp), "a rest heals it")
+	mine._die()
+	check(Run.party[0].data.sheet.beast.is_empty() and Run.party[0].data.sheet.kennel.size() == 1, "dead is dead: the stable keeps the rest")
+	level.free()
+
+
+func _test_beasts_town() -> void:
+	section("beasts in town")
+	var mates := HeroKits.companions()
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	var master := _hound_master()
+	master.beast = {}
+	master.kennel = [{"kind": "wolf", "name": "Fen"}]
+	Run.start_party([master, mates[0], mates[1], mates[3]] as Array[CharacterSheet], 36, "barrow", true)
+	main._start_in_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	check(main._level.beasts.is_empty(), "no beast walks with them")
+	Run.coins = 10
+	main._treats("")
+	await ticks(1)
+	check(main._pause_menu.buttons.size() == Beasts.TREAT_TEXT.size() + 1, "a treat for each kind at the stall")
+	main._buy_treat("Raw Meat")
+	await ticks(1)
+	check((Run.party[0].case as Backpack).items().any(func(it: Dictionary) -> bool: return it.get("name", "") == "Raw Meat") and Run.coins < 10, "bought, into the Ranger's pack")
+	main._stable("")
+	await ticks(1)
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return String(b[0]).contains("takes Fen")), "the stable offers Fen")
+	main._swap_beast(0, 0)
+	await ticks(1)
+	check(main._sheet_of(0).beast.name == "Fen" and main._sheet_of(0).kennel.is_empty(), "Fen walks with them now")
+	main._sheet_of(0)
+	var kept: Dictionary = Run.party[0].data.sheet
+	kept.beast = {}
+	kept.kennel = [{"kind": "wolf", "name": "Fen"}]
+	var raised: Array[String] = main._raise_hounds()
+	check(raised.size() == 1 and main._sheet_of(0).beast.kind == "hound" and main._sheet_of(0).beast.name != "Fen", "a Term raises a new hound")
+	check(main._raise_hounds().is_empty(), "only one")
+	main.resume()
 	for c in main._ui.get_children():
 		if c is DiceTray:
 			c.free()

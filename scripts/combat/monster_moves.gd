@@ -185,10 +185,10 @@ static func blow(source: Fighter, victim: Fighter) -> float:
 		mult *= GRABBED_HIT
 	if source.data.get("pack_hunter", false):
 		for other: Fighter in victim.get_tree().get_nodes_in_group("fighters"):
-			if other != source and other.is_up() and other.data.get("race", "") == source.data.get("race", "") and other.flat_distance(victim) <= PACK_REACH:
+			if other != source and other.is_up() and other.faction == source.faction and other.data.get("race", "") == source.data.get("race", "") and other.flat_distance(victim) <= PACK_REACH:
 				mult *= PACK_HUNTER
 				break
-	return mult
+	return mult * Beasts.pack_tactics(source, victim)
 
 
 ## Shield Wall: armour for each hobgoblin beside this one.

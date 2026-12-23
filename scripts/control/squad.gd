@@ -43,7 +43,7 @@ func _init(p_level: NodeLevel) -> void:
 
 ## Every AI hero still on their feet.
 func members() -> Array[Fighter]:
-	return level.party_fighters().filter(func(h: Fighter) -> bool:
+	return level.heroes.filter(func(h: Fighter) -> bool:
 		return h.is_up() and level.driver(h) == null)
 
 

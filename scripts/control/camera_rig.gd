@@ -152,9 +152,9 @@ func _physics_process(delta: float) -> void:
 func _fade_companions(delta: float) -> void:
 	var frame := Engine.get_physics_frames()
 	if frame != _wants_frame:
-		for other: Fighter in _wants:
+		for other: Variant in _wants:
 			if is_instance_valid(other):
-				other.rig.see_through(move_toward(other.rig.faded(), _wants[other], delta * 4.0))
+				(other as Fighter).rig.see_through(move_toward(other.rig.faded(), _wants[other], delta * 4.0))
 		_wants.clear()
 		_wants_frame = frame
 	for other: Fighter in get_tree().get_nodes_in_group("fighters"):
@@ -179,7 +179,7 @@ func _crowds(other: Fighter) -> bool:
 func _covers(other: Fighter, what: Fighter) -> bool:
 	var body := other.body_line()
 	var near := Geometry3D.get_closest_points_between_segments(camera.global_position, what.chest(), body[0], body[1])
-	return near[0].distance_to(near[1]) < COVER * maxf(1.0, float(other.data.look.scale) * float(other.data.look.bulk))
+	return near[0].distance_to(near[1]) < COVER * maxf(1.0, float(other.data.look.scale) * float(other.data.look.get("bulk", 1.0)))
 
 
 func _on_hit(attacker: Node3D, victim: Node3D, result: int, _at: Vector3) -> void:

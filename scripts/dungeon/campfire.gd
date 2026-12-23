@@ -11,12 +11,14 @@ func _build() -> void:
 		var log_mesh := block(Vector3(0.12, 0.12, 0.8), Vector3(0, 0.08, 0), Color("3a2818"))
 		log_mesh.rotation = Vector3(0.25, TAU * i / 5.0, 0)
 	block(Vector3(0.25, 0.3, 0.25), Vector3(0, 0.25, 0), Color("ff8a30"), 3.0)
+	Graphics.embers(self, Vector3(0, 0.4, 0), 18, 0.2)
 	var light := OmniLight3D.new()
 	light.light_color = Color("ff9a4a")
 	light.light_energy = 2.0
 	light.omni_range = 8.0
 	light.shadow_enabled = true
 	light.position.y = 1.0
+	Graphics.dress_light(light)
 	add_child(light)
 
 
@@ -47,6 +49,8 @@ func use(_hero: Fighter) -> void:
 		hero.spent = {}
 		hero.mana_tapped = 0
 	Talents.camped(level.heroes)  # Inspiring Leader
+	level.rest_beasts()
+	level.forage_treats()
 	Run.rests += 1
 	Tension.add(Tension.REST, "Hours pass")
 	Events.say("The party rests a while", Color("e0913a"))

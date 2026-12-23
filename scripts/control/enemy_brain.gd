@@ -88,6 +88,13 @@ func _physics_process(delta: float) -> void:
 		fighter.intent.move = away.normalized()
 		fighter.intent.sprint = true
 		return
+	if fighter.has_effect("eating"):
+		# A thrown treat (Beasts.toss): nothing else matters for a few seconds.
+		fighter.target = null
+		var at: Vector3 = fighter.get_meta("treat_at", fighter.global_position)
+		if steer_to(at, 0.7):
+			fighter.intent.face = at - fighter.global_position
+		return
 	if pack.state == Pack.State.PARLEY:
 		fighter.target = null
 		if pack.speaker:
@@ -186,6 +193,7 @@ func _on_noise(at: Vector3, radius: float, source: Node3D) -> void:
 
 
 func _on_attacked(source: Fighter) -> void:
+	fighter.effects.erase("eating")
 	# Wait for the damage to land: a clean kill raises no alarm by itself.
 	_after_attack.call_deferred(source)
 

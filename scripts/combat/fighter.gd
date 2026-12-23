@@ -103,6 +103,8 @@ var challenge_wait := 0.0        ## seconds before breaking the challenge burns 
 var sneak_wait := 0.0
 var war_waits := {}               ## the Fighter subclasses' every-few-seconds clocks: WarPaths.ready
 var rival: Fighter               ## in a duel of honour: the only one this fighter will strike or be struck by
+var master: Fighter              ## a bonded beast's Ranger (Beasts)
+var beast: Fighter               ## a Master of Hounds' beast, walking with them
 var lurking := false             ## looks like a stain on the floor. Nobody can see it, so nobody can aim at it.
 var drained := 0.0               ## health a hero can't win back until they camp
 var last_type := ""              ## damage type of the last thing that hurt them
@@ -252,6 +254,7 @@ func _ready() -> void:
 		lantern.light_energy = 1.5
 		lantern.shadow_enabled = true
 		lantern.position = Vector3(-0.35, 2.1, -0.7)
+		Graphics.dress_light(lantern)
 		add_child(lantern)
 
 
@@ -334,18 +337,23 @@ func vigour() -> float:
 
 
 ## Downed, still in this level, and not on somebody's shoulder.
+## A Ranger's bonded beast, not a hero: it has no seat, no pack, no Dread, and nobody carries it.
+func is_beast() -> bool:
+	return master != null
+
+
 func needs_help() -> bool:
 	return state == State.DOWNED and not escaped and carried_by == null
 
 
 ## A dead hero lying where they fell. Carried out, the healer in town can raise them; left, they're lost.
 func body_left() -> bool:
-	return state == State.DEAD and faction == Faction.PARTY and visible and not escaped and carried_by == null
+	return state == State.DEAD and faction == Faction.PARTY and visible and not escaped and carried_by == null and not is_beast()
 
 
 ## Someone can be lifted onto a shoulder: the stable fallen, and the dead.
 func carriable() -> bool:
-	return (needs_help() and stable) or body_left()
+	return not is_beast() and ((needs_help() and stable) or body_left())
 
 
 func in_stance() -> bool:
@@ -494,6 +502,8 @@ func sees_by() -> Run.Light:
 
 ## fill: what a second of pitch darkness adds to the meter. ease: what a second of full light takes off.
 func add_dread_meter(amount: float) -> void:
+	if is_beast():
+		return
 	if amount > 0.0 and Spells.hearthguarded(self):
 		amount *= Spells.HEARTH_DREAD  # Hearthguard
 	if amount > 0.0 and feature("steel_will") > 0.0:
@@ -975,6 +985,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		damage *= Domains.flare(self, source, swing)  # Warding Flare
 	damage += ClassFeatures.extra_damage(source, self, swing.heavy, caught_unaware or guided) * source.vigour()
 	damage += RangerPaths.imbued_hit(source, self, swing)  # Imbued Arrows
+	damage += Beasts.bite(source, self, swing.heavy)  # a bonded beast on its Ranger's quarry
 	damage = Talents.extra(source, self, swing, damage)  # Impaler, Furious Charge
 	damage *= ClassFeatures.enmity(source, self)
 	damage = Spells.protect(source, self, damage)
@@ -988,6 +999,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	RangerPaths.was_hit(self, source)  # Hard to Pin
 	Materials.struck(self, source, swing)  # Stormglass
 	Talents.landed(source, self, swing)  # Slasher, Bludgeoner
+	Beasts.coordinated(source, self)  # Coordinated Hunt
 	if source.data.has("drains") and faction == Faction.PARTY:
 		_drain(source, swing, before - hp)
 	Sfx.play("hit", self)
@@ -1161,6 +1173,7 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 		(brain as EnemyBrain).hurt_by[source] = float((brain as EnemyBrain).hurt_by.get(source, 0.0)) + amount  # the Fallen Saint's Vow
 	if faction == Faction.PARTY:
 		amount = ArcanePaths.ward(self, amount)  # Arcane Ward, Projected Ward
+		amount = Beasts.shielded(self, amount)  # Coordinated Hunt
 	if temp_hp > 0.0:
 		var soaked := minf(temp_hp, amount)
 		temp_hp -= soaked
@@ -1302,7 +1315,8 @@ func _fall() -> void:
 	if feature("challenge") > 0.0:
 		ClassFeatures.forget(self)
 	Spells.lose_focus(self)
-	exhaustion = minf(exhaustion + FALL_EXHAUSTION, MAX_STRAIN)
+	if not is_beast():
+		exhaustion = minf(exhaustion + FALL_EXHAUSTION, MAX_STRAIN)
 	target = null
 	_buffer = ""
 	put_down()

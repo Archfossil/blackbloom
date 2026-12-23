@@ -119,7 +119,7 @@ static func sight(hero: Fighter) -> float:
 	var light := hero.sees_by()
 	if light == Run.Light.DARK and Talents.has(hero, "skulker"):
 		light = Run.Light.TORCH  # Skulker: Keensense
-	return float(hero.data.spot_traps) * hero.vigour() * float(Run.TRAP_SIGHT[light]) * (SPRINT_SIGHT if hero.sprinting else 1.0)
+	return float(hero.data.get("spot_traps", 0.0)) * hero.vigour() * float(Run.TRAP_SIGHT[light]) * (SPRINT_SIGHT if hero.sprinting else 1.0)
 
 
 func spot() -> void:
