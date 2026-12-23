@@ -11,6 +11,7 @@ var light := false
 var heavy := false
 var special := -1          ## 0 = X, 1 = Y
 var ability := -1          ## 0-7
+var cantrip := -1          ## load this cantrip (its index in Fighter.cantrips) onto Y
 var dodge := false
 var sprint := false
 var crouch := false
@@ -26,6 +27,7 @@ func clear() -> void:
 	heavy = false
 	special = -1
 	ability = -1
+	cantrip = -1
 	dodge = false
 	sprint = false
 	# crouch is a stance, not a press: whoever drives the fighter sets it explicitly.

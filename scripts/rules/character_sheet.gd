@@ -38,6 +38,8 @@ var feats: Array[String] = []
 ## the order they sit on the buttons. Paladins: Fighting Style.
 var spells: Array[String] = []
 var style := ""
+## Clerics: which Channel Divinity their button calls on, "destroy_the_profane" or "warmth_of_home".
+var channel := ""
 ## Wizards: their second colour (Spells.WIZARD_COLOURS), beside Blue. Their School is calling_choice.
 var colour := ""
 ## Rogues: the Exploits they know (Exploits.ROGUE), best first, and their Specialist skills.
@@ -155,6 +157,10 @@ func tidy_feats() -> void:
 		colour = ""
 	elif not colour in Spells.WIZARD_COLOURS:
 		colour = Spells.WIZARD_COLOURS[0]
+	if job != "Cleric":
+		channel = ""
+	elif not channel in channels():
+		channel = channels()[0]
 	if Spells.casts_spells(job):
 		feats.clear()
 		tidy_spells()
@@ -197,7 +203,7 @@ func tidy_spells() -> void:
 	var kept: Array[String] = []
 	for cantrips: bool in [true, false]:
 		var open := Spells.open_to(job, calling_choice, level, cantrips, spell_colours())
-		var limit := spell_limit(cantrips)
+		var limit := spell_choices(cantrips)
 		var mine: Array[String] = []
 		for id in spells:
 			if id in open and not id in mine and mine.size() < limit:
@@ -237,6 +243,22 @@ func chosen_spells(cantrips: bool) -> Array[String]:
 	var gifts := Spells.granted(job, calling_choice, MAX_LEVEL)
 	return spells.filter(func(id: String) -> bool:
 		return not id in gifts and (int(Spells.DIVINE[id].level) == 0) == cantrips)
+
+
+## What a Cleric's Channel Divinity button can call on: Destroy the Profane, and the Domain's own.
+func channels() -> Array[String]:
+	var out: Array[String] = ["destroy_the_profane"]
+	if calling_choice == "Hearth":
+		out.append("warmth_of_home")
+	return out
+
+
+## How many cantrips or spells the hero picks: the class table, less what the Oath or Domain gives,
+## which counts toward it (so every caster fits their buttons). Camp spells take no button and don't.
+func spell_choices(cantrips: bool) -> int:
+	var given := Spells.granted(job, calling_choice, level).filter(func(id: String) -> bool:
+		return (int(Spells.DIVINE[id].level) == 0) == cantrips and not Spells.DIVINE[id].get("camp", false))
+	return maxi(spell_limit(cantrips) - given.size(), 0)
 
 
 ## How many cantrips, or spells known or prepared, the class table allows now.
@@ -498,7 +520,7 @@ func defense_bonus(worn: Variant = null) -> float:
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
-		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "exploits": exploits, "specialties": specialties}
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "exploits": exploits, "specialties": specialties}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -529,10 +551,11 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.spells.assign(from.get("spells", []))
 	sheet.style = str(from.get("style", ""))
 	sheet.colour = str(from.get("colour", ""))
+	sheet.channel = str(from.get("channel", ""))
 	sheet.exploits.assign(from.get("exploits", []))
 	sheet.specialties.assign(from.get("specialties", []))
 	if sheet.job == "Fighter" and sheet.feats.is_empty() or Spells.casts_spells(sheet.job) and sheet.calling_choice.is_empty() \
-			or sheet.job == "Wizard" and sheet.colour.is_empty() \
+			or sheet.job == "Wizard" and sheet.colour.is_empty() or sheet.job == "Cleric" and sheet.channel.is_empty() \
 			or sheet.job == "Rogue" and sheet.specialties.is_empty():
 		sheet.tidy_feats()  # saved before Fighters had Feats, casters an Oath or Domain, or Rogues Specialist
 	return sheet

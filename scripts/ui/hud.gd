@@ -500,7 +500,9 @@ func _slot(at: Vector2, me: Fighter, id: String, key: String) -> void:
 	if id == "lay_on_hands" and remains:
 		title = "Lay Hands %d" % ceili(ClassFeatures.pool(me))
 	elif not remains:
-		title += " (rest)" if id in ["destroy_the_profane", "warmth_of_home"] else " (camp)"
+		title += " (rest)" if id in ["destroy_the_profane", "warmth_of_home", "channel_divinity"] else " (camp)"
+	elif id == "channel_divinity":
+		title = Abilities.DATA[AbilityRunner.channel_pick(me)].name
 	if not me.hands_free_for(id):
 		title = "Hands full"
 	Ui.text(self, at + Vector2(0, 5), title, 15, Ui.BONE if ready_now else Color(Ui.BONE, 0.4), Ui.CENTER)

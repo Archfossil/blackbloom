@@ -240,7 +240,7 @@ static func has_left(f: Fighter, id: String) -> bool:
 		"lay_on_hands": return pool(f) >= 1.0
 		"action_surge": return not f.spent.has(id)
 		"rally": return float(f.spent.get(id, 0.0)) < f.feature("rally_uses")
-		"destroy_the_profane", "warmth_of_home": return Spells.channel_left(f)
+		"destroy_the_profane", "warmth_of_home", "channel_divinity": return Spells.channel_left(f)
 	return true
 
 

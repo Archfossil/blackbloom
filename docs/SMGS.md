@@ -112,17 +112,17 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Time:** a minute is 30 seconds; "until your next turn" is 4. **Concentration:** one at a time, and a new one ends the old. Going down, a broken guard or a heavy blow ends it.
 - **Divine Smite** (level 2) is a strike on X: if it lands, it spends dice up to your highest spell level for 1d8 a die and the Mana Roll in Radiant, and 1d8 more on the undead. A miss spends nothing.
 - **Spells:** White, and the Oath's colour; only those that work in a fight. Cantrips: Holy Flame, Hearthflame, Word of Radiance. Level 1: Bless (+15% damage, harm wears off a quarter faster), Command (the word from the stick: forward Approach, back Grovel, left Drop, right Flee, none Halt; half as long on the speechless), Guiding Bolt (the next blow can't be parried), Mend Wounds, Sanctuary, Shield of Faith. Level 2: Spirit Weapon, Warding Bond. Lesser Wonder, Prayer of Mending and Hearth's Welcome come with the Cleric. Known: cantrips 1/1/2/2 and spells 2/3/3/4 at levels 2 to 5, learned in training and swapped in the inn's yard.
-- **The bar:** Challenge, Lay on Hands and Refocus, then the spells in the order the Paladin keeps them; the yard chooses which sit on it when there are more than 8. Searing Smite goes on Y.
+- **The bar:** Challenge, Lay on Hands and Refocus, then the spells in the order the Paladin keeps them; the yard chooses which sit on it when there are more than 8. Searing Smite goes on Y (now on the bar: see the caster buttons rulings).
 - **Fighting Style** (level 2, in training, for good): Defence +1 Defense in armour; Duelling +16 a blow one-handed with no other weapon; Great Weapon Fighting, Heavy weapons' dice as if 1s and 2s were rerolled; Protection, shield up, a blow on a friend beside you does half and your shield's guard pays, every 3 seconds.
 - **Divine Health** (level 3) waits for diseases. **Lay on Hands** also cures poison, bleeding and burning, for 5 points.
 - **Level 5:** Multi-Attack as the Fighter's. **Aura of Protection:** you and friends within 3 m shake off harm faster, and take less from bursts and traps, 10% a point of ATT Mod Value, at least 10%.
-- **Oath of the Avenger,** the one written on the class page, now; the other seven wait for the subclasses stage. Oath of Enmity: +20% on the challenged foe while no other foe is within 2 m. Pursuing Step: a dodge toward it goes twice as far. Retribution (level 4): when it hurts a friend, your next hit on it within 4 seconds adds 1d8 Radiant. Searing Smite at level 2 (on Y: the next melee hit adds 1d6 and the Mana Roll in Heat, and sets it alight), Hold Fast at level 5 (a root it may break every 3 seconds).
+- **Oath of the Avenger,** the one written on the class page, now; the other seven wait for the subclasses stage. Oath of Enmity: +20% on the challenged foe while no other foe is within 2 m. Pursuing Step: a dodge toward it goes twice as far. Retribution (level 4): when it hurts a friend, your next hit on it within 4 seconds adds 1d8 Radiant. Searing Smite at level 2 (the next melee hit adds 1d6 and the Mana Roll in Heat, and sets it alight), Hold Fast at level 5 (a root it may break every 3 seconds).
 - **Advantage, from now on:** on one blow, it can't be parried; lasting, +20%.
 
 ## Rulings (2026-12-22, the Cleric)
 
 - **The old powers leave the Cleric:** Shield Bash, Force Wave, Dispel Wards, Mend, Brace, War Cry, Tongues, To My Side, Hush and Second Wind. Divine Healer and Warpriest stay.
-- **Prepared spells are the buttons:** X and Y take the first two, then the bar: Refocus, Channel Divinity from level 2, the rest. Domain spells are always prepared but still need a button. A Cleric prepares at a camp (a dungeon campfire or a road camp) and in the inn's yard, from the whole White and Red list; chosen at creation too.
+- **Prepared spells are the buttons:** the first levelled spell on X, the cantrips on Y, then the bar: Refocus, Channel Divinity from level 2, the rest (as the caster buttons rulings changed it). Domain spells are always prepared, and count toward the table. A Cleric prepares at a camp (a dungeon campfire or a road camp) and in the inn's yard, from the whole White and Red list; chosen at creation too.
 - **Cantrips run short:** besides the Domain's Hearthflame, White and Red have Holy Flame, Word of Radiance and Lesser Wonder (a slam, shudder or boom up to 9 m away that foes go to look at). The fourth cantrip at level 4 waits for more.
 - **A short rest is a node secured:** Channel Divinity comes back, and Corrupt dice are clean, for the Paladin too. Burned dice wait for camp. Channel Divinity: once from level 2, twice at 5, and camping restores it too.
 - **Destroy the Profane:** undead within 9 m glow for the save; those that fail run from you for 30 seconds, until something hurts them. Level 5: ordinary undead are destroyed instead; elite ones are only frightened.
@@ -145,7 +145,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 
 ## Rulings (2026-12-22, the Ranger)
 
-- **The old powers leave the Ranger:** Piercing Shot, Read Tracks, Field Dressing, Go to Ground, Volley, Whistling Arrow, Snare, Barbed Arrow and Pinning Shot. Ready Bow stays on X (it's how you shoot), Favoured Quarry goes on Y; Refocus, Primeval Awareness and the spells on the bar.
+- **The old powers leave the Ranger:** Piercing Shot, Read Tracks, Field Dressing, Go to Ground, Volley, Whistling Arrow, Snare, Barbed Arrow and Pinning Shot. Ready Bow stays on X (it's how you shoot), Favoured Quarry goes on Y until the cantrips take it at level 2, then leads the bar; Refocus, Primeval Awareness and the spells on the bar.
 - **Favoured Quarry:** one foe you can see, seen through walls; the Quarry Die (d4, d6 at level 5) on weapon hits, in full from heavies and shots, half from light blows. Until it dies, you mark another, or you camp.
 - **Wilderness Explorer:** wagon posts work at the hero's own level now, and a Ranger counts 2 higher as Guide, Quartermaster or Warden; a Quartermaster forages a d6 a level. Forage and Scout Ahead roll with advantage. The Outrider waits for that post.
 - **Snare Kit:** at camp only, the forager's roll gives +5 Camp Supplies for each 5.
@@ -157,7 +157,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 
 ## Rulings (2026-12-22, the Wizard)
 
-- **The old powers leave the Wizard:** Channel, Force Wave, Dispel Wards, Mend, Blink, Fireball, Tongues, Glyph, Hush and Frost Ring, and the staff's ranged stance. A Light Crossbow takes its place: Ready Crossbow on X, the first spell on Y, Refocus and the rest of the spells on the bar, up to eight.
+- **The old powers leave the Wizard:** Channel, Force Wave, Dispel Wards, Mend, Blink, Fireball, Tongues, Glyph, Hush and Frost Ring, and the staff's ranged stance. A Light Crossbow takes its place: Ready Crossbow on X, the cantrips on Y, Refocus and the spells on the bar, up to eight.
 - **Colours:** Blue, and Red or Black chosen at creation. The spellbook is every spell in the game of the Wizard's colours they can cast; they prepare from it at camp or in the yard, like the Cleric. Arcane, from WIS, on the Cleric's mana table.
 - **Cantrips:** Spark Lance (28 Heat), Frost Needle (20 Cold, slowed), Charged Edge (the next melee hit adds 20 Shock, and no parrying for 4 s), Void Lash (28 Eldritch and no healing, if it doesn't dodge) and Glimmer (a light for the level). Unseen Hand is out.
 - **Level 1:** Arcane Darts (three, seeking, past every defence), Burning Fan, Grip of Shadow (rooted), Lull (the weakest foes where you aim fall asleep), Thunder Clap (pushed back) and Ward (5% less a point of the Mana Roll for 4 s, 60% at most). Feather Step is out.
@@ -165,6 +165,13 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Red area spells hurt friends**, with the usual friendly-fire share.
 - **Arcane Recovery:** when a node is secured, a Burned die comes back, two at level 5, once between camps. **Scholar** (level 2): glyphs are disarmed in half the time, and Use Magic Device rolls with advantage. **Source Adept** (level 5): a fifth less time to dodge your spells. Rituals wait.
 - **The Evoker** at level 3, the other schools later: gain Red, or Black if you had Red. Sculpt Spells: your area spells spare friends. Potent Cantrip: a dodged Spark Lance still does half. Overcharge (level 5): a Red spell's die that rolls its highest rolls again, once. Evocation Savant waits for spell copying.
+
+## Rulings (2026-12-22, caster buttons)
+
+- **Ten buttons, no more:** X, Y and the eight on the bar. No second modifier and no spell wheel.
+- **One cantrip button:** every caster's cantrips share Y. Y casts the one loaded; LB + Y loads the next, and the HUD names it. The yard and the camp choose which is loaded first. Ally AI loads what it wants. X stays the class's own: Divine Smite, Ready Bow, Ready Crossbow, or a Cleric's first spell. The Ranger's Quarry, and the Paladin's Searing Smite, move to the bar.
+- **One Channel Divinity button:** it calls on Destroy the Profane, or for the Hearth, Warmth of Home, whichever the Cleric chose in the yard or at camp. An AI Cleric picks Warmth of Home when two friends near are hurt.
+- **What the Oath or Domain gives counts toward the class table** of cantrips, spells known or prepared, so a level 1 Hearth Cleric chooses two cantrips and no spells beside the Domain's. Camp spells take no button and don't count. With all three, every caster fits at level 5 with a slot or two to spare.
 
 ## Stages
 

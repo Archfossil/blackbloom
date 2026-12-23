@@ -2,7 +2,7 @@ extends Node
 ## Every binding in the game, in one table. Edit BINDINGS to rebind.
 ## Controller layout (Xbox names):
 ##   LT lock-on | RT heavy | RB light | LB ability modifier
-##   X special 1 | Y special 2 | A dodge, or interact when unlocked and prompted
+##   X special 1 | Y special 2 (a caster's cantrip; LB + Y the next) | A dodge, or interact when unlocked and prompted
 ##   B pressed: next target, while locked on. B held: the D-Pad gives the party orders
 ##   LB + B held: the D-Pad picks who they are for, down for everyone
 ##   D-Pad 4 abilities, LB + D-Pad 4 more | L3 sprint | R3 crouch, LB + R3 torch or lantern | View swap hero | Menu pause

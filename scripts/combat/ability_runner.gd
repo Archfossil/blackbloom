@@ -28,6 +28,9 @@ static func fire(f: Fighter, id: String) -> void:
 			_or_refund(f, id, ClassFeatures.get_over_here(f))
 		"refocus":
 			_or_refund(f, id, Spells.refocus(f))
+		"channel_divinity":
+			var pick := channel_pick(f)
+			_or_refund(f, id, Spells.warmth_of_home(f) if pick == "warmth_of_home" else Spells.destroy_the_profane(f))
 		"destroy_the_profane":
 			_or_refund(f, id, Spells.destroy_the_profane(f))
 		"warmth_of_home":
@@ -147,6 +150,18 @@ static func smoke(f: Fighter) -> void:
 
 static func volley_spot(f: Fighter) -> Vector3:
 	return f.target.global_position if is_instance_valid(f.target) else _aim_spot(f, 18.0)
+
+
+## Which Channel Divinity the button calls on: the one the Cleric chose, or for a hero the AI
+## drives, Warmth of Home when two friends near are hurt and Destroy the Profane otherwise.
+static func channel_pick(f: Fighter) -> String:
+	var pick := String(f.data.get("channel", "destroy_the_profane"))
+	if f.feature("keeper") <= 0.0:
+		return "destroy_the_profane"
+	if f.brain is AllyBrain and (f.brain as AllyBrain).active:
+		var hurt := to_heal(f, 9.0).filter(func(h: Fighter) -> bool: return h.hp < h.max_hp * 0.5 or h.needs_help())
+		return "warmth_of_home" if hurt.size() >= 2 else "destroy_the_profane"
+	return pick
 
 
 static func foes_within(f: Fighter, radius: float) -> Array[Fighter]:

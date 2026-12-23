@@ -92,6 +92,8 @@ const DATA := {
 	# --- Cleric: Channel Divinity ---
 	"destroy_the_profane": {"name": "Destroy the Profane", "cooldown": 2.0, "stamina": 0.0, "cast": 0.6, "noise": 12.0,
 		"desc": "The undead near you flee, or at level 5 fall. Channel Divinity."},
+	"channel_divinity": {"name": "Channel Divinity", "cooldown": 2.0, "stamina": 0.0, "cast": 0.6, "noise": 12.0,
+		"desc": "Destroy the Profane, or your Domain's own: whichever you chose in town or at camp."},
 	"warmth_of_home": {"name": "Warmth of Home", "cooldown": 2.0, "stamina": 0.0, "cast": 0.6,
 		"desc": "Every friend near you heals. Channel Divinity."},
 	# --- Ranger: Primordial spells and Primeval Awareness ---

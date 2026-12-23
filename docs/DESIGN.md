@@ -75,7 +75,7 @@ Strength is in `HeroKits.FEATURES`: dice become their average, and a tabletop po
 | Fighter | Battle Stamina | Second Wind in two thirds of the time, for 48 instead of 40 |
 | Cleric | Divine Healer | Mend restores 44 instead of 28 |
 | Rogue | Sneak Attack | +28 a die on a hit with a Finesse, Precision or ranged weapon, at most every 4 s, if the foe hasn't noticed them, is guided or blinded, or a friend stands within 2.5 m of it |
-| Ranger | Favoured Quarry (on Y) | One foe, seen through walls: +20 from heavies and shots, +10 from light blows; a d8's worth for a Monster Slayer on what they hunt |
+| Ranger | Favoured Quarry (on Y, the bar once there are cantrips) | One foe, seen through walls: +20 from heavies and shots, +10 from light blows; a d8's worth for a Monster Slayer on what they hunt |
 | Wizard | Arcane Recovery | When a node is secured, a Burned mana die back (two at level 5), once per camp |
 
 What's been used is in `Fighter.spent`, carried between nodes and cleared by camping. AI heroes use all of them, and don't waste a challenge or quarry on minions.
@@ -542,6 +542,12 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - **Quarry:** `ClassFeatures.quarry_die`, `slays`, `kind_of` (the monster's type) and `lore`.
 - **Road:** `Journey.level_of` is the post holder's level, plus `EXPLORER` for a Ranger; `Journey.explorer` and `has_snares` for foraging; `main._land_reader` and `Journey.land_read` for Primeval Awareness.
 - **AI:** `AllyBrain._fight_like_a_ranger`. **Playthrough:** `ranger` puts a Ranger in the Rogue's place.
+
+## Caster buttons: `HeroKits.caster_moves`, `Fighter.cantrips`
+
+- **Y is the cantrips:** `caster_moves` puts them in `cantrips`; `Fighter.special_list()` puts the loaded one (`loaded_cantrip`, `cantrip_at`) second. `Intent.cantrip` loads one: the player's LB + Y, or `AllyBrain._try` when it wants a cantrip that isn't loaded. `Fighter.has_move` counts the cantrips, and Channel Divinity's two.
+- **Channel Divinity** is one ability, `channel_divinity`; `AbilityRunner.channel_pick` reads `CharacterSheet.channel`, or for an AI hero, chooses.
+- **The table:** `CharacterSheet.spell_choices` is the class table less what the Oath or Domain gives (camp spells aside).
 
 ## The Wizard: `Spells` (Arcane section), `HeroKits.wizard_features`, `HeroKits.wizard_moves`
 

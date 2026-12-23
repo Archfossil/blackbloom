@@ -275,7 +275,10 @@ func _attack() -> void:
 	else:
 		_shield_button()
 	if seat.just_pressed("special_2"):
-		fighter.intent.special = 1
+		if seat.pressed("modifier") and fighter.cantrips.size() > 1:
+			fighter.intent.cantrip = fighter.cantrip_at + 1  # LB + Y: the next cantrip on Y
+		else:
+			fighter.intent.special = 1
 	fighter.intent.ability = -1 if ordering() else seat.ability_pressed()
 	if locked:
 		return

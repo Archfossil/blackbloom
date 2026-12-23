@@ -415,7 +415,7 @@ func _fight_like_a_fighter(foe: Fighter, distance: float, crowd: int) -> void:
 ## Mana is short, so the bow does most of the work.
 func _fight_like_a_ranger(foe: Fighter, distance: float, crowd: int, hurt: bool) -> void:
 	var can := func(id: String) -> bool:
-		return id in fighter.abilities and fighter.cooldown_left(id) <= 0.0 and Spells.affordable(fighter, id)
+		return fighter.has_move(id) and fighter.cooldown_left(id) <= 0.0 and Spells.affordable(fighter, id)
 	var held := not fighter.concentrating.is_empty()
 	if hurt and can.call("natural_healing") and not AbilityRunner.to_heal(fighter, ClassFeatures.TOUCH).is_empty():
 		_try("natural_healing")
@@ -443,7 +443,7 @@ func _fight_like_a_ranger(foe: Fighter, distance: float, crowd: int, hurt: bool)
 ## in it, then bolts and hexes from where they stand.
 func _fight_like_a_wizard(foe: Fighter, distance: float, crowd: int) -> void:
 	var can := func(id: String) -> bool:
-		return (id in fighter.abilities or id in fighter.special_list()) and fighter.cooldown_left(id) <= 0.0 and Spells.affordable(fighter, id)
+		return fighter.has_move(id) and fighter.cooldown_left(id) <= 0.0 and Spells.affordable(fighter, id)
 	var clear := func(centre: Vector3, radius: float, ahead: bool) -> bool:
 		return not Spells.caught(fighter, centre, radius, ahead).any(func(other: Fighter) -> bool: return other.faction == fighter.faction)
 	var held := not fighter.concentrating.is_empty()
@@ -491,7 +491,7 @@ func _fight_like_a_wizard(foe: Fighter, distance: float, crowd: int) -> void:
 ## from afar. Exploit Dice run short, so they're spent with some care.
 func _fight_like_a_rogue(foe: Fighter, distance: float, crowd: int, hurt: bool) -> void:
 	var can := func(id: String) -> bool:
-		return (id in fighter.abilities or id in fighter.special_list()) and fighter.cooldown_left(id) <= 0.0
+		return fighter.has_move(id) and fighter.cooldown_left(id) <= 0.0
 	var dice := Exploits.dice_left(fighter)
 	if fighter.hp < fighter.max_hp * 0.35 and crowd >= 2 and can.call("smoke_pellet"):
 		_try("smoke_pellet")
@@ -518,7 +518,7 @@ func _fight_like_a_rogue(foe: Fighter, distance: float, crowd: int, hurt: bool) 
 ## Mana runs short, so the plain blows do most of the work.
 func _fight_like_a_paladin(foe: Fighter, distance: float, crowd: int, hurt: bool) -> void:
 	var can := func(id: String) -> bool:
-		return (id in fighter.abilities or id in fighter.special_list()) and fighter.cooldown_left(id) <= 0.0 and Spells.affordable(fighter, id)
+		return fighter.has_move(id) and fighter.cooldown_left(id) <= 0.0 and Spells.affordable(fighter, id)
 	var mana := Spells.ready_dice(fighter)
 	if hurt and can.call("mend_wounds") and not AbilityRunner.to_heal(fighter, ClassFeatures.TOUCH).filter(func(h: Fighter) -> bool:
 			return h.hp < h.max_hp * 0.5).is_empty():
@@ -543,7 +543,7 @@ func _fight_like_a_paladin(foe: Fighter, distance: float, crowd: int, hurt: bool
 ## A Cleric keeps everyone standing first, turns the dead, and lights up whoever's further off.
 func _fight_like_a_cleric(foe: Fighter, distance: float, crowd: int) -> void:
 	var can := func(id: String) -> bool:
-		return (id in fighter.abilities or id in fighter.special_list()) and fighter.cooldown_left(id) <= 0.0 \
+		return fighter.has_move(id) and fighter.cooldown_left(id) <= 0.0 \
 			and Spells.affordable(fighter, id) and ClassFeatures.has_left(fighter, id)
 	var near := AbilityRunner.to_heal(fighter, 9.0)
 	var hurt := near.filter(func(h: Fighter) -> bool: return h.hp < h.max_hp * 0.5 or h.needs_help())
@@ -588,6 +588,14 @@ func _use_class_ability(foe: Fighter) -> bool:
 
 
 func _try(id: String) -> void:
+	if id in ["destroy_the_profane", "warmth_of_home"] and "channel_divinity" in fighter.abilities:
+		id = "channel_divinity"  # one button: AbilityRunner.channel_pick chooses
+	if id in fighter.cantrips and fighter.loaded_cantrip() != id:
+		if fighter.cooldown_left(id) > 0.0 or not FriendlyFire.caught_by_ability(fighter, id, CLEAR_LANE).is_empty():
+			return
+		fighter.intent.cantrip = fighter.cantrips.find(id)
+		fighter.intent.special = fighter.special_list().find(fighter.loaded_cantrip())
+		return
 	if fighter.cooldown_left(id) > 0.0 or not fighter.hands_free_for(id) or not FriendlyFire.caught_by_ability(fighter, id, CLEAR_LANE).is_empty():
 		return
 	if id in fighter.special_list():

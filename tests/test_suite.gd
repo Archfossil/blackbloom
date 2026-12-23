@@ -4026,8 +4026,8 @@ func _test_training() -> void:
 		menu = main._pause_menu
 	var grown: CharacterSheet = main._sheet_of(0)
 	check(grown.job != "Paladin" or (asked[0].ends_with("Fighting Style") and grown.style in Spells.STYLES
-		and grown.chosen_spells(true).size() == 2 and grown.chosen_spells(false).size() == 3 and "searing_smite" in grown.spells),
-		"a Paladin chooses a Style, two cantrips and three spells, and the Oath adds Searing Smite (%s)" % str(asked))
+		and grown.chosen_spells(true).size() == 2 and grown.chosen_spells(false).size() == 2 and "searing_smite" in grown.spells),
+		"a Paladin chooses a Style, two cantrips and two spells, and the Oath's Searing Smite makes three (%s)" % str(asked))
 	check(menu.heading.ends_with("Improvement"), "level 4 brings an Improvement")
 	for c in main._ui.get_children():
 		if c is DiceTray:
@@ -4583,11 +4583,11 @@ func _test_paladin_sheet() -> void:
 	var p1 := _paladin()
 	check(p1.calling_choice == "Avenger" and p1.style == "" and p1.spells.is_empty() and p1.mana_pool().is_empty(), "level 1: an Oath, and no spells or mana yet")
 	var p2 := _paladin(2)
-	check(p2.style in Spells.STYLES and p2.chosen_spells(true).size() == 1 and p2.chosen_spells(false).size() == 2 and "searing_smite" in p2.spells,
-		"level 2: a Style, a cantrip, two spells, and Searing Smite from the Oath (%s)" % str(p2.spells))
+	check(p2.style in Spells.STYLES and p2.chosen_spells(true).size() == 1 and p2.chosen_spells(false).size() == 1 and "searing_smite" in p2.spells,
+		"level 2: a Style, a cantrip, and two spells, Searing Smite from the Oath among them (%s)" % str(p2.spells))
 	check(not p2.mana_pool().is_empty() and p2.mana_pool()[0] >= 1, "and mana dice")
 	var p5 := _paladin(5)
-	check(p5.chosen_spells(true).size() == 2 and p5.chosen_spells(false).size() == 4 and "hold_fast" in p5.spells, "level 5: two cantrips, four spells, and Hold Fast")
+	check(p5.chosen_spells(true).size() == 2 and p5.chosen_spells(false).size() == 2 and "hold_fast" in p5.spells, "level 5: two cantrips, and four spells, the Oath's two among them")
 	check(p5.spells.all(func(id: String) -> bool: return Spells.DIVINE[id].colour in ["White", "Red"]), "only White and the Avenger's Red")
 	check(Spells.open_to("Paladin", "Avenger", 4, false).all(func(id: String) -> bool: return Spells.cost(id) <= 1) and "spirit_weapon" in Spells.open_to("Paladin", "Avenger", 5, false), "level 2 spells open at level 5")
 	var back := CharacterSheet.from_dict(p5.to_dict())
@@ -4597,9 +4597,10 @@ func _test_paladin_sheet() -> void:
 	var d5 := HeroKits.fighter_data(p5)
 	check(d1.abilities == ["challenge", "lay_on_hands"] and d1.specials.is_empty(), "level 1: Challenge and Lay on Hands, nothing on X or Y")
 	check(not "war_cry" in d2.abilities and not "earthshaker" in d5.abilities and not "shield_bash" in d2.specials, "the Warrior's old powers are gone")
-	check(d2.specials == ["divine_smite", "searing_smite"] and d2.abilities.slice(0, 3) == ["challenge", "lay_on_hands", "refocus"], "level 2: Divine Smite on X, Searing Smite on Y, Refocus on the bar")
-	check(d5.abilities.size() == 8 and d5.features.smite_dice == 2.0 and d5.features.multi_attack == 1.0 and d5.features.aura >= 0.1
-		and d5.features.retribution == 36.0 and not d2.features.has("retribution"), "level 5: a full bar, two smite dice, Multi-Attack and the Aura; Retribution from 4")
+	check(d2.specials == ["divine_smite"] and d2.cantrips.size() == 1 and d2.abilities.slice(0, 3) == ["challenge", "lay_on_hands", "refocus"] and "searing_smite" in d2.abilities,
+		"level 2: Divine Smite on X, the cantrip on Y, Refocus and Searing Smite on the bar")
+	check(d5.abilities.size() == 7 and d5.cantrips.size() == 2 and d5.features.smite_dice == 2.0 and d5.features.multi_attack == 1.0 and d5.features.aura >= 0.1
+		and d5.features.retribution == 36.0 and not d2.features.has("retribution"), "level 5: a bar with room for one more, two smite dice, Multi-Attack and the Aura; Retribution from 4")
 	check(d5.mana[0] == p5.mana_pool()[0] and d5.ess == p5.score("ESS"), "the duel knows the pool")
 	check(is_equal_approx(HeroKits.rerolled_gain("1d10 Slash"), 0.8) and is_equal_approx(HeroKits.rerolled_gain("2d6 Slash"), 4.0 / 3.0), "Great Weapon Fighting, on average")
 	var hands := HeroKits.kit_hands(p2)
@@ -4775,12 +4776,12 @@ func _test_paladin_screens() -> void:
 	main._pause_menu.buttons[2][1].call()
 	await ticks(2)
 	check(main._sheet_of(0).style == "Great Weapon Fighting" and main._pause_menu.heading.ends_with("a new cantrip"), "then a cantrip")
-	for k in 3:
+	for k in 2:
 		main._pause_menu.buttons[0][1].call()
 		await ticks(2)
 	var sheet: CharacterSheet = main._sheet_of(0)
-	check(sheet.spells.size() == 4 and "searing_smite" in sheet.spells and main._pause_menu.heading == "Training", "two spells, and the Oath's Searing Smite (%s)" % str(sheet.spells))
-	check("refocus" in Run.party[0].data.abilities and Run.party[0].data.specials == ["divine_smite", "searing_smite"], "on the bar and on X and Y")
+	check(sheet.spells.size() == 3 and "searing_smite" in sheet.spells and main._pause_menu.heading == "Training", "a spell, and the Oath's Searing Smite (%s)" % str(sheet.spells))
+	check("refocus" in Run.party[0].data.abilities and Run.party[0].data.specials == ["divine_smite"] and Run.party[0].data.cantrips.size() == 1, "on the bar, on X, and the cantrip on Y")
 	main._pause_menu.queue_free()
 	main._caster_spells(0, "")
 	await ticks(1)
@@ -4807,13 +4808,13 @@ func _cleric(level := 1) -> CharacterSheet:
 func _test_cleric_sheet() -> void:
 	section("the Cleric on paper")
 	var c1 := _cleric()
-	check(c1.calling_choice == "Hearth" and c1.chosen_spells(true).size() == 3 and c1.chosen_spells(false).size() == 2, "level 1: the Hearth, three cantrips and two spells prepared (%s)" % str(c1.spells))
+	check(c1.calling_choice == "Hearth" and c1.chosen_spells(true).size() == 2 and c1.chosen_spells(false).size() == 0, "level 1: the Hearth, whose three count toward three cantrips and two spells (%s)" % str(c1.spells))
 	check(["hearthflame", "sanctuary", "mend_wounds"].all(func(id: String) -> bool: return id in c1.spells), "and the Hearth's own: Hearthflame, Sanctuary and Mend Wounds")
 	check(c1.mana_pool()[0] >= 2, "two class mana dice at least")
 	var c4 := _cleric(4)
 	var c5 := _cleric(5)
 	check(c4.chosen_spells(true).size() == 3, "a fourth cantrip waits: White and Red have only three to choose")
-	check(c5.chosen_spells(false).size() == 6 and "wall_of_hearthfire" in c5.spells and "hearths_welcome" in c5.spells, "level 5: six prepared, and the Domain's Hearth's Welcome and Wall of Hearthfire")
+	check(c5.chosen_spells(false).size() == 3 and "wall_of_hearthfire" in c5.spells and "hearths_welcome" in c5.spells, "level 5: six prepared, three of them the Domain's, and Hearth's Welcome, which takes no button")
 	check("guardian_spirits" in Spells.open_to("Cleric", "Hearth", 5, false) and not "guardian_spirits" in Spells.open_to("Cleric", "Hearth", 4, false), "level 3 spells at level 5")
 	check(not "hearthflame" in Spells.open_to("Cleric", "Hearth", 1, true) and "hearthflame" in Spells.open_to("Paladin", "Avenger", 2, true), "what the Domain gives isn't chosen")
 	var back := CharacterSheet.from_dict(c5.to_dict())
@@ -4821,10 +4822,15 @@ func _test_cleric_sheet() -> void:
 	var d1 := HeroKits.fighter_data(c1)
 	var d2 := HeroKits.fighter_data(_cleric(2))
 	var d5 := HeroKits.fighter_data(c5)
-	check(d1.specials.size() == 2 and Spells.known(d1.specials[0]) and d1.abilities[0] == "refocus", "level 1: spells on X and Y, Refocus first on the bar")
+	check(d1.specials.size() == 1 and Spells.cost(d1.specials[0]) > 0 and d1.cantrips.size() == 3 and d1.abilities[0] == "refocus", "level 1: a spell on X, the cantrips on Y, Refocus first on the bar")
 	var old := ["shield_bash", "force_wave", "dispel", "mend", "brace", "war_cry", "tongues", "rescue", "hush", "second_wind"]
 	check(not old.any(func(id: String) -> bool: return id in d1.specials or id in d5.abilities), "the old powers are gone")
-	check("destroy_the_profane" in d2.abilities and "warmth_of_home" in d2.abilities and not "destroy_the_profane" in d1.abilities, "Channel Divinity from level 2")
+	check("channel_divinity" in d2.abilities and not "destroy_the_profane" in d2.abilities and not "channel_divinity" in d1.abilities, "one Channel Divinity button from level 2")
+	var c2 := _cleric(2)
+	var both: Array[String] = ["destroy_the_profane", "warmth_of_home"]
+	check(c2.channel == "destroy_the_profane" and c2.channels() == both, "it calls on Destroy the Profane, or the Hearth's Warmth of Home")
+	c2.channel = "warmth_of_home"
+	check(CharacterSheet.from_dict(c2.to_dict()).channel == "warmth_of_home", "the choice is kept")
 	check(not "hearths_welcome" in d5.abilities and not "hearths_welcome" in d5.specials and d5.abilities.size() <= 8, "camp spells take no button")
 	check(d2.features.channel == 1.0 and d5.features.channel == 2.0 and HeroKits.fighter_data(_cleric(3)).features.sacred_strike == 28.0
 		and d5.features.destroys == 1.0 and not d2.features.has("sacred_strike"), "Channel Divinity once, twice at 5; Sacred Strike at 3; destroying at 5")
@@ -5230,10 +5236,11 @@ func _test_ranger_sheet() -> void:
 		and not "natural_healing" in Spells.open_to("Paladin", "Avenger", 2, false), "Green and Primordial only; the Paladin doesn't get Natural Healing")
 	check(not "spike_growth" in Spells.open_to("Ranger", "Monster Slayer", 4, false) and "spike_growth" in Spells.open_to("Ranger", "Monster Slayer", 5, false), "level 2 spells at level 5")
 	var d2 := HeroKits.fighter_data(r2)
-	check(d2.abilities[0] == "refocus" and d2.features.slayer == 1.0 and is_equal_approx(d2.shot_mult, Spells.ARCHERY), "Refocus first on the bar, Slayer's Mark, Archery")
+	check(d2.specials == ["draw_bow"] and d2.cantrips.size() == 1 and d2.abilities.slice(0, 2) == ["quarry", "refocus"] and d2.features.slayer == 1.0 and is_equal_approx(d2.shot_mult, Spells.ARCHERY),
+		"from level 2 the cantrip takes Y and Quarry leads the bar; Slayer's Mark, Archery")
 	check(not d2.mana.is_empty(), "a mana pool from level 2")
 	var d5 := HeroKits.fighter_data(_ranger(5))
-	check(d5.abilities[1] == "primeval_awareness" and d5.features.has("supernatural_defense") and d5.features.has("multi_attack")
+	check(d5.abilities[2] == "primeval_awareness" and d5.features.has("supernatural_defense") and d5.features.has("multi_attack")
 		and is_equal_approx(d5.features.quarry, 3.5 * HeroKits.HP_SCALE), "level 5: Primeval Awareness, Supernatural Defense, Multi-Attack, a d6")
 	var back := CharacterSheet.from_dict(r2.to_dict())
 	check(back.spells == r2.spells and back.style == "Archery" and back.calling_choice == "Monster Slayer", "kept on the sheet")
@@ -5386,8 +5393,8 @@ func _test_wizard_sheet() -> void:
 	check(w1.chosen_spells(true).size() == 3 and w1.chosen_spells(false).size() == 2, "three cantrips and two spells prepared (%s)" % str(w1.spells))
 	check(w1.spells.all(func(id: String) -> bool: return Spells.DIVINE[id].get("source", "") == "Arcane"), "all of them Arcane")
 	var d1 := HeroKits.fighter_data(w1)
-	check(d1.specials.size() == 2 and d1.specials[0] == "draw_crossbow" and d1.specials[1] == w1.spells[0], "Ready Crossbow on X, the first spell on Y (%s)" % str(d1.specials))
-	check(d1.abilities[0] == "refocus" and d1.abilities.size() == w1.spells.size(), "Refocus, then the other spells (%s)" % str(d1.abilities))
+	check(d1.specials == ["draw_crossbow"] and d1.cantrips == w1.chosen_spells(true), "Ready Crossbow on X, the cantrips on Y (%s)" % str(d1.cantrips))
+	check(d1.abilities[0] == "refocus" and d1.abilities.size() == 1 + w1.chosen_spells(false).size(), "Refocus, then the spells (%s)" % str(d1.abilities))
 	var old := ["channel", "force_wave", "dispel", "mend", "blink", "fireball", "tongues", "glyph", "hush", "frost_ring", "arcane_recovery"]
 	check(not (d1.specials + d1.abilities).any(func(id: String) -> bool: return id in old), "the old powers are gone")
 	check(d1.weapon == "light_crossbow" and Weapons.DATA.light_crossbow.has("ranged"), "a light crossbow in hand")
@@ -5440,6 +5447,14 @@ func _test_wizard_duel() -> void:
 	check(wizard.ranged_mode and wizard.can_shoot(), "the crossbow drawn")
 	AbilityRunner.fire(wizard, "draw_crossbow")
 	check(not wizard.ranged_mode, "and put up")
+	# The cantrips share Y: LB + Y loads the next.
+	var y := wizard.special_list()
+	check(wizard.cantrips.size() == 4 and y.size() == 2 and y[1] == wizard.cantrips[0], "the first cantrip on Y (%s)" % str(y))
+	wizard.intent.cantrip = 1
+	wizard._read_intent()
+	wizard.intent.clear()
+	check(wizard.special_list()[1] == wizard.cantrips[1] and wizard.has_move(wizard.cantrips[3]), "LB + Y loads the next")
+	wizard.cantrip_at = 0
 	# Spark Lance.
 	var hp := orc.hp
 	check(Spells.cast(wizard, "spark_lance") == "", "Spark Lance")

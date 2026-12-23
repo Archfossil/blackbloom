@@ -250,70 +250,79 @@ static func wizard_features(sheet: CharacterSheet) -> Dictionary:
 	return out
 
 
-## Buttons for anyone who casts: the Paladin's, the Cleric's, the Ranger's or the Wizard's.
+## Buttons for anyone who casts: the Paladin's, the Cleric's, the Ranger's or the Wizard's. Every
+## caster's cantrips share Y (LB + Y loads the next), in `cantrips`; X and the bar are the class's.
 static func caster_moves(sheet: CharacterSheet) -> Dictionary:
+	var moves: Dictionary
 	match sheet.job:
 		"Paladin":
-			return paladin_moves(sheet)
+			moves = paladin_moves(sheet)
 		"Ranger":
-			return ranger_moves(sheet)
+			moves = ranger_moves(sheet)
 		"Wizard":
-			return wizard_moves(sheet)
-	return cleric_moves(sheet)
+			moves = wizard_moves(sheet)
+		_:
+			moves = cleric_moves(sheet)
+	moves.cantrips = cantrips_of(sheet)
+	moves.abilities = moves.abilities.slice(0, 8)
+	return moves
 
 
-## A Wizard's buttons: Ready Crossbow on X and their first spell on Y; Refocus, then the rest of
-## the spells in the order the Wizard keeps them, up to eight.
+## A caster's cantrips, in the order they keep them: what Y cycles through.
+static func cantrips_of(sheet: CharacterSheet) -> Array[String]:
+	return sheet.spells.filter(func(id: String) -> bool:
+		return int(Spells.DIVINE[id].level) == 0 and not Spells.DIVINE[id].get("camp", false))
+
+
+## Levelled spells that need a button, in the order the caster keeps them.
+static func _bar_spells(sheet: CharacterSheet) -> Array[String]:
+	return sheet.spells.filter(func(id: String) -> bool:
+		return int(Spells.DIVINE[id].level) > 0 and not Spells.DIVINE[id].get("camp", false))
+
+
+## A Wizard's buttons: Ready Crossbow on X; Refocus, then the spells.
 static func wizard_moves(sheet: CharacterSheet) -> Dictionary:
-	var spells: Array[String] = []
-	for id in sheet.spells:
-		if not Spells.DIVINE[id].get("camp", false):
-			spells.append(id)
 	var abilities: Array[String] = ["refocus"]
-	abilities.append_array(spells.slice(1))
-	return {"specials": ["draw_crossbow"] + spells.slice(0, 1), "abilities": abilities.slice(0, 8)}
+	abilities.append_array(_bar_spells(sheet))
+	return {"specials": ["draw_crossbow"], "abilities": abilities}
 
 
-## A Ranger's buttons: Ready Bow on X and Favoured Quarry on Y; Refocus, Primeval Awareness, then
-## the spells in the order the Ranger keeps them.
+## A Ranger's buttons: Ready Bow on X, Favoured Quarry on Y until there are cantrips to put there;
+## then Quarry leads the bar, before Refocus, Primeval Awareness and the spells.
 static func ranger_moves(sheet: CharacterSheet) -> Dictionary:
+	var specials: Array[String] = ["draw_bow"]
 	var abilities: Array[String] = []
+	if cantrips_of(sheet).is_empty():
+		specials.append("quarry")
+	else:
+		abilities.append("quarry")
 	if sheet.level >= 2:
 		abilities.append("refocus")
 	if sheet.level >= 3:
 		abilities.append("primeval_awareness")
-	abilities.append_array(sheet.spells)
-	return {"specials": ["draw_bow", "quarry"], "abilities": abilities.slice(0, 8)}
+	abilities.append_array(_bar_spells(sheet))
+	return {"specials": specials, "abilities": abilities}
 
 
-## A Cleric's buttons: the first two spells on X and Y; Refocus, Channel Divinity, then the rest.
-## Camp spells take none.
+## A Cleric's buttons: the first spell on X; Refocus, Channel Divinity, then the rest.
 static func cleric_moves(sheet: CharacterSheet) -> Dictionary:
-	var spells: Array[String] = []
-	for id in sheet.spells:
-		if not Spells.DIVINE[id].get("camp", false):
-			spells.append(id)
+	var spells := _bar_spells(sheet)
 	var abilities: Array[String] = ["refocus"]
 	if sheet.level >= 2:
-		abilities.append_array(["destroy_the_profane", "warmth_of_home"] if sheet.calling_choice == "Hearth" else ["destroy_the_profane"])
-	abilities.append_array(spells.slice(2))
-	return {"specials": spells.slice(0, 2), "abilities": abilities.slice(0, 8)}
+		abilities.append("channel_divinity")
+	abilities.append_array(spells.slice(1))
+	return {"specials": spells.slice(0, 1), "abilities": abilities}
 
 
-## A Paladin's buttons: Divine Smite on X and Searing Smite on Y; Challenge, Lay on Hands, Refocus,
-## then the spells in the order the Paladin keeps them, up to eight.
+## A Paladin's buttons: Divine Smite on X; Challenge, Lay on Hands, Refocus, then the spells.
 static func paladin_moves(sheet: CharacterSheet) -> Dictionary:
 	var specials: Array[String] = []
 	var abilities: Array[String] = ["challenge", "lay_on_hands"]
 	if sheet.level >= 2:
 		specials.append("divine_smite")
 		abilities.append("refocus")
-	for id in sheet.spells:
-		if id == "searing_smite":
-			specials.append(id)
-		elif not Spells.DIVINE[id].get("camp", false):
-			abilities.append(id)
-	return {"specials": specials, "abilities": abilities.slice(0, 8)}
+	abilities.append_array(_bar_spells(sheet))
+	return {"specials": specials, "abilities": abilities}
 
 
 ## A Fighter's buttons: the first two strike feats on X and Y; Second Wind, Action Surge and the
@@ -339,7 +348,7 @@ const FEATURE_TEXT := {
 	"Paladin": [["Divine Challenge", "Call out one foe. While you stand, it's burned by holy light whenever it attacks someone else."],
 		["Lay on Hands", "Healing by touch, from a pool that camping refills. It gets a fallen friend back on their feet, and cures poison, bleeding and burning."],
 		["Oath", "The Avenger: see Oath."],
-		["Spells and Divine Smite", "From level 2: Divine spells on the ability bar, cast with mana dice, and a smiting blow on X that burns mana into the foe."],
+		["Spells and Divine Smite", "From level 2: Divine spells, cast with mana dice: cantrips share Y (LB + Y loads the next), the rest go on the ability bar; and a smiting blow on X that burns mana into the foe."],
 		["Fighting Style", "From level 2: Defence, Duelling, Great Weapon Fighting or Protection."],
 		["Divine Health", "From level 3, disease can't touch you."],
 		["Aura of Protection", "From level 5, you and friends close by shake off harm faster, and bursts and traps hurt you less."]],
@@ -347,11 +356,11 @@ const FEATURE_TEXT := {
 		["Fighter Feats", "Two combat techniques, and one more each level. Strikes go on X and Y, the rest on the ability bar."],
 		["Last Stand", "Once between camps, when you'd go down, you stay up and get back your Hit Die's worth of health. Every time at level 5, while your Hit Dice last."],
 		["Battle Stamina", "Your Second Wind comes quicker and heals more."]],
-	"Cleric": [["Spellcasting", "Divine spells, cast with mana dice: cantrips, and spells prepared from the whole list at camp or in town. They take the buttons, X and Y first."],
+	"Cleric": [["Spellcasting", "Divine spells, cast with mana dice: cantrips, and spells prepared from the whole list at camp or in town. The first spell goes on X, the cantrips share Y (LB + Y loads the next), the rest go on the bar."],
 		["Divine Healer", "Every spell of yours that heals, heals more."],
 		["Warpriest", "Heavy armour never gets in the way of your prayers."],
 		["Domain", "The Hearth: see Domain."],
-		["Channel Divinity", "From level 2, once each node you secure or camp (twice at level 5): Destroy the Profane turns the undead to flight, or your Domain's own."],
+		["Channel Divinity", "From level 2, once each node you secure or camp (twice at level 5): Destroy the Profane turns the undead to flight, or your Domain's own. One button: you choose which in town or at camp."],
 		["Sacred Strike", "From level 3, a weapon hit burns with holy light, once every few seconds."]],
 	"Rogue": [["Sneak Attack", "Once every few seconds, a hit with a Finesse, Precision or ranged weapon cuts far deeper, if the foe hasn't noticed you, is guided or blinded, or has one of your friends beside them."],
 		["Specialist", "Two of your trained skills, three at level 5: a d4 on them in town, and Stealth or Sleight of Hand go further still."],
@@ -365,11 +374,11 @@ const FEATURE_TEXT := {
 	"Ranger": [["Favoured Quarry", "Name one foe. Your weapons hurt it more, and you can see where it is through walls, until it dies, you name another or you camp."],
 		["Wilderness Explorer", "On the wagon, as Guide, Quartermaster or Warden, you count as two levels higher. Foraging and scouting ahead, you roll twice and keep the better."],
 		["Fighting Style", "From level 2: Archery, Duelling or Two-Weapon Fighting."],
-		["Spells", "From level 2: Primordial spells, cast with mana dice from WIS. They go on the ability bar."],
+		["Spells", "From level 2: Primordial spells, cast with mana dice from WIS. The cantrip takes Y, so Favoured Quarry moves to the bar, with the spells."],
 		["Subclass", "The Monster Slayer: see Subclass."],
 		["Primeval Awareness", "From level 3, a mana die tells you which kinds of creature haunt the dungeon. On the road, once a day, it tells you what kind of card comes next."],
 		["Multi-Attack", "From level 5, one more light blow in a chain."]],
-	"Wizard": [["Spellcasting", "Arcane spells, cast with mana dice from WIS: cantrips, and spells prepared from your spellbook at camp or in town. Your first spell goes on Y, the rest on the ability bar."],
+	"Wizard": [["Spellcasting", "Arcane spells, cast with mana dice from WIS: cantrips, and spells prepared from your spellbook at camp or in town. Your cantrips share Y (LB + Y loads the next), your spells go on the ability bar."],
 		["Colours", "Blue, and Red or Black, chosen now. Your spellbook holds every spell of your colours you can cast."],
 		["Light Crossbow", "On X: draw it to shoot, put it up to swing it."],
 		["Arcane Recovery", "Once between camps, when a node is secured, a Burned mana die comes back. Two at level 5."],
@@ -422,6 +431,7 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 		out.int_value = sheet.value("INT")
 	if Spells.casts_spells(sheet.job):
 		out.merge(caster_moves(sheet), true)
+	out.channel = sheet.channel
 	if sheet.job == "Wizard":
 		out.weapon = "light_crossbow"
 		if sheet.level >= 2:  # Scholar: glyphs

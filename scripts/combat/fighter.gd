@@ -110,6 +110,9 @@ var hand := {"damage": 1.0, "windup": 1.0, "block": 1.0}
 ## The shield on the arm: {size, capacity, recovery}, or empty. Catalog.shield_guard().
 var shield := {}
 var shield_guard := 0.0            ## what the raised shield can still soak
+## A caster's cantrips share Y: the one loaded is cantrips[cantrip_at].
+var cantrips: Array = []
+var cantrip_at := 0
 ## A shield with the Bash quality puts a bash on X for those whose specials don't have one.
 var bash := false
 ## What's in hand, for the Fighter's Feats: HeroKits.worn_numbers().tags.
@@ -210,6 +213,7 @@ static func spawn(p_id: String, p_data: Dictionary, p_faction: Faction) -> Fight
 	f.rng.randomize()
 	f.specials = p_data.get("specials", [])
 	f.abilities = p_data.get("abilities", [])
+	f.cantrips = p_data.get("cantrips", [])
 	return f
 
 
@@ -502,6 +506,8 @@ func _read_intent() -> void:
 			_buffer_action("heavy")
 	elif intent.light:
 		_buffer_action("light")
+	if intent.cantrip >= 0 and not cantrips.is_empty():
+		cantrip_at = intent.cantrip % cantrips.size()
 	if intent.special >= 0:
 		_buffer_action("special", intent.special)
 	if intent.ability >= 0:
@@ -588,11 +594,27 @@ func has_feat(id: String) -> bool:
 	return id in data.get("feats", []) and Feats.ready(id, gear_tags)
 
 
-## What X and Y do: the specials, after a shield's bash if it has one and they don't.
+## What X and Y do: the specials, after a shield's bash if it has one and they don't, with the
+## loaded cantrip on Y.
 func special_list() -> Array:
+	var out: Array = specials
 	if bash and not "shield_bash" in specials:
-		return ["shield_bash"] + specials
-	return specials
+		out = ["shield_bash"] + specials
+	if not cantrips.is_empty():
+		out = out.slice(0, 1) + [loaded_cantrip()] + out.slice(1)
+	return out
+
+
+## The cantrip on Y, or "" for a hero with none.
+func loaded_cantrip() -> String:
+	return "" if cantrips.is_empty() else String(cantrips[cantrip_at % cantrips.size()])
+
+
+## Has this on X, Y or the bar, or among the cantrips Y cycles through.
+func has_move(id: String) -> bool:
+	if id in ["destroy_the_profane", "warmth_of_home"] and "channel_divinity" in abilities:
+		return id == "destroy_the_profane" or feature("keeper") > 0.0
+	return id in abilities or id in special_list() or id in cantrips
 
 
 ## An overhead blow at someone lying down. It takes a moment, so they may yet crawl out of reach.

@@ -7,7 +7,7 @@ const CONTROLS_TEXT: Array[String] = [
 	"LT / Tab | Lock on (LT is a hold, Tab toggles). B / F: next target",
 	"RB / left click | Light attack from your current guard",
 	"RT / right click | Heavy attack. Just before a blow lands, guard matching: parry",
-	"X, Y / Q, R | Special attacks. Mage and Ranger: X switches between melee and ranged",
+	"X, Y / Q, R | Special attacks. Bow and crossbow: X switches between melee and ranged. Casters: Y is a cantrip, LB + Y / Alt + R loads the next",
 	"A / Space | Dodge. Unlocked with a prompt showing, A interacts instead",
 	"Hold B / F | D-Pad / 1-4 orders the party: forward, regroup, retreat, hold. Repeat one to mean it",
 	"LB + B / Alt + F | D-Pad / 1-4 picks one hero to order. Down / 3: everyone again",
@@ -2615,7 +2615,7 @@ func _caster_growth(i: int) -> void:
 		_ask("%s: Fighting Style" % sheet.name, ["Level 2. Choose one, for good."] as Array[String], styles)
 		return
 	for cantrips: bool in [true, false]:
-		if sheet.chosen_spells(cantrips).size() >= sheet.spell_limit(cantrips):
+		if sheet.chosen_spells(cantrips).size() >= sheet.spell_choices(cantrips):
 			continue
 		var entries: Array = []
 		for id in Spells.open_to(sheet.job, sheet.calling_choice, sheet.level, cantrips, sheet.spell_colours()):
@@ -2653,13 +2653,28 @@ func _caster_spells(i: int, note: String, back := Callable()) -> void:
 		lines.append(note)
 	var moves := HeroKits.caster_moves(sheet)
 	var on: Array = moves.specials + moves.abilities
-	lines.append("On X and Y: %s. On the bar: %s." % [", ".join(moves.specials.map(func(id: String) -> String: return Abilities.DATA[id].name)),
-		", ".join(moves.abilities.map(func(id: String) -> String: return Abilities.DATA[id].name))])
+	var named := func(ids: Array) -> String: return ", ".join(ids.map(func(id: String) -> String: return Abilities.DATA[id].name))
+	lines.append("On X: %s. On the bar: %s." % [named.call(moves.specials) if not moves.specials.is_empty() else "nothing", named.call(moves.abilities)])
+	if not moves.cantrips.is_empty():
+		lines.append("On Y, in turn with LB + Y: %s." % named.call(moves.cantrips))
 	var entries: Array = []
+	if sheet.channels().size() > 1:
+		var other: String = sheet.channels()[(sheet.channels().find(sheet.channel) + 1) % sheet.channels().size()]
+		lines.append("Channel Divinity calls on %s." % Abilities.DATA[sheet.channel].name)
+		entries.append(["Channel Divinity: %s instead" % Abilities.DATA[other].name, func() -> void:
+			sheet.channel = other
+			_set_spells(i, sheet)
+			_caster_spells.call_deferred(i, "Channel Divinity calls on %s." % Abilities.DATA[other].name, back)])
 	for id in sheet.spells:
 		if Spells.DIVINE[id].get("camp", false):
 			continue
-		if not id in on:
+		if id in moves.cantrips and id != moves.cantrips[0]:
+			entries.append(["Put %s first on Y" % Spells.spell_name(id), func() -> void:
+				sheet.spells.erase(id)
+				sheet.spells.push_front(id)
+				_set_spells(i, sheet)
+				_caster_spells.call_deferred(i, "%s is first on Y." % Spells.spell_name(id), back)])
+		elif not id in on and not id in moves.cantrips:
 			entries.append(["Put %s on the bar" % Spells.spell_name(id), func() -> void:
 				sheet.spells.erase(id)
 				sheet.spells.push_front(id)
@@ -2696,6 +2711,8 @@ func _set_spells(i: int, sheet: CharacterSheet) -> void:
 		hero.data = member.data
 		hero.specials = member.data.specials
 		hero.abilities = member.data.abilities
+		hero.cantrips = member.data.get("cantrips", [])
+		hero.cantrip_at = 0
 
 
 ## Clerics and Wizards who could prepare other spells: [index], living ones in the party.
