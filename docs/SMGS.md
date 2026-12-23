@@ -180,7 +180,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Chosen when reached,** in training, for good; Paladins and Clerics at creation. AI companions take the class page's own.
 - **A subclass's spell that isn't in the game** comes in with it, adapted. **Features that lean on missing systems** (Luck, ships, the Help action, opportunity attacks, Initiative) get a natural real-time version, or are shown only.
 - **Level 4 Improvement** becomes the book's "choose two" (a Talent, a class skill, a gear proficiency step, a save step) when Talents arrive; the Attribute Score Increase Talent raises attributes then.
-- **Buttons:** passive features take none; an active one takes a spare bar slot. Later, rebinding at a rest makes the layout the player's own choice.
+- **Buttons:** passive features take none; an active one takes a spare bar slot. Rebinding at a rest makes the layout the player's own choice.
 
 ## Rulings (2026-12-22, the Fighter's subclasses)
 
@@ -238,6 +238,15 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Chosen in training,** from the class's lists (Martial for Fighter and Rogue, Magic for Cleric and Wizard, both for Paladin and Ranger, General and Technical for all), with prerequisites checked. Swapping waits for the rebind-at-rest screen.
 - **AI companions:** Fighter Weapon Discipline (their weapon) and Toughness; Paladin Armor Expert and Toughness; Cleric Combat Casting and Toughness; Rogue Skulker and Field Medic; Ranger Weapon Discipline and Quick; Wizard Arcanist and War Caster. One that isn't open gives way to Toughness, then Durable.
 
+## Rulings (2026-12-23, buttons at a rest)
+
+- **Anything that takes a button** can go on X, Y or any of the bar's eight (D-Pad, and LB + D-Pad), swapping with what's there; a button can be left empty. A caster's Y stays their cantrips, in an order they choose. What has no button waits in the book, and can't be used until it has one.
+- **At a rest:** in the training yard in town, at every campfire, and at the road's night camp. Never mid-fight.
+- **Kept on the sheet.** A move learned later takes the first empty button, or the book if none is; one forgotten leaves its button empty, and gets it back if it's known again. The classes' own layouts are where everyone starts.
+- **The menu screens,** no new art: the buttons by the player's own names for them, then what could go on the one chosen. A drawn controller can come later.
+- **Every hero,** AI companions too. The AI uses what has a button, wherever it is. Each hero's layout is their own in split screen and online.
+- **"Put this spell on the bar"** is gone; preparing and swapping spells stay where they were.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -252,7 +261,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 10. **Levelling and gear.** Heroes carry over and die for good, Experience capped per node, training at the inn up to level 5, a dice tray for rolls outside combat, every class catalogue at the outfitter, worn gear setting a hero's defence and blows, the shield guard, and gear sold back at the market: *in, tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
 11. **A name in town.** Limelight and Influence per hero and town, ill repute, prices and the stall's offers that follow your name, favours, and shut doors: *in, tested headless*. Then dice in the back room, theft and the watch: *in, tested headless*.
 12. **Class features, one class at a time.** *The Fighter is in*: Calling, Last Stand, Feats, Superiority Die, Battle Stamina, Action Surge and Multi-Attack, replacing the Warrior's old powers. *The Paladin is in*: mana, Refocus, Divine Smite, Divine spells, Fighting Style, the Aura of Protection and the Oath of the Avenger. *The Cleric is in*: prepared spells, Channel Divinity (Destroy the Profane, Warmth of Home), Sacred Strike, the Hearth Domain, and a short rest at every node secured. *The Rogue is in*: Sneak Attack, Specialist, Cunning Action, Exploits and Exploit Dice, Uncanny Dodge, Evasion, Rogue's Cant, the kit's buttons and the Thief. *The Ranger is in*: Favoured Quarry, Wilderness Explorer, Fighting Style, Primordial spells, Primeval Awareness, Multi-Attack and the Monster Slayer. *The Wizard is in*: colours, a spellbook and prepared Arcane spells, the Light Crossbow, Arcane Recovery, Scholar, Source Adept and the Evoker. Next: subclasses and Talents.
-13. **Subclasses and Talents, one class at a time.** *The Fighter's are in*: Warmonger, Champion, Guardian, Exalted and Kensei. *The Paladin's are in*: the Avenger, Glory, the Aegis, Virtue and the Blade. *The Cleric's are in*: the Hearth, Life, War, Solar and the Forge. *The Rogue's are in*: the Thief, Assassin, Scout, Chirurgeon and Saboteur. *The Ranger's are in*: the Monster Slayer, Hunter, Stargazer, Witch Hunter and Bounty Hunter. *The Wizard's are in*: the Evoker, Abjurer and Bladesinger. *Talents are in*: a first batch of 23, chosen at the level 4 Improvement.
+13. **Subclasses and Talents, one class at a time.** *The Fighter's are in*: Warmonger, Champion, Guardian, Exalted and Kensei. *The Paladin's are in*: the Avenger, Glory, the Aegis, Virtue and the Blade. *The Cleric's are in*: the Hearth, Life, War, Solar and the Forge. *The Rogue's are in*: the Thief, Assassin, Scout, Chirurgeon and Saboteur. *The Ranger's are in*: the Monster Slayer, Hunter, Stargazer, Witch Hunter and Bounty Hunter. *The Wizard's are in*: the Evoker, Abjurer and Bladesinger. *Talents are in*: a first batch of 23, chosen at the level 4 Improvement. *Buttons at a rest are in.*
 
 ## How characters work
 

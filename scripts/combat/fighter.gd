@@ -606,8 +606,8 @@ func has_feat(id: String) -> bool:
 ## loaded cantrip on Y.
 func special_list() -> Array:
 	var out: Array = specials
-	if bash and not "shield_bash" in specials:
-		out = ["shield_bash"] + specials
+	if bash and not "shield_bash" in specials and not "shield_bash" in abilities:
+		out = ["shield_bash"] + (specials.slice(1) if not specials.is_empty() and String(specials[0]).is_empty() else specials)
 	if not cantrips.is_empty():
 		out = out.slice(0, 1) + [loaded_cantrip()] + out.slice(1)
 	return out
@@ -622,7 +622,7 @@ func loaded_cantrip() -> String:
 func has_move(id: String) -> bool:
 	if id in Spells.CHANNELS and "channel_divinity" in abilities:
 		return id == "destroy_the_profane" or id in data.get("channels", [])
-	return id in abilities or id in special_list() or id in cantrips
+	return not id.is_empty() and (id in abilities or id in special_list() or id in cantrips)
 
 
 ## An overhead blow at someone lying down. It takes a moment, so they may yet crawl out of reach.
@@ -633,6 +633,8 @@ func finish_off(victim: Fighter) -> void:
 
 
 func use_ability(ability: String) -> bool:
+	if ability.is_empty():
+		return false  # a button left empty
 	if not hands_free_for(ability):
 		if brain is AllyBrain and not brain.active:
 			Events.say("That takes both hands. Put the torch away with [%s]" % Controls.label("light_swap"))

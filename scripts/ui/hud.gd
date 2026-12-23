@@ -508,6 +508,8 @@ func _draw_orders(centre: Vector2) -> void:
 
 
 func _slot(at: Vector2, me: Fighter, id: String, key: String) -> void:
+	if id.is_empty():
+		return  # a button left empty
 	var spec: Dictionary = Abilities.DATA[id]
 	var left := me.cooldown_left(id)
 	var remains := ClassFeatures.has_left(me, id)

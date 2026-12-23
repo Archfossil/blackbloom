@@ -1261,6 +1261,7 @@ func _camp() -> void:
 				_camp.call_deferred()])
 	entries.append_array(_forge_entry(_camp))
 	entries.append_array(_ranger_entries(_camp))
+	entries.append(["Buttons", _buttons_who.bind(_camp)])
 	_ask("Abeyance", lines, entries)
 
 
@@ -2524,7 +2525,8 @@ func _train(chosen: Array = [], note := "") -> void:
 			entries.append(["Practise other Exploits: %s" % Run.party[i].data.name, _swap_exploits.bind(i, "")])
 		var job: String = Run.party[i].data.get("job", "")
 		if Run.party[i].alive and Spells.casts_spells(job) and Spells.table(job, "mana", int(Run.party[i].data.get("level", 1))) + Spells.table(job, "cantrips", int(Run.party[i].data.get("level", 1))) > 0:
-			entries.append(["%s: %s" % ["Prepare spells" if job in PREPARE else "Spells and the ability bar", Run.party[i].data.name], _caster_spells.bind(i, "")])
+			entries.append(["%s: %s" % ["Prepare spells" if job in PREPARE else "Spells", Run.party[i].data.name], _caster_spells.bind(i, "")])
+	entries.append(["Buttons", _buttons_who.bind(func() -> void: _train.call_deferred())])
 	entries.append(["Not now", func() -> void: pass])
 	_ask("Training", lines, entries)
 
@@ -2828,9 +2830,11 @@ func _caster_spells(i: int, note: String, back := Callable()) -> void:
 	if note:
 		lines.append(note)
 	var moves := HeroKits.caster_moves(sheet)
-	var on: Array = moves.specials + moves.abilities
 	var named := func(ids: Array) -> String: return ", ".join(ids.map(func(id: String) -> String: return Abilities.DATA[id].name))
-	lines.append("On X: %s. On the bar: %s." % [named.call(moves.specials) if not moves.specials.is_empty() else "nothing", named.call(moves.abilities)])
+	lines.append("On X: %s. On the bar: %s." % [named.call(moves.specials.filter(func(id: String) -> bool: return not id.is_empty())) if not "".join(moves.specials).is_empty() else "nothing",
+		named.call(moves.abilities.filter(func(id: String) -> bool: return not id.is_empty()))])
+	if not moves.book.is_empty():
+		lines.append("Waiting in the book, with no button: %s. Change that with Buttons, at a camp or the training yard." % named.call(moves.book))
 	if not moves.cantrips.is_empty():
 		lines.append("On Y, in turn with LB + Y: %s." % named.call(moves.cantrips))
 	var entries: Array = []
@@ -2850,12 +2854,6 @@ func _caster_spells(i: int, note: String, back := Callable()) -> void:
 				sheet.spells.push_front(id)
 				_set_spells(i, sheet)
 				_caster_spells.call_deferred(i, "%s is first on Y." % Spells.spell_name(id), back)])
-		elif not id in on and not id in moves.cantrips:
-			entries.append(["Put %s on the bar" % Spells.spell_name(id), func() -> void:
-				sheet.spells.erase(id)
-				sheet.spells.push_front(id)
-				_set_spells(i, sheet)
-				_caster_spells.call_deferred(i, "%s is on the buttons." % Spells.spell_name(id), back)])
 	var gifts := Spells.granted(sheet.job, sheet.calling_choice, sheet.level)
 	for id in sheet.spells:
 		if not id in gifts:
@@ -2891,6 +2889,112 @@ func _set_spells(i: int, sheet: CharacterSheet) -> void:
 		hero.cantrip_at = 0
 
 
+# --- Buttons, at a rest ---
+
+## Who to change the buttons of. `back`: where Done goes.
+func _buttons_who(back: Callable) -> void:
+	var entries: Array = []
+	for i in Run.party.size():
+		if Run.party[i].alive and Run.party[i].data.has("sheet"):
+			entries.append([Run.party[i].data.name, _buttons.bind(i, _buttons_who.bind(back))])
+	entries.append(["Done", back])
+	_ask("Buttons", ["Whose moves go where?"] as Array[String], entries, back)
+
+
+## X, Y, then the bar's eight, as the player's own controls name them.
+func _slot_name(k: int) -> String:
+	var action: String = "special_%d" % (k + 1) if k < 2 else Controls.ABILITY_ACTIONS[(k - 2) % 4]
+	var bound: Array = Controls.BINDINGS[action]
+	var pad := String(bound[4])
+	var key := String(bound[3])
+	if k >= 6:
+		pad = "%s + %s" % [Controls.BINDINGS.modifier[4], pad]
+		key = "%s + %s" % [Controls.BINDINGS.modifier[3], key]
+	return "%s (%s)" % [pad, key]
+
+
+## A hero's moves now: their sheet's, and a Rogue's kit from what's in their pack.
+func _moves_of(i: int) -> Dictionary:
+	var sheet := _sheet_of(i)
+	if sheet.job == "Rogue" and Run.party[i].get("case") is Backpack:
+		return HeroKits.rogue_moves(sheet, Exploits.kit_buttons(Run.party[i].case))
+	var data := HeroKits.fighter_data(sheet)
+	return {"specials": data.specials, "abilities": data.abilities, "cantrips": data.get("cantrips", []), "book": data.get("book", [])}
+
+
+## [X, Y, the bar's eight], "" where a button is empty.
+func _slots_of(moves: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	out.resize(2 + HeroKits.BAR)
+	out.fill("")
+	for k in mini(moves.specials.size(), 2):
+		out[k] = moves.specials[k]
+	for k in mini(moves.abilities.size(), HeroKits.BAR):
+		out[2 + k] = moves.abilities[k]
+	return out
+
+
+func _move_name(id: String) -> String:
+	return "empty" if id.is_empty() else String(Abilities.DATA[id].name)
+
+
+func _buttons(i: int, back: Callable, note := "") -> void:
+	var sheet := _sheet_of(i)
+	var moves := _moves_of(i)
+	var slots := _slots_of(moves)
+	var caster := not Array(moves.get("cantrips", [])).is_empty()
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("Choose a button to change. A move with no button waits in the book, and can't be used until it has one.")
+	if caster:
+		lines.append("%s is for cantrips: %s." % [_slot_name(1), ", ".join(Array(moves.cantrips).map(_move_name))])
+	if not moves.book.is_empty():
+		lines.append("In the book: %s." % ", ".join(Array(moves.book).map(_move_name)))
+	var entries: Array = []
+	for k in slots.size():
+		if k == 1 and caster:
+			continue
+		entries.append(["%s: %s" % [_slot_name(k), _move_name(slots[k])], _button_pick.bind(i, k, back)])
+	entries.append(["Done", back])
+	_ask("Buttons: %s" % sheet.name, lines, entries, back)
+
+
+## What could go on button k: every move the hero knows. One on another button swaps with it.
+func _button_pick(i: int, k: int, back: Callable) -> void:
+	var moves := _moves_of(i)
+	var slots := _slots_of(moves)
+	var entries: Array = []
+	for id: String in slots + Array(moves.book):
+		if id.is_empty() or id == slots[k]:
+			continue
+		var from := slots.find(id)
+		entries.append(["%s (%s)" % [_move_name(id), "swaps with %s" % _slot_name(from) if from >= 0 else "from the book"], _bind_button.bind(i, k, id, back)])
+	if not slots[k].is_empty():
+		entries.append(["Leave it empty (%s goes to the book)" % _move_name(slots[k]), _bind_button.bind(i, k, "", back)])
+	entries.append(["Back", _buttons.bind(i, back, "")])
+	_ask("%s: %s" % [_sheet_of(i).name, _slot_name(k)], ["Now: %s." % _move_name(slots[k])] as Array[String], entries, _buttons.bind(i, back, ""))
+
+
+func _bind_button(i: int, k: int, id: String, back: Callable) -> void:
+	var sheet := _sheet_of(i)
+	var moves := _moves_of(i)
+	var slots := _slots_of(moves)
+	var known: Array[String] = []
+	for each: String in slots + Array(moves.book):
+		if not each.is_empty():
+			known.append(each)
+	var from := slots.find(id) if not id.is_empty() else -1
+	if from >= 0:
+		slots[from] = slots[k]
+	slots[k] = id
+	sheet.layout = {"x": slots[0], "y": slots[1], "bar": slots.slice(2), "seen": known}
+	_set_spells(i, sheet)
+	if _level and i < _level.heroes.size() and sheet.job == "Rogue":
+		Exploits.refit(_level.heroes[i], _level.heroes[i].pack)  # the kit in their pack
+	_buttons.call_deferred(i, back, "%s: %s." % [_slot_name(k), _move_name(id)])
+
+
 ## Clerics and Wizards who could prepare other spells: [index], living ones in the party.
 func _preparers() -> Array[int]:
 	var out: Array[int] = []
@@ -2907,10 +3011,9 @@ func _on_camped() -> void:
 		entries.append(["Prepare spells: %s" % Run.party[i].data.name, _caster_spells.bind(i, "", _on_camped)])
 	entries.append_array(_forge_entry(_on_camped))
 	entries.append_array(_ranger_entries(_on_camped))
-	if entries.is_empty():
-		return
+	entries.append(["Buttons", _buttons_who.bind(_on_camped)])
 	entries.append(["Go on", func() -> void: pass])
-	_ask("The camp", ["The fire is low. A Cleric can pray over other spells, a Wizard study their spellbook, before you go on."] as Array[String], entries, func() -> void: pass)
+	_ask("The camp", ["The fire is low. Before you go on, a Cleric can pray over other spells, a Wizard study their spellbook, and anyone can change which move is on which button."] as Array[String], entries, func() -> void: pass)
 
 
 func _sheet_of(i: int) -> CharacterSheet:

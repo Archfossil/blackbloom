@@ -64,6 +64,9 @@ var talents: Array[String] = []
 var gear_steps: Array[String] = []
 ## What each pick of the level 4 Improvement was: "talent", "skill" or "gear". Empty until it's made.
 var improved: Array[String] = []
+## Which move is on which button, set at a rest (HeroKits.lay_out): {x, y, bar (eight ids, "" for
+## none), seen (every move known when it was set)}. Empty: the class's own layout.
+var layout := {}
 ## {town: Influence there}: what that settlement owes this hero. Towns.LEAST to the town's limit.
 var influence := {}
 ## Fame from the last job, fading by the town's drain whenever the party leaves.
@@ -692,7 +695,7 @@ func defense_bonus(worn: Variant = null) -> float:
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
-		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved}
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -737,6 +740,7 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.talents.assign(from.get("talents", []))
 	sheet.gear_steps.assign(from.get("gear_steps", []))
 	sheet.improved.assign(from.get("improved", []))
+	sheet.layout = (from.get("layout", {}) as Dictionary).duplicate(true)
 	if sheet.level >= 4 and not from.has("improved"):
 		sheet.improved.assign(["earlier"])  # improved before there were Talents
 	if sheet.job == "Fighter" and (sheet.feats.is_empty() or sheet.level >= Feats.SUBCLASS_AT and sheet.subclass.is_empty()) or Spells.casts_spells(sheet.job) and sheet.calling_choice.is_empty() \

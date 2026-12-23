@@ -307,7 +307,7 @@ static func rogue_moves(sheet: CharacterSheet, kit: Array[String]) -> Dictionary
 				others.append(id)
 	others.append_array(strikes.slice(2))
 	others.append_array(kit)
-	return {"specials": strikes.slice(0, 2), "abilities": others.slice(0, 8)}
+	return lay_out(sheet, {"specials": strikes.slice(0, 2), "abilities": others})
 
 
 ## The Ranger's numbers in a duel, and the Monster Slayer's.
@@ -395,8 +395,59 @@ static func caster_moves(sheet: CharacterSheet) -> Dictionary:
 		_:
 			moves = cleric_moves(sheet)
 	moves.cantrips = cantrips_of(sheet)
-	moves.abilities = moves.abilities.slice(0, 8)
-	return moves
+	return lay_out(sheet, moves)
+
+
+const BAR := 8                      ## the D-Pad's four, and four more with LB
+
+
+## The buttons a hero's moves sit on: the class's own layout, or the one set at a rest
+## (CharacterSheet.layout). A caster's Y is their cantrips. A move learned since the layout was
+## set takes the first empty button; one forgotten leaves its button empty, and takes it back if
+## it's known again. Whatever has no button waits in `book`.
+static func lay_out(sheet: CharacterSheet, moves: Dictionary) -> Dictionary:
+	var caster := not Array(moves.get("cantrips", [])).is_empty()
+	var known: Array[String] = []
+	for id: String in Array(moves.specials) + Array(moves.abilities):
+		if not id in known:
+			known.append(id)
+	var slots: Array[String] = []  # X, Y, then the bar
+	slots.resize(2 + BAR)
+	slots.fill("")
+	if sheet.layout.is_empty():
+		var specials: Array = Array(moves.specials).slice(0, 1 if caster else 2)
+		for k in specials.size():
+			slots[k] = specials[k]
+		var rest := known.filter(func(id: String) -> bool: return not id in specials)
+		for k in mini(rest.size(), BAR):
+			slots[2 + k] = rest[k]
+	else:
+		var stored: Array = [sheet.layout.get("x", ""), sheet.layout.get("y", "")] + Array(sheet.layout.get("bar", []))
+		for k in mini(stored.size(), slots.size()):
+			var id := String(stored[k])
+			if id in known and not id in slots and not (k == 1 and caster):
+				slots[k] = id
+		var seen: Array = sheet.layout.get("seen", [])
+		for id in known:
+			if id in slots or id in seen:
+				continue
+			for k in slots.size():
+				if slots[k].is_empty() and not (k == 1 and caster):
+					slots[k] = id
+					break
+	var out := moves.duplicate()
+	var specials: Array[String] = []
+	specials.assign(slots.slice(0, 1 if caster else 2))
+	while not caster and not specials.is_empty() and specials[-1].is_empty():
+		specials.pop_back()
+	var bar: Array[String] = []
+	bar.assign(slots.slice(2))
+	while not bar.is_empty() and bar[-1].is_empty():
+		bar.pop_back()
+	out.specials = specials
+	out.abilities = bar
+	out.book = known.filter(func(id: String) -> bool: return not id in slots)
+	return out
 
 
 ## A caster's cantrips, in the order they keep them: what Y cycles through.
@@ -482,7 +533,7 @@ static func fighter_moves(sheet: CharacterSheet) -> Dictionary:
 				others.append(id)
 	var specials: Array[String] = strikes.slice(0, 2)
 	others.append_array(strikes.slice(2))
-	return {"specials": specials, "abilities": others.slice(0, 8)}
+	return lay_out(sheet, {"specials": specials, "abilities": others})
 
 
 ## The same in words, for the creation screen.

@@ -38,6 +38,7 @@ const PARTS := {
 	"ranger": ["_test_ranger_sheet", "_test_ranger_duel", "_test_ranger_paths_sheet", "_test_ranger_paths_duel"],
 	"wizard": ["_test_wizard_sheet", "_test_wizard_duel", "_test_wizard_paths_sheet", "_test_wizard_paths_duel"],
 	"talents": ["_test_talents_sheet", "_test_talents_duel"],
+	"buttons": ["_test_buttons_sheet", "_test_buttons_screen"],
 }
 
 var fails := 0
@@ -6333,3 +6334,83 @@ func _test_talents_duel() -> void:
 	hero.retire()
 	friend.retire()
 	orc.retire()
+
+
+# --- Buttons, at a rest ---
+
+func _test_buttons_sheet() -> void:
+	section("buttons on the sheet")
+	var sheet := _fighter(5)
+	var plain := HeroKits.fighter_moves(sheet)
+	check(plain.specials.size() == 2 and plain.abilities.size() <= HeroKits.BAR and Array(plain.book).is_empty(), "the class's own layout to start")
+	var x: String = plain.specials[0]
+	var first: String = plain.abilities[0]
+	var known: Array = Array(plain.specials) + Array(plain.abilities)
+	var bar: Array = [x] + Array(plain.abilities).slice(1)
+	sheet.layout = {"x": first, "y": plain.specials[1], "bar": bar, "seen": known}
+	var moved := HeroKits.fighter_moves(sheet)
+	check(moved.specials[0] == first and moved.abilities[0] == x, "a swap: X and D-Up trade")
+	bar[1] = ""
+	sheet.layout.bar = bar
+	moved = HeroKits.fighter_moves(sheet)
+	check(moved.abilities[1] == "" and Array(moved.book) == [plain.abilities[1]], "a button left empty: its move waits in the book")
+	sheet.layout.seen = known.filter(func(id: String) -> bool: return id != plain.abilities[1])
+	moved = HeroKits.fighter_moves(sheet)
+	check(moved.abilities[1] == plain.abilities[1] and Array(moved.book).is_empty(), "a move learned since takes the first empty button")
+	sheet.layout.seen = known
+	bar[1] = "forgotten_move"
+	sheet.layout.bar = bar
+	moved = HeroKits.fighter_moves(sheet)
+	check(moved.abilities[1] == "" and not "forgotten_move" in moved.abilities, "a move no longer known leaves its button empty")
+	var back := CharacterSheet.from_dict(sheet.to_dict())
+	check(back.layout.bar == sheet.layout.bar and back.layout.x == first, "kept on the sheet")
+	# A caster's Y is their cantrips.
+	var cleric := _cleric(3)
+	var moves := HeroKits.caster_moves(cleric)
+	var spell: String = moves.abilities[-1]
+	cleric.layout = {"x": spell, "y": "refocus", "bar": Array(moves.specials) + Array(moves.abilities).filter(func(id: String) -> bool: return id != spell), "seen": Array(moves.specials) + Array(moves.abilities)}
+	var laid := HeroKits.caster_moves(cleric)
+	check(laid.specials == ([spell] as Array[String]) and not "refocus" in Array(laid.book) and "refocus" in laid.abilities, "a caster's Y stays the cantrips (%s)" % str(laid.specials))
+	# In a duel: an empty button does nothing, and the AI still finds a moved move.
+	get_tree().paused = false
+	var arena := _arena()
+	var data := HeroKits.fighter_data(sheet)
+	var hero := Fighter.spawn("warrior", data, Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	await ticks(2)
+	check(not hero.use_ability("") and hero.has_move(first) and hero.special_list()[0] == first, "an empty button does nothing; a moved move still works")
+	hero.retire()
+
+
+func _test_buttons_screen() -> void:
+	section("buttons at a rest")
+	Run.start_party(HeroKits.fill_party(_fighter(5)), 37, "barrow", true)
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.enter_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var before: Dictionary = main._moves_of(0)
+	main._on_camped()
+	await ticks(1)
+	var menu: MenuScreen = main._pause_menu
+	var entry: Array = menu.buttons.filter(func(b: Array) -> bool: return str(b[0]) == "Buttons")
+	check(menu.heading == "The camp" and entry.size() == 1, "a camp offers Buttons")
+	entry[0][1].call()
+	await ticks(1)
+	check(main._pause_menu.heading == "Buttons" and str(main._pause_menu.buttons[0][0]) == Run.party[0].data.name, "whose")
+	main._pause_menu.buttons[0][1].call()
+	await ticks(1)
+	check(main._pause_menu.heading.begins_with("Buttons: ") and str(main._pause_menu.buttons[0][0]).begins_with("X (Q): "), "every button, by the player's names for them")
+	main._pause_menu.buttons[0][1].call()  # X
+	await ticks(1)
+	var swap: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).contains("swaps with D-Up"))
+	check(swap.size() == 1, "what could go there, and where it comes from")
+	swap[0][1].call()
+	await ticks(2)
+	var after: Dictionary = main._moves_of(0)
+	check(after.specials[0] == before.abilities[0] and after.abilities[0] == before.specials[0], "X and D-Up swapped")
+	check(main._level.heroes[0].special_list()[0] == before.abilities[0] and Run.party[0].data.abilities[0] == before.specials[0], "the hero in front of you has it now")
+	check(main._pause_menu.heading.begins_with("Buttons: "), "and back to the buttons")
+	main.free()

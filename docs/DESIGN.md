@@ -583,6 +583,12 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - **Numbers:** `HeroKits.fighter_data` copies `talents` and sets `arsenal_pbv`, `inspiration`, `steady`, noise and traps; `worn_numbers` adds Armor Expert, Weapon Discipline and Shield Mastery, and tags the weapon's name and Light.
 - **Hooks:** `extra` and `landed` in the hit loop, `on_kill` with the other kill hooks, `pierces` in `_taken_from`, `behind_shield` and `shield_shove` around the shield, `keeps_focus` where a broken guard drops Concentration, `parry_window`, `speed` and `tick` on foot, `bleed` and `tending` for the fallen, `mana_bonus` in `Spells.spend`, `trap_hurt` in `Trap`, `camped` at campfires and the road's rest.
 
+## Buttons at a rest: `HeroKits.lay_out`, the buttons section of `scripts/main.gd`
+
+- **On the sheet:** `layout` is {x, y, bar (eight ids, "" for an empty button), seen}; empty means the class's own. `fighter_moves`, `rogue_moves` and `caster_moves` list everything a hero knows, and `lay_out` puts it on buttons: stored places first (if still known; never Y for a caster), then anything not in `seen` into the first empty button; the rest goes in `book`.
+- **Empty buttons:** `specials` and `abilities` can hold "". `use_ability("")` does nothing, the HUD skips it, `has_move("")` is false, and a shield's bash takes an empty X. The AI finds its moves by id, and draws its bow or crossbow by name, not by X.
+- **Screens:** `_buttons_who`, `_buttons`, `_button_pick`, `_bind_button`, reached from the training yard, `_on_camped` and the road's `_camp`. `_moves_of` reads a Rogue's kit from their pack; `_bind_button` saves the whole layout and updates the hero in front of you (`_set_spells`, and `Exploits.refit` for a Rogue).
+
 ## Caster buttons: `HeroKits.caster_moves`, `Fighter.cantrips`
 
 - **Y is the cantrips:** `caster_moves` puts them in `cantrips`; `Fighter.special_list()` puts the loaded one (`loaded_cantrip`, `cantrip_at`) second. `Intent.cantrip` loads one: the player's LB + Y, or `AllyBrain._try` when it wants a cantrip that isn't loaded. `Fighter.has_move` counts the cantrips, and Channel Divinity's two.
