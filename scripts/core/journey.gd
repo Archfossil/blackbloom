@@ -322,7 +322,7 @@ func defend_test(dc: int) -> Array:
 ## One hero's test: d20, the attribute's modifier die and the skill's proficiency die.
 ## skill is a wiki skill such as "INT (Knowledge)". dis: disadvantage, which advantage cancels. [passed, total]
 func hero_test(who: int, skill: String, dc: int, adv := false, dis := false) -> Array:
-	var with_adv := adv or helped or skill == "INT (Use Magic Device)" and scholar(who)
+	var with_adv := adv or helped or skill == "INT (Use Magic Device)" and scholar(who) or Oaths.advantage(Run.party[who].data, skill)
 	_open("%s: %s" % [Run.party[who].data.name, skill])
 	var total := (_d20_low() if dis and not with_adv else _d20(with_adv and not dis)) + roll_bonus(Run.party[who].data, skill)
 	return _shut(total, dc)

@@ -641,6 +641,10 @@ func use_ability(ability: String) -> bool:
 		if brain is AllyBrain and not brain.active:
 			Events.say("%s is spent until you camp" % spec.name)
 		return false
+	if ability == "aegis_bash" and not gear_tags.get("shield", false):
+		if brain is AllyBrain and not brain.active:
+			Events.say("Shield Bash needs a shield")
+		return false
 	if not Spells.affordable(self, ability):
 		if brain is AllyBrain and not brain.active:
 			Events.say("Not enough mana for %s" % spec.name)
@@ -842,7 +846,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	if state == State.PARRY and matches and not swing.unblockable and not swing.sure and not guided and not blind and not has_effect("unparrying") \
 			and not source.has_effect("feinting") and not source.has_effect("guidance") and is_hostile_to(source):
 		stamina = minf(stamina + 20.0, max_stamina)
-		if has_feat("riposte"):
+		if has_feat("riposte") or Oaths.riposte(self):
 			add_effect("riposte", Feats.RIPOSTE_FOR)
 		if feature("agile_parry") > 0.0 and gear_tags.get("kensei", false):
 			add_effect("agile_parry", Spells.TURN)
@@ -880,6 +884,8 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	elif swing.ambush and state == State.STAGGER:
 		damage *= 2.5
 	damage *= WarPaths.blow_mult(source, self)
+	if is_hostile_to(source):
+		damage *= Oaths.blow_mult(source)  # Sacred Weapon
 	damage += ClassFeatures.extra_damage(source, self, swing.heavy, caught_unaware or guided) * source.vigour()
 	damage *= ClassFeatures.enmity(source, self)
 	damage = Spells.protect(source, self, damage)
@@ -1053,6 +1059,8 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 		temp_hp -= soaked
 		amount -= soaked
 	hp -= amount
+	if faction == Faction.PARTY and source:
+		Oaths.rebuke(self, source, amount)
 	rig.flash()
 	if hp > 0.0:
 		if type in data.get("splits", []) and hp >= SPLITS_ABOVE:
@@ -1069,6 +1077,7 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 		hp = 0.0
 		if source:
 			WarPaths.on_kill(source, self)
+			Oaths.on_kill(source, self)
 		_die()
 	elif has_effect("last_stand"):
 		hp = 1.0
@@ -1408,6 +1417,7 @@ func _move(delta: float) -> void:
 				wish *= Feats.HOBBLED
 			if has_effect("quickened"):
 				wish *= Spells.QUICK_STEPS
+			wish *= Oaths.alacrity(self)
 			if has_effect("rooted"):
 				wish = Vector3.ZERO
 		State.WINDUP:
@@ -1488,7 +1498,7 @@ func _footsteps(delta: float) -> void:
 
 ## A lantern on the belt, and the party has lanterns lit.
 func lit_lantern() -> bool:
-	return lantern != null and (has_effect("glimmer") or has_effect("ascendant") or carries_lantern and Run.light == Run.Light.LANTERN)
+	return lantern != null and (has_effect("glimmer") or has_effect("ascendant") or has_effect("sacred_weapon") or carries_lantern and Run.light == Run.Light.LANTERN)
 
 
 func _update_lantern(delta: float) -> void:

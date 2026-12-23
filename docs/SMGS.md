@@ -191,6 +191,14 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Exalted:** Exalted Strike, once every 4 s, the Superiority Die more, twice on Undead and Demons. Herald's Presence: friends within 3 m fill with dread slower; Trained in ATT (Divinity). Ascendant (level 5): Action Surge makes them blaze for 30 s, a light like a lantern, every hit exalted, and friends within 3 m heal 1d4 every 4 s.
 - **Kensei:** two Kensei weapons from the Fighter Arsenal, chosen at level 3, changed in the yard. With one in hand, +1 Defense, and once every 4 s a hit adds the Superiority Die. Agile Parry: a parry gives +2 Defense for 4 s. One with the Blade (level 5): once every 4 s, a blocked blow lands for half.
 
+## Rulings (2026-12-22, the Paladin's Oaths)
+
+- **Chosen at creation,** for good: the creator's Oath row offers all five, and the spells follow. AI Paladins keep the Avenger. Spells an Oath gives from another list count as Divine.
+- **Glory:** Peerless Athlete, advantage on Athletics and Agility tests on the road and in town. Glorious Deeds: a kill shares 2d4 + level temporary health among friends within 9 m. Aura of Alacrity (level 4): the Paladin and friends within 2 m move 15% faster.
+- **Aegis:** Shield Bearer, with a shield: +1 Defense and a Shield Bash that drives foes further. Aegis: the Guardian's Interpose, and the attacker answers the Paladin's Divine Challenge. Unbreakable Bulwark (level 4): an interposed blow does 1d8 + level less.
+- **Virtue:** Sacred Weapon, a bar ability, once a node: 30 s of light like a lantern and blows 5% harder per ATT Mod Value (at least 5%). Rebuke the Violent: automatic, once a node, the first foe within 9 m to hurt a friend glows, then burns for as much Radiant (half if it slips it). Emissary of Peace: advantage on Oration tests. Aura of Devotion (level 4): a foe within 3 m that runs or kneels gives back 5 points of Lay on Hands.
+- **Blade:** Blade Techniques, a Superiority Die (d4, d6 at level 5), ATT Mod Value + 1 uses a node, shown as pips. A parry spends one to open the Fighter's Riposte; a heavy blow that lands spends one to add the die (Sacred Edge). Blade Saint (level 4): Divine Smite adds the die, and a kill with it gives a use back.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -205,7 +213,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 10. **Levelling and gear.** Heroes carry over and die for good, Experience capped per node, training at the inn up to level 5, a dice tray for rolls outside combat, every class catalogue at the outfitter, worn gear setting a hero's defence and blows, the shield guard, and gear sold back at the market: *in, tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
 11. **A name in town.** Limelight and Influence per hero and town, ill repute, prices and the stall's offers that follow your name, favours, and shut doors: *in, tested headless*. Then dice in the back room, theft and the watch: *in, tested headless*.
 12. **Class features, one class at a time.** *The Fighter is in*: Calling, Last Stand, Feats, Superiority Die, Battle Stamina, Action Surge and Multi-Attack, replacing the Warrior's old powers. *The Paladin is in*: mana, Refocus, Divine Smite, Divine spells, Fighting Style, the Aura of Protection and the Oath of the Avenger. *The Cleric is in*: prepared spells, Channel Divinity (Destroy the Profane, Warmth of Home), Sacred Strike, the Hearth Domain, and a short rest at every node secured. *The Rogue is in*: Sneak Attack, Specialist, Cunning Action, Exploits and Exploit Dice, Uncanny Dodge, Evasion, Rogue's Cant, the kit's buttons and the Thief. *The Ranger is in*: Favoured Quarry, Wilderness Explorer, Fighting Style, Primordial spells, Primeval Awareness, Multi-Attack and the Monster Slayer. *The Wizard is in*: colours, a spellbook and prepared Arcane spells, the Light Crossbow, Arcane Recovery, Scholar, Source Adept and the Evoker. Next: subclasses and Talents.
-13. **Subclasses and Talents, one class at a time.** *The Fighter's are in*: Warmonger, Champion, Guardian, Exalted and Kensei. Next: the Paladin's Oaths.
+13. **Subclasses and Talents, one class at a time.** *The Fighter's are in*: Warmonger, Champion, Guardian, Exalted and Kensei. *The Paladin's are in*: the Avenger, Glory, the Aegis, Virtue and the Blade. Next: the Cleric's Domains.
 
 ## How characters work
 

@@ -32,7 +32,7 @@ const PARTS := {
 	"gear": ["_test_gear", "_test_shield", "_test_gear_trade"],
 	"repute": ["_test_repute", "_test_law"],
 	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens", "_test_fighter_paths_sheet", "_test_fighter_paths_duel"],
-	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens"],
+	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens", "_test_oaths_sheet", "_test_oaths_duel"],
 	"cleric": ["_test_cleric_sheet", "_test_cleric_duel", "_test_cleric_camp"],
 	"rogue": ["_test_rogue_sheet", "_test_rogue_duel", "_test_rogue_kit", "_test_rogue_cant"],
 	"ranger": ["_test_ranger_sheet", "_test_ranger_duel"],
@@ -4576,6 +4576,103 @@ func _paladin(level := 1) -> CharacterSheet:
 	sheet.tidy()
 	sheet.at_level(level)
 	return sheet
+
+
+func _oath(oath: String, level := 5) -> CharacterSheet:
+	var sheet := _paladin(level)
+	sheet.calling_choice = oath
+	sheet.tidy_spells()
+	return sheet
+
+
+func _test_oaths_sheet() -> void:
+	section("the Paladin's Oaths on paper")
+	check(Spells.OATHS.size() == 5, "five Oaths")
+	for oath: String in Spells.OATHS:
+		var sheet := _oath(oath)
+		var granted := Spells.granted("Paladin", oath, 5)
+		check(granted.all(func(id: String) -> bool: return id in sheet.spells) and sheet.chosen_spells(false).size() == sheet.spell_choices(false), "%s: its spells, and the rest chosen (%s)" % [oath, sheet.spells])
+	var glory: Dictionary = HeroKits.fighter_data(_oath("Glory")).features
+	check(glory.peerless == 1.0 and glory.glorious == 80.0 and glory.alacrity == Oaths.ALACRITY and not HeroKits.fighter_data(_oath("Glory", 3)).features.has("alacrity"),
+		"Glory: Peerless Athlete, Glorious Deeds (2d4 + level), Alacrity from 4")
+	check(Oaths.advantage({"features": glory}, "STR (Athletics)") and not Oaths.advantage({"features": glory}, "CHA (Oration)"), "Peerless Athlete: Athletics with advantage")
+	var aegis := HeroKits.fighter_data(_oath("Aegis"))
+	var avenger := HeroKits.fighter_data(_oath("Avenger"))
+	check(aegis.features.interpose == 1.0 and aegis.features.bulwark == 76.0 and "aegis_bash" in aegis.abilities and aegis.armor > avenger.armor,
+		"Aegis: Interpose, the Bulwark, a Shield Bash, and +1 Defense with a shield")
+	var virtue := HeroKits.fighter_data(_oath("Virtue"))
+	check("sacred_weapon" in virtue.abilities and virtue.features.sacred_weapon >= Oaths.SACRED_PER and virtue.features.devotion == 40.0
+		and Oaths.advantage(virtue, "CHA (Oration)"), "Virtue: Sacred Weapon, Devotion, and Oration with advantage")
+	var blade: Dictionary = HeroKits.fighter_data(_oath("Blade")).features
+	check(blade.superiority == 28.0 and blade.techniques >= 1.0 and blade.blade_saint == 1.0 and HeroKits.fighter_data(_oath("Blade", 4)).features.superiority == 20.0,
+		"Blade: the Superiority Die, techniques, Blade Saint")
+	var back := CharacterSheet.from_dict(_oath("Blade").to_dict())
+	check(back.calling_choice == "Blade", "kept on the sheet")
+
+
+func _test_oaths_duel() -> void:
+	section("the Paladin's Oaths in a duel")
+	get_tree().paused = false  # the screens before leave the game paused
+	var arena := _arena()
+	var friend := Fighter.spawn("cleric", HeroKits.fighter_data(HeroKits.companions()[0]), Fighter.Faction.PARTY)
+	arena.add_child(friend)
+	friend.global_position = Vector3(1.5, 0.02, 0)
+	var orc := _dummy(arena, Vector3(0, 0, -1.8))
+	orc.rotation.y = PI
+	# Glory.
+	var glory := Fighter.spawn("warrior", HeroKits.fighter_data(_oath("Glory")), Fighter.Faction.PARTY)
+	arena.add_child(glory)
+	glory.global_position = Vector3(0, 0.02, 0)
+	await ticks(2)
+	check(is_equal_approx(Oaths.alacrity(friend), 1.0 + Oaths.ALACRITY), "Aura of Alacrity: a friend near is quicker")
+	var weak := _dummy(arena, Vector3(-3, 0, -1.8))
+	weak.take_damage(weak.max_hp * 5.0, glory)
+	check(friend.temp_hp >= 80.0 and glory.temp_hp == 0.0, "Glorious Deeds: a kill gives friends near temporary health")
+	glory.retire()
+	# Aegis.
+	var aegis := Fighter.spawn("warrior", HeroKits.fighter_data(_oath("Aegis")), Fighter.Faction.PARTY)
+	arena.add_child(aegis)
+	aegis.global_position = Vector3(0, 0.02, 0)
+	await ticks(2)
+	aegis.add_effect("shield_up", 5.0)
+	var hp := friend.hp
+	var blow := Attack.from_weapon(orc.weapon, Dir.TOP, true)
+	check(friend.receive_attack(orc, blow) == Fighter.Result.BLOCKED and friend.hp == hp, "Aegis: the blow at a friend strikes the Paladin")
+	check(orc.challenger == aegis, "and the attacker answers the Paladin's Challenge")
+	aegis.effects.erase("shield_up")
+	check(aegis.use_ability("aegis_bash"), "Shield Bash with a shield")
+	aegis.retire()
+	# Virtue.
+	var virtue := Fighter.spawn("warrior", HeroKits.fighter_data(_oath("Virtue")), Fighter.Faction.PARTY)
+	arena.add_child(virtue)
+	virtue.global_position = Vector3(0, 0.02, 0)
+	await ticks(2)
+	check(Oaths.sacred_weapon(virtue) == "" and virtue.has_effect("sacred_weapon") and Oaths.blow_mult(virtue) > 1.0 and virtue.lit_lantern(), "Sacred Weapon: harder blows, and light")
+	check(Oaths.sacred_weapon(virtue) != "", "once a node")
+	hp = orc.hp
+	friend.temp_hp = 0.0
+	friend.take_damage(10.0, orc)
+	check(virtue.spent.has("rebuke") and orc.has_effect("glowing"), "Rebuke the Violent: a foe that hurts a friend glows")
+	await ticks(int(Spells.GLOW * 60.0) + 10)
+	check(orc.hp < hp, "and burns")
+	virtue.spent["lay_on_hands"] = 100.0
+	Oaths.spared(orc)
+	check(is_equal_approx(float(virtue.spent.lay_on_hands), 60.0), "Aura of Devotion: a foe spared, Lay on Hands back")
+	Oaths.secured(virtue)
+	check(not virtue.spent.has("sacred_weapon") and not virtue.spent.has("rebuke"), "a node secured: both back")
+	virtue.retire()
+	# Blade.
+	var blade := Fighter.spawn("warrior", HeroKits.fighter_data(_oath("Blade")), Fighter.Faction.PARTY)
+	arena.add_child(blade)
+	blade.global_position = Vector3(0, 0.02, 0)
+	await ticks(2)
+	var techniques := Oaths.techniques_left(blade)
+	check(Oaths.sacred_edge(blade, orc, false) == 0.0 and Oaths.sacred_edge(blade, orc, true) == blade.feature("superiority"), "Sacred Edge: a heavy blow spends a technique")
+	check(Oaths.techniques_left(blade) == techniques - 1, "one fewer left")
+	check(Oaths.riposte(blade) == (techniques >= 2) and Oaths.techniques_left(blade) == maxi(techniques - 2, 0), "Riposte: a parry spends one too")
+	Oaths.secured(blade)
+	check(Oaths.techniques_left(blade) == techniques, "a node secured: techniques back")
+	blade.retire()
 
 
 func _test_paladin_sheet() -> void:

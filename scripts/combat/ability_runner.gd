@@ -28,6 +28,8 @@ static func fire(f: Fighter, id: String) -> void:
 			_or_refund(f, id, ClassFeatures.get_over_here(f))
 		"refocus":
 			_or_refund(f, id, Spells.refocus(f))
+		"sacred_weapon":
+			_or_refund(f, id, Oaths.sacred_weapon(f))
 		"channel_divinity":
 			var pick := channel_pick(f)
 			_or_refund(f, id, Spells.warmth_of_home(f) if pick == "warmth_of_home" else Spells.destroy_the_profane(f))

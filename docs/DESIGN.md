@@ -549,6 +549,12 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - **Numbers:** `HeroKits.fighter_features` by subclass; Combat Supremacy doubles `superiority` itself, while `war_die` stays one die. `worn_numbers` tags `kensei` and adds its Defense.
 - **Hooks:** `WarPaths.feat_landed` from `Feats.on_hit`; `landed`, `blow_mult` (criticals, Turn the Tide), `interposer`, `through_guard` and `steadfast` in `Fighter.receive_attack`; `extra_damage` in `ClassFeatures.extra_damage`; `on_kill` in `take_damage`; `tick` in `_tick_timers` (the `war_waits` clocks, Survivor, Ascendant); `defense` in `Spells.armour_bonus`; the Herald in `Spells.hearthguarded`; Fresh Fury in `ClassFeatures.action_surge`; `secured` in `NodeLevel._check_secured`.
 
+## The Paladin's Oaths: `scripts/combat/oaths.gd`, `Spells.OATHS`
+
+- **On the sheet:** `calling_choice`, set at creation; the creator's row calls `tidy_spells` so the Oath's spells follow it. `Oaths.title` names it.
+- **Numbers:** `HeroKits.paladin_features` by Oath; `paladin_moves` adds `aegis_bash` or `sacred_weapon` after Lay on Hands; `worn_numbers` gives the Aegis its shield Defense.
+- **Hooks:** the Aegis is the Guardian's Interpose (`interpose` feature), with `bulwark` and a Challenge in `WarPaths.interpose`. `Oaths.blow_mult` (Sacred Weapon) and `riposte` in `Fighter.receive_attack`; `rebuke` and `on_kill` in `take_damage`; `alacrity` on foot speed; `sacred_edge` in `ClassFeatures.extra_damage`; Blade Saint in the smite of `Spells.on_hit`; `spared` where `EnemyBrain` flees or kneels; `advantage` in `Journey.hero_test`; `secured` in `NodeLevel._check_secured`.
+
 ## Caster buttons: `HeroKits.caster_moves`, `Fighter.cantrips`
 
 - **Y is the cantrips:** `caster_moves` puts them in `cantrips`; `Fighter.special_list()` puts the loaded one (`loaded_cantrip`, `cantrip_at`) second. `Intent.cantrip` loads one: the player's LB + Y, or `AllyBrain._try` when it wants a cantrip that isn't loaded. `Fighter.has_move` counts the cantrips, and Channel Divinity's two.

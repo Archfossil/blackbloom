@@ -92,6 +92,11 @@ const DATA := {
 	# --- Cleric: Channel Divinity ---
 	"destroy_the_profane": {"name": "Destroy the Profane", "cooldown": 2.0, "stamina": 0.0, "cast": 0.6, "noise": 12.0,
 		"desc": "The undead near you flee, or at level 5 fall. Channel Divinity."},
+	"sacred_weapon": {"name": "Sacred Weapon", "cooldown": 2.0, "stamina": 0.0, "cast": 0.4,
+		"desc": "Once a node: for 30 seconds your weapon lights the way, and your blows land harder."},
+	"aegis_bash": {"name": "Shield Bash", "cooldown": 5.0, "stamina": 18.0,
+		"desc": "The Shield Bearer's bash: it can't be blocked, and drives the foe well back. Needs a shield.",
+		"attack": {"type": "Crush", "damage": 8.0, "windup": 0.42, "recover": 0.5, "reach": 2.0, "arc": 60.0, "unblockable": true, "stagger": 1.2, "armored": true, "drive": 7.5}},
 	"channel_divinity": {"name": "Channel Divinity", "cooldown": 2.0, "stamina": 0.0, "cast": 0.6, "noise": 12.0,
 		"desc": "Destroy the Profane, or your Domain's own: whichever you chose in town or at camp."},
 	"warmth_of_home": {"name": "Warmth of Home", "cooldown": 2.0, "stamina": 0.0, "cast": 0.6,

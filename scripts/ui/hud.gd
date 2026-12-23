@@ -406,6 +406,12 @@ func _draw_party(me: Fighter) -> void:
 			var war_left := WarPaths.war_left(hero)
 			for k in war_dice:
 				draw_rect(Rect2(at + Vector2(w - (war_dice - k) * 14 + 4, -18), Vector2(10, 10)), WarPaths.WAR if k < war_left else Color(WarPaths.WAR, 0.25))
+		# Blade Techniques: the Oath of the Blade's, left bright, spent dim.
+		var techniques := int(hero.feature("techniques"))
+		if mine and techniques > 0 and hero.is_up():
+			var techniques_left := Oaths.techniques_left(hero)
+			for k in techniques:
+				draw_rect(Rect2(at + Vector2(w - (techniques - k) * 14 + 4, -18), Vector2(10, 10)), Oaths.HOLY if k < techniques_left else Color(Oaths.HOLY, 0.25))
 		# Dread: fills in the dark, empties in the light.
 		if hero.dread_meter > 0.01 and not hero.escaped and hero.state != Fighter.State.DEAD:
 			var filling := hero.brightness() < Fighter.HALF_LIGHT
@@ -425,7 +431,7 @@ func _draw_party(me: Fighter) -> void:
 			var status := me.effects.keys().filter(func(e: String) -> bool: return e in ["stalwart", "brace", "vanish", "smoked", "exposed", "camouflage", "hushed", "tongues", "surging", "crushing", "rain_of_steel", "riposte", "hobbled", "rooted",
 				"blessed", "shield_of_faith", "sanctuary", "warded", "searing", "retribution", "daylight", "guardian_spirits", "hearthfire", "feinting", "blinded", "cheap_shot", "guidance", "glowmoss", "resilient",
 				"charged", "warding", "mirrored", "muddled", "quickened", "shroud", "glimmer", "festering", "unparrying",
-				"tide", "ascendant", "agile_parry", "frightened"])
+				"tide", "ascendant", "agile_parry", "frightened", "sacred_weapon"])
 			if not status.is_empty():
 				Ui.text(self, at + Vector2(0, 52), ", ".join(status), 16, Color("9ec3dd"))
 		y -= 78.0 if mine else 56.0

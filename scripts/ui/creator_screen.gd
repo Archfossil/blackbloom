@@ -214,6 +214,7 @@ func _build_feats() -> void:
 	var calling_row := _row(_calling_label(), func() -> String: return sheet.calling_choice)
 	calling_row.stepped.connect(func(by: int) -> void:
 		sheet.calling_choice = callings[wrapi(callings.find(sheet.calling_choice) + by, 0, callings.size())]
+		sheet.tidy_spells()  # what the Oath or Domain gives follows it
 		_about = _about_calling()
 		Sfx.play("tick")
 		_refresh())
@@ -324,7 +325,7 @@ func _about_calling() -> String:
 		return "[color=#d8b65a]%s[/color]\n%s\nMore subclasses come later." % [sheet.calling_choice, Spells.SCHOOLS[sheet.calling_choice].text]
 	if sheet.job == "Paladin":
 		var oath: Dictionary = Spells.OATHS[sheet.calling_choice]
-		return "[color=#d8b65a]Oath of the %s[/color]  (%s)\n%s\nMore Oaths come later." % [sheet.calling_choice, oath.colour, oath.text]
+		return "[color=#d8b65a]%s[/color]  (%s)\n%s\nChosen for good. More Oaths come later." % [Oaths.title(sheet.calling_choice), oath.colour, oath.text]
 	return "[color=#d8b65a]%s[/color]\n%s" % [sheet.calling_choice, Feats.CALLINGS[sheet.calling_choice]]
 
 

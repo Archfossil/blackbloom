@@ -168,11 +168,13 @@ static func interposer(victim: Fighter, source: Fighter) -> Fighter:
 ## Interpose: the guardian takes the blow, the Superiority Die less; once a node, at level 5, half.
 static func interpose(guard: Fighter, source: Fighter, swing: Attack) -> void:
 	var was := swing.damage
-	swing.damage = maxf(was - guard.feature("superiority"), 0.0)
+	swing.damage = maxf(was - guard.feature("superiority") - guard.feature("bulwark"), 0.0)  # the Paladin's Unbreakable Bulwark
 	if guard.feature("unbroken") > 0.0 and not guard.spent.has("unbroken"):
 		guard.spent["unbroken"] = 1
 		swing.damage *= 0.5
-	Events.feature_used.emit(guard, guard, "INTERPOSE", STEEL)
+	Events.feature_used.emit(guard, guard, "AEGIS" if guard.feature("aegis") > 0.0 else "INTERPOSE", STEEL)
+	if guard.feature("aegis") > 0.0 and source.is_up():
+		ClassFeatures.single_out(guard, source, "challenged")  # the attacker answers the Divine Challenge
 	_interposing = true
 	var result := guard.receive_attack(source, swing)
 	_interposing = false

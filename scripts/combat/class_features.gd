@@ -47,6 +47,7 @@ static func extra_damage(f: Fighter, victim: Fighter, heavy: bool, unaware: bool
 		Events.feature_used.emit(f, victim, "SNEAK ATTACK", KNIFE)
 	extra += Exploits.exposed(f, victim)
 	extra += WarPaths.extra_damage(f, victim)
+	extra += Oaths.sacred_edge(f, victim, heavy)
 	return extra
 
 

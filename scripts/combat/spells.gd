@@ -162,6 +162,14 @@ const PREFERRED: Array[String] = ["holy_flame", "bless", "guiding_bolt", "mend_w
 const OATHS := {
 	"Avenger": {"colour": "Red", "spells": {2: ["searing_smite"], 5: ["hold_fast"]},
 		"text": "Oath of Enmity: 20% more to your challenged foe while no other foe is close. Pursuing Step: a dodge toward it goes twice as far. Retribution (level 4): when it hurts a friend, your next hit on it burns for 36 more."},
+	"Glory": {"colour": "Red", "spells": {2: ["guiding_bolt"], 5: ["blink_step"]},
+		"text": "Peerless Athlete: Athletics and Agility tests on the road and in town roll twice. Glorious Deeds: a kill shares 2d4 + your level of temporary health among friends near you. Aura of Alacrity (level 4): you, and friends beside you, move 15% faster."},
+	"Aegis": {"colour": "Blue", "spells": {2: ["ward"], 5: ["warding_bond"]},
+		"text": "Shield Bearer: with a shield, +1 Defense, and a Shield Bash that drives the foe back. Aegis: shield raised, a blow at a friend beside you strikes you instead, and the attacker answers your Divine Challenge. Unbreakable Bulwark (level 4): a blow taken that way does 1d8 + your level less."},
+	"Virtue": {"colour": "Green", "spells": {2: ["shield_of_faith"], 5: ["prayer_of_mending"]},
+		"text": "Sacred Weapon: once a node, for 30 seconds your weapon lights the way and your blows land harder. Rebuke the Violent: once a node, the first foe near you to hurt a friend is burned for as much. Emissary of Peace: Oration tests roll twice. Aura of Devotion (level 4): a foe near you that gives up gives back 5 points of Lay on Hands."},
+	"Blade": {"colour": "Red", "spells": {2: ["charged_edge"], 5: ["spirit_weapon"]},
+		"text": "Blade Techniques: a Superiority Die (d4, d6 at level 5), ATT + 1 uses a node. A parry opens a quick counter that adds it; a heavy blow that lands adds it in holy light. Blade Saint (level 4): Divine Smite adds it too, and a kill with Divine Smite gives a use back."},
 }
 ## Domains: colour, text, and their spells by Cleric level. Only the Hearth so far. Its cantrip
 ## doesn't count against the Cleric's, nor its spells against those prepared.
@@ -871,7 +879,8 @@ static func on_hit(f: Fighter, victim: Fighter, swing: Attack) -> void:
 		var dice := mini(ready_dice(f), int(f.feature("smite_dice")))
 		if dice > 0:
 			var roll := spend(f, dice)
-			var extra := SMITE_DIE * dice + roll + (SMITE_DIE if String(victim.data.get("race", "")) in UNHOLY else 0.0)
+			var extra := SMITE_DIE * dice + roll + (SMITE_DIE if String(victim.data.get("race", "")) in UNHOLY else 0.0) \
+				+ (f.feature("superiority") / HeroKits.HP_SCALE if f.feature("blade_saint") > 0.0 else 0.0)  # Blade Saint
 			Events.feature_used.emit(f, victim, "SMITE", WHITE)
 			victim.take_damage(extra * HeroKits.HP_SCALE * f.vigour(), f, "Radiant")
 	if f.has_effect("charged") and victim.is_up():

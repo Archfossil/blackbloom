@@ -187,11 +187,35 @@ static func paladin_features(sheet: CharacterSheet) -> Dictionary:
 	if level >= 5:
 		out.multi_attack = 1.0
 		out.aura = maxi(sheet.value("ATT"), 1) * Spells.AURA_PER
-	if sheet.calling_choice == "Avenger":
-		out.enmity = 1.0
-		out.pursuing = 1.0
-		if level >= 4:
-			out.retribution = Spells.SMITE_DIE * HP_SCALE
+	match sheet.calling_choice:
+		"Avenger":
+			out.enmity = 1.0
+			out.pursuing = 1.0
+			if level >= 4:
+				out.retribution = Spells.SMITE_DIE * HP_SCALE
+		"Glory":
+			out.peerless = 1.0
+			out.glorious = (5.0 + level) * HP_SCALE  # Glorious Deeds: 2d4 + level, shared
+			if level >= 4:
+				out.alacrity = Oaths.ALACRITY
+		"Aegis":
+			out.interpose = 1.0  # the Guardian's Interpose
+			out.aegis = 1.0
+			if level >= 4:
+				out.bulwark = (4.5 + level) * HP_SCALE  # Unbreakable Bulwark: 1d8 + level
+		"Virtue":
+			out.sacred_weapon = maxi(sheet.value("ATT"), 1) * Oaths.SACRED_PER
+			out.rebuke = 1.0
+			out.emissary = 1.0
+			if level >= 4:
+				out.devotion = 5.0 * HP_SCALE
+		"Blade":
+			out.superiority = (2.5 if level < 5 else 3.5) * HP_SCALE
+			out.techniques = float(maxi(sheet.value("ATT"), 0) + 1)
+			out.blade_riposte = 1.0
+			out.sacred_edge = 1.0
+			if level >= 4:
+				out.blade_saint = 1.0
 	return out
 
 
@@ -346,6 +370,11 @@ static func cleric_moves(sheet: CharacterSheet) -> Dictionary:
 static func paladin_moves(sheet: CharacterSheet) -> Dictionary:
 	var specials: Array[String] = []
 	var abilities: Array[String] = ["challenge", "lay_on_hands"]
+	match sheet.calling_choice:
+		"Aegis":
+			abilities.append("aegis_bash")
+		"Virtue":
+			abilities.append("sacred_weapon")
 	if sheet.level >= 2:
 		specials.append("divine_smite")
 		abilities.append("refocus")
@@ -375,7 +404,7 @@ static func fighter_moves(sheet: CharacterSheet) -> Dictionary:
 const FEATURE_TEXT := {
 	"Paladin": [["Divine Challenge", "Call out one foe. While you stand, it's burned by holy light whenever it attacks someone else."],
 		["Lay on Hands", "Healing by touch, from a pool that camping refills. It gets a fallen friend back on their feet, and cures poison, bleeding and burning."],
-		["Oath", "The Avenger: see Oath."],
+		["Oath", "Chosen at creation, for good: the Avenger, Glory, the Aegis, Virtue or the Blade. See Oath."],
 		["Spells and Divine Smite", "From level 2: Divine spells, cast with mana dice: cantrips share Y (LB + Y loads the next), the rest go on the ability bar; and a smiting blow on X that burns mana into the foe."],
 		["Fighting Style", "From level 2: Defence, Duelling, Great Weapon Fighting or Protection."],
 		["Divine Health", "From level 3, disease can't touch you."],
@@ -498,6 +527,8 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 	var style := style_numbers(sheet, main, off, hands.worn)
 	defense += float(style.defense)
 	var kensei := String(hands.main) in sheet.kensei
+	if sheet.job == "Paladin" and sheet.calling_choice == "Aegis" and Catalog.is_shield(off):
+		defense += 1.0  # Shield Bearer
 	if kensei:
 		defense += Feats.KENSEI_DEFENSE
 	var types: Array[String] = []

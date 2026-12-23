@@ -202,6 +202,7 @@ func _test_nerve() -> void:
 		return
 	if rng.randf() < YIELD_CHANCE:
 		Events.say("%s has had enough, and runs" % fighter.display_name, Color("9fc08a"))
+		Oaths.spared(fighter)
 		flee()
 
 
@@ -211,6 +212,7 @@ func _test_surrender() -> void:
 		return
 	pacify()
 	fighter.add_effect("kneeling", INF)
+	Oaths.spared(fighter)
 	Events.say("%s throws down his spear and kneels" % fighter.display_name, Lexicon.COLOR.watch)
 	pack.member_resolved(fighter)
 
