@@ -66,7 +66,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - Training costs 20 coin x the new level and takes 5 days, at the inn. Levels stop at 5 for now.
 - **Dice are shown.** Outside combat, skill checks and Hit Dice roll in a dice tray on screen. Combat has no dice.
 - Hit points and the class features heroes already have grow with level. Level 4 brings an Improvement: two picks from a Talent, a Skill Advance and a step in gear proficiency. Level 5 brings a Skill Advance. New class features come one class at a time, each brought for an OK; subclasses and Talents after that.
-- **Gear catalogues.** Every class's Arsenal, Armory and Equipment is imported. The outfitter sells Simple and Advanced pieces from the party's own classes; Elite and Masterwork come later. Starting kits stay fixed.
+- **Gear catalogues.** Every class's Arsenal, Armory and Equipment is imported. The outfitter sells Simple and Advanced pieces from the party's own classes; Elite and Masterwork come later. At creation a hero takes the class kit or buys their own (below).
 - **Weapons in duels.** The moveset stays the body's. The weapon in hand sets the blow next to the kit's: its average damage scales damage, Light swings faster, Heavy slower and harder, and Defensive makes blocks cheaper. A Ranged weapon in hand gives a Ready move and shots, and a Thrown one a Throw (see the gear follow-ups).
 - **Shields** have a guard of their own: hold the special to raise it. Blows on a covered side chip the guard instead of stamina, it refills while lowered, and when it breaks the bearer is jarred as if parried. Large shields cover all four directions, medium shields three with Low always among them, and small shields Low and the guard's direction.
 - **Only your own gear.** A hero can't wear gear from another class's catalogues, or a tier they haven't trained for.
@@ -254,7 +254,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Companions raise shields** when a blow is wound up at them or a shot is coming, and lower them to swing, cast or dodge, or when the guard is nearly spent.
 - **Elite is Masterwork armour and shields,** from the wiki's materials: +1 AR (a shield +1 Defense) and the material's property, mapped to resistances, noise, speed, DR, knockback, rest and slots. Worn without Expert Armory, it's the plain base piece. Elite weapons wait to be written.
 - **Getting Masterwork:** commissioned at the Workshops (a piece you own and a material, the material's price, ready after 3 days), or rarely found in each contract dungeon's last hoard.
-- **Buying gear at creation:** take the class kit as now, or shop Simple pieces from your own class's catalogues with the 100 gp, the rest kept as coin. Companions keep their kits.
+- **Buying gear at creation:** take the class kit as now, or shop Simple pieces from your own class's catalogues with the 100 gp, the rest kept as coin. Companions keep their kits. (Done: a "Gear" row on the creator; Finish opens the shop when "Buy your own" is picked. Nothing is given for free: a Rogue who buys no tools has none.)
 - **One at a time:** shields, then ranged and thrown, then creation, then Masterwork, each committed on its own.
 
 ## Rulings (2026-12-23, swapping a Talent)

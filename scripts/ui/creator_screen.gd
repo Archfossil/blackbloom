@@ -17,6 +17,7 @@ var _numbers := VBoxContainer.new()
 var _name := LineEdit.new()
 var _summary := RichTextLabel.new()
 var _about := ""
+var _shop: MenuScreen                ## buying gear, over the sheet, once it's otherwise done
 var _rows: Array[OptionRow] = []
 
 
@@ -77,6 +78,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if is_instance_valid(_shop):
+		return  # the shop has the controls
 	var x := 70 + COLUMN_WIDTH * 2 + 70
 	_summary.position = Vector2(x, COLUMN_TOP)
 	_summary.size = Vector2(size.x - x - 50, size.y - COLUMN_TOP - 60)
@@ -108,6 +111,16 @@ func _build_choices() -> void:
 	_build_people()
 	_choice("Origin", "origin", Rulebook.origins().keys(), _about_origin)
 	_choice("Class", "job", HeroKits.KITS.keys(), _about_class)
+	var gear := _row("Gear", func() -> String: return "Buy your own" if sheet.shopped else "The class kit")
+	gear.stepped.connect(func(_by: int) -> void:
+		sheet.shopped = not sheet.shopped
+		_about = _ABOUT_GEAR
+		Sfx.play("tick")
+		_refresh())
+	gear.focus_entered.connect(func() -> void:
+		_about = _ABOUT_GEAR
+		_write_summary())
+	_choices.add_child(gear)
 	_choice("Homeland speaks", "language", Rulebook.languages())
 	_choice("Values most", "primary", Rulebook.colours())
 	_choice("Pursues it with", "secondary", Rulebook.colours())
@@ -268,6 +281,7 @@ func _build_specialties() -> void:
 
 
 const _ABOUT_COLOUR := "[color=#d8b65a]Colour[/color]\nEvery Wizard is Blue. Red is fire, thunder and force; Black is shadow, sleep and unmaking. Your spellbook holds the spells of both your colours."
+const _ABOUT_GEAR := "[color=#d8b65a]Gear[/color]\nTake the class kit, or spend 100 gp on Simple gear from your own class's catalogues, after Finish. What you don't spend is your coin. Buy carefully: a Rogue without Thieves' Tools has none."
 const _ABOUT_SPECIALIST := "[color=#d8b65a]Specialist[/color]\nA d4 more on checks with this skill, and Stealth or Sleight of Hand go further still. A third at level 5."
 
 
@@ -360,12 +374,76 @@ func randomise() -> void:
 func finish() -> void:
 	var wrong := sheet.problems()
 	if wrong.is_empty():
-		sheet.name = sheet.name.strip_edges()
-		created.emit(sheet)
+		if sheet.shopped:
+			open_shop()
+			return
+		_done()
 		return
 	_about = "[color=#e0913a]Not ready yet[/color]\n" + "\n".join(wrong)
 	Sfx.play("block", null, -8.0)
 	_write_summary()
+
+
+func _done() -> void:
+	if is_instance_valid(_shop):
+		_shop.queue_free()
+	sheet.name = sheet.name.strip_edges()
+	created.emit(sheet)
+
+
+# --- Buying gear ---
+
+## The shop: Simple pieces from the class's own catalogues, cheapest first, from the 100 gp.
+func open_shop(note := "") -> void:
+	var at := 0
+	if is_instance_valid(_shop):
+		at = maxi(_shop.focused(), 0)
+		_shop.queue_free()
+	var stock: Dictionary = sheet.calling().get("simple_gear", {})
+	var names: Array = stock.keys()
+	names.sort_custom(func(a: String, b: String) -> bool: return sheet.price(a) < sheet.price(b) or sheet.price(a) == sheet.price(b) and a < b)
+	var lines: Array[String] = ["100 gp on Simple gear from the %s's catalogues. What's left is your coin: %d gp now." % [sheet.job, sheet.wealth()]]
+	lines.append("Bought: %s." % (", ".join(sheet.bought) if not sheet.bought.is_empty() else "nothing yet"))
+	if note:
+		lines.append(note)
+	var entries: Array = []
+	for item: String in names:
+		if sheet.price(item) <= sheet.wealth():
+			entries.append(["Buy %s (%d gp)%s" % [item, sheet.price(item), _gear_note(stock[item])], _buy.bind(item)])
+	for k in sheet.bought.size():
+		entries.append(["Put back %s (%d gp back)" % [sheet.bought[k], sheet.price(sheet.bought[k])], _put_back.bind(k)])
+	entries.append(["Done: start with %d gp" % sheet.wealth(), _done])
+	_shop = MenuScreen.create("Buy your gear", lines, entries, _close_shop)
+	_shop.focus = mini(at, entries.size() - 1)
+	add_child(_shop)
+
+
+func _gear_note(e: Dictionary) -> String:
+	if e.has("damage"):
+		return ": %s" % e.damage
+	return ""
+
+
+func _buy(item: String) -> void:
+	sheet.bought.append(item)
+	Sfx.play("coin")
+	open_shop.call_deferred("Bought %s." % item)
+
+
+func _put_back(k: int) -> void:
+	var item := sheet.bought[k]
+	sheet.bought.remove_at(k)
+	open_shop.call_deferred("Put back %s." % item)
+
+
+## Back to the sheet, with what's bought so far kept.
+func _close_shop() -> void:
+	if is_instance_valid(_shop):
+		_shop.queue_free()
+	_shop = null
+	_refresh()
+	_link_focus()
+	_name.grab_focus()
 
 
 # --- Showing ---
@@ -412,7 +490,7 @@ func _write_summary() -> void:
 		lines.append(line)
 	lines.append(gold % ["Wealth", "%d gp, and Low %s" % [sheet.wealth(), sheet.past().treasure]])
 	lines.append(gold % ["Trained", ", ".join(sheet.skills())])
-	lines.append(gold % ["Carries", ", ".join(sheet.gear())])
+	lines.append(gold % ["Carries", ", ".join(sheet.gear()) if not sheet.gear().is_empty() else "nothing yet: shop when you finish"])
 	if not _about.is_empty():
 		lines.append("")
 		lines.append(_about)

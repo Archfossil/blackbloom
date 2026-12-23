@@ -29,7 +29,7 @@ const PARTS := {
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_cellar"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
-	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade"],
+	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade", "_test_buying_gear"],
 	"repute": ["_test_repute", "_test_law"],
 	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens", "_test_fighter_paths_sheet", "_test_fighter_paths_duel"],
 	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens", "_test_oaths_sheet", "_test_oaths_duel"],
@@ -6604,3 +6604,43 @@ func _test_talent_swap_screen() -> void:
 	check(not case.holds(item) and said.size() == 1 and said[0].contains("on the floor") and main._level._piles.any(func(p: TreasurePile) -> bool: return item in p.pieces),
 		"with no room in the pack, onto the floor: %s" % str(said))
 	main.free()
+
+
+func _test_buying_gear() -> void:
+	section("buying gear at creation")
+	var sheet := _rogue(1)
+	var kit_wealth := sheet.wealth()
+	sheet.shopped = true
+	check(sheet.gear().is_empty() and sheet.wealth() == 100 + (50 if sheet.heritage == "Amber Elf" else 0), "buying your own: nothing yet, 100 gp")
+	sheet.bought.assign(["Shortbow", "Shortsword", "Dagger", "Dagger"])
+	check(sheet.gear().size() == 4 and sheet.wealth() == kit_wealth + _rogue(1).gear().map(func(i: String) -> int: return sheet.price(i)).reduce(func(a: int, b: int) -> int: return a + b) - 39,
+		"what's bought is carried, and paid for")
+	var pack := Backpack.for_hero(HeroKits.fighter_data(sheet))
+	check(pack.in_slot("main") == "Shortbow" and not "caltrops" in HeroKits.fighter_data(sheet).abilities, "and worn: no Caltrops bought, no Caltrops")
+	var back := CharacterSheet.from_dict(sheet.to_dict())
+	check(back.shopped and back.bought == sheet.bought, "kept on the sheet")
+	sheet.job = "Wizard"
+	sheet.tidy()
+	check(not "Shortbow" in sheet.bought and not "Shortsword" in sheet.bought, "another class: what it can't buy goes back")
+	# The screen.
+	var made: Array = []
+	var creator := CreatorScreen.open(Callable())
+	creator.created.connect(func(s: CharacterSheet) -> void: made.append(s))
+	add_child(creator)
+	await ticks(1)
+	creator.sheet = _rogue(1)
+	creator.sheet.shopped = true
+	creator.finish()
+	await ticks(1)
+	check(is_instance_valid(creator._shop) and creator._shop.heading == "Buy your gear" and made.is_empty(), "Finish opens the shop")
+	var buy: Array = creator._shop.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Buy Shortbow"))
+	check(buy.size() == 1, "the class's Simple gear, with prices")
+	buy[0][1].call()
+	await ticks(2)
+	check(creator.sheet.bought == (["Shortbow"] as Array[String]) and creator._shop.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Put back Shortbow")), "bought, and it can go back")
+	check(not creator._shop.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Buy") and creator.sheet.price(str(b[0]).trim_prefix("Buy ").get_slice(" (", 0)) > creator.sheet.wealth()),
+		"only what's affordable")
+	creator._shop.buttons[-1][1].call()  # Done
+	await ticks(1)
+	check(made.size() == 1 and made[0].bought == (["Shortbow"] as Array[String]), "Done: the hero, with what they bought")
+	creator.queue_free()
