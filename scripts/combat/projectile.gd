@@ -9,6 +9,7 @@ extends Node3D
 ##   blast         radius: hurts everyone near wherever it lands, friends too, but not the thrower
 ##   sleep, unaware_mult, range
 ##   type          damage type. Pierce unless it says otherwise.
+##   drops         a thrown weapon: it lands where it stops, as a pile to pick up
 
 var source: Fighter
 var spec := {}
@@ -140,6 +141,8 @@ func _finish() -> void:
 			if not other in _struck and other.is_up() and FriendlyFire.can_hurt(source, other) \
 					and other.global_position.distance_to(global_position) < float(spec.blast) + 0.6:
 				_wound(other)
+	if spec.has("drops") and get_parent() is NodeLevel:
+		(get_parent() as NodeLevel).drop_pile([spec.drops], global_position)
 	Net.shot_done(self)
 	queue_free()
 

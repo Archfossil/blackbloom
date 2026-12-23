@@ -146,6 +146,8 @@ var spirit_waits := {}             ## Guardian Spirits: foe -> seconds before it
 ## The Rogue: the pack its kit buttons come out of, and what an Exploit left behind. See Exploits.
 var pack: Backpack
 var thrown_daggers := 0            ## Throw Dagger: found again once the node is secured
+var thrown_items: Array[Dictionary] = []  ## Throw: weapons out of hand, found again once the node is secured
+var body_weapon := {}              ## the body's own weapon: a Ranged weapon in hand changes its shots
 var feint_die := 0                 ## Feint: the die waiting for the next blow
 var weakness := 0.0                ## Expose Weakness: what the next friend's hit adds
 var weakness_from: Fighter
@@ -201,6 +203,7 @@ static func spawn(p_id: String, p_data: Dictionary, p_faction: Faction) -> Fight
 	f.weapon = Weapons.DATA[p_data.weapon]
 	if p_data.has("attack_type"):
 		f.weapon = f.weapon.merged({"type": p_data.attack_type})
+	f.body_weapon = f.weapon
 	f.max_hp = p_data.hp
 	f.hp = f.max_hp
 	f.max_stamina = p_data.stamina
@@ -635,6 +638,10 @@ func finish_off(victim: Fighter) -> void:
 func use_ability(ability: String) -> bool:
 	if ability.is_empty():
 		return false  # a button left empty
+	if ability in Thrown.READY and not can_shoot():
+		if brain is AllyBrain and not brain.active:
+			Events.say("Nothing in hand to shoot with")
+		return false
 	if not hands_free_for(ability):
 		if brain is AllyBrain and not brain.active:
 			Events.say("That takes both hands. Put the torch away with [%s]" % Controls.label("light_swap"))
@@ -968,6 +975,13 @@ func put_on(numbers: Dictionary) -> void:
 		shot_mult = numbers.shot_mult
 	if numbers.has("twin_damage"):
 		twin_damage = numbers.twin_damage
+	if numbers.get("ranged") is Dictionary:
+		weapon = body_weapon.duplicate()  # a Ranged weapon in hand shoots; anything else doesn't
+		if numbers.ranged.is_empty():
+			weapon.erase("ranged")
+			ranged_mode = false
+		else:
+			weapon.ranged = numbers.ranged
 	if numbers.has("shield"):
 		var had := shield.duplicate()
 		shield = numbers.shield

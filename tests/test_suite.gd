@@ -29,7 +29,7 @@ const PARTS := {
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_cellar"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
-	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_gear_trade"],
+	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade"],
 	"repute": ["_test_repute", "_test_law"],
 	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens", "_test_fighter_paths_sheet", "_test_fighter_paths_duel"],
 	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens", "_test_oaths_sheet", "_test_oaths_duel"],
@@ -4201,6 +4201,55 @@ func _test_ai_shield() -> void:
 	brain._raise_shield(0.1)
 	check(hero.intent.shield, "and against a shot coming at them")
 	brain.free()
+	arena.free()
+
+
+func _test_ranged_in_hand() -> void:
+	section("Ranged and Thrown weapons in hand")
+	var shortbow := Thrown.shots(Catalog.entry("Shortbow", "Rogue"))
+	var bow: Dictionary = Weapons.DATA.war_bow.ranged
+	check(is_equal_approx(shortbow.light.damage, bow.light.damage) and shortbow.range > 20.0, "a Shortbow shoots as the Ranger's bow always has (%.0f m)" % shortbow.range)
+	check(Thrown.shots(Catalog.entry("Longbow", "Ranger")).light.damage > shortbow.light.damage and Thrown.shots(Catalog.entry("Longbow", "Ranger")).range > shortbow.range, "a Longbow harder and further")
+	check(Thrown.shots(Catalog.entry("Cranequin", "Fighter")).light.windup > Weapons.DATA.light_crossbow.ranged.light.windup, "Slow Loading winds up slower")
+	check(Thrown.shots(Catalog.entry("Spatha", "Fighter")).is_empty() and Thrown.ready_move(Catalog.entry("Sling", "Cleric")) == "draw_sling", "a sword doesn't shoot; a sling has Ready Sling")
+	check(Thrown.thrown_average(Catalog.entry("Pilum", "Fighter")) == 5.5, "a Pilum throws as a d10")
+	var fighter := _fighter(1)
+	check("draw_crossbow" in HeroKits.fighter_moves(fighter, "Cranequin").abilities and "throw_weapon" in HeroKits.fighter_moves(fighter, "Javelin").abilities
+		and not "throw_weapon" in HeroKits.fighter_moves(fighter, "Spatha").abilities, "the hand gives the buttons")
+	check(not "throw_weapon" in HeroKits.rogue_moves(_rogue(1), ["throw_dagger"] as Array[String], "Dagger").abilities, "a Rogue's dagger keeps Throw Dagger")
+	var ranger := HeroKits.caster_moves(_ranger(1), "Hand Crossbow")
+	check(not "draw_crossbow" in ranger.abilities and "draw_bow" in Array(ranger.specials) + Array(ranger.abilities), "a Ranger's own Ready Bow serves a crossbow too")
+	# In a fight.
+	get_tree().paused = false
+	var arena := _arena()
+	var hero := Fighter.spawn("warrior", HeroKits.fighter_data(fighter), Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	await ticks(2)
+	var pack := Backpack.new()
+	var javelin := Items.gear("Javelin")
+	var spare := Items.gear("Javelin")
+	pack.wear(javelin, "main")
+	pack.stow(spare)
+	hero.pack = pack
+	Thrown.redress(hero)
+	check(hero.gear_tags.main == "Javelin" and "throw_weapon" in hero.abilities and not hero.can_shoot(), "a javelin in hand: Throw, and no shooting")
+	check(Thrown.throw(hero) == "" and not pack.holds(spare) and pack.in_slot("main") == "Javelin", "the spare goes first")
+	check(Thrown.throw(hero) == "" and pack.in_slot("main") == "" and hero.gear_tags.main == "" and not "throw_weapon" in hero.abilities, "then the one in hand: bare-handed")
+	check(Thrown.throw(hero) != "" and hero.thrown_items.size() == 2, "nothing left to throw")
+	Thrown.secured(hero, [])
+	check(pack.in_slot("main") == "Javelin" and pack.holds(spare) and hero.thrown_items.is_empty() and "throw_weapon" in hero.abilities, "the node secured: both found, one back in hand")
+	var crossbow := Backpack.new()
+	crossbow.wear(Items.gear("Cranequin"), "main")
+	hero.pack = crossbow
+	Thrown.redress(hero)
+	check(hero.can_shoot() and hero.weapon.ranged.label == "Crossbow" and "draw_crossbow" in hero.abilities, "a Cranequin in hand: Ready Crossbow, and shots")
+	hero.ranged_mode = true
+	var sword := Backpack.new()
+	sword.wear(Items.gear("Spatha"), "main")
+	hero.pack = sword
+	Thrown.redress(hero)
+	check(not hero.can_shoot() and not hero.ranged_mode and not hero.use_ability("draw_crossbow"), "a sword in hand: no shooting")
+	hero.retire()
 	arena.free()
 
 

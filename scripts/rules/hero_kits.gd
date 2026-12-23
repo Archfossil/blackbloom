@@ -292,7 +292,7 @@ static func rogue_features(sheet: CharacterSheet) -> Dictionary:
 
 ## A Rogue's buttons: the first two strike Exploits on X and Y; Cunning Action, the other Exploits
 ## that need a button, then what's in the pack to throw or scatter. kit: Exploits.kit_buttons().
-static func rogue_moves(sheet: CharacterSheet, kit: Array[String]) -> Dictionary:
+static func rogue_moves(sheet: CharacterSheet, kit: Array[String], main: Variant = null) -> Dictionary:
 	var strikes: Array[String] = []
 	var others: Array[String] = []
 	if sheet.level >= 2:
@@ -307,7 +307,7 @@ static func rogue_moves(sheet: CharacterSheet, kit: Array[String]) -> Dictionary
 				others.append(id)
 	others.append_array(strikes.slice(2))
 	others.append_array(kit)
-	return lay_out(sheet, {"specials": strikes.slice(0, 2), "abilities": others})
+	return lay_out(sheet, _with_gear(sheet, {"specials": strikes.slice(0, 2), "abilities": others}, main))
 
 
 ## The Ranger's numbers in a duel, and the Monster Slayer's.
@@ -383,7 +383,7 @@ static func wizard_features(sheet: CharacterSheet) -> Dictionary:
 
 ## Buttons for anyone who casts: the Paladin's, the Cleric's, the Ranger's or the Wizard's. Every
 ## caster's cantrips share Y (LB + Y loads the next), in `cantrips`; X and the bar are the class's.
-static func caster_moves(sheet: CharacterSheet) -> Dictionary:
+static func caster_moves(sheet: CharacterSheet, main: Variant = null) -> Dictionary:
 	var moves: Dictionary
 	match sheet.job:
 		"Paladin":
@@ -395,7 +395,46 @@ static func caster_moves(sheet: CharacterSheet) -> Dictionary:
 		_:
 			moves = cleric_moves(sheet)
 	moves.cantrips = cantrips_of(sheet)
-	return lay_out(sheet, moves)
+	return lay_out(sheet, _with_gear(sheet, moves, main))
+
+
+## Moves the weapon in hand gives: Ready to shoot a Ranged one, Throw for a Thrown one.
+## main: its name, or null for the kit's own.
+static func gear_moves(sheet: CharacterSheet, main: Variant = null) -> Array[String]:
+	var named := String(kit_hands(sheet).main) if main == null else String(main)
+	var e := Catalog.entry(named, sheet.job)
+	var out: Array[String] = []
+	if sheet.job != "Wizard" and Catalog.has_quality(e, "Ranged"):
+		out.append(Thrown.ready_move(e))
+	if Catalog.has_quality(e, "Thrown"):
+		out.append("throw_weapon")
+	return out
+
+
+static func _with_gear(sheet: CharacterSheet, moves: Dictionary, main: Variant) -> Dictionary:
+	var known: Array = Array(moves.specials) + Array(moves.abilities)
+	var abilities: Array = Array(moves.abilities).duplicate()
+	for id in gear_moves(sheet, main):
+		if id in Thrown.READY and known.any(func(k: String) -> bool: return k in Thrown.READY):
+			continue  # the class's own Ready Bow or Crossbow does it
+		if id == "throw_weapon" and "throw_dagger" in known and String(main if main != null else kit_hands(sheet).main) == "Dagger":
+			continue  # the Rogue's own Throw Dagger
+		abilities.append(id)
+	var out := moves.duplicate()
+	out.abilities = abilities
+	return out
+
+
+## A hero's buttons for what's in their pack now: the weapon in hand, and a Rogue's kit.
+static func buttons(sheet: CharacterSheet, pack: Backpack) -> Dictionary:
+	var main: Variant = pack.in_slot("main") if pack else null
+	if sheet.job == "Fighter":
+		return fighter_moves(sheet, main)
+	if sheet.job == "Rogue":
+		return rogue_moves(sheet, Exploits.kit_buttons(pack) if pack else Exploits.kit_names(sheet.gear()), main)
+	if Spells.casts_spells(sheet.job):
+		return caster_moves(sheet, main)
+	return {}
 
 
 const BAR := 8                      ## the D-Pad's four, and four more with LB
@@ -520,7 +559,7 @@ static func paladin_moves(sheet: CharacterSheet) -> Dictionary:
 
 ## A Fighter's buttons: the first two strike feats on X and Y; Second Wind, Action Surge and the
 ## other active feats on the bar. Passive feats need none.
-static func fighter_moves(sheet: CharacterSheet) -> Dictionary:
+static func fighter_moves(sheet: CharacterSheet, main: Variant = null) -> Dictionary:
 	var strikes: Array[String] = []
 	var others: Array[String] = ["second_wind"]
 	if sheet.level >= 2:
@@ -533,7 +572,7 @@ static func fighter_moves(sheet: CharacterSheet) -> Dictionary:
 				others.append(id)
 	var specials: Array[String] = strikes.slice(0, 2)
 	others.append_array(strikes.slice(2))
-	return lay_out(sheet, {"specials": specials, "abilities": others})
+	return lay_out(sheet, _with_gear(sheet, {"specials": specials, "abilities": others}, main))
 
 
 ## The same in words, for the creation screen.
@@ -702,6 +741,7 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 		"armor": clampf(defense * ARMOUR_PER_DEFENSE, 0.0, 0.4),
 		"hand": hand,
 		"shield": guard,
+		"ranged": Thrown.shots(main) if sheet.job != "Wizard" else null,
 		"bash": Catalog.is_shield(off) and Catalog.has_quality(off, "Bash"),
 		"style_damage": style.damage,
 		"protects": style.protects,

@@ -67,7 +67,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Dice are shown.** Outside combat, skill checks and Hit Dice roll in a dice tray on screen. Combat has no dice.
 - Hit points and the class features heroes already have grow with level. Level 4 brings an Improvement: two picks from a Talent, a Skill Advance and a step in gear proficiency. Level 5 brings a Skill Advance. New class features come one class at a time, each brought for an OK; subclasses and Talents after that.
 - **Gear catalogues.** Every class's Arsenal, Armory and Equipment is imported. The outfitter sells Simple and Advanced pieces from the party's own classes; Elite and Masterwork come later. Starting kits stay fixed.
-- **Weapons in duels.** The moveset stays the body's. The weapon in hand sets the blow next to the kit's: its average damage scales damage, Light swings faster, Heavy slower and harder, and Defensive makes blocks cheaper. Thrown and Ranged weapons don't yet give a throw or a shot.
+- **Weapons in duels.** The moveset stays the body's. The weapon in hand sets the blow next to the kit's: its average damage scales damage, Light swings faster, Heavy slower and harder, and Defensive makes blocks cheaper. A Ranged weapon in hand gives a Ready move and shots, and a Thrown one a Throw (see the gear follow-ups).
 - **Shields** have a guard of their own: hold the special to raise it. Blows on a covered side chip the guard instead of stamina, it refills while lowered, and when it breaks the bearer is jarred as if parried. Large shields cover all four directions, medium shields three with Low always among them, and small shields Low and the guard's direction.
 - **Only your own gear.** A hero can't wear gear from another class's catalogues, or a tier they haven't trained for.
 - **Selling gear** back starts at 25% of its price; a good CHA (Oration) haggle raises it, to 75% at most, never 100%.
@@ -323,7 +323,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin, Bandit, Bandit Cap
 ## Not in yet
 
 - Many monster traits and all second attacks: no Zombie Grab, no Ooze Engulf, no skeleton archers. The goblins, bandits and orcs have no Omen moves. Resistances that magic gets round are imported (`resists_mundane`) but not used. Leaders don't yet raise their followers' ATK.
-- Levelling past 5, new class features at each level. The subclasses past the first five a class, and the Talents past the first 23. Elite and Masterwork gear. Thrown and Ranged weapons acting as such in hand. A guest's own hero isn't saved after an online run.
+- Levelling past 5, new class features at each level. The subclasses past the first five a class, and the Talents past the first 23. Elite and Masterwork gear. Elite weapons (none written yet). Ammunition. Companions throwing their weapons. A guest's own hero isn't saved after an online run.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Divine rituals; a fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet. Mana on a guest's screen online.
 - Creation doesn't yet offer: hybrids, buying your own gear, spells and subclasses, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).
 - The other four Nemeses (Hollow King, Stone Warden, Fallen Saint, Lantern-Eater). Rituals from scrolls or class lists, and outrunning it at a Fast Pace. Neither contract dungeon has a shrine, so no Nemesis there.

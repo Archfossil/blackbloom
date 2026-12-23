@@ -456,6 +456,12 @@ func _pick_up(hero: Fighter, pieces: Array[Dictionary]) -> Array[Dictionary]:
 	var who := heroes.find(hero)
 	var left: Array[Dictionary] = []
 	for piece in pieces:
+		var thrown := heroes.any(func(h: Fighter) -> bool: return h.thrown_items.has(piece))
+		if thrown:
+			for h in heroes:
+				h.thrown_items.erase(piece)
+			if Thrown.take_back(hero, piece):
+				continue  # a thrown weapon: back in hand if it's empty
 		if not Run.give(piece, who):
 			left.append(piece)
 	if left.size() < pieces.size():
@@ -1135,6 +1141,7 @@ func _check_secured() -> void:
 		RoguePaths.secured(hero)  # Killing Blow, Field Medic, charges
 		RangerPaths.secured(hero)  # Starfall, Spellbreaking Shot
 		ArcanePaths.secured(hero)  # Bladesong
+		Thrown.secured(hero, _piles)  # thrown weapons found again
 	squad.stand_easy()
 	phase_changed.emit(phase)
 

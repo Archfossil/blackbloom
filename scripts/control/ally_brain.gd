@@ -302,7 +302,10 @@ func _engage(foe: Fighter, delta: float) -> void:
 		var gap_to_foe := fighter.flat_distance(foe)
 		var want_ranged := gap_to_foe > (2.4 if fighter.ranged_mode else 4.5)
 		if want_ranged != fighter.ranged_mode:
-			_try("draw_crossbow" if fighter.has_move("draw_crossbow") else "draw_bow" if fighter.has_move("draw_bow") else String(fighter.special_list()[0]))
+			for ready: String in Thrown.READY:
+				if fighter.has_move(ready):
+					_try(ready)
+					break
 	if fighter.ranged_mode:
 		fight_at_range(foe, delta)
 	else:
