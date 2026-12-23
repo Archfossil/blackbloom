@@ -7,7 +7,7 @@ const LIMIT := 3
 const DATA := {
 	"swarm": {"name": "Gathered Host", "cost": 1, "text": "More denizens than there should be."},
 	"snares": {"name": "Laid Snares", "cost": 1, "text": "Far more traps."},
-	"frenzy": {"name": "Blood Frenzy", "cost": 1, "text": "Denizens who see one of their own die hit harder for a while."},
+	"frenzy": {"name": "Bloodlust", "cost": 1, "text": "Denizens who see one of their own die hit harder for a while."},
 	"champion": {"name": "Champion", "cost": 2, "text": "One pack has its leader with it."},
 }
 

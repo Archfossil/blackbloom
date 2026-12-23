@@ -6,6 +6,10 @@ extends Interactable
 const OFFERS := 2
 
 var level: NodeLevel
+## The Nemesis its ritual raises, by the seed. A Cleric or Wizard can perform any of them.
+var shape := "hound"
+## In a contract's dungeon there's no next node for a boon: only the ritual.
+var ritual_only := false
 
 var _order: Array = []
 var _flame: MeshInstance3D
@@ -14,6 +18,7 @@ var _light := OmniLight3D.new()
 
 func _build() -> void:
 	hold_seconds = 0.6
+	shape = Nemeses.offered(rng)
 	_order = Boons.DATA.keys()
 	for i in range(_order.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
@@ -32,7 +37,7 @@ func _build() -> void:
 
 
 func can_use(_hero: Fighter) -> bool:
-	return enabled and not Tension.fighting and not offers().is_empty()
+	return enabled and not Tension.fighting and (not offers().is_empty() or not Run.nemesis_charges().is_empty())
 
 
 func prompt_for(_hero: Fighter) -> String:
@@ -41,6 +46,8 @@ func prompt_for(_hero: Fighter) -> String:
 
 ## Never something you're already carrying.
 func offers() -> Array:
+	if ritual_only:
+		return []
 	return _order.filter(func(id: String) -> bool: return not id in Run.boons).slice(0, OFFERS)
 
 
@@ -58,11 +65,11 @@ func accept(id: String) -> void:
 
 
 ## The ritual instead of a boon: Tension poured into the Nemesis.
-func call_nemesis(shape: String, charge: int) -> void:
+func call_nemesis(called: String, charge: int, who := -1) -> void:
 	restore_used()
 	level.info.shrine_used = true
 	var feeding := not Run.nemesis.is_empty()
-	Run.call_nemesis(shape, charge)
+	Run.call_nemesis(called, charge, who)
 	Sfx.play("alarm", self, -8.0)
 	var hunter: String = Nemeses.SHAPES[Run.nemesis.shape].name
 	Events.say(("%s grows stronger. Charge %d." if feeding else "Somewhere below, %s wakes. Charge %d.") % [hunter, Run.nemesis.charge], Lexicon.COLOR.nemesis)

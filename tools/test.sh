@@ -5,7 +5,7 @@
 #   bash tools/test.sh playthrough -- 20    20 AI runs by pairs, shared between 4 processes
 #   bash tools/test.sh playthrough -- 20 four   the same with the four companions
 #   bash tools/test.sh playthrough -- 20 four shrines   and a boon from every shrine
-#   bash tools/test.sh playthrough -- 12 four hound     with the Hound Below on their trail
+#   bash tools/test.sh playthrough -- 12 four hound     with the Hound Below on their trail (or king, warden, saint, eater)
 #   bash tools/test.sh playthrough -- 12 four barrow    the Harrow Barrow; add "duel" to fight the king alone, "late" for a slow party
 # Every process gets its own throwaway user folder: they can't collide or touch a real save.
 cd "$(dirname "$0")/.." || exit 1

@@ -10,7 +10,10 @@ class_name Enemies
 ## drains = its clean hits take room for health until the hero camps: see Fighter._drain().
 ## heavy_stagger, splits, wont_stay_down = see Fighter. swarm = one more of them may attack at once.
 ## mute = never the one to talk. dormant = stands still until disturbed; lurks = and can't be seen.
-## omen_move = what it does with a point of the dungeon's Omen, once per pack: `brings` more, or `raises` its dead.
+## omen_move = what it does with a point of the dungeon's Omen, once per pack: `brings` more (`roll`: 1 to that many of
+## the first, `delay`: seconds till they come), `raises` its dead, `scatter`, `form_up`, `frenzy`, or `drops` (at_start: as
+## the fight begins, not after a while).
+## slippery, pack_hunter, shield_wall, raises_atk (a leader's), grabs, engulfs, webs = see MonsterMoves.
 ## cost = how much of a pack's threat budget it uses. band = how many bodies that buys.
 
 const HP_SCALE := HeroKits.HP_SCALE
@@ -20,32 +23,36 @@ const DATA := {
 	"goblin_cutter": {
 		"monster": "Goblin Raider", "attack": "Jagged Knife", "race": "goblin", "stamina": 70.0, "speed": 1.08, "weapon": "rusty_cleaver",
 		"block": 0.25, "parry": 0.0, "react": 0.3, "heavy": 0.25, "rest": [1.1, 2.2], "cost": 1, "band": 2, "noise": 0.7,
-		"dirs": [1.0, 1.4, 0.4, 1.4], "courage": 0.35,
+		"dirs": [1.0, 1.4, 0.4, 1.4], "courage": 0.35, "slippery": true,
+		"omen_move": {"text": "The goblins scatter", "scatter": true},
 		"look": {"body": Color("4a4327"), "trim": Color("6d3f22"), "skin": Color("5f7a3a"), "scale": 0.78, "bulk": 0.85, "helm": false, "eyes": Color("e8c93c")},
 	},
 	"goblin_spear": {
 		"monster": "Goblin Raider", "attack": "Jagged Knife", "race": "goblin", "stamina": 70.0, "speed": 1.0, "weapon": "gutting_spear",
 		"block": 0.2, "parry": 0.0, "react": 0.32, "heavy": 0.3, "rest": [1.3, 2.4], "cost": 1, "band": 2, "noise": 0.7,
-		"dirs": [0.5, 0.4, 3.0, 0.4], "courage": 0.4,
+		"dirs": [0.5, 0.4, 3.0, 0.4], "courage": 0.4, "slippery": true,
+		"omen_move": {"text": "The goblins scatter", "scatter": true},
 		"look": {"body": Color("3b3a30"), "trim": Color("7c6a3d"), "skin": Color("6f8443"), "scale": 0.8, "bulk": 0.8, "helm": true, "eyes": Color("e8c93c")},
 	},
 	"goblin_boss": {
 		"name": "Goblin Boss", "elite_stats": {"hp": 10, "def": 13, "damage": 4.5, "role": "Standard"},
 		"monster": "Goblin Raider", "attack": "Jagged Knife", "race": "goblin", "stamina": 95.0, "speed": 1.05, "weapon": "rusty_cleaver",
 		"block": 0.4, "parry": 0.12, "react": 0.25, "heavy": 0.35, "rest": [0.8, 1.7], "cost": 2, "noise": 0.8,
-		"dirs": [1.0, 1.3, 0.7, 1.3], "courage": 0.6, "elite": true,
+		"dirs": [1.0, 1.3, 0.7, 1.3], "courage": 0.6, "elite": true, "slippery": true, "raises_atk": true,
 		"look": {"body": Color("5b2f2a"), "trim": Color("9b7a35"), "skin": Color("5f7a3a"), "scale": 0.92, "bulk": 1.05, "helm": true, "eyes": Color("ffb02a")},
 	},
 	"hobgoblin": {
 		"monster": "Hobgoblin", "attack": "Longsword", "race": "goblin", "stamina": 100.0, "speed": 0.98, "weapon": "soldier_sword",
 		"block": 0.5, "parry": 0.08, "react": 0.26, "heavy": 0.3, "rest": [1.0, 2.0], "cost": 2, "noise": 1.1,
-		"dirs": [1.0, 1.1, 0.9, 1.1], "courage": 0.85,
+		"dirs": [1.0, 1.1, 0.9, 1.1], "courage": 0.85, "shield_wall": true,
+		"omen_move": {"text": "The hobgoblins form up", "form_up": true},
 		"look": {"body": Color("4c4a4d"), "trim": Color("7a2c26"), "skin": Color("8a6a3a"), "scale": 1.02, "bulk": 1.1, "helm": true, "eyes": Color("e8c93c")},
 	},
 	"bandit": {
 		"monster": "Bandit", "attack": "Short Sword", "race": "bandit", "stamina": 90.0, "speed": 1.03, "weapon": "rusty_cleaver",
 		"block": 0.35, "parry": 0.05, "react": 0.28, "heavy": 0.3, "rest": [1.0, 2.1], "cost": 1, "noise": 0.9,
 		"dirs": [1.0, 1.2, 0.9, 1.2], "courage": 0.5, "yields": true,
+		"omen_move": {"text": "More bandits step out of hiding", "brings": ["bandit"], "roll": 4},
 		"look": {"body": Color("4b3d33"), "trim": Color("6e2f2a"), "skin": Color("b08767"), "scale": 1.0, "bulk": 1.0, "helm": false, "eyes": Color(0, 0, 0)},
 	},
 	"watchman": {
@@ -65,13 +72,14 @@ const DATA := {
 		"name": "Orc Raider", "monster": "Orc", "attack": "Greataxe", "race": "orc", "stamina": 100.0, "speed": 0.95, "weapon": "orc_axe",
 		"block": 0.45, "parry": 0.08, "react": 0.26, "heavy": 0.4, "rest": [0.9, 1.9], "cost": 2, "noise": 1.1,
 		"dirs": [1.3, 1.0, 0.7, 1.0], "courage": 0.85,
+		"omen_move": {"text": "The orcs' blood is up: whoever sees one fall swings at once", "frenzy": true},
 		"look": {"body": Color("3d3230"), "trim": Color("5c5c60"), "skin": Color("53644f"), "scale": 1.12, "bulk": 1.3, "helm": false, "eyes": Color("e2552f")},
 	},
 	"orc_captain": {
 		"name": "Orc Warchief", "elite_stats": {"hp": 28, "atk": 16},
 		"monster": "Orc", "attack": "Greataxe", "race": "orc", "stamina": 130.0, "speed": 0.92, "weapon": "war_maul",
 		"block": 0.55, "parry": 0.18, "react": 0.22, "heavy": 0.5, "rest": [0.7, 1.5], "cost": 4, "noise": 1.3,
-		"dirs": [1.4, 1.0, 1.0, 1.0], "courage": 1.0, "elite": true,
+		"dirs": [1.4, 1.0, 1.0, 1.0], "courage": 1.0, "elite": true, "raises_atk": true,
 		"look": {"body": Color("2b2427"), "trim": Color("9b7a35"), "skin": Color("47584a"), "scale": 1.25, "bulk": 1.45, "helm": true, "eyes": Color("ff5a2a")},
 	},
 	# --- The Harrow Barrow ---
@@ -79,7 +87,7 @@ const DATA := {
 		"monster": "Giant Rat", "attack": "Bite", "race": "rat", "stamina": 60.0, "speed": 1.15, "weapon": "rat_teeth",
 		"block": 0.0, "parry": 0.0, "react": 0.3, "heavy": 0.2, "rest": [0.8, 1.8], "cost": 1, "noise": 0.4,
 		"dirs": [1.0, 1.0, 1.6, 1.0], "courage": 0.2, "swarm": true,
-		"omen_move": {"text": "More rats pour out of the walls", "brings": ["giant_rat", "giant_rat", "giant_rat", "giant_rat"]},
+		"omen_move": {"text": "More rats pour out of the walls", "brings": ["giant_rat"], "roll": 6},
 		"look": {"form": "rat", "body": Color("4a4038"), "skin": Color("a07a70"), "scale": 0.8, "eyes": Color("e0503a")},
 	},
 	"rat_king": {
@@ -93,13 +101,15 @@ const DATA := {
 	"wolf": {
 		"monster": "Wolf", "attack": "Bite", "race": "wolf", "stamina": 75.0, "speed": 1.25, "weapon": "wolf_teeth",
 		"block": 0.0, "parry": 0.0, "react": 0.28, "heavy": 0.3, "rest": [0.7, 1.5], "cost": 1, "noise": 0.5,
-		"dirs": [1.0, 1.3, 1.3, 1.3], "courage": 0.5, "swarm": true,
+		"dirs": [1.0, 1.3, 1.3, 1.3], "courage": 0.5, "swarm": true, "pack_hunter": true,
+		"omen_move": {"text": "A howl, and more wolves answer it", "brings": ["wolf"], "roll": 4, "delay": 6.0},
 		"look": {"form": "wolf", "body": Color("5a5650"), "skin": Color("3a3632"), "scale": 0.85, "eyes": Color("e8c040")},
 	},
 	"giant_spider": {
 		"monster": "Giant Spider", "attack": "Bite", "race": "spider", "stamina": 100.0, "speed": 1.0, "weapon": "spider_fangs",
 		"block": 0.0, "parry": 0.0, "react": 0.3, "heavy": 0.4, "rest": [0.9, 1.8], "cost": 2, "noise": 0.3,
-		"dirs": [1.2, 1.0, 1.0, 1.0], "courage": 9.0,
+		"dirs": [1.2, 1.0, 1.0, 1.0], "courage": 9.0, "webs": true,
+		"omen_move": {"text": "A spider drops from the ceiling", "drops": true, "at_start": true},
 		"look": {"form": "spider", "body": Color("2e2a2c"), "skin": Color("8a8478"), "scale": 1.0, "eyes": Color("c84a4a")},
 	},
 	"skeleton": {
@@ -112,8 +122,8 @@ const DATA := {
 	"zombie": {
 		"monster": "Zombie", "attack": "Slam", "race": "undead", "stamina": 120.0, "speed": 0.62, "weapon": "dead_hands",
 		"block": 0.05, "parry": 0.0, "react": 0.4, "heavy": 0.45, "rest": [1.0, 2.2], "cost": 2, "noise": 1.2,
-		"dirs": [1.4, 1.0, 0.5, 1.0], "courage": 9.0, "mute": true, "wont_stay_down": true,
-		"omen_move": {"text": "More of the dead shamble in", "brings": ["zombie", "zombie"]},
+		"dirs": [1.4, 1.0, 0.5, 1.0], "courage": 9.0, "mute": true, "wont_stay_down": true, "grabs": true,
+		"omen_move": {"text": "More of the dead shamble in", "brings": ["zombie"], "roll": 4},
 		"look": {"body": Color("4c4535"), "trim": Color("3a2f24"), "skin": Color("6f7a5c"), "scale": 1.03, "bulk": 1.1, "helm": false, "eyes": Color("b7c98a")},
 	},
 	"ghoul": {
@@ -126,7 +136,7 @@ const DATA := {
 	"bloom_ooze": {
 		"monster": "Bloom Ooze", "attack": "Pseudopod", "race": "ooze", "stamina": 140.0, "speed": 0.6, "weapon": "pseudopod",
 		"block": 0.0, "parry": 0.0, "react": 0.5, "heavy": 0.35, "rest": [1.0, 2.0], "cost": 3, "noise": 0.2,
-		"dirs": [1.0, 1.0, 1.0, 1.0], "courage": 9.0, "splits": ["Slash", "Shock"], "dormant": true, "lurks": true,
+		"dirs": [1.0, 1.0, 1.0, 1.0], "courage": 9.0, "splits": ["Slash", "Shock"], "dormant": true, "lurks": true, "engulfs": true,
 		"drains": {"amount": 24.0, "word": "BLIGHTED"},
 		"omen_move": {"text": "A second ooze drips from the ceiling", "brings": ["bloom_ooze"]},
 		"look": {"form": "ooze", "body": Color("3a2850"), "trim": Color("a35ad8"), "skin": Color("3a2850"), "scale": 1.05},
@@ -187,6 +197,7 @@ static func _build(entry: Dictionary) -> Dictionary:
 	out["armor"] = (float(stats.def) - 10.0) * ARMOUR_PER_DEF
 	out["damage"] = float(stats.damage) * HP_SCALE * float(stats.atk) / 20.0 / float(Weapons.DATA[entry.weapon].heavy.damage)
 	out["minion"] = stats.role == "Minion"
+	out["atk"] = int(stats.atk)
 	for reaction: String in ["vulnerable", "resists", "immune"]:
 		out[reaction] = stats.get(reaction, [])
 	return out

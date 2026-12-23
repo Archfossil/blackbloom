@@ -635,6 +635,7 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	out.finesse = _one_to_five(sheet, "DEX")
 	out.wits = _one_to_five(sheet, "INT")
 	out.charisma = _one_to_five(sheet, "CHA")
+	out.attunement = _one_to_five(sheet, "ATT")
 	out.spot_traps = sheet.score("PER") * 0.5
 	out.case_cols = Backpack.cols_for(sheet.inventory_slots())
 	out.gear = sheet.gear().duplicate()

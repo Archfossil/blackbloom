@@ -166,7 +166,27 @@ The Harrow Barrow has its own, and they never turn up in the endless dungeon:
 
 Lost maximum health comes back when you camp, and draining always leaves a quarter of it.
 
-**Omen moves.** After 6 seconds of fighting (`OMEN_AFTER`), a pack may spend a point of the dungeon's Omen, once: more rats, zombies, a ghoul or an ooze arrive, the king calls two skeletons, or a fallen skeleton stands again. Bones that were crushed or burnt by Radiant stay down.
+**Omen moves.** After 6 seconds of fighting (`OMEN_AFTER`), a pack may spend a point of the dungeon's Omen, once (`enemies.gd` `omen_move`, spent in `NodeLevel._spend_omen`). Counts are rolled on the level's dice.
+
+| People | Omen move |
+|---|---|
+| Giant rats | 1d6 more pour out of the walls |
+| Zombies | 1d4 more shamble in |
+| Skeletons | A fallen one stands again, unless it was crushed or burnt by Radiant |
+| Ghoul, Bloom ooze | One more |
+| The barrow-king | Two skeletons climb out of the walls |
+| Goblins | Scatter: every goblin darts off at once |
+| Hobgoblins | Form Up: they close up beside one another |
+| Bandits | Ambush: 1d4 more step out of hiding |
+| Orcs | Blood Frenzy: for the rest of the fight, an orc that sees a friend fall swings a heavy at once |
+| Wolves | Howl: 1d4 more arrive 6 seconds later, from the far way in |
+| Giant spiders | Drop: spent as the fight starts, not after 6 s. It lands on a hero, who staggers for 1.5 s |
+
+**Moves you can see coming** (`scripts/combat/monster_moves.gd`). A wiki save is a wind-up in the cast state (`Fighter.monster_cast`): a blow that staggers the monster spoils it, and a hero who dodged in the last 0.6 s (`"dodged"`) is clear of it. The zombie Grabs and the ooze Engulfs from beside you; the spider Webs from 3 to 9 m.
+
+**Held** (`MonsterMoves.hold`, the `"grabbed"` effect, `Fighter.held_by`/`holding`/`hold_kind`): no moving or dodging, for at most 3 s. A dodge press is a wriggle that takes 0.4 s off, and 0.1 more a point of Might. A friend's blow on whatever holds you frees you; a friend beside you cuts a web four times as fast. A zombie's Slam on whoever it holds does 45% more; inside an ooze it's 24 Toxic a second. AI companions wriggle.
+
+**Traits.** Wolves' Pack Hunter: 15% more with another wolf on the same hero. Hobgoblins' Shield Wall: 2% armour for each beside it, up to two. Goblins are Slippery: they hop back out of reach after their turn. A goblin Boss or orc Warchief standing raises the rest's ATK by 1, which is (ATK+1)/ATK more damage.
 
 Tune: stats and AI skill in `data/enemies.gd`, senses at the top of `enemy_brain.gd`.
 
@@ -253,7 +273,7 @@ Taking a boon gives the dungeon Omen. When you first enter a new node the dungeo
 |---|---|---|
 | Gathered Host | 1 | More denizens |
 | Laid Snares | 1 | Far more traps |
-| Blood Frenzy | 1 | Seeing a friend die: +30% damage for 8s |
+| Bloodlust | 1 | Seeing a friend die: +30% damage for 8s |
 | Champion | 2 | A pack has its leader with it |
 
 Tension is separate: it's how awake the dungeon is, and it moves with what you do. Omen only ever comes from a bargain. Tune in `data/boons.gd` and `data/omens.gd`.
@@ -284,7 +304,7 @@ Loot is named pieces of Treasure (`Run.finds`), each of one of the wiki's ten ty
 
 ## The Nemesis: `scripts/data/nemeses.gd`
 
-The dungeon's Tension given a body: one hunter that always knows where the party is and can't be killed for good. Only the Hound Below so far.
+The dungeon's Tension given a body: one hunter that always knows where the party is and can't be killed for good. Five shapes.
 
 **Calling it.** A shrine offers *Call the Hound Below* instead of a boon, at Charge 2, 4 or 6. A point of Charge is 5 Tension (`PER_CHARGE`: the tabletop's d20 is this meter's 100), and the dungeon must keep at least 5. The Tension drops at once. It costs 10 coin a point of Charge, and ten minutes of light, torch after torch if need be (`Run.pass_time`). A second ritual feeds the one that walks: more Charge, same shape. It stays with the run until you descend.
 
@@ -302,8 +322,18 @@ The dungeon's Tension given a body: one hunter that always knows where the party
 - Fighting only the Nemesis doesn't raise Tension, it doesn't stop a node counting as secured, and the far door still opens: running for it is a choice.
 - It never parleys, and it leaves the fallen alone while anyone stands.
 - Leaving a node doesn't heal it.
+- Sprinting, with every player's hero running, the hunt's clock stands still (`NodeLevel.outrunning`): the wiki's Fast Pace.
 
-**Putting it down.** At 0 health it falls apart and sinks into the floor, and the hunt starts over. Each time, the Tension drops and it leaves Flora, worth less each time:
+**Which shape.** Each shrine's ritual raises one shape, by the level's seed (`Shrine.shape`). With a Cleric or Wizard in the party you choose among all five. Whoever kneels performs it (`Run.nemesis.sworn`). The Harrow Barrow (the embalmers' room) and Fernhollow's cellar (the bunkroom) each have a shrine for the ritual alone (`FixedLevel._ritual_shrine`).
+
+| Shape | In a fight |
+|---|---|
+| The Hollow King | Slow. A zombie a point of Charge (at most 6) walks with him and falls when he's put down. Undead within 9 m shrug off half of any condition. Anything that dies within 9 m gets up in his court; a hero's body walks, then lies down again to be raised |
+| The Stone Warden | Very slow; 1 off the hunt. Resists Slash and Pierce. Its blows push. Quake: a stomp, 4.5 m, Crush and knocked down unless dodged. Kept out of sight or 10 m off for 2.5 s, it bursts through the wall to 3.5 m from you |
+| The Fallen Saint | Sworn against whoever performed the ritual: always goes for them, winding up 20% faster. When they fall, the Vow passes to whoever hurt it most. Halo: nobody within 9 m can hide. Radiant. Penance: chains of light out to 18 m, held up to 2 s, less with Attunement |
+| The Lantern-Eater | Within 9 m, the party's light reaches half as far. Out of the light, heroes do half damage to it. Snuff: once a fight, the burning light goes out and the next comes from the packs. Whispers like the Hound howls. Eldritch |
+
+**Putting it down.** At 0 health it falls apart and sinks into the floor, and the hunt starts over. Each time, the Tension drops and it leaves its ritual's Treasure (the Hound Flora, the King Memento Mori, the Warden Vestiges, the Saint Ornaments, the Lantern-Eater Enigmas), worth less each time:
 
 | Time | Tension | Treasure |
 |---|---|---|

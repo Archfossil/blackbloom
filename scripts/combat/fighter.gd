@@ -88,6 +88,13 @@ var tended := 0.0                ## 0-1, how far along someone is with stabilizi
 var stable := false              ## downed, but no longer dying. Needs carrying out.
 var carrying: Fighter            ## a stable friend over your shoulder
 var carried_by: Fighter
+## Held fast (MonsterMoves.hold): by whom (null for a web or chains), and how. holding: who this one holds.
+var held_by: Fighter
+var holding: Fighter
+var hold_kind := ""
+var hold_burn := 0.0
+## A monster's move being wound up (MonsterMoves.MOVES), and at whom.
+var move_target: Fighter
 var stood := false               ## has used their last stand. Camping gives it back.
 var spent := {}                  ## {class ability: how much of it is used}. Camping gives it back.
 var singled_out: Fighter         ## this hero's quarry, or the foe they challenged
@@ -253,6 +260,7 @@ func _physics_process(delta: float) -> void:
 		_follow_the_host(delta)
 		return
 	_tick_timers(delta)
+	MonsterMoves.tick_hold(self, delta)
 	state_time += delta
 	if is_up():
 		_read_intent()
@@ -270,7 +278,10 @@ func _physics_process(delta: float) -> void:
 		State.CAST:
 			if state_time >= _cast_time():
 				_enter(State.FREE)
-				AbilityRunner.fire(self, _casting)
+				if MonsterMoves.MOVES.has(_casting):
+					MonsterMoves.fire(self, _casting, move_target)
+				else:
+					AbilityRunner.fire(self, _casting)
 		State.DODGE:
 			if state_time >= DODGE_TIME:
 				_enter(State.FREE)
@@ -370,6 +381,8 @@ func body_line() -> Array[Vector3]:
 
 
 func _cast_time() -> float:
+	if MonsterMoves.MOVES.has(_casting):
+		return float(MonsterMoves.MOVES[_casting].cast)
 	var quick := _casting == "second_wind" and feature("battle_stamina") > 0.0
 	var medic := _casting == "first_aid" and (feature("field_medic") > 0.0 or Talents.has(self, "field_medic"))  # Field Medic
 	if has_effect("song_casting") and Spells.known(_casting):
@@ -379,6 +392,34 @@ func _cast_time() -> float:
 
 func casting() -> String:
 	return _casting
+
+
+## A monster winds up one of its moves (MonsterMoves): you can see it coming, and a stagger spoils it.
+func monster_cast(id: String, at: Fighter) -> void:
+	_casting = id
+	move_target = at
+	cooldowns[id] = float(MonsterMoves.MOVES[id].cooldown)
+	if at:
+		intent.face = at.global_position - global_position
+	_enter(State.CAST)
+	if id in ["quake", "penance", "snuff"]:
+		Events.say("%s: %s" % [display_name, MonsterMoves.MOVES[id].name], Lexicon.COLOR.nemesis)
+
+
+## Slips back out of reach after swinging: a free dodge (the goblins' Slippery).
+func slip_away(from: Vector3) -> void:
+	if state != State.FREE or has_effect("grabbed") or has_effect("rooted"):
+		return
+	var away := global_position - from
+	away.y = 0.0
+	_dodge_dir = away.normalized() if away.length() > 0.05 else -forward()
+	_enter(State.DODGE)
+
+
+## Falls where it stands, past getting up: the Hollow King's court when he's put down.
+func collapse() -> void:
+	if state != State.DEAD:
+		_die()
 
 
 func time_to_impact() -> float:
@@ -398,6 +439,8 @@ func can_see(point: Vector3) -> bool:
 
 ## 0 = a shadow, 1 = standing under a torch or holding one. Denizens use this to spot you.
 func visibility() -> float:
+	if Nemeses.in_halo(self):
+		return 1.0  # the Fallen Saint's Halo: nobody in it can hide
 	if has_effect("vanish") or has_effect("smoked"):
 		return 0.0
 	var hidden := 0.45 if has_effect("camouflage") else 1.0
@@ -419,7 +462,7 @@ func brightness() -> float:
 		return 1.0
 	var own := 0.0
 	if lit_lantern():
-		own = 0.2 if crouched else 0.55
+		own = (0.2 if crouched else 0.55) * Nemeses.light_share(self)  # the Lantern-Eater
 	return maxf(own, _other_light())
 
 
@@ -432,7 +475,7 @@ func _other_light() -> float:
 			light = maxf(light, 1.0 - torch.global_position.distance_to(here) / 8.0)
 	for other: Fighter in get_tree().get_nodes_in_group("fighters"):
 		if other.holds_torch and other != self:
-			light = maxf(light, 1.0 - flat_distance(other) / TORCH_REACH)
+			light = maxf(light, 1.0 - flat_distance(other) / (TORCH_REACH * Nemeses.light_share(other)))
 		if other.has_effect("daylight") and other != self:
 			light = maxf(light, 1.0 - flat_distance(other) / Spells.DIVINE.searing_daylight.range * 0.6)
 	return light
@@ -590,6 +633,10 @@ func begin_attack(heavy: bool) -> void:
 			next.damage *= pow(Feats.RAIN_FALLS, _chain - MAX_CHAIN - int(feature("multi_attack")))  # ...and Rain of Blows tires
 	if really_heavy and has_feat("tide_of_iron"):
 		next.knockback = maxf(next.knockback, Feats.TIDE_PUSH)
+	next.knockback = maxf(next.knockback, float(data.get("push", 0.0)))  # the Stone Warden's Slam
+	next.damage *= MonsterMoves.led(self)  # a leader standing: ATK +1
+	if data.get("vow", false) and brain is EnemyBrain and target != null and target == (brain as EnemyBrain).sworn:
+		next.windup *= Nemeses.VOW_QUICK  # the Fallen Saint, on the one it's sworn against
 	if has_effect("riposte") and not ranged_mode:
 		effects.erase("riposte")
 		next.damage += feature("superiority")
@@ -730,8 +777,12 @@ func _start(next: Attack) -> void:
 
 
 func _begin_dodge() -> void:
+	if has_effect("grabbed"):
+		MonsterMoves.struggle(self)  # held: a dodge is a wriggle
+		return
 	if exhausted or has_effect("hobbled") or has_effect("rooted"):
 		return
+	add_effect("dodged", MonsterMoves.DODGE_GRACE)
 	_dodge_dir = intent.move.normalized() if intent.move.length() > 0.2 else -forward()
 	if RangerPaths.escapes_horde(self):
 		add_effect("escaping", DODGE_TIME)  # Escape the Horde
@@ -1098,10 +1149,14 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 		effects.erase("frightened")  # Destroy the Profane ends when it's hurt
 	if source and source == singled_out and feature("supernatural_defense") > 0.0:
 		_quarry_touch = 0.3
+	if source:
+		MonsterMoves.struck(self, source)  # a friend's blow frees whoever this one holds
 	if _pure:
 		_pure = false
 	else:
 		amount = _soaked(amount, source, type)
+	if source and brain is EnemyBrain:
+		(brain as EnemyBrain).hurt_by[source] = float((brain as EnemyBrain).hurt_by.get(source, 0.0)) + amount  # the Fallen Saint's Vow
 	if faction == Faction.PARTY:
 		amount = ArcanePaths.ward(self, amount)  # Arcane Ward, Projected Ward
 	if temp_hp > 0.0:
@@ -1154,7 +1209,7 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 func _soaked(amount: float, source: Fighter, type: String) -> float:
 	if source and amount >= MINION_HURT and data.get("minion", false):
 		amount = max_hp * 5.0
-	var armour := maxf(float(data.get("armor", 0.0)) - armor_lost + Spells.armour_bonus(self) + RangerPaths.pinned(self, source), 0.0)
+	var armour := maxf(float(data.get("armor", 0.0)) - armor_lost + Spells.armour_bonus(self) + RangerPaths.pinned(self, source) + MonsterMoves.shield_wall(self), 0.0)
 	amount *= hurt_mult * (1.0 - armour) * (1.0 + strain() * STRAIN_COST)
 	if source and feature("dr") > 0.0:
 		amount = maxf(amount - feature("dr"), amount * 0.25)  # Ironclad Protector
@@ -1173,6 +1228,10 @@ func _soaked(amount: float, source: Fighter, type: String) -> float:
 	amount = Domains.soak(self, amount, type)  # Soul of the Forge, Elemental Protection
 	if source and source.data.get("pack_leader", false) and state == State.STAGGER:
 		amount *= Nemeses.PACK_LEADER  # the Hound goes for whoever is off their feet
+	if source:
+		amount *= MonsterMoves.blow(source, self)  # Pack Hunter, a zombie's Slam on whoever it holds
+		if source.faction == Faction.PARTY and MonsterMoves.in_shadow(self):
+			amount *= Nemeses.SHADOW_SHARE  # the Lantern-Eater's Shadow Body
 	if (source == null or _blasted) and faction == Faction.PARTY:
 		amount *= 1.0 - Spells.aura(self)  # the Aura of Protection: bursts and traps
 		amount *= Talents.behind_shield(self)  # Shield Mastery
@@ -1314,8 +1373,10 @@ func heal(amount: float) -> void:
 func add_effect(effect: String, seconds: float) -> void:
 	if _quarry_touch > 0.0 and effect in Spells.HARMFUL:
 		seconds *= 0.5  # Supernatural Defense: the quarry's doing
-	if effect in ["root", "rooted", "held"] and not has_effect(effect) and Exploits.escapes(self):
+	if effect in ["root", "rooted", "held", "grabbed"] and not has_effect(effect) and Exploits.escapes(self):
 		return  # Sudden Escape
+	if effect in Spells.HARMFUL and Nemeses.crowned(self):
+		seconds *= Nemeses.CROWN_SHARE  # Crown of the Dead
 	effects[effect] = maxf(effects.get(effect, 0.0), seconds)
 
 
@@ -1478,7 +1539,7 @@ func _move(delta: float) -> void:
 				wish *= Spells.QUICK_STEPS
 			wish *= Oaths.alacrity(self) * RoguePaths.speed(self) * ArcanePaths.speed(self) * Talents.speed(self) * Materials.speed(self)
 			Talents.tick(self)  # Furious Charge
-			if has_effect("rooted"):
+			if has_effect("rooted") or has_effect("grabbed"):
 				wish = Vector3.ZERO
 		State.WINDUP:
 			wish = intent.move.limit_length() * 0.9
@@ -1581,6 +1642,7 @@ func _update_lantern(delta: float) -> void:
 	elif not lit_lantern():
 		energy = 0.0
 	energy *= 1.0 - Tension.value * 0.004
+	reach *= Nemeses.light_share(self)  # the Lantern-Eater
 	lantern.light_energy = lerpf(lantern.light_energy, energy, k)
 	lantern.omni_range = lerpf(lantern.omni_range, reach, k)
 	lantern.visible = lantern.light_energy > 0.02

@@ -226,6 +226,8 @@ func _take_turn(foe: Fighter) -> bool:
 
 
 func _end_turn() -> void:
+	if fighter.data.get("slippery", false) and is_instance_valid(fighter.target) and fighter.flat_distance(fighter.target) < 3.0:
+		fighter.slip_away(fighter.target.global_position)  # the goblins' Slippery
 	_plan = {}
 	_swung = false
 	_rest = rng.randf_range(rest_range.x, rest_range.y)

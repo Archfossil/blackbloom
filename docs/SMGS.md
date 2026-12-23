@@ -300,6 +300,21 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **The Bloom calls:** counted in Terms since the party last took the road. From the 7th Term on, each day in town (Terms, training, a night in the cells) is 1 Dread on every hero, carried into the next dungeon.
 - **The deadline:** Terms are allowed with a job taken; they eat into it, and the Term menu says how many days are left.
 
+## Rulings (2026-12-23, Nemeses, monster traits and Omen moves)
+
+- **Saves in real time:** a wiki save becomes a move you can see coming. Dodging out of it avoids it; the matching attribute weakens it if it lands.
+- **Which shape:** each ritual shrine offers one shape by the level's seed. With a Cleric or Wizard in the party, you choose among all five. Scrolls wait for a scroll item. The hero who used the shrine performs the ritual.
+- **Contract dungeons** get one shrine each, placed in code, for the ritual alone.
+- **Outrunning it:** seconds spent sprinting don't count toward the hunt timer.
+- **The Hollow King:** a zombie a point of Charge (at most 6), falling when he's put down; undead within 9 m won't talk and conditions on them last half as long; whatever dies within 9 m rises in his court, a hero's body too, which can still be raised once he's put down.
+- **The Stone Warden:** comes straight through the nearest wall, and doors don't stop it; 1 off the hunt; resists Slash and Pierce; Slam pushes 3 m; Quake, a stomp you can see coming, 4.5 m, Crush and knocked down.
+- **The Fallen Saint:** always goes for its sworn hero, winding up faster against them; the Vow passes to whoever hurt it most; a Halo of 9 m where nobody can sneak or Vanish; Radiant; Penance, chains out to 18 m holding 2 s, less with a high ATT.
+- **The Lantern-Eater:** light within 9 m reaches half as far; heroes do half damage to it out of the light; once a fight it snuffs the burning light (a lantern's flask spent); Whisper fills dread meters like the Howl; Eldritch.
+- **Omen moves:** Scatter (goblins), Form Up (hobgoblins), Ambush 1d4 (bandits), Blood Frenzy (orcs: an instant heavy on seeing an ally fall; the dungeon's own purchase is renamed Bloodlust), Howl 1d4 wolves about 6 s later, Drop (spiders, spent as the fight starts). Still once a pack, after 6 s. Counts are rolled on the level's dice, the rats' too (1d6).
+- **Traits:** Zombie Grab, Ooze Engulf, Spider Web, Wolf Pack Hunter, Hobgoblin Shield Wall (up to two), Goblin Slippery, and leaders raising their followers' ATK by 1 (the goblin Boss and orc Warchief; the Warlord when there is one).
+- **Held:** at most 3 s; dodge presses wriggle out sooner, more with STR; a friend's hit on the holder frees you; anyone can cut a web.
+- **Later:** skeleton archers, the ooze's corrosion, and players spending Omen dice.
+
 - **As built (the road):** with the job done, the wagon in town offers "Take the road to" the other town, or ending the run. The road is three cards (Fellow Travellers, Waystone, Rutted Road, the other way back), with the Camp Supplies bought at the outfitter and nothing from a client. Arriving is a first visit if that town's job hasn't been taken; going back finds the job as it was left.
 
 ## Stages
@@ -307,7 +322,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
 2. **Combat on SM&GS numbers.** Monster stats, shrines, Omen, falling and carrying, Exhaustion, Dread, light, patrols, bandits: *done*, see [DESIGN.md](DESIGN.md). The level 1 class features that act in a fight are in too. Left at level 1: Oath, Domain and Fighter Calling, Fighter Feats, Wilderness Explorer, and choosing spells.
 3. **The Harrow Barrow.** Eight rooms, damage types, six new denizens, Omen moves and the duel with the king: *built and tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
-4. **Nemesis.** A shrine ritual pours Tension into one hunter that stalks the party between nodes: *the Hound Below is in*. See [DESIGN.md](DESIGN.md).
+4. **Nemesis.** A shrine ritual pours Tension into one hunter that stalks the party between nodes: *all five shapes are in*. See [DESIGN.md](DESIGN.md).
 5. **Treasure and Factions.** Ten types and five qualities replace relics, Factions buy them at the end of a run, and heroes carry them in backpack grids sized by STR: *in*. See [DESIGN.md](DESIGN.md).
 6. **Journey.** Deck, Caravan and a 3D area per landmark: *the barrow's River Road is in*, there and back. See [DESIGN.md](DESIGN.md).
 7. **Town and Quarters.** Walkable: contracts, Factions, supplies (torches and lanterns among them), crew, and a healer who raises the dead: *Harrow's Ford is in*, for the first visit. See [DESIGN.md](DESIGN.md).
@@ -358,11 +373,11 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin, Bandit, Bandit Cap
 
 ## Not in yet
 
-- Many monster traits and all second attacks: no Zombie Grab, no Ooze Engulf, no skeleton archers. The goblins, bandits and orcs have no Omen moves. Resistances that magic gets round are imported (`resists_mundane`) but not used. Leaders don't yet raise their followers' ATK.
+- Some monster traits: no skeleton archers, no corrosion from the ooze's Elite, no Elite poisons and Blighting, no hobgoblin Volley or Warlord. Resistances that magic gets round are imported (`resists_mundane`) but not used. Players don't spend Omen dice.
 - Levelling past 5, new class features at each level. The subclasses past the first five a class, and the Talents past the first 23. Elite weapons (none written yet). Ammunition. Companions throwing their weapons. A guest's own hero isn't saved after an online run.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Divine rituals; a fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet. Mana on a guest's screen online.
 - Creation doesn't yet offer: hybrids, spells and subclasses, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).
-- The other four Nemeses (Hollow King, Stone Warden, Fallen Saint, Lantern-Eater). Rituals from scrolls or class lists, and outrunning it at a Fast Pace. Neither contract dungeon has a shrine, so no Nemesis there.
+- Nemesis rituals from scrolls, and the Ritualist talent. The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
 - Town: Quarters between Terms, Promotions at Work, a Temple's Caretaker for Recovery, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.
 - The Journey: the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf, The Thing in the Wolfswood and the Unicorn, the Grove's mana for druids, a Negotiator recruiting travellers as crew, Wayfarers turning hostile, Officers who are Followers, upgrades, Convoys, crew loss, Partial Rests, lingering in camp, and the biome decks beyond the River Road's three cards. Tend isn't a camp task yet: a night's rest heals everyone anyway.

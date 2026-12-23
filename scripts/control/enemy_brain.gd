@@ -34,6 +34,11 @@ var _look := Vector3.ZERO
 var _nerve_tested := false
 var _charge_wait := 0.0
 var _mercy := MERCY
+## The Fallen Saint: who it's sworn against, and who has hurt it how much (the Vow passes to the worst).
+var sworn: Fighter
+var hurt_by := {}
+## The Stone Warden: how long its foe has been out of sight or far off.
+var _walled := 0.0
 
 const WAKES_WITHIN := {false: 2.0, true: 3.2}   ## how near a dormant one lets you come; true: a lurker
 const WAKING_NOISE := 12.0        ## footsteps don't wake it. Fights, bells and falling stone do.
@@ -344,9 +349,17 @@ func _stand_off() -> void:
 
 
 func _combat(delta: float) -> void:
+	if MonsterMoves.steer(fighter, self):  # Scatter, Form Up
+		return
 	var foe := _pick_target(delta)
 	if foe:
 		_last_seen = foe.global_position
+		if _through_the_wall(foe, delta):
+			return
+		var move := MonsterMoves.pick(fighter, foe, rng, delta)
+		if not move.is_empty():
+			fighter.monster_cast(move, foe)
+			return
 		fight(foe, delta)
 		_charge(foe, delta)
 		return
@@ -409,7 +422,7 @@ func _howl(gap: float) -> void:
 	if _howled or gap > Nemeses.HOWL_REACH * 0.5 or not fighter.data.get("howls", false):
 		return
 	_howled = true
-	Events.say("%s howls" % fighter.display_name, Lexicon.COLOR.nemesis)
+	Events.say("%s %s" % [fighter.display_name, fighter.data.get("howl_word", "howls")], Lexicon.COLOR.nemesis)
 	Sfx.play("alarm", fighter, -4.0)
 	for hero in level.party_fighters():
 		if hero.is_up() and hero.flat_distance(fighter) < Nemeses.HOWL_REACH:
@@ -417,6 +430,12 @@ func _howl(gap: float) -> void:
 
 
 func _pick_target(delta: float) -> Fighter:
+	if fighter.data.get("vow", false):
+		var vowed := _vow()
+		if vowed:
+			_focus = vowed
+			_unseen = 0.0
+			return vowed
 	if _taunt_time > 0.0 and is_instance_valid(_taunted_by) and _taunted_by.is_up():
 		_focus = _taunted_by
 		_unseen = 0.0
@@ -452,3 +471,38 @@ func _run(delta: float) -> void:
 	if steer_to(_home, 1.5, true) or _flee_time > 12.0:
 		if _flee_time > 1.5:
 			fighter.retire()
+
+
+## The Vow: it always goes for its sworn foe. When they fall, the Vow passes to whoever has hurt it most.
+func _vow() -> Fighter:
+	if is_instance_valid(sworn) and sworn.is_up():
+		return sworn
+	var worst: Fighter = null
+	for hero: Fighter in hurt_by:
+		if is_instance_valid(hero) and hero.is_up() and (worst == null or float(hurt_by[hero]) > float(hurt_by[worst])):
+			worst = hero
+	if worst == null:
+		worst = level.nearest_hero(fighter.global_position)
+	if worst and worst != sworn:
+		sworn = worst
+		Events.say("%s swears itself against %s" % [fighter.display_name, worst.display_name], Lexicon.COLOR.nemesis)
+	return sworn
+
+
+## Through the Walls: kept from its foe a while, the Stone Warden comes straight through the stone.
+func _through_the_wall(foe: Fighter, delta: float) -> bool:
+	if not fighter.data.get("through_walls", false) or fighter.state != Fighter.State.FREE:
+		return false
+	if fighter.flat_distance(foe) < MonsterMoves.BURST_FAR and fighter.can_see(foe.chest()):
+		_walled = 0.0
+		return false
+	_walled += delta
+	if _walled < MonsterMoves.BURST_AFTER:
+		return false
+	_walled = 0.0
+	var from := foe.global_position.direction_to(fighter.global_position)
+	from.y = 0.0
+	fighter.global_position = level.ground_at(foe.global_position + from.normalized() * MonsterMoves.BURST_NEAR) + Vector3.UP * 0.05
+	level.rubble_at(fighter.global_position)
+	Events.say("The wall bursts apart. %s comes through it" % fighter.display_name, Lexicon.COLOR.nemesis)
+	return true

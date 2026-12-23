@@ -1056,12 +1056,13 @@ func take_find(treasure: Array, who := WAGON) -> bool:
 
 
 ## A Nemesis ritual: Tension poured into one hunter. A second ritual feeds the one that walks.
-func call_nemesis(shape: String, charge: int) -> void:
+## who: the party member who performs it (the Fallen Saint swears itself against them).
+func call_nemesis(shape: String, charge: int, who := -1) -> void:
 	coins -= charge * Nemeses.COIN_PER_CHARGE
 	pass_time(Nemeses.RITUAL_TIME)
 	Tension.add(-charge * Nemeses.PER_CHARGE, Nemeses.SHAPES[nemesis.get("shape", shape)].ritual)
 	if nemesis.is_empty():
-		nemesis = {"shape": shape, "charge": charge, "downs": 0, "checks": 0, "health": 1.0}
+		nemesis = {"shape": shape, "charge": charge, "downs": 0, "checks": 0, "health": 1.0, "sworn": who}
 		hunt_in = PATROL_EVERY
 	else:
 		nemesis.charge += charge

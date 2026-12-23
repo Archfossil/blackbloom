@@ -340,6 +340,8 @@ func anyone_up() -> bool:
 func _hunt(delta: float) -> void:
 	if Run.nemesis.is_empty() or packs.any(func(p: Pack) -> bool: return p.race == "nemesis" and not p.active_members().is_empty()):
 		return
+	if outrunning():
+		return  # a Fast Pace takes no time it can hunt you in
 	Run.hunt_in -= delta
 	if Run.hunt_in > 0.0:
 		return
@@ -370,6 +372,13 @@ func wake_nemesis() -> Fighter:
 	beast.brain = EnemyBrain.new(beast, self, pack)
 	beast.add_child(beast.brain)
 	pack.members.append(beast)
+	if stats.get("vow", false):
+		var who := int(Run.nemesis.get("sworn", -1))
+		beast.brain.sworn = heroes[who] if who >= 0 and who < heroes.size() and heroes[who].is_up() else nearest_hero(at)
+	if stats.get("court", false):
+		for i in mini(int(Run.nemesis.charge), Nemeses.COURT_MOST):
+			var spot := _ground(beast.global_position + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / mini(int(Run.nemesis.charge), Nemeses.COURT_MOST)) * 1.8)
+			_add_foe(pack, "zombie", spot).set_meta("court", true)
 	pack.turn_hostile(nearest_hero(at))
 	Events.say("%s has found you" % stats.name, Lexicon.COLOR.nemesis)
 	Sfx.play("alarm", null, -6.0)
@@ -510,6 +519,9 @@ func _put_down(beast: Fighter) -> void:
 	create_tween().tween_property(beast, "position:y", -2.5, 2.0).set_delay(1.0)
 	for pack in packs:
 		if beast in pack.members:
+			for courtier in pack.active_members():
+				if courtier != beast and courtier.has_meta("court"):
+					courtier.collapse()  # its court falls with it
 			pack.member_resolved(beast)
 
 
@@ -1059,7 +1071,7 @@ func _raise_the_mended(delta: float) -> void:
 				Events.say("%s gets back up" % entry[0].display_name, Color("9fc08a"))
 
 
-## Blood Frenzy: the dead one's friends saw it.
+## Bloodlust: the dead one's friends saw it.
 func _enrage(body: Fighter, pack: Pack) -> void:
 	for member in pack.active_members():
 		if member.flat_distance(body) < 12.0 and member.can_see(body.global_position + Vector3.UP * 0.5):
@@ -1068,11 +1080,11 @@ func _enrage(body: Fighter, pack: Pack) -> void:
 
 ## What a pack does with a point of the dungeon's Omen, once a fight has gone on a while.
 func _spend_omen(pack: Pack) -> void:
-	if Run.omen <= 0 or pack.omen_spent or pack.fought < OMEN_AFTER or pack.state != Pack.State.HOSTILE:
+	if Run.omen <= 0 or pack.omen_spent or pack.state != Pack.State.HOSTILE:
 		return
 	for member in pack.active_members():
 		var move: Dictionary = member.data.get("omen_move", {})
-		if member.brain.mood != EnemyBrain.Mood.COMBAT or move.is_empty():
+		if member.brain.mood != EnemyBrain.Mood.COMBAT or move.is_empty() or pack.fought < OMEN_AFTER and not move.get("at_start", false):
 			continue
 		if move.has("raises"):
 			var at := pack.members.find_custom(func(m: Fighter) -> bool:
@@ -1081,10 +1093,32 @@ func _spend_omen(pack: Pack) -> void:
 				continue
 			pack.members[at].rise(move.raises)
 			pack.members[at].brain.engage(nearest_hero(pack.members[at].global_position))
-		else:
-			for i in move.brings.size():
-				var spot := member.global_position + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / move.brings.size()) * 1.6
-				_add_foe(pack, move.brings[i], _ground(spot)).brain.engage(nearest_hero(spot))
+		elif move.has("brings"):
+			var ids: Array = move.brings
+			if move.has("roll"):
+				ids = []
+				for i in _rng.randi_range(1, int(move.roll)):
+					ids.append(move.brings[0])
+			if move.has("delay"):
+				get_tree().create_timer(float(move.delay), false).timeout.connect(_bring.bind(pack, ids, _far_edge()))
+			else:
+				_bring(pack, ids, member.global_position)
+		elif move.has("scatter"):
+			for goblin in pack.active_members():
+				if goblin.data.get("omen_move", {}).has("scatter"):
+					goblin.add_effect("scattering", MonsterMoves.SCATTER_TIME)
+		elif move.has("form_up"):
+			for hob in pack.active_members():
+				if hob.data.get("shield_wall", false):
+					hob.add_effect("forming", MonsterMoves.FORM_UP_TIME)
+		elif move.has("frenzy"):
+			pack.frenzy = true
+		elif move.has("drops"):
+			var prey := nearest_hero(member.global_position)
+			if prey == null:
+				continue
+			member.global_position = prey.global_position + prey.forward() * 1.2 + Vector3.UP * 2.5
+			prey.stagger(MonsterMoves.DROP_DAZE)
 		pack.omen_spent = true
 		Run.omen -= 1
 		if RangerPaths.breaks_omen(member):
@@ -1093,6 +1127,84 @@ func _spend_omen(pack: Pack) -> void:
 		Events.say("Omen spent. %s" % move.text, Color("b98ad9"))
 		Sfx.play("alarm", member, -10.0)
 		return
+
+
+## Those an Omen move brings, round a point, straight into the fight.
+func _bring(pack: Pack, ids: Array, around: Vector3) -> void:
+	if _done:
+		return
+	for i in ids.size():
+		var spot := around + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / ids.size()) * 1.6
+		_add_foe(pack, ids[i], _ground(spot)).brain.engage(nearest_hero(spot))
+
+
+## The way in farther from the party: where those who answer a howl come from.
+func _far_edge() -> Vector3:
+	var route := _patrol_route()
+	var hero := nearest_hero(route[0])
+	if hero and hero.global_position.distance_to(route[0]) < hero.global_position.distance_to(route[-1]):
+		return route[-1]
+	return route[0]
+
+
+## Everyone the players drive is running: the Nemesis's clock stands still.
+func outrunning() -> bool:
+	var runners := players.filter(func(p: PlayerController) -> bool: return p.fighter != null and p.fighter.is_up())
+	return not runners.is_empty() and runners.all(func(p: PlayerController) -> bool: return p.fighter.sprinting and p.fighter.velocity.length() > 1.0)
+
+
+func ground_at(point: Vector3) -> Vector3:
+	return _ground(point)
+
+
+## Stone flung out of a wall: a few blocks that tumble and stay.
+func rubble_at(at: Vector3) -> void:
+	for i in 5:
+		var block := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3.ONE * _rng.randf_range(0.2, 0.45)
+		block.mesh = box
+		block.material_override = load("res://materials/rubble.tres")
+		add_child(block)
+		block.global_position = at + Vector3(_rng.randf_range(-1.2, 1.2), box.size.y * 0.5, _rng.randf_range(-1.2, 1.2))
+		block.rotation.y = _rng.randf() * TAU
+	Sfx.play("block", null, -2.0)
+
+
+# --- The Hollow King ---
+
+## Rise: what died near the King gets up in his court. A hero's body walks, but not their soul.
+func _rise_in_court(body: Fighter, king: Fighter) -> void:
+	if _done or not king.is_up() or body.state != Fighter.State.DEAD or body.carried_by != null:
+		return
+	var pack: Pack = (king.brain as EnemyBrain).pack
+	var stats := Enemies.data("zombie").duplicate(true)
+	stats.name = "%s's body" % body.display_name if body.faction == Fighter.Faction.PARTY else "The risen %s" % body.display_name.to_lower()
+	stats.look = body.data.look.duplicate(true)
+	stats.look.erase("form")
+	if body.data.look.has("form"):
+		stats.look = Enemies.data("zombie").look.duplicate(true)
+	var risen := Fighter.spawn("zombie", stats, Fighter.Faction.DENIZEN)
+	add_child(risen)
+	risen.global_position = body.global_position + Vector3.UP * 0.05
+	risen.brain = EnemyBrain.new(risen, self, pack)
+	risen.add_child(risen.brain)
+	risen.set_meta("court", true)
+	risen.set_meta("body", body)
+	pack.members.append(risen)
+	risen.brain.engage(nearest_hero(risen.global_position))
+	body.visible = false
+	Events.say("%s gets up in the Hollow King's court" % body.display_name, Lexicon.COLOR.nemesis)
+
+
+## A walking body falls again: the corpse lies where it fell, and can still be raised.
+func _lay_down(risen: Fighter) -> void:
+	var body: Fighter = risen.get_meta("body")
+	risen.remove_meta("body")
+	if is_instance_valid(body):
+		body.global_position = risen.global_position
+		body.visible = true
+	risen.visible = false
 
 
 # --- Phases ---
@@ -1192,6 +1304,16 @@ func _on_fighter_died(fighter: Fighter) -> void:
 	if fighter.data.has("nemesis"):
 		_put_down(fighter)
 		return
+	if fighter.has_meta("body"):
+		_lay_down(fighter)
+	var king := Nemeses.near(get_tree(), fighter.global_position, "rises", Nemeses.CROWN_REACH)
+	if king and not fighter.has_meta("court") and fighter.carried_by == null:
+		_rise_in_court.call_deferred(fighter, king)
+	if fighter.has_meta("court"):
+		for pack in packs:
+			if fighter in pack.members:
+				pack.member_resolved(fighter)
+		return
 	if fighter.faction == Fighter.Faction.PARTY:
 		Events.say("%s is dead" % fighter.display_name, Color("c2452d"))
 		_spill_pack(fighter)
@@ -1209,6 +1331,8 @@ func _on_fighter_died(fighter: Fighter) -> void:
 			_witness(fighter, pack)
 			if "frenzy" in info.omens:
 				_enrage(fighter, pack)
+			if pack.frenzy:
+				MonsterMoves.frenzy(pack, fighter)  # the orcs' Blood Frenzy
 			pack.member_resolved(fighter)
 	_check_secured()
 

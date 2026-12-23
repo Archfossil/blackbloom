@@ -1,6 +1,6 @@
 class_name Nemeses
 ## The dungeon's hatred given a body: one hunter a party calls up at a shrine by pouring Tension into it.
-## Rules from the wiki's Nemesis page. Only the Hound Below so far.
+## Rules from the wiki's Nemesis page: five shapes. Their moves in a fight are in MonsterMoves.
 ##
 ## Charge is in the tabletop's Tension points. The meter here runs to 100 where the tabletop's
 ## deadliest die runs to 20, so one point of Charge is PER_CHARGE on the meter.
@@ -28,7 +28,60 @@ const SHAPES := {
 		"treasure": "Flora", "finds": ["A coil of black-root", "A cluster of deathcap", "A night-bloom, still closed"],
 		"look": {"form": "hound", "body": Color("161417"), "trim": Color("3a2a1c"), "skin": Color("231d1a"), "scale": 1.0, "eyes": Color("d9472b")},
 	},
+	"king": {
+		"name": "The Hollow King", "ritual": "Call the Hollow King",
+		"text": "A crowned corpse on a throne of its own court, which walks.",
+		"weapon": "barrow_sword", "attack_type": "Slash", "speed": 0.8, "stamina": 200.0,
+		"court": true,              ## a zombie a point of Charge walks with it, and falls with it
+		"crown": true,              ## undead near it won't talk, and shrug off half of any condition
+		"rises": true,              ## what dies near it gets up in its court
+		"block": 0.45, "parry": 0.15, "react": 0.26, "heavy": 0.4, "rest": [0.8, 1.6], "dirs": [1.2, 1.0, 0.9, 1.0],
+		"treasure": "Memento Mori", "finds": ["A dead king's crown", "A fistful of grave-gold", "A bone reliquary"],
+		"look": {"body": Color("3a3430"), "trim": Color("b08a3a"), "skin": Color("9a8f78"), "scale": 1.18, "bulk": 1.1, "helm": true, "eyes": Color("c9f0ff")},
+	},
+	"warden": {
+		"name": "The Stone Warden", "ritual": "Call the Stone Warden",
+		"text": "The dungeon's own walls, stood up and walking.",
+		"weapon": "war_maul", "attack_type": "Crush", "speed": 0.7, "stamina": 260.0,
+		"scent": -1,                ## Slow to Wake
+		"resists": ["Slash", "Pierce"],
+		"through_walls": true, "push": 8.0, "quakes": true, "steady": true,
+		"block": 0.3, "parry": 0.0, "react": 0.34, "heavy": 0.5, "rest": [1.0, 1.9], "dirs": [1.4, 1.0, 0.8, 1.0],
+		"treasure": "Vestiges", "finds": ["A rune-stone", "An engine fragment", "A warding nail"],
+		"look": {"body": Color("57534c"), "trim": Color("3d3a35"), "skin": Color("6b665c"), "scale": 1.35, "bulk": 1.6, "helm": true, "eyes": Color("e0913a")},
+	},
+	"saint": {
+		"name": "The Fallen Saint", "ritual": "Call the Fallen Saint",
+		"text": "A knight in blackened armour, weeping light, sworn to one of you.",
+		"weapon": "barrow_sword", "attack_type": "Radiant", "speed": 1.05, "stamina": 220.0,
+		"vow": true, "halo": true, "penance": true,
+		"block": 0.55, "parry": 0.2, "react": 0.22, "heavy": 0.4, "rest": [0.7, 1.4], "dirs": [1.1, 1.0, 1.0, 1.0],
+		"treasure": "Ornaments", "finds": ["A blackened censer", "A saint's finger-bone", "A broken halo"],
+		"look": {"body": Color("1e1c22"), "trim": Color("d9cf9a"), "skin": Color("e8e0c0"), "scale": 1.12, "bulk": 1.2, "helm": true, "eyes": Color("fff6c8")},
+	},
+	"eater": {
+		"name": "The Lantern-Eater", "ritual": "Call the Lantern-Eater",
+		"text": "A hole in the dark the shape of something hungry.",
+		"weapon": "ghoul_claws", "attack_type": "Eldritch", "speed": 0.95, "stamina": 200.0,
+		"eats_light": true, "shadow_body": true, "snuffs": true, "howls": true, "howl_word": "whispers",
+		"block": 0.1, "parry": 0.0, "react": 0.26, "heavy": 0.35, "rest": [0.6, 1.3], "dirs": [1.0, 1.2, 1.0, 1.2],
+		"treasure": "Enigmas", "finds": ["A lightless lens", "A shard of black glass", "A riddle in no language"],
+		"look": {"body": Color("050507"), "trim": Color("0d0c10"), "skin": Color("08070a"), "scale": 1.2, "bulk": 0.8, "helm": false, "eyes": Color("6a5cff")},
+	},
 }
+## The order a shrine draws from, and Clerics and Wizards choose among.
+const ORDER: Array[String] = ["hound", "king", "warden", "saint", "eater"]
+## Those who learn Nemesis rituals as class rituals, so can perform any of them.
+const RITUALISTS: Array[String] = ["Cleric", "Wizard"]
+const COURT_MOST := 6               ## the Hollow King's zombies, one a point of Charge
+const CROWN_REACH := 9.0            ## Crown of the Dead and Rise
+const CROWN_SHARE := 0.5            ## of a condition's time, on the undead near it
+const VOW_QUICK := 0.8              ## its wind-ups against its sworn foe
+const HALO_REACH := 9.0
+const EATS_REACH := 9.0
+const EATS_SHARE := 0.5             ## how far light reaches near it
+const SHADOW_SHARE := 0.5           ## of a hero's damage while it's out of the light
+const SHADOW_LIT := 0.4             ## the brightness it needs to be in the light
 
 const PACK_LEADER := 1.25          ## its bites on a staggered hero
 const HOWL_REACH := 25.0
@@ -77,3 +130,36 @@ static func spoils(shape: String, charge: int, downs: int) -> Array:
 	for i in count:
 		out.append([info.finds[i % info.finds.size()], info.treasure, quality(charge)])
 	return out
+
+
+## The shape a shrine's ritual raises: one, by the level's seed, unless a Cleric or Wizard can choose.
+static func offered(rng: RandomNumberGenerator) -> String:
+	return ORDER[rng.randi_range(0, ORDER.size() - 1)]
+
+
+## Someone in the party who knows every Nemesis ritual.
+static func ritualist_here() -> bool:
+	return Run.party.any(func(m: Dictionary) -> bool: return m.alive and not m.lost and m.data.get("job", "") in RITUALISTS)
+
+
+## The Nemesis standing near a point with a flag set (crown, halo, eats_light), or null.
+static func near(tree: SceneTree, at: Vector3, flag: String, reach: float) -> Fighter:
+	for other: Fighter in tree.get_nodes_in_group("fighters"):
+		if other.is_up() and other.data.get(flag, false) and Vector2(other.global_position.x - at.x, other.global_position.z - at.z).length() <= reach:
+			return other
+	return null
+
+
+## Crown of the Dead: the undead near the Hollow King shrug off half of what's done to them.
+static func crowned(f: Fighter) -> bool:
+	return f.data.get("race", "") == "undead" and f.is_inside_tree() and near(f.get_tree(), f.global_position, "crown", CROWN_REACH) != null
+
+
+## Eats Light: how far the party's light reaches here.
+static func light_share(f: Fighter) -> float:
+	return EATS_SHARE if f.is_inside_tree() and near(f.get_tree(), f.global_position, "eats_light", EATS_REACH) != null else 1.0
+
+
+## Halo: nobody in the Fallen Saint's light can hide.
+static func in_halo(f: Fighter) -> bool:
+	return f.faction == Fighter.Faction.PARTY and f.is_inside_tree() and near(f.get_tree(), f.global_position, "halo", HALO_REACH) != null

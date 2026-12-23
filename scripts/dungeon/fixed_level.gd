@@ -174,6 +174,20 @@ func _place_heart() -> void:
 	_place_prop(_heart, _spot(_heart_room(), "Heart"))
 
 
+## A shrine for the Nemesis ritual alone: there's no next node here for a boon to wait for.
+func _ritual_shrine(room: int, id: String, shift: Vector3) -> Shrine:
+	var shrine := Shrine.new()
+	shrine.level = self
+	shrine.ritual_only = true
+	var at := _spot(room, id)
+	at.origin = at * shift
+	at.origin.y = 0.0
+	_place_prop(shrine, at)
+	if info.get("shrine_used", false):
+		shrine.restore_used.call_deferred()
+	return shrine
+
+
 func _goods(room: int, id: String, words: String, treasures: Array) -> GraveGoods:
 	var goods := GraveGoods.new()
 	goods.words = words

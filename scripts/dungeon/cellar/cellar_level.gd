@@ -190,6 +190,7 @@ func _spawn_props() -> void:
 	feed = RatFeed.new()
 	feed.level = self
 	_place_prop(feed, _spot(Room.CELLAR, "Bins"))
+	_ritual_shrine(Room.BUNKROOM, "Locker", Vector3(1.6, 0, 0))
 	_place_heart()
 	_heart.what = "the Bloom's heart"
 	_haze_the_pool()

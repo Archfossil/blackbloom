@@ -50,6 +50,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if not fighter.is_up():
 		return
+	if fighter.has_effect("grabbed") and rng.randf() < delta * 3.0:
+		fighter.intent.dodge = true  # held: wriggle
 	_ability_wait -= delta
 	helping = _help_the_fallen(delta)
 	if helping:

@@ -25,7 +25,8 @@ const PARTS := {
 	"treasure": ["_test_treasure", "_test_selling", "_test_packs"],
 	"journey": ["_test_journey_rules", "_test_journey_road"],
 	"town": ["_test_town_rules", "_test_town_walk"],
-	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine"],
+	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
+	"omen": ["_test_omen_moves", "_test_monster_traits"],
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_cellar"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
@@ -2782,9 +2783,13 @@ func _test_nemesis_hunt() -> void:
 	# Pack Leader: harder on someone off their feet.
 	var hero := level.heroes[1]
 	hero.hp = 9999.0
+	hero.dread = 0.0  # its howl may land between the two bites
+	hero.exhaustion = 0.0
 	hero.take_damage(100.0, hound)
 	var plain := 9999.0 - hero.hp
 	hero.hp = 9999.0
+	hero.dread = 0.0
+	hero.exhaustion = 0.0
 	hero.stagger(2.0)
 	hero.take_damage(100.0, hound)
 	check(is_equal_approx(9999.0 - hero.hp, plain * Nemeses.PACK_LEADER), "it bites harder at someone staggered")
@@ -2832,10 +2837,10 @@ func _test_nemesis_shrine() -> void:
 	Run.coins = 100
 	level.visit_shrine(shrine, level.player.fighter)
 	check(main._shrine_menu.buttons.size() == 6, "at 45, all three Charges")
-	check("Call the Hound Below" in main._shrine_menu.buttons[2][0], "it names the ritual: '%s'" % main._shrine_menu.buttons[2][0])
+	check(Nemeses.SHAPES[shrine.shape].ritual in main._shrine_menu.buttons[2][0], "it names the ritual of the shape the shrine raises: '%s'" % main._shrine_menu.buttons[2][0])
 	main._shrine_menu.buttons[3][1].call()
 	await ticks(2)
-	check(Run.nemesis.shape == "hound" and Run.nemesis.charge == 4 and is_equal_approx(Tension.value, 25.0), "Charge 4 takes 20 Tension")
+	check(Run.nemesis.shape == shrine.shape and Run.nemesis.charge == 4 and is_equal_approx(Tension.value, 25.0), "Charge 4 takes 20 Tension")
 	check(not shrine.enabled and Run.boons.is_empty() and Run.omen == 0 and Run.coins == 60, "instead of a boon, for coin, not Omen")
 	main.queue_free()
 	await ticks(2)
@@ -2843,6 +2848,236 @@ func _test_nemesis_shrine() -> void:
 
 
 # --- Treasure and Factions ---
+
+func _test_nemesis_shapes() -> void:
+	section("the other four Nemeses")
+	for id: String in Nemeses.ORDER:
+		var d := Nemeses.data(id, 4)
+		check(d.hp > 0.0 and Weapons.DATA.has(d.weapon) and Nemeses.spoils(id, 4, 1).size() == 4, "%s is whole" % Nemeses.SHAPES[id].name)
+	check(Nemeses.spoils("king", 2, 1)[0][1] == "Memento Mori" and Nemeses.spoils("warden", 2, 1)[0][1] == "Vestiges"
+		and Nemeses.spoils("saint", 2, 1)[0][1] == "Ornaments" and Nemeses.spoils("eater", 2, 1)[0][1] == "Enigmas", "each leaves its own Treasure")
+	check(Nemeses.SHAPES.warden.scent == -1 and "Slash" in Nemeses.data("warden", 2).resists, "the Warden: slow to wake, stone hide")
+	# The Hollow King.
+	Run.start("warrior", 5)
+	Tension.reset(40.0)
+	Run.coins = 100
+	Run.call_nemesis("king", 4, 0)
+	var level := await _enter(_nodeinfo())
+	_clear_out(level)
+	for hero in level.heroes:
+		hero.max_hp = 9999.0
+		hero.hp = 9999.0
+	var king := level.wake_nemesis()
+	var court: Pack = king.brain.pack
+	check(court.members.size() == 5 and court.members.slice(1).all(func(m: Fighter) -> bool: return m.has_meta("court") and m.id == "zombie"), "the King walks with a zombie a point of Charge")
+	check(Nemeses.crowned(court.members[1]), "Crown of the Dead on his court")
+	court.members[1].add_effect("rooted", 4.0)
+	check(is_equal_approx(court.members[1].effects.rooted, 4.0 * Nemeses.CROWN_SHARE), "who shrug off half of a condition")
+	var fallen := level.heroes[1]
+	fallen.global_position = level._ground(king.global_position + Vector3(2, 0, 0))
+	await ticks(1)
+	fallen._die()
+	await ticks(3)
+	var risen: Array = court.members.filter(func(m: Fighter) -> bool: return m.has_meta("body"))
+	check(risen.size() == 1 and not fallen.visible and risen[0].display_name.contains(fallen.display_name), "Rise: a hero dead near him walks in his court (%d risen, visible %s, %.1f m, %d members)" % [risen.size(), fallen.visible, fallen.flat_distance(king), court.members.size()])
+	king.take_damage(999999.0, level.heroes[0], "Radiant")
+	await ticks(3)
+	check(court.members.filter(func(m: Fighter) -> bool: return m.has_meta("court")).all(func(m: Fighter) -> bool: return m.state == Fighter.State.DEAD),
+		"put down, his court falls with him")
+	check(fallen.visible and fallen.state == Fighter.State.DEAD, "and the body lies down again, to be raised")
+	level.free()
+	# The Stone Warden.
+	Run.start("warrior", 5)
+	Tension.reset(40.0)
+	Run.coins = 100
+	Run.call_nemesis("warden", 4, 0)
+	level = await _enter(_nodeinfo())
+	_clear_out(level)
+	for hero in level.heroes:
+		hero.max_hp = 9999.0
+		hero.hp = 9999.0
+	var warden := level.wake_nemesis()
+	var hero := level.heroes[0]
+	warden.global_position = level._ground(hero.global_position + Vector3(2.0, 0, 0))
+	await ticks(1)
+	MonsterMoves.fire(warden, "quake", hero)
+	check(hero.hp < 9999.0 and hero.state == Fighter.State.STAGGER, "Quake: Crush, and knocked down")
+	hero.hp = 9999.0
+	await ticks(90)
+	hero.add_effect("dodged", 0.5)
+	var hp := hero.hp
+	MonsterMoves.fire(warden, "quake", hero)
+	check(is_equal_approx(hero.hp, hp), "unless you dodged it")
+	warden.global_position = level._ground(hero.global_position + Vector3(16.0, 0, 0))
+	await ticks(1)
+	warden._enter(Fighter.State.FREE)
+	var burst: bool = warden.brain._through_the_wall(hero, MonsterMoves.BURST_AFTER + 0.1)
+	check(burst and warden.flat_distance(hero) < MonsterMoves.BURST_NEAR + 1.5, "kept off, it comes through the wall (%s, %.1f m)" % [burst, warden.flat_distance(hero)])
+	var soaked_slash := warden._soaked(100.0, hero, "Slash")
+	var soaked_crush := warden._soaked(100.0, hero, "Crush")
+	check(soaked_slash < soaked_crush, "Slash does less to stone (%.0f to %.0f)" % [soaked_slash, soaked_crush])
+	var p: PlayerController = level.players[0]
+	p.fighter.sprinting = true
+	p.fighter.velocity = Vector3(5, 0, 0)
+	check(level.outrunning(), "running flat out: the hunt's clock stands still")
+	level.free()
+	# The Fallen Saint.
+	Run.start("warrior", 5)
+	Tension.reset(40.0)
+	Run.coins = 100
+	Run.call_nemesis("saint", 4, 1)
+	level = await _enter(_nodeinfo())
+	_clear_out(level)
+	for h in level.heroes:
+		h.max_hp = 9999.0
+		h.hp = 9999.0
+	var saint := level.wake_nemesis()
+	check(saint.brain.sworn == level.heroes[1], "the Vow: sworn against whoever performed the ritual")
+	saint.global_position = level._ground(level.heroes[0].global_position + Vector3(3, 0, 0))
+	await ticks(1)
+	level.heroes[0].add_effect("vanish", 30.0)
+	check(level.heroes[0].visibility() >= 1.0, "Halo: nobody in its light can hide")
+	saint.brain.hurt_by[level.heroes[0]] = 50.0
+	level.heroes[1]._die()
+	check(saint.brain._vow() == level.heroes[0], "the sworn one falls: the Vow passes to whoever hurt it most")
+	MonsterMoves.fire(saint, "penance", level.heroes[0])
+	check(level.heroes[0].has_effect("grabbed") and level.heroes[0].hold_kind == "chained", "Penance: chains of light")
+	level.free()
+	# The Lantern-Eater.
+	Run.start("warrior", 5)
+	Tension.reset(40.0)
+	Run.coins = 100
+	Run.call_nemesis("eater", 4, 0)
+	level = await _enter(_nodeinfo())
+	_clear_out(level)
+	var eater := level.wake_nemesis()
+	eater.global_position = level._ground(level.heroes[0].global_position + Vector3(3, 0, 0))
+	await ticks(1)
+	check(Nemeses.light_share(level.heroes[0]) == Nemeses.EATS_SHARE, "Eats Light: your light reaches half as far near it")
+	Run.light = Run.Light.LANTERN
+	Run.light_left[Run.Light.LANTERN] = 100.0
+	var oil := Run.spare(Run.Light.LANTERN)
+	MonsterMoves.fire(eater, "snuff", level.heroes[0])
+	check(Run.spare(Run.Light.LANTERN) == oil - 1 or Run.light != Run.Light.LANTERN, "Snuff: the flask is spent, and the next comes from the packs")
+	check(eater.data.shadow_body and eater.data.howl_word == "whispers", "Shadow Body, and its Whisper")
+	level.free()
+	Tension.reset()
+	Run.start("warrior", 5)
+
+
+func _test_omen_moves() -> void:
+	section("Omen moves for every people")
+	check(Omens.DATA.frenzy.name == "Bloodlust", "the dungeon's own frenzy is Bloodlust now")
+	Run.start("warrior", 5)
+	var level := await _enter(_nodeinfo())
+	_clear_out(level)
+	for h in level.heroes:
+		h.max_hp = 9999.0
+		h.hp = 9999.0
+	var hero := level.heroes[0]
+	var near := func(dx: float) -> Vector3: return hero.global_position + Vector3(dx, 0, 1.5)
+	var spend := func(pack: Pack, fought := 7.0) -> void:
+		pack.turn_hostile(hero)
+		for m in pack.members:
+			m.brain.mood = EnemyBrain.Mood.COMBAT
+		pack.fought = fought
+		Run.omen = 1
+		level._spend_omen(pack)
+	var bandits := level._make_pack("bandit", ["bandit"] as Array[String], [near.call(3.0)])
+	spend.call(bandits)
+	check(bandits.members.size() >= 2 and bandits.members.size() <= 5 and Run.omen == 0, "Ambush: 1d4 more bandits (%d)" % (bandits.members.size() - 1))
+	var goblins := level._make_pack("goblin", ["goblin_cutter", "goblin_spear"] as Array[String], [near.call(4.0), near.call(5.0)])
+	spend.call(goblins)
+	check(goblins.members.all(func(g: Fighter) -> bool: return g.has_effect("scattering")), "Scatter: every goblin darts off")
+	var hobs := level._make_pack("goblin", ["hobgoblin", "hobgoblin"] as Array[String], [near.call(-4.0), near.call(-8.0)])
+	spend.call(hobs)
+	check(hobs.members.all(func(g: Fighter) -> bool: return g.has_effect("forming")), "Form Up: the hobgoblins close up")
+	var orcs := level._make_pack("orc", ["orc_raider", "orc_raider"] as Array[String], [near.call(6.0), near.call(7.0)])
+	spend.call(orcs)
+	check(orcs.frenzy, "Blood Frenzy: bought")
+	orcs.members[1].target = hero
+	MonsterMoves.frenzy(orcs, orcs.members[0])
+	check(orcs.members[1].state == Fighter.State.WINDUP and orcs.members[1].attack.heavy, "an orc that sees one fall swings a heavy at once")
+	var spiders := level._make_pack("spider", ["giant_spider"] as Array[String], [near.call(-6.0)])
+	spend.call(spiders, 0.0)
+	check(spiders.omen_spent and hero.state == Fighter.State.STAGGER and spiders.members[0].flat_distance(hero) < 2.0, "Drop: at the start of the fight, onto a hero")
+	var wolves := level._make_pack("wolf", ["wolf"] as Array[String], [near.call(-3.0)])
+	spend.call(wolves)
+	check(wolves.members.size() == 1, "Howl: nobody yet")
+	await get_tree().create_timer(6.4, false).timeout
+	check(wolves.members.size() >= 2 and wolves.members.size() <= 5, "then 1d4 more wolves answer (%d)" % (wolves.members.size() - 1))
+	level.free()
+
+
+func _test_monster_traits() -> void:
+	section("monster traits")
+	Run.start("warrior", 5)
+	var level := await _enter(_nodeinfo())
+	_clear_out(level)
+	for h in level.heroes:
+		h.max_hp = 9999.0
+		h.hp = 9999.0
+	var hero := level.heroes[0]
+	var friend := level.heroes[1]
+	var at := func(dx: float, dz := 0.0) -> Vector3: return hero.global_position + Vector3(dx, 0, dz)
+	var dead := level._make_pack("undead", ["zombie"] as Array[String], [at.call(1.2)])
+	var zombie := dead.members[0]
+	zombie.global_position = level._ground(at.call(1.2))
+	await ticks(1)
+	MonsterMoves.fire(zombie, "grab", hero)
+	check(hero.has_effect("grabbed") and hero.held_by == zombie and zombie.holding == hero, "Grab: the zombie holds on")
+	check(is_equal_approx(MonsterMoves.blow(zombie, hero), MonsterMoves.GRABBED_HIT), "and its Slam does more to whoever it holds")
+	var left: float = hero.effects.grabbed
+	hero._begin_dodge()
+	check(hero.effects.grabbed < left and hero.state != Fighter.State.DODGE, "a dodge is a wriggle, not a dodge")
+	zombie.take_damage(1.0, friend)
+	check(not hero.has_effect("grabbed") and zombie.holding == null, "a friend's hit on it lets you go")
+	hero.add_effect("dodged", 0.5)
+	MonsterMoves.fire(zombie, "grab", hero)
+	check(not hero.has_effect("grabbed"), "dodged in time: no grab")
+	hero.effects.erase("dodged")
+	var slime := level._make_pack("ooze", ["bloom_ooze"] as Array[String], [at.call(-1.2)])
+	var ooze := slime.members[0]
+	ooze.brain.dormant = false
+	ooze.global_position = level._ground(at.call(-1.2))
+	await ticks(1)
+	MonsterMoves.fire(ooze, "engulf", hero)
+	var hp := hero.hp
+	for i in 70:
+		MonsterMoves.tick_hold(hero, 1.0 / 60.0)
+	check(hero.hold_kind == "engulfed" and hero.hp < hp, "Engulf: Toxic each second inside it")
+	MonsterMoves.release(hero)
+	MonsterMoves.hold(hero, null, 3.0, "webbed")
+	friend.global_position = level._ground(at.call(0.0, 1.0))
+	await ticks(1)
+	left = hero.effects.grabbed
+	MonsterMoves.tick_hold(hero, 0.1)
+	check(left - float(hero.effects.get("grabbed", 0.0)) > 0.25, "a friend beside you cuts the web")
+	MonsterMoves.release(hero)
+	var wolves := level._make_pack("wolf", ["wolf", "wolf"] as Array[String], [at.call(0.0, -1.0), at.call(1.0, -1.0)])
+	for w in wolves.members:
+		w.global_position = level._ground(hero.global_position + Vector3(w.get_index() % 2, 0, -1.0))
+	await ticks(1)
+	check(is_equal_approx(MonsterMoves.blow(wolves.members[0], hero), MonsterMoves.PACK_HUNTER), "Pack Hunter: harder with another wolf on you")
+	var hobs := level._make_pack("goblin", ["hobgoblin", "hobgoblin"] as Array[String], [at.call(8.0), at.call(9.0)])
+	hobs.members[0].global_position = level._ground(at.call(8.0))
+	hobs.members[1].global_position = level._ground(at.call(9.0))
+	await ticks(1)
+	check(is_equal_approx(MonsterMoves.shield_wall(hobs.members[0]), MonsterMoves.SHIELD_WALL), "Shield Wall: armour for the hobgoblin beside it")
+	var band := level._make_pack("goblin", ["goblin_boss", "goblin_cutter"] as Array[String], [at.call(-8.0), at.call(-9.0)])
+	check(MonsterMoves.led(band.members[1]) > 1.0 and is_equal_approx(MonsterMoves.led(band.members[0]), 1.0), "a Boss standing raises the raiders' ATK, not his own")
+	band.members[0].collapse()
+	check(is_equal_approx(MonsterMoves.led(band.members[1]), 1.0), "and fallen, doesn't")
+	var cutter := band.members[1]
+	cutter.global_position = level._ground(at.call(2.0, 2.0))
+	await ticks(1)
+	cutter.slip_away(hero.global_position)
+	check(cutter.state == Fighter.State.DODGE, "Slippery: a goblin hops back out of reach")
+	var spiders := level._make_pack("spider", ["giant_spider"] as Array[String], [at.call(0.0, 6.0)])
+	MonsterMoves.fire(spiders.members[0], "web", hero)
+	check(hero.hold_kind == "webbed", "Web: caught at range")
+	level.free()
+
 
 func _test_treasure() -> void:
 	section("treasure and who buys it")

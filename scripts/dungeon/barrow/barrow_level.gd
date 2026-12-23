@@ -242,6 +242,7 @@ func _spawn_props() -> void:
 	var fire := Campfire.new()
 	fire.level = self
 	_place_prop(fire, _spot(Room.EMBALMERS, "Brazier"))
+	_ritual_shrine(Room.EMBALMERS, "Brazier", Vector3(1.8, 0, 0))
 	var ends: Array[Crawlway] = [Crawlway.new(), Crawlway.new()]
 	_place_prop(ends[0], _spot(Room.WARREN, "Crawl"))
 	_place_prop(ends[1], _spot(Room.WELL, "Crawl"))

@@ -34,14 +34,14 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 
 - **Art, animation, sound.** Bodies are posed boxes. `Rig` is the one class to replace.
 - **Levelling.** Up to level 5. Class features past what level 1 has only grow in strength; new ones come later.
-- **Town.** Harrow's Ford and Thornwick, each only for its own contract's first visit. The endless dungeon has no town.
+- **Town.** Harrow's Ford and Thornwick, linked by a road; a town whose job is done offers no new one. The endless dungeon has no town.
 
 ## Next, roughly in order
 
 1. Subclasses and Talents, one class at a time (every class's done, and the first 23 Talents), rebinding powers to buttons and swapping a Talent at a rest (done)
 2. Gear: Thrown and Ranged weapons in hand, AI companions raising shields, buying gear at creation, and Masterwork armour and shields (done)
 3. A campaign linking the towns: the road between them, second visits, debts and the lent wagon's return, Lifestyles (done)
-4. The other four Nemeses; more monster traits and Omen moves
+4. The other four Nemeses; more monster traits and Omen moves (done)
 5. Ranger: beasts, treats and bonding (beasts don't speak, so they need their own approach)
 6. More tiles, elevation, secret doors; Tension reshaping cleared ground between visits
 7. Support crew: porters, guards, engineers, scribes, morale and supply lines

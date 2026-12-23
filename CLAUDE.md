@@ -7,7 +7,7 @@ Godot 4.8, GDScript with static types. Co-op dungeon crawler, currently a single
 - Test everything: `bash tools/test.sh` (every part in `PARTS`, side by side)
 - One part: `bash tools/test.sh test_suite -- combat` (parts: `PARTS` in tests/test_suite.gd)
 - Online: `bash tools/test.sh online` starts a second copy of the game as a guest, on port 24599
-- Balance and stall check: `bash tools/test.sh playthrough -- 20`, `-- 20 four` for a full party, `-- 20 four shrines` with a boon from every shrine, `-- 12 four barrow [duel] [late]` for the Harrow Barrow, `-- 12 four cellar [late]` for Fernhollow's cellar, `-- 12 four hound` with the Nemesis hunting
+- Balance and stall check: `bash tools/test.sh playthrough -- 20`, `-- 20 four` for a full party, `-- 20 four shrines` with a boon from every shrine, `-- 12 four barrow [duel] [late]` for the Harrow Barrow, `-- 12 four cellar [late]` for Fernhollow's cellar, `-- 12 four hound` with the Nemesis hunting (or `king`, `warden`, `saint`, `eater`)
 - Refresh the rules from a wiki export: `python tools/import_rules.py <smgs-tiddlers.json>`
 - After adding a `class_name`, run Godot once with `--headless --path . --import` so other scripts can see it.
 
