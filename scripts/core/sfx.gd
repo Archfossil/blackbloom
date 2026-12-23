@@ -15,6 +15,7 @@ func _ready() -> void:
 	_streams["alarm"] = _make(1.2, func(t: float, _n: float) -> float: return (sin(TAU * 146.0 * t) + sin(TAU * 220.0 * t) * 0.5) * exp(-t * 2.5) * 0.7)
 	_streams["learn"] = _make(0.6, func(t: float, _n: float) -> float: return (sin(TAU * 523.0 * t) + sin(TAU * 784.0 * t)) * exp(-t * 5.0) * 0.3)
 	_streams["coin"] = _make(0.25, func(t: float, _n: float) -> float: return sin(TAU * (1400.0 if t < 0.06 else 1900.0) * t) * exp(-t * 14.0) * 0.4)
+	_streams["door"] = _make(0.9, func(t: float, n: float) -> float: return (n * 0.6 + sin(TAU * 55.0 * t) * 0.5) * minf(t * 8.0, 1.0) * exp(-t * 3.0) * 0.5)
 	_streams["tick"] = _make(0.04, func(t: float, _n: float) -> float: return sin(TAU * 900.0 * t) * exp(-t * 90.0) * 0.3)
 
 

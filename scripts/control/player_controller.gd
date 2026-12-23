@@ -26,6 +26,9 @@ var camera := CameraRig.new()
 var enabled := true              ## off while a menu or a conversation has the player's attention
 var locked := false
 var crouching := false
+## Searching: seconds of keeping still, crouched, before the search turns things up.
+var _search_left := 0.0
+const SEARCH_TIME := 1.5
 var sprinting := false
 
 ## What the interact button would do right now; the HUD reads this.
@@ -233,6 +236,8 @@ func _move() -> void:
 	elif seat.just_pressed("crouch"):
 		crouching = not crouching
 		sprinting = false
+		# Crouching with no fight on is a search, if you keep still for it.
+		_search_left = SEARCH_TIME if crouching and not Tension.fighting else 0.0
 	if seat.just_pressed("sprint"):
 		sprinting = true
 		crouching = false
@@ -244,6 +249,18 @@ func _move() -> void:
 	fighter.intent.move = move
 	fighter.intent.sprint = sprinting
 	fighter.intent.crouch = crouching
+	_search(stick)
+
+
+func _search(stick: Vector2) -> void:
+	if _search_left <= 0.0:
+		return
+	if not crouching or stick.length() > 0.2 or Tension.fighting:
+		_search_left = 0.0
+		return
+	_search_left -= get_physics_process_delta_time()
+	if _search_left <= 0.0:
+		level.search(fighter)
 
 
 func _guard(delta: float) -> void:
@@ -589,7 +606,7 @@ func _nearest_interactable() -> Interactable:
 		if not thing.can_use(fighter):
 			continue
 		var d := thing.global_position.distance_to(fighter.global_position)
-		if d < thing.radius and d < best_d:
+		if d < thing.radius and d + thing.yields < best_d:
 			best = thing
-			best_d = d
+			best_d = d + thing.yields
 	return best

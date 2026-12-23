@@ -68,6 +68,14 @@ var went_loud := false
 var _rng := RandomNumberGenerator.new()
 var _region := NavigationRegion3D.new()
 var _environment := Environment.new()
+## Hidden doors, found or not.
+var secrets: Array[SecretDoor] = []
+const SECRET_CHANCE := 0.65
+## Reclaimed ground: the growth across a side room's door, if any.
+var overgrown: CSGBox3D
+## Doors hung between rooms, so a fight stays where it starts.
+var room_doors: Array[RoomDoor] = []
+const ROOM_DOOR_CHANCE := 0.6
 var _done := false
 var _lost_timer := 0.0
 var _giving_up := false          ## nobody left worth handing the controls to
@@ -123,6 +131,8 @@ func _ready() -> void:
 	add_child(_region)
 	Stitcher.build(_region, tiles)
 	_seal_doors()
+	_place_secrets()
+	_overgrow()
 	# CSG meshes finish building on the next frame; the bake needs them.
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -130,6 +140,7 @@ func _ready() -> void:
 	await _navigation_ready()
 	_door_in = entrance_point()
 	_place_torches()
+	_hang_doors()
 	_spawn_heroes()
 	_spawn_props()
 	_spawn_packs()
@@ -1029,7 +1040,16 @@ func _remember() -> void:
 func _recall() -> void:
 	if not info.has("memory"):
 		return
+	var reclaimed := int(info.get("reclaimed", 0))
+	# In Bloom, something moves back in: the largest pack that was put down or driven off.
+	var returning := -1
+	if reclaimed >= Tension.Tier.IN_BLOOM:
+		for i in _residents:
+			if not info.memory.packs[i].alive.has(true) and (returning < 0 or packs[i].members.size() > packs[returning].members.size()):
+				returning = i
 	for i in _residents:
+		if i == returning:
+			continue
 		var note: Dictionary = info.memory.packs[i]
 		var pack := packs[i]
 		pack.parley_spent = note.talked
@@ -1047,6 +1067,8 @@ func _recall() -> void:
 		if not info.memory.props[i]:
 			_props[i].restore_used()
 	for i in _traps.size():
+		if reclaimed > 0:
+			break  # set again, and hidden again
 		if not info.memory.traps[i][0]:
 			_traps[i].disable()
 		elif info.memory.traps[i][1]:
@@ -1056,6 +1078,14 @@ func _recall() -> void:
 # --- Boons and Omen ---
 
 func _announce() -> void:
+	var reclaimed := int(info.get("reclaimed", 0))
+	if reclaimed > 0:
+		var news: Array[String] = ["its traps are set again"]
+		if overgrown:
+			news.append("a side way has grown shut")
+		if reclaimed >= Tension.Tier.IN_BLOOM:
+			news.append("something has moved back in")
+		Events.say("The Bloom has crept back in: %s." % ", ".join(news), Tension.TIER_COLOR[mini(reclaimed, 3)])
 	if info.has("memory"):
 		return
 	for id: String in info.boons:
@@ -1461,6 +1491,77 @@ func _build_environment_again() -> void:
 		Graphics.bloom_air(_environment, Tension.value)
 
 
+## Each tile's "Secret" blocks: most stay as hidden doors, the rest are plain gaps in the wall.
+## Their own RNG, so the rest of the level's draws don't shift with them.
+func _place_secrets() -> void:
+	var roll := RandomNumberGenerator.new()
+	roll.seed = hash([int(info.get("seed", 0)), "secrets"])
+	for placed in tiles:
+		for block in placed.node.get_children():
+			if not (block is CSGBox3D and String(block.name).begins_with("Secret")):
+				continue
+			if roll.randf() >= SECRET_CHANCE:
+				block.free()
+				continue
+			var door := SecretDoor.new()
+			add_child(door)
+			door.fit(block)
+			secrets.append(door)
+
+
+## Ground the Bloom took back (DungeonMap.reclaim) from tier 2: a side room's way in grown shut.
+func _overgrow() -> void:
+	if int(info.get("reclaimed", 0)) < 2:
+		return
+	var sides := tiles.filter(func(p: Stitcher.Placed) -> bool: return p.branch)
+	if sides.is_empty():
+		return
+	var roll := RandomNumberGenerator.new()
+	roll.seed = hash([int(info.get("seed", 0)), "overgrown"])
+	var side: Stitcher.Placed = sides[roll.randi_range(0, sides.size() - 1)]
+	var growth := CSGBox3D.new()
+	growth.name = "Overgrowth"
+	growth.size = Vector3(3.2, 3.2, 1.2)
+	growth.use_collision = true
+	growth.material = load("res://materials/roots.tres")
+	_region.add_child(growth)
+	growth.global_transform = Stitcher.door(side, side.entry) * Transform3D(Basis.IDENTITY, Vector3(0, 1.6, 0))
+	overgrown = growth
+
+
+## Doors between rooms on the way through and into side rooms; never on the ways in and out.
+## Their own RNG, like the secrets.
+func _hang_doors() -> void:
+	if self is FixedLevel or outdoors():
+		return  # hand-made places hang their own
+	var roll := RandomNumberGenerator.new()
+	roll.seed = hash([int(info.get("seed", 0)), "doors"])
+	for placed in tiles:
+		if placed == tiles[0] or placed.entry < 0 or roll.randf() >= ROOM_DOOR_CHANCE:
+			continue
+		var door := RoomDoor.new()
+		add_child(door)
+		door.global_transform = Stitcher.door(placed, placed.entry)
+		room_doors.append(door)
+
+
+## Search (crouch, out of a fight, and keep still): finds traps and hidden doors further off than
+## a passing glance would. Returns how many turned up.
+func search(hero: Fighter) -> int:
+	var found := 0
+	for trap: Trap in _traps:
+		if trap.armed and not trap.spotted and trap.global_position.distance_to(hero.global_position) < Trap.sight(hero) * SecretDoor.SEARCH \
+				and hero.can_see(trap.global_position + Vector3.UP * 0.3):
+			trap.spot()
+			found += 1
+	for door in secrets:
+		if door.searchable_by(hero):
+			door.reveal(hero)
+			found += 1
+	Events.say("%s searches: %s." % [hero.display_name, "nothing hidden here" if found == 0 else "%d found" % found], Color("c8c0a8"))
+	return found
+
+
 func _seal_doors() -> void:
 	for placed in tiles:
 		for index in Stitcher.blueprint(placed.path).doors.size():
@@ -1707,7 +1808,7 @@ func _spawn_props() -> void:
 				trap.global_transform = marker.global_transform
 		for marker in placed.node.markers(TileMarker.Kind.LOOT):
 			# Dead ends always pay. The main road only sometimes does.
-			if placed.branch or info.kind == "cache" or _rng.randf() < 0.45:
+			if placed.branch or info.kind == "cache" or String(marker.name).begins_with("Secret") or _rng.randf() < 0.45:
 				loot_spots.append(marker)
 			else:
 				spare_spots.append(marker)

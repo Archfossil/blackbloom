@@ -197,6 +197,8 @@ var _buffer_time := 0.0
 var _buffer_index := 0
 var _chain := 0
 var _step_distance := 0.0
+var _fall_top := NAN            ## the highest point of the fall now under way
+var _airborne := 0.0
 var _wound_tick := 0.0
 var _solid_blow := false         ## the damage being taken is from a heavy, or an ambush
 var _prey: Fighter               ## the fallen hero this blow is meant to finish
@@ -600,6 +602,11 @@ func _consume_buffer() -> void:
 	var action := _buffer
 	if chaining and _chain >= _longest_chain() and action in ["light", "heavy"]:
 		return
+	if action in ["light", "heavy"] and not is_on_floor() and not ranged_mode:
+		if _airborne > Falls.AIRBORNE:
+			_buffer = ""
+			add_effect("plunging", 3.0)  # swung in the air: it lands as a plunge
+		return  # a moment off a step: wait and see if it's a fall
 	_buffer = ""
 	if has_effect("shield_up"):
 		lower_shield(SHIELD_REST)
@@ -1586,11 +1593,31 @@ func _move(delta: float) -> void:
 	velocity.z = move_toward(velocity.z, wish.z, accel * delta)
 	velocity.y = -0.5 if is_on_floor() else velocity.y - 20.0 * delta
 	move_and_slide()
+	_mind_the_drop(delta)
 	if is_up():
 		_turn(delta)
 		_footsteps(delta)
 	elif state == State.DOWNED and wish.length() > 0.1:
 		rotation.y = rotate_toward(rotation.y, atan2(-wish.x, -wish.z), 2.5 * delta)
+
+
+## Falling: a swing in the air becomes a plunge, and a long drop hurts when you land.
+func _mind_the_drop(delta: float) -> void:
+	if not is_on_floor():
+		_airborne += delta
+		_fall_top = global_position.y if is_nan(_fall_top) else maxf(_fall_top, global_position.y)
+		return
+	if is_nan(_fall_top):
+		return
+	var drop := _fall_top - global_position.y
+	_fall_top = NAN
+	_airborne = 0.0
+	if has_effect("plunging"):
+		effects.erase("plunging")
+		if drop >= Falls.PLUNGE_DROP and is_up():
+			Falls.plunge(self, drop)
+	if Falls.dice(drop) > 0 and is_up():
+		take_damage(Falls.damage(drop), null, "Crush")
 
 
 func _turn(delta: float) -> void:
@@ -1623,7 +1650,14 @@ func _separation() -> Vector3:
 		if d < 0.95:
 			var dir := away / d if d > 0.01 else Vector3.RIGHT.rotated(Vector3.UP, float(get_index()))
 			push += dir * (0.95 - d) * 6.0
-	return push.limit_length(2.5)
+	push = push.limit_length(2.5)
+	# Crowding never walks anyone off a ledge: that takes a real shove.
+	if push.length() > 0.05 and is_on_floor():
+		var ahead := global_position + push.normalized() * 0.6 + Vector3.UP * 0.3
+		var ray := PhysicsRayQueryParameters3D.create(ahead, ahead + Vector3.DOWN * 1.0, 1)
+		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			return Vector3.ZERO
+	return push
 
 
 func _footsteps(delta: float) -> void:

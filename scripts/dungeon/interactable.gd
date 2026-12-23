@@ -7,6 +7,8 @@ var hold_seconds := 0.0
 var enabled := true
 var rng := RandomNumberGenerator.new()
 var net_id := -1
+## Metres added when choosing what the interact button goes to: things you can do some other way give way.
+var yields := 0.0
 
 
 func _ready() -> void:

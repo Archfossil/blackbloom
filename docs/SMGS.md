@@ -332,6 +332,19 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 
 - **As built (the road):** with the job done, the wagon in town offers "Take the road to" the other town, or ending the run. The road is three cards (Fellow Travellers, Waystone, Rutted Road, the other way back), with the Camp Supplies bought at the outfitter and nothing from a client. Arriving is a first visit if that town's job hasn't been taken; going back finds the job as it was left.
 
+## Rulings (2026-12-23, heights, hidden doors and changed ground)
+
+- **Hidden doors and traps are found two ways.**
+  - **In passing:** PER (Awareness) against the Hidden rating, using the same eyesight as trap spotting. A hidden door has to be nearer than a trap to be noticed.
+  - **By searching:** crouch (R3) with no fight on and keep still for 1.5 s. This is PER (Investigation): it finds traps and hidden doors further off than a glance would.
+  - A found door shows. Anyone can push it open, and once open, denizens path through it too.
+- **Falling:** 1d6 Crush for every whole 10 ft, so 19 ft is still 1d6. The 2 m gallery is a free drop; a 4 m pit costs 1d6.
+- **High ground gives no bonus.** Being up high already makes shots easier in 3D.
+- **The plunge:** swing as you drop at least 1.2 m. You land on whoever is under you with 2.5 times a heavy blow, more from higher, and knock them down. You still take any falling damage.
+- **Shoves and knockbacks** can drive a fighter off an edge, and the fall rule applies.
+- **Tension reshapes cleared ground:** a cleared place you come back to changes once per Tension tier (traps reset, Bloom seals a side door, at high tiers a pack moves back in). It keeps its layout but is no longer counted as cleared.
+- **Lineage fall traits** (Branch Runner, Cat's Grace, Daredevil) and the Monk's Slow Fall aren't in yet.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*

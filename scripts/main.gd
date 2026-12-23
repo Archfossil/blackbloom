@@ -50,6 +50,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(_world)
+	Tension.tier_changed.connect(_reclaim)
 	add_child(_ui)
 	Net.enter_requested.connect(_net_enter)
 	Net.wait_requested.connect(_net_wait)
@@ -686,6 +687,15 @@ func _reopen(back: Callable) -> void:
 	back.call()
 
 
+## Tension climbed: the Bloom creeps back into the ground you cleared.
+func _reclaim(tier: int, previous: int) -> void:
+	if tier <= previous or Run.map == null or Run.contract or Net.is_guest():
+		return
+	var changed := Run.map.reclaim(tier, Run.current_id)
+	if changed > 0:
+		Events.say("The Bloom creeps back into %d cleared place%s." % [changed, "" if changed == 1 else "s"], Tension.TIER_COLOR[tier])
+
+
 func _toggle_lock_mode() -> void:
 	Controls.lock_is_toggle = not Controls.lock_is_toggle
 	resume()
@@ -767,7 +777,10 @@ func _leave_shrine() -> void:
 
 
 func _on_node_finished(secured: bool, id: int) -> void:
-	Run.map.nodes[id].status = DungeonMap.Status.SECURED if secured else DungeonMap.Status.BYPASSED
+	if secured:
+		DungeonMap.secure(Run.map.nodes[id])
+	else:
+		Run.map.nodes[id].status = DungeonMap.Status.BYPASSED
 	Run.current_id = id
 	if Run.contract:
 		if Run.from_town and Run.job == "taken":
@@ -891,7 +904,7 @@ func _the_dead() -> Array[String]:
 ## Back out the way you came: you stay on the node you entered from.
 func _on_retreated(secured: bool, id: int) -> void:
 	if secured and not Run.contract:  # a contract is only done when its job is
-		Run.map.nodes[id].status = DungeonMap.Status.SECURED
+		DungeonMap.secure(Run.map.nodes[id])
 	if Run.contract:
 		Run.to_wagon()
 		for member in Run.party:  # you're out in the air, and dread stays behind

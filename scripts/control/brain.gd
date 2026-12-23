@@ -46,8 +46,8 @@ func _init(p_fighter: Fighter, p_level: NodeLevel) -> void:
 func steer_to(point: Vector3, stop := 0.6, sprint := false) -> bool:
 	var here := fighter.global_position
 	var flat := Vector3(point.x - here.x, 0, point.z - here.z)
-	if flat.length() <= stop:
-		return true
+	if flat.length() <= stop and absf(point.y - here.y) < 1.2:
+		return true  # not when they're on the gallery overhead or down in the pit
 	_repath -= get_physics_process_delta_time()
 	if _repath <= 0.0 or _path_goal.distance_to(point) > 1.5:
 		_repath = rng.randf_range(0.3, 0.5)

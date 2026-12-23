@@ -668,3 +668,31 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - Changing the look relights a level in place (`NodeLevel.restyle`). Fires and lanterns get soft shadows through `Graphics.dress_light`.
 - The vignette sits under the HUD. With split screen, the panes cover it.
 - docs/GRAPHICS.md has the plan for going further.
+
+## Heights, hidden doors and searching: `scripts/combat/falls.gd`, `scripts/dungeon/secret_door.gd`
+
+- **Falls.** `Fighter._mind_the_drop` tracks the top of each fall and charges `Falls.damage` on landing.
+- **Plunges.** A light or heavy pressed in the air waits to see whether it's a real fall. Past `Falls.AIRBORNE` it becomes "plunging", and a plunge from `PLUNGE_DROP` or higher lands on the nearest foe within `PLUNGE_REACH`.
+- **Secret blocks.** A tile marks a hidden door with a `CSGBox3D` named `Secret…` placed outside its combiner, on collision layer 1. `NodeLevel._place_secrets` runs before the navigation bake, using its own seeded RNG so other draws don't shift. It keeps about two in three of these blocks as `SecretDoor`s; it frees the rest before the bake, leaving open gaps. A `NavigationLink3D` through each kept door is switched on when the door opens, so nothing is re-baked.
+- **Hidden loot.** Loot markers named `Secret…` always get loot.
+- **Searching.** `PlayerController._search` runs a search when you crouch with no fight on and stay still for `SEARCH_TIME`. It calls `NodeLevel.search`.
+- **The new tiles.** We've chosen to favour stealth and room to manoeuvre over corridors:
+  - The Pit is an open arena with a sunken floor 4 m down, a bare bridge across, and a ramp out.
+  - The Crypt is a lit hall of tombs. Beyond a dividing wall with two openings, a dark gallery runs its length, so you can loop past a fight unseen. It also has a sealed ossuary.
+
+## Doors between rooms: `scripts/dungeon/room_door.gd`
+
+- About three in five joints between rooms get a heavy door: `NodeLevel._hang_doors` picks them with its own RNG. The way in, the way out and hand-made places never get one.
+- A shut door blocks sight, and that also muffles noise: beyond 60% of a noise's reach, `EnemyBrain._on_noise` only hears what it can see. So a fight mostly stays in its room.
+- Anyone walking into a door pushes it open, and the creak carries 5 m. Players have to walk at it; AI just arrives. Doors are never in the navigation bake, so nobody plans around them.
+- A hero can shut a door again with interact, unless someone stands in the doorway.
+
+## Reclaimed ground: `DungeonMap.reclaim`, `NodeLevel._overgrow`, `NodeLevel._recall`
+
+- When Tension climbs a tier, every cleared place except the start and where you stand drops back to bypassed. It remembers the highest tier it saw.
+- Going back in, the effects stack by that tier:
+  - 1 (Stirring): its traps are set and hidden again.
+  - 2 (Bloodthirsty): roots also seal one side room's doorway. This is placed before the navigation bake.
+  - 3 (In Bloom): the largest pack you put down also comes back whole.
+- Clearing it again (`DungeonMap.secure`) makes it yours until the next tier.
+- Contracts and guests skip all of this.

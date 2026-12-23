@@ -82,6 +82,32 @@ static func _one_place(map_seed: int, title: String, kind: String, chain: int) -
 	return map
 
 
+## Tension climbed a tier: the Bloom creeps back into cleared ground. Every cleared place but the
+## way in and where you stand stops counting as cleared, and remembers the worst tier it saw:
+## 1 its traps are set again, 2 also a side way grows shut, 3 a pack moves back in too.
+## Returns how many places changed.
+func reclaim(tier: int, here: int) -> int:
+	if tier <= 0:
+		return 0
+	var changed := 0
+	for node: Dictionary in nodes:
+		if node.id == 0 or node.id == here:
+			continue
+		if node.status == Status.SECURED:
+			node.status = Status.BYPASSED
+			node.reclaimed = tier
+			changed += 1
+		elif node.has("reclaimed"):
+			node.reclaimed = maxi(int(node.reclaimed), tier)
+	return changed
+
+
+## Cleared again: it counts as yours until the next tier.
+static func secure(node: Dictionary) -> void:
+	node.status = Status.SECURED
+	node.erase("reclaimed")
+
+
 func link(a: int, b: int) -> void:
 	if not b in nodes[a].links:
 		nodes[a].links.append(b)

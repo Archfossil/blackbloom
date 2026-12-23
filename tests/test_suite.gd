@@ -28,6 +28,7 @@ const PARTS := {
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits"],
 	"beasts": ["_test_beasts_sheet", "_test_beasts_level", "_test_beasts_town"],
+	"heights": ["_test_falls", "_test_ramps", "_test_secrets", "_test_room_doors", "_test_reclaim"],
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_cellar"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
@@ -543,7 +544,7 @@ func _test_levels() -> void:
 		await ticks(30)
 		for f: Fighter in get_tree().get_nodes_in_group("fighters"):
 			var y := f.global_position.y
-			check(absf(y) < 0.6 or absf(y - 2.0) < 0.6, "seed %d: %s stands on the floor or a gallery (y=%.2f)" % [s, f.name, y])
+			check([0.0, 2.0, -4.0].any(func(floor_y: float) -> bool: return absf(y - floor_y) < 0.6), "seed %d: %s stands on a floor, a gallery or a pit (y=%.2f)" % [s, f.name, y])
 		check(level.phase == NodeLevel.Phase.CASING, "seed %d: arriving unseen keeps the casing phase" % s)
 		print("  %s: %d tiles, %d packs, %d denizens, %d traps" % [kind, level.tiles.size(), level.packs.size(), level.enemies_left(), get_tree().get_nodes_in_group("traps").size()])
 		level.free()
@@ -591,6 +592,193 @@ func _test_graphics() -> void:
 	else:
 		FileAccess.open(Graphics.PATH, FileAccess.WRITE).store_string(had)
 	Graphics._loaded = false
+
+
+func _test_falls() -> void:
+	section("falling and plunging")
+	check(Falls.dice(2.0) == 0 and Falls.dice(3.1) == 1 and Falls.dice(5.9) == 1 and Falls.dice(6.2) == 2, "1d6 for every whole 10 ft: 19 ft is still 1d6")
+	var arena := _arena()
+	var hero := Fighter.spawn("warrior", Characters.DATA.warrior, Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	hero.max_hp = 999.0
+	hero.hp = 999.0
+	hero.global_position = Vector3(0, 2.0, 0)
+	await ticks(60)
+	check(is_equal_approx(hero.hp, 999.0) and hero.is_on_floor(), "a 2 m drop is free")
+	hero.global_position = Vector3(0, 5.0, 0)
+	await ticks(90)
+	var lost := 999.0 - hero.hp
+	check(lost >= HeroKits.HP_SCALE and lost <= 6.0 * HeroKits.HP_SCALE, "a 5 m fall hurts: 1d6 Crush (%.0f)" % lost)
+	# The plunge: swing as you drop onto someone.
+	var orc := Fighter.spawn("orc_raider", Enemies.data("orc_raider"), Fighter.Faction.DENIZEN)
+	arena.add_child(orc)
+	orc.global_position = Vector3(3, 0.02, 0)
+	orc.max_hp = 9999.0
+	orc.hp = 9999.0
+	orc.process_mode = Node.PROCESS_MODE_DISABLED
+	await ticks(5)
+	hero.hp = 999.0
+	hero.stamina = hero.max_stamina
+	hero.global_position = Vector3(3.6, 2.6, 0)
+	for i in 50:
+		if not hero.is_on_floor():
+			hero.intent.light = true
+		await ticks(1)
+	var heavy := Attack.from_weapon(hero.weapon, Dir.TOP, true).damage * hero.damage_mult
+	check(9999.0 - orc.hp > heavy * 1.5, "dropping onto a foe hits far harder than a heavy (%.0f to %.0f)" % [9999.0 - orc.hp, heavy])
+	check(orc.state == Fighter.State.STAGGER, "and knocks them down")
+	check(is_equal_approx(hero.hp, 999.0) and hero.state != Fighter.State.WINDUP, "the plunger lands unhurt, not mid-swing")
+	arena.free()
+
+
+func _test_secrets() -> void:
+	section("hidden doors and searching")
+	var level: NodeLevel = null
+	for s in 40:
+		level = await _level(500 + s, "den", Run.Approach.CASE, 6)
+		if not level.secrets.is_empty():
+			break
+		level.free()
+		level = null
+	check(level != null, "some layouts hide a door")
+	if level == null:
+		return
+	_clear_out(level)
+	var door: SecretDoor = level.secrets[0]
+	var wall := door.wall
+	var basis := wall.global_basis.orthonormalized()
+	var through := basis.x if wall.size.x < wall.size.z else basis.z
+	var hero := level.heroes[0]
+	door.found = false
+	# Eyes too poor to notice it in passing at this range, but a search reaches it.
+	hero.data = hero.data.duplicate()
+	var per_metre := Trap.sight(hero) / maxf(float(hero.data.spot_traps), 0.01)
+	hero.data.spot_traps = 2.6 / per_metre
+	var outside := level._ground(door.global_position + through * 2.6)
+	hero.global_position = outside + Vector3.UP * 0.05
+	await ticks(10)
+	check(not door.found, "it isn't noticed from %.1f m by weak eyes (sight %.1f)" % [hero.global_position.distance_to(door.global_position), Trap.sight(hero)])
+	check(not door.can_use(hero), "and can't be opened unfound")
+	var p: PlayerController = level.players[0]
+	Tension.fighting = false
+	await _tap("crouch")
+	await ticks(110)
+	check(door.found, "crouching still, with no fight on, searches and finds it")
+	await _tap("crouch")
+	var map := hero.get_world_3d().navigation_map
+	var inside := door.global_position - through * 1.6
+	var path := NavigationServer3D.map_get_path(map, hero.global_position, inside, true)
+	check(path.is_empty() or path[-1].distance_to(inside) > 1.0, "shut, there's no way through")
+	door.use(hero)
+	await ticks(10)
+	path = NavigationServer3D.map_get_path(map, hero.global_position, inside, true)
+	check(door.open and not wall.use_collision and not path.is_empty() and path[-1].distance_to(inside) < 1.0, "pushed open, it's a way through (%.1f m short)" % (path[-1].distance_to(inside) if not path.is_empty() else INF))
+	p.crouching = false
+	level.free()
+
+
+func _test_room_doors() -> void:
+	section("doors between rooms")
+	var level := await _level(41, "den", Run.Approach.CASE, 6)
+	check(not level.room_doors.is_empty() and level.room_doors.size() < level.tiles.size(), "some rooms have doors, not all (%d of %d)" % [level.room_doors.size(), level.tiles.size() - 1])
+	_clear_out(level)
+	var door: RoomDoor = level.room_doors[0]
+	var hero := level.heroes[0]
+	var near := door.global_transform * Vector3(0, 0, 2.0)
+	var far := door.global_transform * Vector3(0, 0, -2.0)
+	hero.global_position = level._ground(near) + Vector3.UP * 0.05
+	await ticks(3)
+	check(door.shut and not hero.can_see(far + Vector3.UP * 1.5), "shut, it blocks sight, and so muffles noise")
+	var orc := Fighter.spawn("orc_raider", Enemies.data("orc_raider"), Fighter.Faction.DENIZEN)
+	level.add_child(orc)
+	orc.process_mode = Node.PROCESS_MODE_DISABLED
+	orc.global_position = level._ground(door.global_transform * Vector3(0, 0, -0.7))
+	await ticks(3)
+	check(not door.shut, "a denizen walking up pushes it open")
+	await ticks(30)
+	check(hero.can_see(far + Vector3.UP * 1.5), "open, you see through")
+	door.use(hero)
+	check(not door.shut, "it won't shut on someone in the doorway")
+	orc.global_position = level._ground(far + door.global_basis.z * -2.0)
+	await ticks(3)
+	door.use(hero)
+	await ticks(30)
+	check(door.shut and not hero.can_see(far + Vector3.UP * 1.5), "a hero shuts it again")
+	orc.retire()
+	level.free()
+
+
+## Every raised or sunken floor can be walked to and from, along the path the nav mesh gives.
+func _test_ramps() -> void:
+	section("ramps up and down")
+	for row in [["pit.tscn", Vector3(-3, -4, 0), Vector3(-7, 0, 7)], ["pit.tscn", Vector3(-7, 0, 7), Vector3(-3, -4, 0)], ["undercroft.tscn", Vector3(4, 0, 6), Vector3(-6, 2, -2)], ["undercroft.tscn", Vector3(-6, 2, -2), Vector3(4, 0, 6)]]:
+		var level: NodeLevel = null
+		var tile: Stitcher.Placed = null
+		for s in 40:
+			level = await _level(700 + s, "den", Run.Approach.CASE, 6)
+			for p in level.tiles:
+				if p.path.ends_with(row[0]):
+					tile = p
+			if tile:
+				break
+			level.free()
+		_clear_out(level)
+		var hero := level.heroes[0]
+		var goal: Vector3 = tile.at * row[2]
+		hero.global_position = level._ground(tile.at * row[1]) + Vector3.UP * 0.05
+		await ticks(5)
+		var map := hero.get_world_3d().navigation_map
+		var path := NavigationServer3D.map_get_path(map, hero.global_position, goal, true)
+		var i := 1
+		for t in 900:
+			while i < path.size() and hero.global_position.distance_to(path[i]) < 0.7:
+				i += 1
+			if i >= path.size():
+				break
+			var d := path[i] - hero.global_position
+			d.y = 0
+			hero.intent.move = d.normalized()
+			await ticks(1)
+		var ended := tile.at.affine_inverse() * hero.global_position
+		check(ended.distance_to(row[2]) < 1.2, "%s: %s to %s on foot (ended %s, path %d)" % [row[0], row[1], row[2], ended, path.size()])
+		level.free()
+
+
+func _test_reclaim() -> void:
+	section("the Bloom takes back cleared ground")
+	Run.start("warrior", 77)
+	var map := Run.map
+	for node: Dictionary in map.nodes:
+		node.status = DungeonMap.Status.SECURED
+	var here := 1
+	check(map.reclaim(0, here) == 0, "Dormant takes nothing back")
+	var changed := map.reclaim(1, here)
+	check(changed == map.nodes.size() - 2 and map.nodes[0].status == DungeonMap.Status.SECURED and map.nodes[here].status == DungeonMap.Status.SECURED,
+		"a tier up: every cleared place but the way in and where you stand (%d)" % changed)
+	var other: Dictionary = map.nodes[2]
+	check(other.status == DungeonMap.Status.BYPASSED and other.reclaimed == 1, "no longer counted as cleared")
+	map.reclaim(3, here)
+	check(other.reclaimed == 3, "and it remembers the worst tier it saw")
+	DungeonMap.secure(other)
+	check(other.status == DungeonMap.Status.SECURED and not other.has("reclaimed"), "cleared again, it's yours")
+	# Back in a place you cleared, after the Bloom has had it.
+	var info := _nodeinfo({"seed": 4343, "chain": 6})
+	var level := await _enter(info)
+	for pack in level.packs:
+		for m in pack.members:
+			m.state = Fighter.State.DEAD
+			m.retire()
+	for trap in level._traps:
+		trap.disable()
+	level._remember()
+	level.free()
+	info.reclaimed = 3
+	level = await _enter(info)
+	check(level._traps.all(func(t: Trap) -> bool: return t.armed and not t.spotted), "its traps are set and hidden again")
+	check(level.packs.filter(func(p: Pack) -> bool: return not p.active_members().is_empty()).size() == 1, "In Bloom, one pack has moved back in")
+	var sides := level.tiles.filter(func(p: Stitcher.Placed) -> bool: return p.branch).size()
+	check((level.overgrown != null) == (sides > 0), "a side way has grown shut (%d side rooms)" % sides)
+	level.free()
 
 
 func _test_stealth() -> void:
