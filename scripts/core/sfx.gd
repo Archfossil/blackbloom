@@ -10,6 +10,8 @@ var _streams := {}
 func _ready() -> void:
 	_streams["swing"] = _make(0.16, func(t: float, n: float) -> float: return n * sin(PI * t / 0.16) * 0.35)
 	_streams["hit"] = _make(0.2, func(t: float, n: float) -> float: return (n * 0.5 + sin(TAU * 85.0 * t)) * exp(-t * 22.0))
+	_streams["swing_heavy"] = _make(0.26, func(t: float, n: float) -> float: return n * sin(PI * t / 0.26) * 0.45 * (0.6 + 0.4 * sin(TAU * 9.0 * t)))
+	_streams["heavy"] = _make(0.32, func(t: float, n: float) -> float: return (n * 0.55 * exp(-t * 30.0) + sin(TAU * 52.0 * t) * exp(-t * 11.0) + sin(TAU * 110.0 * t) * 0.4 * exp(-t * 18.0)) * 0.9)
 	_streams["block"] = _make(0.35, func(t: float, n: float) -> float: return (sin(TAU * 1250.0 * t) + sin(TAU * 1873.0 * t) * 0.6 + n * 0.4) * exp(-t * 16.0) * 0.45)
 	_streams["parry"] = _make(0.7, func(t: float, n: float) -> float: return (sin(TAU * 1760.0 * t) + sin(TAU * 2637.0 * t) * 0.7 + n * 0.2) * exp(-t * 7.0) * 0.5)
 	_streams["alarm"] = _make(1.2, func(t: float, _n: float) -> float: return (sin(TAU * 146.0 * t) + sin(TAU * 220.0 * t) * 0.5) * exp(-t * 2.5) * 0.7)

@@ -707,6 +707,17 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - Clearing it again (`DungeonMap.secure`) makes it yours until the next tier.
 - Contracts and guests skip all of this.
 
+## How a blow lands: `scripts/combat/feel.gd`
+
+- Every resolved blow goes through `Feel.on_hit`, which Events connects once. It only changes how the blow feels: none of its effects alter what the blow does.
+- **Hit-stop:** both fighters freeze for a few frames on contact (`Feel.HITSTOP`). A shot holds only its target, not the archer. While held, a fighter's timers, movement and pose all wait (`Fighter.hitstop`).
+  - Light 0.045 s, heavy 0.085 s, blocked 0.035 s, parried 0.11 s, a broken guard 0.09 s, a blow that drops them 0.13 s.
+- **Recoil:** the struck body is thrown back or aside, away from the blow, and springs back (`Rig.recoil`). Heavy blows throw it further. Creatures on their own rigs don't recoil yet.
+- **Spray:** blood from the living, dust from the undead, sparks off a block, and a bright burst with a flash of light off a parry. Nothing is drawn in a headless run.
+- **Camera:** on top of the shake, a kick along the blow, twice as hard for a heavy (`CameraRig.KICK`). The pads still rumble.
+- **Sound:** heavy swings and heavy hits have their own deeper sounds (`swing_heavy`, `heavy`).
+- All the numbers are first guesses, to be tuned in playtests.
+
 ## Support crew: `scripts/core/crew.gd`, `scripts/data/followers.gd`
 
 - **Who.** `Run.crew` has Soldiers (a number) and Followers (named, each with a template, Archetype, level, Loyalty and post). The endless dungeon starts with 4 Soldiers and no Followers. Contracts hire both at the tavern: a Soldier costs 10 coin, a Follower 30.

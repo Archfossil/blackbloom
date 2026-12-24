@@ -36,6 +36,9 @@ var driving := true
 var shown := true
 var _arm := SpringArm3D.new()
 var _shake := 0.0
+## A blow's push on the view, along the blow, in the screen's right and up. Springs back.
+var _kick := Vector2.ZERO
+const KICK := 0.11                ## metres the view is pushed by a heavy blow you land or take
 var _reach := LOCKED_DISTANCE    ## how far back the walls let it sit, smoothed
 
 
@@ -144,8 +147,9 @@ func _physics_process(delta: float) -> void:
 		_subject.rig.see_through(move_toward(_subject.rig.faded(), FADE if _squeezed() else 0.0, delta * 4.0))
 	_fade_companions(delta)
 	_shake = maxf(_shake - delta * 2.5, 0.0)
-	camera.h_offset = randf_range(-1.0, 1.0) * _shake * 0.06
-	camera.v_offset = randf_range(-1.0, 1.0) * _shake * 0.06
+	_kick = _kick.lerp(Vector2.ZERO, 1.0 - exp(-14.0 * delta))
+	camera.h_offset = randf_range(-1.0, 1.0) * _shake * 0.06 + _kick.x
+	camera.v_offset = randf_range(-1.0, 1.0) * _shake * 0.06 + _kick.y
 
 
 ## Companions between the camera and you, or you and your foe, turn see-through.
@@ -185,6 +189,11 @@ func _covers(other: Fighter, what: Fighter) -> bool:
 func _on_hit(attacker: Node3D, victim: Node3D, result: int, _at: Vector3) -> void:
 	if attacker != _subject and victim != _subject:
 		return
+	if result in [Fighter.Result.HIT, Fighter.Result.GUARD_BROKEN, Fighter.Result.PARRIED] and is_instance_valid(attacker) and is_instance_valid(victim):
+		var along := (victim.global_position - attacker.global_position).normalized()
+		var heavy: bool = attacker is Fighter and (attacker as Fighter).attack != null and (attacker as Fighter).attack.heavy
+		var push := KICK * (1.0 if heavy else 0.5)
+		_kick += Vector2(along.dot(camera.global_basis.x), -0.4) * push
 	match result:
 		Fighter.Result.HIT, Fighter.Result.GUARD_BROKEN:
 			_shake = 1.0 if victim == _subject else 0.5

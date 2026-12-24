@@ -51,6 +51,9 @@ var _off_gear: Array[MeshInstance3D] = []   ## shield or second blade, put away 
 var _torch: MeshInstance3D
 var _belt: MeshInstance3D
 var _flash := 0.0
+## A blow's jolt: x leans back (+) or forward, y leans to the side. It springs back by itself.
+var _recoil := Vector2.ZERO
+var _last_recoil := Vector2.ZERO
 var _flash_mat := _overlay(Color(1, 0.85, 0.7, 0.75))
 var _mark_mat := _overlay(Color(0.9, 0.25, 0.18, 0.28), true)
 var _quarry_mat := _overlay(Color(0.45, 0.85, 0.35, 0.3), true)
@@ -117,6 +120,13 @@ func setup(look: Dictionary, weapon_id: String) -> void:
 
 func flash() -> void:
 	_flash = 0.12
+
+
+## Struck: thrown away from the blow. away: the way the blow pushes, in this body's own frame.
+func recoil(away: Vector3, amount: float) -> void:
+	var push := Vector2(away.z, -away.x)
+	if push.length() > 0.01:
+		_recoil = (_recoil + push.normalized() * amount).limit_length(0.6)
 
 
 ## 0 is solid, 1 gone. For a companion between the camera and the fight.
@@ -243,6 +253,8 @@ func _pose_off_hand(f: Fighter, k: float) -> void:
 func _pose_body(f: Fighter, delta: float, lean: float) -> void:
 	if not f.is_up() or f.has_effect("sleep"):
 		var down := 1.0 - exp(-7.0 * delta)
+		_recoil = Vector2.ZERO
+		_last_recoil = Vector2.ZERO
 		# Downed heroes are face down and crawling. The dead and the sleeping lie on their backs.
 		var crawling := f.state == Fighter.State.DOWNED
 		rotation.x = lerp_angle(rotation.x, PI * (-0.47 if crawling else 0.47), down)
@@ -253,7 +265,11 @@ func _pose_body(f: Fighter, delta: float, lean: float) -> void:
 			_legs[1].rotation.x = -sin(_walk) * 0.35
 		return
 	var k := 1.0 - exp(-12.0 * delta)
-	rotation.x = lerp_angle(rotation.x, lean, k)
+	_recoil = _recoil.lerp(Vector2.ZERO, 1.0 - exp(-9.0 * delta))
+	# The pose eases toward its lean; the jolt rides on top of it.
+	rotation.x = lerp_angle(rotation.x - _last_recoil.x, lean, k) + _recoil.x
+	rotation.z = lerp_angle(rotation.z - _last_recoil.y, 0.0, k) + _recoil.y
+	_last_recoil = _recoil
 	position.y = lerpf(position.y, 0.0, k)
 	var speed := Vector2(f.velocity.x, f.velocity.z).length()
 	_walk += speed * delta * 3.4

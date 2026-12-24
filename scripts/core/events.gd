@@ -19,5 +19,9 @@ signal item_found(item: Dictionary, finder: Node3D, at: Vector3)
 @warning_ignore_restore("unused_signal")
 
 
+func _ready() -> void:
+	hit_resolved.connect(Feel.on_hit)  # how every blow lands, wherever it's fought
+
+
 func say(text: String, color := Color("d9cfc0")) -> void:
 	toast.emit(text, color)

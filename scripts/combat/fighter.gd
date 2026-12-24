@@ -74,6 +74,8 @@ var intent := Intent.new()
 var guard := Dir.TOP
 var target: Fighter              ## locked opponent. Having one puts you in combat stance.
 var attack: Attack
+## Seconds left frozen on a blow's contact: see Feel. Everything waits, timers too.
+var hitstop := 0.0
 var ranged_mode := false         ## bow drawn or staff channelling: shoots, but can't block
 var crouched := false
 var brain: Node                  ## set by whichever brain drives this body, may be null
@@ -264,6 +266,9 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if puppet:
 		_follow_the_host(delta)
+		return
+	if hitstop > 0.0:
+		hitstop -= delta
 		return
 	_tick_timers(delta)
 	MonsterMoves.tick_hold(self, delta)
@@ -793,7 +798,7 @@ func _start(next: Attack) -> void:
 		attack.windup *= Feats.SURGE_QUICK
 	effects.erase("vanish")
 	_enter(State.WINDUP)
-	Sfx.play("swing", self, -16.0)
+	Sfx.play("swing_heavy" if attack.heavy else "swing", self, -16.0)
 
 
 func _begin_dodge() -> void:
@@ -1010,7 +1015,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	Beasts.coordinated(source, self)  # Coordinated Hunt
 	if source.data.has("drains") and faction == Faction.PARTY:
 		_drain(source, swing, before - hp)
-	Sfx.play("hit", self)
+	Sfx.play("heavy" if swing.heavy else "hit", self)
 	ClassFeatures.wronged(source, self)
 	if swing.heavy and not data.get("steady", false) and not has_effect("bladesong"):
 		Spells.lose_focus(self)  # trained in CON (Concentration), only a broken guard or going down ends it

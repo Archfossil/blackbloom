@@ -6,7 +6,7 @@ extends Node
 ## Independent parts, so tools/test.sh can run them side by side. No argument runs them all.
 const PARTS := {
 	"rules": ["_test_map", "_test_stitcher", "_test_lexicon", "_test_tension", "_test_parley_rules", "_test_sheets", "_test_monsters", "_test_omen"],
-	"combat": ["_test_combat", "_test_flanks", "_test_ranged"],
+	"combat": ["_test_combat", "_test_flanks", "_test_ranged", "_test_feel"],
 	"friends": ["_test_friendly_fire"],
 	"levels": ["_test_levels", "_test_stealth", "_test_escape", "_test_graphics"],
 	"orders": ["_test_one_hero", "_test_hold_and_regroup"],
@@ -305,6 +305,34 @@ func _test_combat() -> void:
 
 
 ## A side guard stops everything from that side, whichever way it is swung.
+func _test_feel() -> void:
+	section("how a blow lands")
+	var arena := _arena()
+	var pair := _duelists(arena)
+	await ticks(3)
+	pair[1].guard = Dir.LEFT
+	pair[0].guard = Dir.LEFT  # not the mirror of LEFT: it lands
+	var held := [0.0, 0.0]
+	var on_hit := func(a: Node3D, v: Node3D, _r: int, _p: Vector3) -> void:
+		held[0] = (a as Fighter).hitstop
+		held[1] = (v as Fighter).hitstop
+	Events.hit_resolved.connect(on_hit)
+	pair[0].intent.heavy = true
+	for i in 80:
+		await ticks(1)
+		if held[1] > 0.0:
+			break
+	Events.hit_resolved.disconnect(on_hit)
+	check(is_equal_approx(held[0], Feel.HITSTOP.heavy) and is_equal_approx(held[1], Feel.HITSTOP.heavy), "a heavy blow holds both fighters %.3fs" % Feel.HITSTOP.heavy)
+	var state_time := pair[0].state_time
+	await ticks(2)
+	check(pair[0].state_time == state_time, "and while held, nothing moves on")
+	check(pair[1].rig._recoil.length() > 0.2, "the struck body is thrown back")
+	await ticks(60)
+	check(pair[0].hitstop <= 0.0 and pair[1].rig._recoil.length() < 0.05, "then both carry on, and the body settles")
+	arena.free()
+
+
 func _test_flanks() -> void:
 	section("guarding the flanks")
 	var seen: Array = []
