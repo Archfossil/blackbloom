@@ -217,6 +217,8 @@ func setup(look: Dictionary, weapon_id: String) -> void:
 		_box(hand, Vector3(0.08, 0.08, 0.1), Vector3.ZERO, plate if armoured else skin)
 	if look.get("stone", false):
 		_turn_to_stone(look.body)
+	if look.has("model"):
+		_wear_model(look.model)
 	_build_weapon(weapon_id)
 	_build_lights()
 
@@ -631,6 +633,19 @@ func _mat(color: Color, metallic := 0.0, roughness := 0.85) -> StandardMaterial3
 
 
 ## Mottled wear and dirt over everything a body wears: one small seamless noise, shared.
+## Pieces built in Blender (tools/models) over the code-built body: what's under the model's "Spine"
+## node leans with the spine. The arms and legs stay code-built, for the poses.
+func _wear_model(id: String) -> void:
+	var made: Node3D = (load("res://models/%s.glb" % id) as PackedScene).instantiate()
+	var on_spine: Node3D = made.find_child("Spine", true, false)
+	if on_spine:
+		on_spine.reparent(_spine, false)
+		on_spine.transform = Transform3D.IDENTITY
+		for mesh: MeshInstance3D in on_spine.find_children("*", "MeshInstance3D", true, false):
+			_meshes.append(mesh)
+	made.free()
+
+
 ## Everything but what glows made of the dungeon's own masonry, the blocks fixed to the body as it moves.
 func _turn_to_stone(color: Color) -> void:
 	var stone := (load("res://materials/wall.tres") as ShaderMaterial).duplicate() as ShaderMaterial

@@ -26,7 +26,7 @@ const SHAPES := {
 		"pounces": true, "howls": true, "pack_leader": true, "heavy_stagger": 1.2,
 		"block": 0.0, "parry": 0.0, "react": 0.24, "heavy": 0.45, "rest": [0.5, 1.2], "dirs": [1.3, 1.0, 1.0, 1.0],
 		"treasure": "Flora", "finds": ["A coil of black-root", "A cluster of deathcap", "A night-bloom, still closed"],
-		"look": {"form": "hound", "body": Color("161417"), "trim": Color("3a2a1c"), "skin": Color("231d1a"), "scale": 1.0, "eyes": Color("d9472b")},
+		"look": {"form": "hound", "model": "hound", "body": Color("161417"), "trim": Color("3a2a1c"), "skin": Color("231d1a"), "scale": 1.0, "eyes": Color("d9472b")},
 	},
 	"king": {
 		"name": "The Hollow King", "ritual": "Call the Hollow King",
@@ -51,7 +51,7 @@ const SHAPES := {
 		"block": 0.3, "parry": 0.0, "react": 0.34, "heavy": 0.5, "rest": [1.0, 1.9], "dirs": [1.4, 1.0, 0.8, 1.0],
 		"treasure": "Vestiges", "finds": ["A rune-stone", "An engine fragment", "A warding nail"],
 		"look": {"body": Color("57534c"), "trim": Color("3d3a35"), "skin": Color("6b665c"), "scale": 1.35, "bulk": 1.6, "helm": true, "eyes": Color("e0913a"),
-			"stone": true, "pauldrons": true, "hunch": 0.15, "arms": 1.15},
+			"stone": true, "hunch": 0.15, "arms": 1.15, "model": "warden"},
 	},
 	"saint": {
 		"name": "The Fallen Saint", "ritual": "Call the Fallen Saint",

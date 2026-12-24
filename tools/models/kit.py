@@ -32,9 +32,12 @@ def reset() -> None:
 _materials: dict[str, bpy.types.Material] = {}
 
 
-def mat(name: str, color: tuple[float, float, float], rough: float = 0.85, metal: float = 0.0) -> bpy.types.Material:
-    """A material whose base colour is multiplied by the mesh's vertex colours (the grime). Colours are
-    sRGB hex-ish triples, 0..1, as in the Godot scripts."""
+def mat(name: str, color: tuple[float, float, float], rough: float = 0.85, metal: float = 0.0,
+        glow: float = 0.0) -> bpy.types.Material:
+    """A material whose base colour comes from the mesh's vertex colours: grime() paints the colour given
+    here into them, darkened where dirty. (glTF can't carry "colour times vertex colour" through a node,
+    so the colour is baked in, and the exported base colour is white.) Colours are sRGB triples, 0..1,
+    as in the Godot scripts."""
     if name in _materials:
         return _materials[name]
     m = bpy.data.materials.new(name)
@@ -46,15 +49,13 @@ def mat(name: str, color: tuple[float, float, float], rough: float = 0.85, metal
     bsdf.inputs["Base Color"].default_value = (*lin, 1.0)
     bsdf.inputs["Roughness"].default_value = rough
     bsdf.inputs["Metallic"].default_value = metal
+    if glow > 0.0:  # exported as glTF emission, which Godot reads
+        bsdf.inputs["Emission Color"].default_value = (*lin, 1.0)
+        bsdf.inputs["Emission Strength"].default_value = glow
     attr = nodes.new("ShaderNodeVertexColor")
     attr.layer_name = "Col"
-    mix = nodes.new("ShaderNodeMix")
-    mix.data_type = "RGBA"
-    mix.blend_type = "MULTIPLY"
-    mix.inputs["Factor"].default_value = 1.0
-    mix.inputs[6].default_value = (*lin, 1.0)
-    links.new(attr.outputs["Color"], mix.inputs[7])
-    links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+    links.new(attr.outputs["Color"], bsdf.inputs["Base Color"])
+    m["paint"] = lin
     _materials[name] = m
     return m
 
@@ -100,6 +101,25 @@ def cylinder(name: str, radius: float, depth: float, at, material, axis: str = "
     return _place(obj, at, material, bevel)
 
 
+def ball(name: str, radii, at, material, segments: int = 10, rings: int = 6, bevel: float = 0.0,
+         parent=None) -> bpy.types.Object:
+    """An ellipsoid with the given radii (Godot x, y, z), faceted like the rest."""
+    obj = _new_mesh(name, parent)
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=rings, radius=1.0)
+    bmesh.ops.scale(bm, vec=_to_blender(radii, scale=True), verts=bm.verts)
+    bm.to_mesh(obj.data)
+    bm.free()
+    return _place(obj, at, material, bevel)
+
+
+def turn(obj: bpy.types.Object, x: float = 0.0, y: float = 0.0, z: float = 0.0) -> bpy.types.Object:
+    """Rotate as Godot's `rotation = Vector3(x, y, z)` would (Euler YXZ, in Godot's axes)."""
+    obj.rotation_mode = "YXZ"
+    obj.rotation_euler = (x, -z, y)
+    return obj
+
+
 def _new_mesh(name: str, parent) -> bpy.types.Object:
     mesh = bpy.data.meshes.new(name)
     obj = bpy.data.objects.new(name, mesh)
@@ -138,12 +158,16 @@ def empty(name: str, at=(0, 0, 0), parent=None) -> bpy.types.Object:
     return obj
 
 
-def grime(obj: bpy.types.Object, amount: float = 0.45, scale: float = 6.0, low: float = 0.25, step: float = 0.09) -> None:
+STEP = 0.3  # the longest edge grime leaves unsplit; a script can raise it for a big, plain model
+
+
+def grime(obj: bpy.types.Object, amount: float = 0.45, scale: float = 3.0, low: float = 0.25, step: float = 0.0) -> None:
     """Paint dirt into the vertex colours: blotchy noise, darker low down. Bevels are applied first, and
     long edges split until no edge is longer than `step`, so the dirt has vertices to land on."""
     for mod in list(obj.modifiers):
         with bpy.context.temp_override(object=obj, active_object=obj):
             bpy.ops.object.modifier_apply(modifier=mod.name)
+    step = step or STEP
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     bmesh.ops.triangulate(bm, faces=bm.faces)
@@ -161,6 +185,12 @@ def grime(obj: bpy.types.Object, amount: float = 0.45, scale: float = 6.0, low: 
     layer = mesh.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
     world = obj.matrix_world
     points = [world @ v.co for v in mesh.vertices]
+    # Each corner's own colour, from its face's material.
+    colours = [list(m["paint"]) if m is not None and "paint" in m else [0.8, 0.8, 0.8] for m in mesh.materials]
+    paints = [None] * len(mesh.loops)
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            paints[li] = colours[poly.material_index] if colours else [0.8, 0.8, 0.8]
     base_z = min(p.z for p in points)
     top_z = max(p.z for p in points)
     for loop in mesh.loops:
@@ -171,7 +201,8 @@ def grime(obj: bpy.types.Object, amount: float = 0.45, scale: float = 6.0, low: 
         height = (p.z - base_z) / max(top_z - base_z, 0.01)
         shade = 1.0 - amount * dirt - low * (1.0 - min(height * 2.0, 1.0))
         shade = max(0.15, min(1.0, shade))
-        layer.data[loop.index].color = (shade, shade, shade, 1.0)
+        paint = paints[loop.index]
+        layer.data[loop.index].color = (paint[0] * shade, paint[1] * shade, paint[2] * shade, 1.0)
 
 
 def join_by_parent() -> None:
@@ -190,9 +221,10 @@ def join_by_parent() -> None:
         pieces[0].data.name = pieces[0].name
 
 
-def finish(subject_height: float = 1.0) -> None:
+def finish(subject_height: float = 1.0, faces: str = "+z") -> None:
     """Grime every mesh not already painted, join each moving part into one mesh, export the scene,
-    and render a preview."""
+    and render previews: three-quarters from the front (props face Godot's +z, bodies -z), and
+    side-on, as <preview>_side.png."""
     glb, png = args()
     for obj in list(bpy.context.scene.objects):
         if obj.type == "MESH" and "Col" not in obj.data.color_attributes:
@@ -201,10 +233,10 @@ def finish(subject_height: float = 1.0) -> None:
     bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB", export_apply=True, export_yup=True,
                               export_vertex_color="ACTIVE", export_all_vertex_colors=False,
                               export_cameras=False, export_lights=False)
-    _preview(png, subject_height)
+    _preview(png, subject_height, faces)
 
 
-def _preview(png: str, height: float) -> None:
+def _preview(png: str, height: float, faces: str) -> None:
     scene = bpy.context.scene
     meshes = [o for o in scene.objects if o.type == "MESH"]
     lo = Vector((min((o.matrix_world @ Vector(c)).x for o in meshes for c in o.bound_box),
@@ -220,7 +252,8 @@ def _preview(png: str, height: float) -> None:
     cam = bpy.data.objects.new("Preview", cam_data)
     scene.collection.objects.link(cam)
     # Three-quarters from the front and a little above, as the game's camera sees things.
-    cam.location = centre + Vector((size * 0.95, -size * 1.45, size * 0.75))
+    front = -1.0 if faces == "+z" else 1.0  # Godot's +z is Blender's -y
+    cam.location = centre + Vector((size * 0.95, front * size * 1.45, size * 0.75))
     cam.rotation_euler = (centre - cam.location).to_track_quat("-Z", "Y").to_euler()
     scene.camera = cam
     key = bpy.data.objects.new("Torch", bpy.data.lights.new("Torch", "POINT"))
@@ -252,4 +285,9 @@ def _preview(png: str, height: float) -> None:
     scene.render.filepath = png
     scene.view_settings.view_transform = "AgX" if "AgX" in [v.identifier for v in
         type(scene.view_settings).bl_rna.properties["view_transform"].enum_items] else "Filmic"
+    bpy.ops.render.render(write_still=True)
+    cam.location = centre + Vector((size * 1.7, 0.0, size * 0.3))
+    cam.rotation_euler = (centre - cam.location).to_track_quat("-Z", "Y").to_euler()
+    key.location = centre + Vector((size * 1.0, front * size * 0.8, size * 0.9))
+    scene.render.filepath = png[:-4] + "_side.png"
     bpy.ops.render.render(write_still=True)

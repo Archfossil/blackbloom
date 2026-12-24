@@ -412,6 +412,17 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
   - The Nemeses got their own looks too: the Warden in the walls' own stone, the Hollow King crowned, the Lantern-Eater a stooped, hooded shadow.
   - Plain draws the same bodies as the other presets; they cost little.
 
+## Rulings (2026-12-24, Blender models and the hero glow)
+
+1. Blender models replace code-built pieces where they look better: props and Nemeses first. People stay on the code-built body until a skinned, animated one is worth the work.
+2. Model files are committed, so the game builds without Blender.
+3. Next after the chest: torches, doors and grates, then the Hound Below and the Stone Warden.
+4. Every hero has a very faint glow, so the ground round them can be seen with no light at all.
+- **As built:**
+  - The grate stays code-built: its bars are its collision, and it already reads as iron.
+  - The Warden's model is its upper body only, so its arms and legs keep their poses.
+  - The glow isn't light in the rules: stealth and Dread ignore it.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*

@@ -191,6 +191,11 @@ var net_yaw := 0.0
 var net_mood := 0
 var net_awareness := 0.0
 var lantern: OmniLight3D
+## A faint, cold glow round every hero, so the ground at their feet can be made out with no light at all.
+## Only for the players' eyes: it isn't light in the rules, so brightness() and stealth ignore it.
+var glow: OmniLight3D
+const GLOW_REACH := 5.0
+const GLOW_ENERGY := 0.9
 ## Whether this hero owns a lantern: set from their pack by the level.
 var carries_lantern := true
 
@@ -266,6 +271,15 @@ func _ready() -> void:
 		lantern.position = Vector3(-0.35, 2.1, -0.7)
 		Graphics.dress_light(lantern)
 		add_child(lantern)
+		glow = OmniLight3D.new()
+		glow.light_color = Color("9fb0c8")
+		glow.omni_range = GLOW_REACH
+		glow.omni_attenuation = 1.2
+		glow.light_energy = GLOW_ENERGY
+		glow.light_specular = 0.0
+		glow.shadow_enabled = false
+		glow.position = Vector3(0, 1.2, 0)
+		add_child(glow)
 
 
 func _physics_process(delta: float) -> void:
@@ -1426,6 +1440,8 @@ func _die() -> void:
 	collision_layer = 0
 	if lantern:
 		lantern.visible = false
+	if glow:
+		glow.visible = false
 	died.emit(self)
 	Events.fighter_died.emit(self)
 

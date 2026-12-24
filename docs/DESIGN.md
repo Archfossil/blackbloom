@@ -810,6 +810,14 @@ Everything is built in code from low-poly shapes: tapered cylinders, faceted orb
   - crawlway grates are iron with slots cut through.
 - **Cost.** About 40–60 small meshes a body, on shared materials. The art doesn't change with the graphics preset: Plain draws the same bodies and stone, and still goes without the fog, bounced light and soft shadows the other looks add. Not yet measured on a slow machine.
 - `tests/shots_beasts.tscn` lines up every denizen, creature and Nemesis side-on under a lamp, to judge the bodies.
+- **Models from Blender** (`tools/models`, built by `bash tools/models.sh` into `models/*.glb`). Each is a Python script on `kit.py`:
+  - bevelled shapes, so edges catch the light;
+  - each part's colour baked into the vertex colours with the grime, since glTF can't carry "colour times grime" through Blender's nodes;
+  - pieces that move together joined into one mesh, and named empties for joints.
+  - In: the chest (its lid on `Hinge`), the wall torch's sconce (the flame stays code-built), the room door's leaf, the Hound Below, and the Stone Warden's upper body.
+  - `CreatureRig._build_model` drives a model's `HipLF`/`HipLB`/`HipRF`/`HipRB`, their `Knee..`, `Tail` and `Jaw` (it gapes on a lunge). `Rig._wear_model` hangs a model's `Spine` on the people rig's spine, over the code-built body, whose arms and legs still pose.
+  - A look's `model` names the file. The .glb files are committed, so the game builds without Blender.
+- **Hero glow** (`Fighter.glow`): a faint, cold, shadowless light round every hero (5 m, energy 0.9), so the ground at their feet shows with no light at all. It's for the players' eyes only: `brightness()` and stealth don't count it.
 
 ## Support crew: `scripts/core/crew.gd`, `scripts/data/followers.gd`
 

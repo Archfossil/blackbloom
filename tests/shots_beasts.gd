@@ -30,7 +30,7 @@ func _ready() -> void:
 		hero.retire()
 	level.player.fighter.visible = false
 	var lamp := OmniLight3D.new()
-	lamp.light_energy = 2.5
+	lamp.light_energy = 1.6
 	lamp.omni_range = 9.0
 	level.add_child(lamp)
 	for id: String in Enemies.DATA:
@@ -50,7 +50,7 @@ func _ready() -> void:
 	main.get_tree().quit()
 
 
-## Side-on, a few metres off, the lamp between.
+## Side-on, a few metres off, lit from beside the camera.
 func stand(foe: Fighter, lamp: OmniLight3D) -> void:
 	var me := level.player.fighter
 	var size := float(foe.data.look.get("scale", 1.0)) * (2.4 if foe.data.look.get("form", "") == "hound" else 1.0)
@@ -60,8 +60,9 @@ func stand(foe: Fighter, lamp: OmniLight3D) -> void:
 	ahead = ahead.normalized()
 	foe.global_position = level._ground(me.global_position + ahead * gap) + Vector3.UP * 0.05
 	foe.rotation.y = atan2(ahead.cross(Vector3.UP).x, ahead.cross(Vector3.UP).z)
-	lamp.global_position = me.global_position + ahead * (gap * 0.5) + Vector3.UP * 2.6
+	lamp.global_position = me.global_position + ahead * (gap * 0.3) + ahead.cross(Vector3.UP) * 1.5 + Vector3.UP * 2.2
 	cam.yaw = atan2(-ahead.x, -ahead.z)
+	cam.pitch = -0.12
 	await wait(0.6)
 
 

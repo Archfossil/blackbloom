@@ -46,28 +46,8 @@ func _build() -> void:
 	box.size = Vector3(WIDTH - 0.1, HEIGHT - 0.05, 0.16)
 	shape.shape = box
 	_leaf.add_child(shape)
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color("4a3322")
-	wood.roughness = 0.9
-	var mesh := MeshInstance3D.new()
-	var slab := BoxMesh.new()
-	slab.size = box.size
-	slab.material = wood
-	mesh.mesh = slab
-	_leaf.add_child(mesh)
-	# Iron bands, so it reads as a door and not a wall.
-	var iron := StandardMaterial3D.new()
-	iron.albedo_color = Color("2a2a2c")
-	iron.metallic = 0.7
-	iron.roughness = 0.5
-	for y in [-0.9, 0.9]:
-		var band := MeshInstance3D.new()
-		var bar := BoxMesh.new()
-		bar.size = Vector3(WIDTH - 0.2, 0.12, 0.2)
-		bar.material = iron
-		band.mesh = bar
-		band.position.y = y
-		_leaf.add_child(band)
+	# Planks, iron straps so it reads as a door and not a wall, and a ring pull (models/door.glb).
+	model("door", _leaf)
 
 
 func can_use(_hero: Fighter) -> bool:

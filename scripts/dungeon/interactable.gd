@@ -59,6 +59,13 @@ func _build() -> void:
 	pass
 
 
+## A model built in Blender (tools/models), from models/<name>.glb.
+func model(id: String, parent: Node3D = null) -> Node3D:
+	var made: Node3D = (load("res://models/%s.glb" % id) as PackedScene).instantiate()
+	(self if parent == null else parent).add_child(made)
+	return made
+
+
 ## Little helpers so props can be a few lines: a box, or a tapered post (a cone with top 0).
 func block(size: Vector3, at: Vector3, color: Color, glow := 0.0, parent: Node3D = null) -> MeshInstance3D:
 	var box := BoxMesh.new()

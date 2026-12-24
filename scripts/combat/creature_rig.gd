@@ -5,6 +5,7 @@ extends Rig
 
 var _form := "rat"
 var _tail: Node3D
+var _jaw: Node3D
 
 
 func setup(look: Dictionary, _weapon_id: String) -> void:
@@ -56,6 +57,11 @@ func _build_hound(look: Dictionary) -> void:
 	var root := _mat(look.trim)
 	var smoke := _mat(Color(look.skin, 0.55))
 	smoke.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if look.has("model"):
+		_build_model(look.model)
+		for i in 5:  # smoke coming off its back
+			_ball(Vector3(0.5, 0.4, 0.5) * (1.0 - 0.1 * i), Vector3(0.2 * sin(i * 2.0), 1.95 + 0.12 * i, 0.4 - 0.3 * i), smoke)
+		return
 	_ball(Vector3(0.95, 0.95, 1.9), Vector3(0, 1.25, 0.1), hide)
 	_ball(Vector3(1.05, 1.05, 0.9), Vector3(0, 1.45, -0.55), hide)        # the shoulders
 	_ball(Vector3(0.6, 0.6, 0.7), Vector3(0, 1.75, -1.1), hide)           # the head, low and forward
@@ -186,6 +192,8 @@ func pose(f: Fighter, delta: float) -> void:
 		var reach := 1.6 if f.state == Fighter.State.WINDUP and f.time_to_impact() <= 0.15 else 0.4
 		_tail.scale.z = lerpf(_tail.scale.z, reach, k)
 		return
+	if _jaw:  # it gapes as it lunges
+		_jaw.rotation.x = lerp_angle(_jaw.rotation.x, -0.6 if f.state == Fighter.State.WINDUP else -0.05, k)
 	var stride := clampf(speed * 0.3, 0.0, 0.8)
 	for i in _legs.size():
 		var phase := _walk + PI * float(i % 4 == 1 or i % 4 == 2)
@@ -195,6 +203,22 @@ func pose(f: Fighter, delta: float) -> void:
 			var lift := maxf(0.0, cos(phase)) * stride * 1.4
 			_knees[i].rotation.x = (-0.7 - lift * 0.5) if hind else -lift
 	_tail.rotation.y = sin(_walk * 0.5 + Time.get_ticks_msec() * 0.002) * 0.4
+
+
+## A body built in Blender (tools/models): its joints are named HipLF, HipLB, HipRF, HipRB (each with
+## a Knee.. below it), Tail, and optionally Jaw. Legs go in the same order as the code-built ones.
+func _build_model(id: String) -> void:
+	var made: Node3D = (load("res://models/%s.glb" % id) as PackedScene).instantiate()
+	_body.add_child(made)
+	for leg: String in ["LF", "LB", "RF", "RB"]:
+		var hip: Node3D = made.find_child("Hip" + leg, true, false)
+		hip.set_meta("hind", leg.ends_with("B"))
+		_legs.append(hip)
+		_knees.append(hip.find_child("Knee" + leg, true, false))
+	_tail = made.find_child("Tail", true, false)
+	_jaw = made.find_child("Jaw", true, false)
+	for mesh: MeshInstance3D in made.find_children("*", "MeshInstance3D", true, false):
+		_meshes.append(mesh)
 
 
 ## A leg from the hip down: thigh, knee and shin, and a paw on the floor. Hind legs stand with the thigh
