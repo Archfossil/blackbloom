@@ -38,7 +38,7 @@ const SHAPES := {
 		"block": 0.45, "parry": 0.15, "react": 0.26, "heavy": 0.4, "rest": [0.8, 1.6], "dirs": [1.2, 1.0, 0.9, 1.0],
 		"treasure": "Memento Mori", "finds": ["A dead king's crown", "A fistful of grave-gold", "A bone reliquary"],
 		"look": {"body": Color("3a3430"), "trim": Color("b08a3a"), "skin": Color("9a8f78"), "scale": 1.18, "bulk": 1.1, "helm": true, "eyes": Color("c9f0ff"),
-			"people": "dead", "crown": true, "tabard": true, "pauldrons": true, "cloak": 1.1},
+			"people": "dead", "cloak": 1.1, "model": "king"},
 	},
 	"warden": {
 		"name": "The Stone Warden", "ritual": "Call the Stone Warden",
@@ -61,7 +61,7 @@ const SHAPES := {
 		"block": 0.55, "parry": 0.2, "react": 0.22, "heavy": 0.4, "rest": [0.7, 1.4], "dirs": [1.1, 1.0, 1.0, 1.0],
 		"treasure": "Ornaments", "finds": ["A blackened censer", "A saint's finger-bone", "A broken halo"],
 		"look": {"body": Color("1e1c22"), "trim": Color("d9cf9a"), "skin": Color("e8e0c0"), "scale": 1.12, "bulk": 1.2, "helm": true, "eyes": Color("fff6c8"),
-			"tabard": true, "pauldrons": true, "cloak": 1.0},
+			"cloak": 1.0, "model": "saint"},
 	},
 	"eater": {
 		"name": "The Lantern-Eater", "ritual": "Call the Lantern-Eater",
@@ -71,7 +71,7 @@ const SHAPES := {
 		"block": 0.1, "parry": 0.0, "react": 0.26, "heavy": 0.35, "rest": [0.6, 1.3], "dirs": [1.0, 1.2, 1.0, 1.2],
 		"treasure": "Enigmas", "finds": ["A lightless lens", "A shard of black glass", "A riddle in no language"],
 		"look": {"body": Color("050507"), "trim": Color("0d0c10"), "skin": Color("08070a"), "scale": 1.2, "bulk": 0.8, "helm": false, "eyes": Color("6a5cff"),
-			"robe": true, "hood": true, "cloak": 1.2, "hunch": 0.35, "arms": 1.35},
+			"robe": true, "hood": true, "cloak": 1.2, "hunch": 0.35, "arms": 1.35, "model": "eater"},
 	},
 }
 ## The order a shrine draws from, and Clerics and Wizards choose among.

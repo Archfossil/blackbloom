@@ -809,12 +809,13 @@ Everything is built in code from low-poly shapes: tapered cylinders, faceted orb
   - torches sit in iron brackets, with a flame and a hot core;
   - crawlway grates are iron with slots cut through.
 - **Cost.** About 40–60 small meshes a body, on shared materials. The art doesn't change with the graphics preset: Plain draws the same bodies and stone, and still goes without the fog, bounced light and soft shadows the other looks add. Not yet measured on a slow machine.
-- `tests/shots_beasts.tscn` lines up every denizen, creature and Nemesis side-on under a lamp, to judge the bodies.
+- `tests/shots_beasts.tscn` lines up every denizen, creature, Nemesis and Follower template side-on under a lamp, to judge the bodies.
 - **Models from Blender** (`tools/models`, built by `bash tools/models.sh` into `models/*.glb`). Each is a Python script on `kit.py`:
   - bevelled shapes, so edges catch the light;
   - each part's colour baked into the vertex colours with the grime, since glTF can't carry "colour times grime" through Blender's nodes;
   - pieces that move together joined into one mesh, and named empties for joints.
-  - In: the chest (its lid on `Hinge`), the wall torch's sconce (the flame stays code-built), the room door's leaf, the Hound Below, and the Stone Warden's upper body.
+  - In: the chest (its lid on `Hinge`), the wall torch's sconce (the flame stays code-built), the room door's leaf, the shrine (its flame and light stay code-built, to go out once it's used), the Hound Below, and the upper bodies of the Stone Warden, the Hollow King (crowned helm, cracked breastplate, burial mantle), the Fallen Saint (blackened plate, vestment, cowl, weeping eyes, a broken halo behind the head, a censer) and the Lantern-Eater (hood, tatters, open ribs with swallowed lanterns glowing through).
+  - A model's glow is emission only, never a light: the Saint's halo and the Eater's lanterns change nothing for stealth or Dread.
   - `CreatureRig._build_model` drives a model's `HipLF`/`HipLB`/`HipRF`/`HipRB`, their `Knee..`, `Tail` and `Jaw` (it gapes on a lunge). `Rig._wear_model` hangs a model's `Spine` on the people rig's spine, over the code-built body, whose arms and legs still pose.
   - A look's `model` names the file. The .glb files are committed, so the game builds without Blender.
 - **Hero glow** (`Fighter.glow`): a faint, cold, shadowless light round every hero (5 m, energy 0.9), so the ground at their feet shows with no light at all. It's for the players' eyes only: `brightness()` and stealth don't count it.
@@ -858,7 +859,7 @@ Everything is built in code from low-poly shapes: tapered cylinders, faceted orb
   - A Rune-Scribe below level 2 shoots even then.
   - They walk single file behind the last hero in the marching order (`_lead_followers`).
   - They take orders given to everyone. Move Forward becomes Follow, because they never go first.
-- **Templates:**
+- **Templates** (looks: none shows a face, per the art rulings):
   - Sellsword: sword and shield, plus Shield Wall (`Followers.shield_wall`): an ally within 1.8 m takes ×0.9.
   - Wanderer: open hands, with a free second light blow after one lands (at most once a second); silent (noise 0) and quick.
   - Hedge Druid: thorn staff, 9 m thorns. Mend, once a rest: kneels 1.2 s by the worst-hurt friend under half health, or a fallen one, for (1d6 + level) ×8.

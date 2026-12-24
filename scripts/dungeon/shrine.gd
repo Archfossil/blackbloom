@@ -25,9 +25,7 @@ func _build() -> void:
 		var swap: Variant = _order[i]
 		_order[i] = _order[j]
 		_order[j] = swap
-	block(Vector3(1.1, 0.3, 0.8), Vector3(0, 0.15, 0), Color("3c3a40"))
-	block(Vector3(0.5, 0.8, 0.4), Vector3(0, 0.7, 0), Color("4b4852"))
-	block(Vector3(0.8, 0.12, 0.6), Vector3(0, 1.16, 0), Color("3c3a40"))
+	model("shrine")  # a stepped altar with a niche and a bowl for the flame (tools/models/shrine.py)
 	_flame = block(Vector3(0.18, 0.3, 0.18), Vector3(0, 1.4, 0), Color("a24bd6"), 3.0)
 	_light.light_color = Color("a24bd6")
 	_light.light_energy = 1.4

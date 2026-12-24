@@ -423,6 +423,18 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
   - The Warden's model is its upper body only, so its arms and legs keep their poses.
   - The glow isn't light in the rules: stealth and Dread ignore it.
 
+## Rulings (2026-12-24, the last Nemesis models and the shrine)
+
+1. The Hollow King: a Blender upper body in barrow-plate, with a cracked breastplate, a tall jagged crown over a closed helm, a burial mantle and pale eyes.
+2. The Fallen Saint: blackened plate under a pale vestment, a high collar and a cowl, no face, eyes weeping light, a broken halo behind the head and a censer at the hip.
+3. The Lantern-Eater: a stooped, hooded shadow whose swallowed lanterns glow through its open ribs. The glow isn't light for stealth or Dread.
+4. The shrine is a Blender model too: a weathered altar with a niche and candle stubs. Barrels, crates and the rest wait.
+5. Checked in the Nemesis screenshots and the creature lineup, which now includes the five Follower templates.
+6. Roadmap item 7 is done; more tiles stay under item 6.
+- **As built:**
+  - The models replace the code-built crown, tabards and pauldrons; arms, legs and cloaks stay code-built, for the poses.
+  - The lineup showed three Followers bare-headed, against the art rulings: the Sellsword now wears a helm, the Wanderer and the Rune-Scribe hoods.
+
 ## Rulings (2026-12-24, Followers who fight)
 
 1. A Follower with no post may walk with the party: up to 2 at a time, and never first in the marching order (the Bloom kills mortals who lead the way). A Follower holding a post stays at the Checkpoint.

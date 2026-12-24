@@ -661,6 +661,8 @@ func _wear_model(id: String) -> void:
 	var made: Node3D = (load("res://models/%s.glb" % id) as PackedScene).instantiate()
 	var on_spine: Node3D = made.find_child("Spine", true, false)
 	if on_spine:
+		for part: Node in [on_spine] + on_spine.find_children("*", "", true, false):
+			part.owner = null  # it leaves the model's scene, so the scene no longer owns it
 		on_spine.reparent(_spine, false)
 		on_spine.transform = Transform3D.IDENTITY
 		for mesh: MeshInstance3D in on_spine.find_children("*", "MeshInstance3D", true, false):

@@ -1,6 +1,6 @@
 extends Node
 ## Screenshots of every denizen and creature in a real window, one at a time, side-on under a lamp: for
-## judging the bodies. Then each Nemesis, the same way.
+## judging the bodies. Then each Nemesis, and each Follower template, the same way.
 ##   godot --path . res://tests/shots_beasts.tscn -- <existing folder>
 ## Point APPDATA somewhere else first, or it uses the real save. Heavy on the PC: ask first.
 
@@ -47,6 +47,14 @@ func _ready() -> void:
 		await shot("nemesis_" + shape)
 		beast.retire()
 		beast.visible = false
+	for template: String in Followers.TEMPLATES:
+		var f := {"name": template, "template": template, "archetype": 0, "level": 1, "loyalty": Followers.START_LOYALTY, "post": Followers.SIDE}
+		var follower := Fighter.spawn("follower", Followers.fighter_data(f), Fighter.Faction.PARTY)
+		level.add_child(follower)
+		await stand(follower, lamp)
+		await shot("follower_" + template)
+		follower.retire()
+		follower.visible = false
 	main.get_tree().quit()
 
 
