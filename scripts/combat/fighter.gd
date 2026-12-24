@@ -197,6 +197,7 @@ var _buffer_time := 0.0
 var _buffer_index := 0
 var _chain := 0
 var _step_distance := 0.0
+var wish_dir := Vector3.ZERO     ## where they meant to go this tick, before anything stopped them
 var _fall_top := NAN            ## the highest point of the fall now under way
 var _airborne := 0.0
 var _wound_tick := 0.0
@@ -1589,6 +1590,7 @@ func _move(delta: float) -> void:
 	if is_up():
 		wish += _separation()
 	var accel := 60.0 if state == State.DODGE else 20.0
+	wish_dir = wish
 	velocity.x = move_toward(velocity.x, wish.x, accel * delta)
 	velocity.z = move_toward(velocity.z, wish.z, accel * delta)
 	velocity.y = -0.5 if is_on_floor() else velocity.y - 20.0 * delta

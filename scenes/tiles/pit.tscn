@@ -56,6 +56,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.85, -1.6, 1.75)
 size = Vector3(0.3, 4.8, 6.5)
 material = ExtResource("3_m")
 
+[node name="RimRail" type="CSGBox3D" parent="Geometry" unique_id=1870023757]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.12, 0.5, 2.0)
+size = Vector3(0.25, 1.0, 6.0)
+material = ExtResource("4_m")
+
 [node name="BrokenColumn" type="CSGBox3D" parent="Geometry" unique_id=1800079190]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, -2.5, -2)
 size = Vector3(1, 3, 1)

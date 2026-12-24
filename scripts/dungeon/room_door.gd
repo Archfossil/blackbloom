@@ -122,10 +122,10 @@ func _physics_process(_delta: float) -> void:
 		return
 	var level := owning_level()
 	for f: Fighter in get_tree().get_nodes_in_group("fighters"):
-		if not f.is_up() or not _in_doorway(f.global_position, PUSH_Z):
-			continue
+		if f.state == Fighter.State.DEAD or not _in_doorway(f.global_position, PUSH_Z):
+			continue  # the fallen crawl through too
 		# A player pushes by walking at it; everyone else just by arriving.
-		var toward := -signf(to_local(f.global_position).z) * global_basis.z.dot(f.velocity)
+		var toward := -signf(to_local(f.global_position).z) * global_basis.z.dot(f.wish_dir)
 		if level == null or level.driver(f) == null or toward > 0.3:
 			push(f)
 			return

@@ -229,6 +229,12 @@ func _play(info: Dictionary) -> Array:
 		for pack in level.packs:
 			for foe in pack.active_members():
 				print("   left: ", foe.name, " mood ", foe.brain.mood, " at ", foe.global_position)
+		print("   tiles: ", level.tiles.map(func(p: Stitcher.Placed) -> String: return "%s %s" % [p.path.get_file(), p.at.origin]))
+		print("   doors: ", level.room_doors.map(func(d: RoomDoor) -> String: return "%s shut %s" % [d.global_position, d.shut]))
+		print("   hidden doors: ", level.secrets.map(func(d: SecretDoor) -> String: return "%s open %s" % [d.global_position, d.open]))
+		var exit := level.exit_point()
+		var path := NavigationServer3D.map_get_path(level.get_world_3d().navigation_map, level.heroes[0].global_position, exit, true)
+		print("   exit ", exit, " path ends ", path[-1] if not path.is_empty() else null, " via ", path)
 		print("   heroes: ", level.heroes.map(func(h: Fighter) -> String: return "%s %s %d" % [h.name, h.global_position, h.state]))
 	var took := level.clock
 	level.free()

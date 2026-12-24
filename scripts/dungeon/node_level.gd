@@ -1537,11 +1537,16 @@ func _hang_doors() -> void:
 	var roll := RandomNumberGenerator.new()
 	roll.seed = hash([int(info.get("seed", 0)), "doors"])
 	for placed in tiles:
-		if placed == tiles[0] or placed.entry < 0 or roll.randf() >= ROOM_DOOR_CHANCE:
+		if placed == tiles[0] or placed.entry < 0:
+			continue
+		var joint := Stitcher.door(placed, placed.entry)
+		# The room you arrive in is always shut off from the rest: you get to look about first.
+		var off_the_first := tiles[0].box.grow(0.5).has_point(joint.origin + Vector3.UP * 0.5)
+		if roll.randf() >= ROOM_DOOR_CHANCE and not off_the_first:
 			continue
 		var door := RoomDoor.new()
 		add_child(door)
-		door.global_transform = Stitcher.door(placed, placed.entry)
+		door.global_transform = joint
 		room_doors.append(door)
 
 

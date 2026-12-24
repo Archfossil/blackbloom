@@ -12,6 +12,9 @@ const CHAIN_TILES: Array[String] = [
 	"res://scenes/tiles/chapel.tscn",
 	"res://scenes/tiles/warren.tscn",
 	"res://scenes/tiles/cistern.tscn",
+	"res://scenes/tiles/archive.tscn",
+	"res://scenes/tiles/kennels.tscn",
+	"res://scenes/tiles/pillar_hall.tscn",
 ]
 const CAMP_TILES: Array[String] = ["res://scenes/tiles/camp.tscn"]
 const BRANCH_CHANCE := 0.55

@@ -1,0 +1,224 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/dungeon/map_tile.gd" id="1_m"]
+[ext_resource type="Material" path="res://materials/floor.tres" id="2_m"]
+[ext_resource type="Material" path="res://materials/wall.tres" id="3_m"]
+[ext_resource type="Material" path="res://materials/rubble.tres" id="4_m"]
+[ext_resource type="Material" path="res://materials/bone.tres" id="5_m"]
+[ext_resource type="Script" path="res://scripts/dungeon/tile_connector.gd" id="6_m"]
+[ext_resource type="Script" path="res://scripts/dungeon/tile_marker.gd" id="7_m"]
+
+[node name="PillarHall" type="Node3D" unique_id=2500007919]
+script = ExtResource("1_m")
+tile_id = "pillar_hall"
+bounds = AABB(-10, 0, -10, 20, 6, 20)
+
+[node name="Geometry" type="CSGCombiner3D" parent="." unique_id=2500015838]
+use_collision = true
+
+[node name="Floor" type="CSGBox3D" parent="Geometry" unique_id=2500023757]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
+size = Vector3(20, 0.5, 20)
+material = ExtResource("2_m")
+
+[node name="WallN1" type="CSGBox3D" parent="Geometry" unique_id=2500031676]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.75, 3.0, -9.75)
+size = Vector3(8.5, 6, 0.5)
+material = ExtResource("3_m")
+
+[node name="WallN2" type="CSGBox3D" parent="Geometry" unique_id=2500039595]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.75, 3.0, -9.75)
+size = Vector3(8.5, 6, 0.5)
+material = ExtResource("3_m")
+
+[node name="WallNLintel1" type="CSGBox3D" parent="Geometry" unique_id=2500047514]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, -9.75)
+size = Vector3(3, 3.0, 0.5)
+material = ExtResource("3_m")
+
+[node name="WallS1" type="CSGBox3D" parent="Geometry" unique_id=2500055433]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.75, 3.0, 9.75)
+size = Vector3(8.5, 6, 0.5)
+material = ExtResource("3_m")
+
+[node name="WallS2" type="CSGBox3D" parent="Geometry" unique_id=2500063352]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.75, 3.0, 9.75)
+size = Vector3(8.5, 6, 0.5)
+material = ExtResource("3_m")
+
+[node name="WallSLintel1" type="CSGBox3D" parent="Geometry" unique_id=2500071271]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, 9.75)
+size = Vector3(3, 3.0, 0.5)
+material = ExtResource("3_m")
+
+[node name="WallW1" type="CSGBox3D" parent="Geometry" unique_id=2500079190]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.75, 3.0, -5.75)
+size = Vector3(0.5, 6, 8.5)
+material = ExtResource("3_m")
+
+[node name="WallW2" type="CSGBox3D" parent="Geometry" unique_id=2500087109]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.75, 3.0, 5.75)
+size = Vector3(0.5, 6, 8.5)
+material = ExtResource("3_m")
+
+[node name="WallWLintel1" type="CSGBox3D" parent="Geometry" unique_id=2500095028]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.75, 4.5, 0)
+size = Vector3(0.5, 3.0, 3)
+material = ExtResource("3_m")
+
+[node name="WallE1" type="CSGBox3D" parent="Geometry" unique_id=2500102947]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.75, 3.0, -5.75)
+size = Vector3(0.5, 6, 8.5)
+material = ExtResource("3_m")
+
+[node name="WallE2" type="CSGBox3D" parent="Geometry" unique_id=2500110866]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.75, 3.0, 5.75)
+size = Vector3(0.5, 6, 8.5)
+material = ExtResource("3_m")
+
+[node name="WallELintel1" type="CSGBox3D" parent="Geometry" unique_id=2500118785]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.75, 4.5, 0)
+size = Vector3(0.5, 3.0, 3)
+material = ExtResource("3_m")
+
+[node name="Pillar1" type="CSGBox3D" parent="Geometry" unique_id=2500126704]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 3.0, -6)
+size = Vector3(1.3, 6, 1.3)
+material = ExtResource("3_m")
+
+[node name="Pillar2" type="CSGBox3D" parent="Geometry" unique_id=2500134623]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 3.0, 0)
+size = Vector3(1.3, 6, 1.3)
+material = ExtResource("3_m")
+
+[node name="Pillar3" type="CSGBox3D" parent="Geometry" unique_id=2500142542]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 3.0, 6)
+size = Vector3(1.3, 6, 1.3)
+material = ExtResource("3_m")
+
+[node name="Pillar4" type="CSGBox3D" parent="Geometry" unique_id=2500150461]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.0, -6)
+size = Vector3(1.3, 6, 1.3)
+material = ExtResource("3_m")
+
+[node name="Pillar5" type="CSGBox3D" parent="Geometry" unique_id=2500158380]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.0, 6)
+size = Vector3(1.3, 6, 1.3)
+material = ExtResource("3_m")
+
+[node name="Pillar6" type="CSGBox3D" parent="Geometry" unique_id=2500166299]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 3.0, -6)
+size = Vector3(1.3, 6, 1.3)
+material = ExtResource("3_m")
+
+[node name="Pillar7" type="CSGBox3D" parent="Geometry" unique_id=2500174218]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 3.0, 0)
+size = Vector3(1.3, 6, 1.3)
+material = ExtResource("3_m")
+
+[node name="Pillar8" type="CSGBox3D" parent="Geometry" unique_id=2500182137]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 3.0, 6)
+size = Vector3(1.3, 6, 1.3)
+material = ExtResource("3_m")
+
+[node name="Broken1" type="CSGBox3D" parent="Geometry" unique_id=2500190056]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0.5, -3)
+size = Vector3(2.0, 1.0, 0.5)
+material = ExtResource("4_m")
+
+[node name="Broken2" type="CSGBox3D" parent="Geometry" unique_id=2500197975]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0.5, 3)
+size = Vector3(2.0, 1.0, 0.5)
+material = ExtResource("4_m")
+
+[node name="Broken3" type="CSGBox3D" parent="Geometry" unique_id=2500205894]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.2, 0.4, -3.4)
+size = Vector3(0.5, 0.8, 1.6)
+material = ExtResource("4_m")
+
+[node name="Ceiling" type="CSGBox3D" parent="." unique_id=2500213813]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.15, 0)
+use_collision = true
+collision_layer = 2
+size = Vector3(20, 0.3, 20)
+material = ExtResource("3_m")
+
+[node name="DoorN" type="Marker3D" parent="." unique_id=2500221732]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -10)
+script = ExtResource("6_m")
+
+[node name="DoorS" type="Marker3D" parent="." unique_id=2500229651]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 10)
+script = ExtResource("6_m")
+
+[node name="DoorW" type="Marker3D" parent="." unique_id=2500237570]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -10, 0, 0)
+script = ExtResource("6_m")
+
+[node name="DoorE" type="Marker3D" parent="." unique_id=2500245489]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 10, 0, 0)
+script = ExtResource("6_m")
+
+[node name="Enemy1" type="Marker3D" parent="." unique_id=2500253408]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+script = ExtResource("7_m")
+
+[node name="Enemy2" type="Marker3D" parent="." unique_id=2500261327]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, 0)
+script = ExtResource("7_m")
+
+[node name="Enemy3" type="Marker3D" parent="." unique_id=2500269246]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, 0.5)
+script = ExtResource("7_m")
+
+[node name="Enemy4" type="Marker3D" parent="." unique_id=2500277165]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -3.5)
+script = ExtResource("7_m")
+
+[node name="Enemy5" type="Marker3D" parent="." unique_id=2500285084]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 0, 3)
+script = ExtResource("7_m")
+
+[node name="Enemy6" type="Marker3D" parent="." unique_id=2500293003]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 0, -3)
+script = ExtResource("7_m")
+
+[node name="Trap1" type="Marker3D" parent="." unique_id=2500300922]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -8.4)
+script = ExtResource("7_m")
+kind = 1
+
+[node name="Trap2" type="Marker3D" parent="." unique_id=2500308841]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 8.4, 0, 0)
+script = ExtResource("7_m")
+kind = 1
+
+[node name="Loot1" type="Marker3D" parent="." unique_id=2500316760]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9, 0, -9)
+script = ExtResource("7_m")
+kind = 2
+
+[node name="Loot2" type="Marker3D" parent="." unique_id=2500324679]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 9, 0, 9)
+script = ExtResource("7_m")
+kind = 2
+
+[node name="Torch1" type="Marker3D" parent="." unique_id=2500332598]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -9.45, 2.4, -5)
+script = ExtResource("7_m")
+kind = 3
+
+[node name="Torch2" type="Marker3D" parent="." unique_id=2500340517]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 9.45, 2.4, 5)
+script = ExtResource("7_m")
+kind = 3
+
+[node name="Torch3" type="Marker3D" parent="." unique_id=2500348436]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -5, 2.4, 9.45)
+script = ExtResource("7_m")
+kind = 3
+
+[node name="Torch4" type="Marker3D" parent="." unique_id=2500356355]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 2.4, -9.45)
+script = ExtResource("7_m")
+kind = 3

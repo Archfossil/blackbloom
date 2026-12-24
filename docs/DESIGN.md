@@ -682,6 +682,9 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
   - The Chapel is a nave of pews with a choir loft 2.9 m up over the south door. That's just under 10 ft, so dropping from it is free, and it's a perch to plunge from onto anyone coming in. A hidden vestry sits behind the altar.
   - The Warren is four dark chambers in a ring, so there are always two ways round a fight. It has a hidden closet.
   - The Cistern is cut in half by a channel 2.5 m deep. One bridge crosses it, and a ramp at each end leads down, making an unlit way underneath.
+  - The Archive's shelves are taller than a head, so they make sight-blocking aisles. It has a hidden study.
+  - The Kennels are pens either side of an aisle, split by walls low enough to crouch behind.
+  - The Hall of Pillars is the deliberate exception to all this: a 20 m room with a ring of pillars, made for open fighting.
 
 ## Doors between rooms: `scripts/dungeon/room_door.gd`
 

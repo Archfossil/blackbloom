@@ -659,6 +659,12 @@ func _test_secrets() -> void:
 	await ticks(10)
 	check(not door.found, "it isn't noticed from %.1f m by weak eyes (sight %.1f)" % [hero.global_position.distance_to(door.global_position), Trap.sight(hero)])
 	check(not door.can_use(hero), "and can't be opened unfound")
+	for each in level.secrets:
+		var basis_each := each.wall.global_basis.orthonormalized()
+		var across := basis_each.x if each.wall.size.x < each.wall.size.z else basis_each.z
+		for side in [1.0, -1.0]:
+			var spot: Vector3 = each.global_position + across * side * 1.6
+			check(level._ground(spot).distance_to(Vector3(spot.x, level._ground(spot).y, spot.z)) < 0.9, "both sides of a hidden door have floor (%s)" % each.wall.name)
 	var p: PlayerController = level.players[0]
 	Tension.fighting = false
 	await _tap("crouch")
@@ -704,6 +710,15 @@ func _test_room_doors() -> void:
 	door.use(hero)
 	await ticks(30)
 	check(door.shut and not hero.can_see(far + Vector3.UP * 1.5), "a hero shuts it again")
+	# A player walks straight at it: it gives, even though the leaf stops them dead first.
+	check(level.driver(hero) != null, "(the hero is a player's)")
+	level.players[0].process_mode = Node.PROCESS_MODE_DISABLED
+	hero.global_position = level._ground(door.global_transform * Vector3(0, 0, 1.6)) + Vector3.UP * 0.05
+	for i in 90:
+		hero.intent.move = -door.global_basis.z
+		await ticks(1)
+	check(not door.shut, "a player walking into it pushes it open")
+	level.players[0].process_mode = Node.PROCESS_MODE_INHERIT
 	orc.retire()
 	level.free()
 
@@ -1607,7 +1622,7 @@ func _test_boons() -> void:
 	var hero := level.heroes[0]
 	check(level._props.filter(func(p: Interactable) -> bool: return p is Chest).size() == chests + Boons.CHESTS, "Gilded Road adds two chests")
 	for prop in level._props:
-		check(prop.global_position.distance_to(level._ground(prop.global_position)) < 1.6, "every prop can be reached")
+		check(prop.global_position.distance_to(level._ground(prop.global_position)) < 1.6, "every prop can be reached (%s at %s, ground %s)" % [prop.get_class() if prop.get_script() == null else prop.get_script().get_global_name(), prop.global_position, level._ground(prop.global_position)])
 	check(is_equal_approx(hero.damage_mult, Boons.DAMAGE), "Red Edge")
 	check(hero.has_effect("hushed"), "Soft Tread")
 	check(hero.hp == hero.max_hp, "Mending heals on the way in")
