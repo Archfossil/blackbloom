@@ -72,6 +72,9 @@ var _environment := Environment.new()
 var waters: Array[Area3D] = []
 ## Hidden doors, found or not.
 var secrets: Array[SecretDoor] = []
+## The Checkpoint the crew made at this place's fire, once someone tries to camp; {} with no crew.
+var checkpoint := {}
+var _crew_checked := false
 const SECRET_CHANCE := 0.65
 ## Reclaimed ground: the growth across a side room's door, if any.
 var overgrown: CSGBox3D
@@ -79,6 +82,8 @@ var overgrown: CSGBox3D
 var room_doors: Array[RoomDoor] = []
 const ROOM_DOOR_CHANCE := 0.6
 var _done := false
+## A patrol broke through a Checkpoint here: everyone comes in together to meet it.
+var _assaulted := false
 var _lost_timer := 0.0
 var _giving_up := false          ## nobody left worth handing the controls to
 ## Left standing inside when you chose to go: lost.
@@ -150,6 +155,12 @@ func _ready() -> void:
 	_spawn_packs()
 	_residents = packs.size()
 	_recall()
+	if not mirror and not self is JourneyLevel:
+		Run.crew.new_scene()
+		_read_ahead()
+		if info.has("assault"):
+			send_patrol(int(info.assault), true)
+			info.erase("assault")
 	if mirror:
 		_become_a_mirror()
 	_seat_players()
@@ -177,7 +188,7 @@ func _lay_out() -> Array[Stitcher.Placed]:
 
 
 func _arrive() -> void:
-	if Run.approach == Run.Approach.CASE:
+	if Run.approach == Run.Approach.CASE and not _assaulted:
 		squad.command(Squad.Order.HOLD)
 		phase_changed.emit(phase)
 	else:
@@ -308,7 +319,7 @@ func casualty_for(helper: Fighter) -> Fighter:
 	for fallen in party_fighters():
 		if not fallen.needs_help() and not fallen.body_left() or fallen.is_beast() and fallen.stable:
 			continue
-		if fallen.body_left() and enemies_left() == 0:
+		if fallen.body_left() and enemies_left() == 0 and porters():
 			continue  # the porters will fetch them
 		var nearest: Fighter = null
 		for hero in heroes:
@@ -339,7 +350,7 @@ func burns_light() -> bool:
 ## The dead too: once a node is secured the porters fetch them, and before that someone has to carry them.
 func left_behind() -> Array[Fighter]:
 	return heroes.filter(func(h: Fighter) -> bool:
-		return (h.needs_help() and not (h.stable and enemies_left() == 0)) or (h.body_left() and enemies_left() > 0))
+		return (h.needs_help() and not (h.stable and enemies_left() == 0 and porters())) or (h.body_left() and (enemies_left() > 0 or not porters())))
 
 
 ## Mending will have them back on their feet in a moment.
@@ -573,11 +584,12 @@ func _patrol_route() -> Array[Vector3]:
 
 
 ## which: a row of _patrols(). They come in by the door farther from you, walk every room and go.
-func send_patrol(which: int) -> void:
+## hunting: they broke through a Checkpoint, and come straight for you. Hands back the pack, or null.
+func send_patrol(which: int, hunting := false) -> Pack:
 	var row: Array = _patrols()[which]
 	if row.is_empty():
 		Events.say("Footsteps pass by outside", Color("8d8a80"))
-		return
+		return null
 	var route := _patrol_route()
 	var hero := nearest_hero(route[0])
 	if hero and hero.global_position.distance_to(route[0]) < hero.global_position.distance_to(route[-1]):
@@ -585,11 +597,80 @@ func send_patrol(which: int) -> void:
 	var ids: Array[String] = []
 	ids.assign(row[1])
 	var pack := _make_pack(row[0], ids, [route[0], route[0].lerp(route[1], 0.15)])
+	if hunting:
+		_assaulted = true
+		pack.turn_hostile(nearest_hero(route[0]))
+		Events.say("The patrol is through the Checkpoint", Color("c2452d"))
+		Sfx.play("alarm", null, -6.0)
+		return pack
 	pack.passing = true
 	for member in pack.members:
 		member.brain.patrol = route.duplicate()
 	Events.say("A patrol is coming through", Color("e0913a"))
 	Sfx.play("alarm", null, -14.0)
+	return pack
+
+
+# --- The support crew ---
+
+## Someone wants to camp at this place's fire: the crew moves up and holds it as a Checkpoint, and a
+## patrol may test it. False if one breaks through: fight it, then camp. Once a visit.
+func hold_checkpoint() -> bool:
+	if _crew_checked:
+		return true
+	_crew_checked = true
+	checkpoint = Run.crew.hold(int(info.id), Followers.qualities(str(info.kind), true))
+	if checkpoint.is_empty():
+		return true
+	var roster := _patrols()
+	var which := Run.crew.draw(roster, Tension.tier())
+	var row: Array = roster[which]
+	var met := Run.crew.meet(Followers.danger(row[1]) if not row.is_empty() else 0.0)
+	for line: String in met.lines:
+		Events.say(line, Color("c2452d") if met.outcome == "broke" else Color("9fc08a"))
+	if met.outcome == "broke":
+		send_patrol(which, true)
+		return false
+	return true
+
+
+## Rested at a Checkpoint: the Officers do their work. at: the fire.
+func checkpoint_rested(at: Vector3) -> void:
+	if checkpoint.is_empty():
+		return
+	for line in Run.crew.rested():
+		Events.say(line, Color("9fc08a"))
+	read_around(at, Run.crew.foresight)
+	Run.crew.foresight = {}
+
+
+## Coming in from a Checkpoint where the Seer or Scholar read the way ahead.
+func _read_ahead() -> void:
+	if not Run.crew.foresight.is_empty():
+		read_around(_door_in, Run.crew.foresight)
+		Run.crew.foresight = {}
+
+
+## The Seer marks traps, and the Scholar finds hidden doors, within their reach of a spot.
+## sight: {seer: metres, scholar: metres}, -1 for nobody.
+func read_around(at: Vector3, sight: Dictionary) -> int:
+	var found := 0
+	for trap: Trap in _traps:
+		if trap.armed and not trap.spotted and trap.global_position.distance_to(at) < float(sight.get("seer", -1.0)):
+			trap.spot()
+			found += 1
+	for door in secrets:
+		if not door.found and door.global_position.distance_to(at) < float(sight.get("scholar", -1.0)):
+			door.reveal(null, false)
+			found += 1
+	if found:
+		Events.say("The Officers' reading turns up %d hidden thing%s" % [found, "" if found == 1 else "s"], Color("b98ad9"))
+	return found
+
+
+## Porters fetch the fallen while the supply line holds. Cut it, and you carry your own.
+func porters() -> bool:
+	return not Run.crew.cut
 
 
 # --- Queries ---
@@ -1009,8 +1090,10 @@ func _pack_up() -> void:
 		member.alive = hero.state != Fighter.State.DEAD and not hero in abandoned and not hero in _stranded
 		if was_alive and hero.state == Fighter.State.DEAD:
 			member.deaths += 1
+			Run.crew.moved("hero_died")
 		if was_alive and (hero in abandoned or hero in _stranded):
 			member.lost = true  # no body for the healer
+			Run.crew.moved("hero_lost")
 		member.exhaustion = hero.exhaustion
 		member.dread = hero.dread
 		member.dread_meter = hero.dread_meter
@@ -1340,6 +1423,7 @@ func _on_pack_challenged(pack: Pack) -> void:
 func _on_pack_resolved(pack: Pack, how: String) -> void:
 	if how in ["passage", "yielded", "soothed"]:
 		earn(Run.EXP_DEED, pack.leader().global_position if pack.leader() else _door_in)
+		Run.crew.moved("mercy")
 	_check_secured()
 
 

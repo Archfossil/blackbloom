@@ -1,6 +1,7 @@
 class_name Campfire
 extends Interactable
 ## Camp once per camp room. Ends wounds and exhaustion, but not dread; the hours feed Tension.
+## With a crew, the place becomes a Checkpoint first: a patrol that breaks through is fought before the rest.
 
 var level: NodeLevel
 
@@ -35,7 +36,10 @@ func prompt_for(_hero: Fighter) -> String:
 func use(_hero: Fighter) -> void:
 	if not level.camp_problem().is_empty():
 		return
+	if not level.hold_checkpoint():
+		return  # the patrol is through: deal with it, then camp
 	enabled = false
+	level.checkpoint_rested(global_position)  # the Chirurgeon mends Injuries before the rest counts them
 	for hero in level.heroes:
 		if hero.escaped:
 			continue

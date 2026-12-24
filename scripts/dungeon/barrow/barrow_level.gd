@@ -38,6 +38,8 @@ var _slab: StaticBody3D
 var _hoard: GraveGoods
 var _siege := 0.0
 var _behind_door := 0             ## which patrol is breaking it down
+## The ones battering the door broke through a Checkpoint: they come for you, not past you.
+var _siege_hunts := false
 
 
 func _rooms() -> Array[Dictionary]:
@@ -75,7 +77,8 @@ func _tick_rooms(delta: float) -> void:
 		if _siege <= 0.0:
 			_bar.smash()
 			Events.say("The door comes down!", Color("c2452d"))
-			super.send_patrol(_behind_door)
+			super.send_patrol(_behind_door, _siege_hunts)
+			_siege_hunts = false
 
 
 # --- Goals and phases ---
@@ -134,18 +137,22 @@ func _patrol_route() -> Array[Vector3]:
 	return route
 
 
-func send_patrol(which: int) -> void:
+func send_patrol(which: int, hunting := false) -> Pack:
 	if not _bar.barred or _patrols()[which].is_empty():
-		super(which)
-	elif _siege > 0.0:
-		return
+		return super(which, hunting)
+	if _siege > 0.0:
+		_siege_hunts = _siege_hunts or hunting
+		return null
+	if hunting:
+		_siege_hunts = true
 	elif _rng.randf() < MOVES_ON:
 		Events.say("Something tries the barred door, and moves on", Color("8d8a80"))
-	else:
-		_siege = SIEGE
-		_behind_door = which
-		Events.say("Something is breaking the door down", Color("c2452d"))
-		Sfx.play("alarm", null, -14.0)
+		return null
+	_siege = SIEGE
+	_behind_door = which
+	Events.say("Something is breaking the door down", Color("c2452d"))
+	Sfx.play("alarm", null, -14.0)
+	return null
 
 
 func _hunters() -> Array:

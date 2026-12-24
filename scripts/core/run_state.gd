@@ -15,6 +15,7 @@ const BURN: Array[float] = [0.0, 1800.0, 600.0]        ## seconds a filling or a
 const TRAP_SIGHT: Array[float] = [0.3, 0.85, 1.6]       ## times a hero's own eye for traps
 const STARTING_SPARES: Array[int] = [0, 1, 3]
 const PATROL_EVERY := 300.0
+const BIG_PAYDAY := 100              ## coin from one sale that a Ruthless Scoundrel calls a payday
 ## Who carries a piece of Treasure that's safe outside: the porters' wagon.
 const WAGON := -1
 
@@ -136,6 +137,8 @@ var light_left: Array[float] = BURN.duplicate()
 var bearer := 0
 ## Counts down only while the party is somewhere dangerous.
 var patrol_in := PATROL_EVERY
+## Soldiers and Followers: the support crew behind the party.
+var crew := Crew.new()
 
 
 ## Two ready-made heroes, for tests and AI runs.
@@ -211,6 +214,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 				party[i % party.size()].case.stow({"kind": "torch" if kind == Light.TORCH else "oil"})
 	patrol_in = PATROL_EVERY
 	hunt_in = PATROL_EVERY
+	crew.start(seed_value, contract.is_empty())
 	nemesis = {}
 	exp_earned = {}
 	limelight_due = 0
@@ -432,6 +436,8 @@ func set_wanted(amount: int, where := "") -> void:
 		if _here(member):
 			var owed: Dictionary = member.data.sheet.get("wanted", {}).duplicate()
 			if amount > 0:
+				if amount > int(owed.get(at, 0)):
+					crew.moved("wanted")
 				owed[at] = amount
 			else:
 				owed.erase(at)
@@ -457,6 +463,7 @@ func ban(where := "") -> void:
 
 ## Home from the job: fame if there's proof, Treasure or the job done. Rolled in town.
 func come_home(tension: float) -> void:
+	crew.new_delve()
 	limelight_due = Towns.limelight(tension) if job == "banished" or not finds.is_empty() else 0
 
 
@@ -487,7 +494,7 @@ func net_snapshot() -> Dictionary:
 		return d)
 	return {"contract": contract, "seed": seed_value, "depth": depth, "coins": coins, "lead": lead, "light": light,
 		"light_left": light_left, "bearer": bearer, "boons": boons, "omen": omen, "standing": standing, "nemesis": nemesis,
-		"approach": approach, "rumours": rumours, "job": job, "terms": terms, "party": members}
+		"approach": approach, "rumours": rumours, "job": job, "terms": terms, "party": members, "crew": crew.to_dict()}
 
 
 func load_net_snapshot(d: Dictionary) -> void:
@@ -507,6 +514,7 @@ func load_net_snapshot(d: Dictionary) -> void:
 	rumours.assign(d.rumours)
 	job = d.job
 	terms.assign(d.terms)
+	crew.from_dict(d.get("crew", {}))
 	party.clear()
 	for m: Dictionary in d.party:
 		var member := m.duplicate()
@@ -529,6 +537,7 @@ func travel_to(next: String) -> void:
 	if job in ["done", "failed"]:
 		settled[contract] = job
 	contract = next
+	crew.moved("descend")  # somewhere new
 	job = str(settled.get(next, ""))
 	terms.clear()
 	deadline = 0
@@ -644,11 +653,13 @@ func _wagon_treasure() -> Dictionary:
 
 func descend() -> void:
 	depth += 1
+	crew.moved("descend")
 	nemesis = {}  # a new dungeon: it can't follow you
 	_new_map()
 
 
 func _new_map() -> void:
+	crew.new_delve()
 	match contract:
 		"barrow":
 			map = DungeonMap.barrow(hash([seed_value, contract]))
@@ -668,6 +679,7 @@ func shift_standing(race: String, amount: float) -> void:
 
 
 func accept_boon(id: String) -> void:
+	crew.moved("boon")
 	boons.append(id)
 	omen += int(Boons.DATA[id].omen)
 
@@ -881,6 +893,8 @@ func sell_to(choice: Array) -> int:
 	for i in all.size():
 		total += maxi(price(choice[i], all[i]), 0)
 	coins += total
+	if total >= BIG_PAYDAY:
+		crew.moved("payday")
 	wagon.clear()
 	for member in party:
 		member.case.take_treasure()
@@ -1008,6 +1022,7 @@ func pay_owed() -> int:
 ## pay is a debt (CharacterSheet.debts), and the client blacklists you: all Influence in town goes.
 func fail_job() -> int:
 	job = "failed"
+	crew.moved("job_failed")
 	wagon_damage = 0  # no pay to take the mending out of
 	if not "advance" in terms:
 		return 0

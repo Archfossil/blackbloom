@@ -94,7 +94,7 @@ static func out_to(p_contract: String, seed_value: int) -> Journey:
 	j.now = j.time
 	j.now_day = Run.day()
 	j.supplies = Run.extra_supplies + (SUPPLIES_PER_HERO * Run.party.size() if "supplies" in Run.terms else 0)
-	j.crew += Run.extra_crew
+	j.crew += Run.extra_crew + Run.crew.people()  # Soldiers and Followers ride with the wagon too
 	j.low = j.caravan_profile()
 	j.profile = j.low
 	j.add_collectors()
@@ -120,7 +120,7 @@ static func between(from_contract: String, to_contract: String, seed_value: int)
 	j.now = j.time
 	j.now_day = Run.day()
 	j.supplies = Run.extra_supplies
-	j.crew += Run.extra_crew
+	j.crew += Run.extra_crew + Run.crew.people()  # Soldiers and Followers ride with the wagon too
 	j.low = j.caravan_profile()
 	j.profile = j.low
 	j.add_collectors()

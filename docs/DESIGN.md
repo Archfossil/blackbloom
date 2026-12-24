@@ -706,3 +706,30 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
   - 3 (In Bloom): the largest pack you put down also comes back whole.
 - Clearing it again (`DungeonMap.secure`) makes it yours until the next tier.
 - Contracts and guests skip all of this.
+
+## Support crew: `scripts/core/crew.gd`, `scripts/data/followers.gd`
+
+- **Who.** `Run.crew` has Soldiers (a number) and Followers (named, each with a template, Archetype, level, Loyalty and post). The endless dungeon starts with 4 Soldiers and no Followers. Contracts hire both at the tavern: a Soldier costs 10 coin, a Follower 30.
+- **Checkpoints.** Resting with a crew makes the place a Checkpoint. On the chart that's camping at a cleared place, but not the surface. In a level it's camping at a fire (`NodeLevel.hold_checkpoint`).
+  - Qualities come from the place's kind (`Followers.KIND_QUALITIES`). A camp room is always a Chokepoint. The Engineer fortifies each new Checkpoint.
+  - Reinforcement is the Soldiers at hand, plus the Captain, plus or minus the qualities.
+- **Patrols.** A patrol is drawn from the place's roster, capped by the Tension tier as in a level. Its Danger is its monsters' levels, with a Minion counting a quarter.
+  - Lower than Reinforcement: driven off, Tension +1.
+  - Equal: driven off, and 1 Soldier dies.
+  - Higher: it breaks through, 1d4 Soldiers die, and the party fights it (`send_patrol(which, true)`) before the rest counts. On the chart that means going back into the place (`info.assault`), and everyone goes in together. In the Barrow, the patrol batters the barred door first.
+- **The supply line.** Moving to a new Checkpoint leaves 1 Soldier at the last one. If one is left with nobody, the line is cut (`Crew.cut`). With the line cut, nobody fetches the fallen from a cleared place, and the Packmaster can't make runs. The chart flies a banner on each Checkpoint, showing who holds it.
+- **Posts** (`Crew.works_at`): a Follower works at their level, +1 if their template suits the post, +1 if Devoted, −1 if Restless, and not at all if Breaking.
+  - Captain: adds their level to Reinforcement.
+  - Chirurgeon: mends 1 Injury a rest, or 2 at level 3.
+  - Engineer: fortifies each new Checkpoint, twice at level 3.
+  - Packmaster: sends 2 × level pieces of Treasure out to the wagon each rest, while the line is open.
+  - Seer: marks traps within 12 m, +12 m every 2 levels.
+  - Scholar: finds hidden doors within the same reach, and adds their level at Enchanted places.
+  - The Seer and Scholar read around the fire, or around the next place's entrance after a rest on the chart (`Crew.foresight`).
+- **Loyalty** runs 0–10 and starts at 5. Each trigger moves it at most once a scene (`Crew.moved`).
+  - Every Follower: missed wages −2, a bonus +1, a job done +1, each rest after a delve's first −1.
+  - Each Archetype has its own trigger to like and to hate, from things the game can see (`Followers.ARCHETYPES`).
+  - At 0 a Follower leaves at the next town, and a Ruthless Scoundrel takes a quarter of the purse.
+- **Wages** are paid at the end of each Term, from the purse while it lasts.
+- **Capacity:** the party can lead its heroes' CHA/2 (rounded up) in Follower levels, +1 for each Follower.
+- **On the road,** Soldiers and Followers ride with the wagon: they add to its crew, so they count toward the Profile and eat its supplies.

@@ -467,6 +467,7 @@ func show_map() -> void:
 	_mouse(false)
 	var chart := MapScreen.new()
 	chart.travel.connect(travel_to)
+	chart.rest.connect(_map_rest)
 	chart.leave.connect(confirm_extract)
 	chart.descend.connect(func() -> void:
 		Run.descend()
@@ -494,13 +495,17 @@ func travel_to(id: int) -> void:
 func enter_node(id: int) -> void:
 	_clear()
 	_mouse(true)
+	if Run.approach == Run.Approach.BREACH and Run.contract.is_empty() and not Run.map.nodes[id].has("assault"):
+		Run.crew.moved("breach")
 	_level = NodeLevel.open(Run.map.nodes[id])
 	_level.finished.connect(_on_node_finished.bind(id))
 	_level.retreated.connect(_on_retreated.bind(id))
 	_level.party_lost.connect(_on_party_lost)
 	_level.parley_requested.connect(_on_parley)
 	_level.shrine_requested.connect(_on_shrine)
-	_level.camped.connect(_on_camped)
+	_level.camped.connect(func() -> void:
+		_sent_out = 0
+		_on_camped())
 	_level.rout_requested.connect(_on_rout)
 	_level.stranded.connect(_on_stranded)
 	_add_hud(_level)
@@ -779,9 +784,16 @@ func _leave_shrine() -> void:
 func _on_node_finished(secured: bool, id: int) -> void:
 	if secured:
 		DungeonMap.secure(Run.map.nodes[id])
+		if str(Run.map.nodes[id].race) in ["undead", "orc"] or Run.map.nodes[id].kind in ["barrow", "cellar"]:
+			Run.crew.moved("banished")  # undead and Bloomspawn put down
 	else:
 		Run.map.nodes[id].status = DungeonMap.Status.BYPASSED
 	Run.current_id = id
+	if _rest_after_fight:
+		_rest_after_fight = false
+		if secured:
+			_rest_at_checkpoint.call_deferred(["The patrol is dead. The Soldiers that are left close up the Checkpoint again."] as Array[String])
+			return
 	if Run.contract:
 		if Run.from_town and Run.job == "taken":
 			Run.job = "banished"
@@ -794,6 +806,8 @@ func _on_node_finished(secured: bool, id: int) -> void:
 func _paid() -> void:
 	var pay: int = Run.CONTRACTS[Run.contract].pay
 	Run.coins += pay
+	Run.crew.moved("job_done")
+	Run.crew.moved("payday")
 	var lines: Array[String] = [_job("done_line"), "%s counts out %d." % [_client(), pay]]
 	if Run.cut_owed() > 0:
 		_show_cut(lines, [])
@@ -903,6 +917,9 @@ func _the_dead() -> Array[String]:
 
 ## Back out the way you came: you stay on the node you entered from.
 func _on_retreated(secured: bool, id: int) -> void:
+	_rest_after_fight = false
+	if not secured:
+		Run.crew.moved("retreat")
 	if secured and not Run.contract:  # a contract is only done when its job is
 		DungeonMap.secure(Run.map.nodes[id])
 	if Run.contract:
@@ -1988,6 +2005,8 @@ func enter_town() -> void:
 	_play(level)
 	for line: String in Run.collect_commissions():
 		Events.say.call_deferred(line, Color("d8b65a"))
+	for line: String in Run.crew.arrive_in_town():
+		Events.say.call_deferred(line, Color("e0913a"))
 	if Run.limelight_due > 0:
 		_homecoming.call_deferred()
 	if Run.banned():
@@ -2000,6 +2019,7 @@ func enter_town() -> void:
 func _homecoming() -> void:
 	var base := Run.limelight_due
 	Run.limelight_due = 0
+	Run.crew.moved("limelight")
 	var lines: Array[String] = ["Word of %s gets round %s before you've unloaded the wagon." % [_job("place"), _job("town")]]
 	for i in Run.party.size():
 		if Run.party[i].alive and not Run.party[i].lost and Run.party[i].data.has("sheet"):
@@ -2904,8 +2924,112 @@ func _tavern(note := "") -> void:
 				_tavern.call_deferred("A hand signs on.")])
 	for heard: int in Run.rumours:
 		lines.append("Heard: \"%s\"" % Rumours.DATA[Run.contract][heard].text)
+	_crew_at_the_tavern(lines, entries)
 	entries.append(["Leave", func() -> void: pass])
 	_ask("The tavern", lines, entries)
+
+
+# --- The support crew, in town ---
+
+func _crew_at_the_tavern(lines: Array[String], entries: Array) -> void:
+	var crew := Run.crew
+	lines.append("Soldiers: %d. They hold your Checkpoints in the dungeon and keep the supply line open; they ride with the wagon and eat its Camp Supplies." % crew.soldiers)
+	if Run.influence() <= Towns.SHUNNED:
+		lines.append("Nobody here will fight for the likes of you.")
+	else:
+		entries.append(["Hire a Soldier (%d coin)" % Followers.SOLDIER, func() -> void:
+			if Run.coins < Followers.SOLDIER:
+				_tavern.call_deferred("You can't pay a Soldier.")
+				return
+			Run.coins -= Followers.SOLDIER
+			crew.soldiers += 1
+			_tavern.call_deferred("A Soldier signs on. You have %d." % crew.soldiers)])
+		entries.append(["Recruit a Follower (%d coin)" % Followers.RECRUIT, _recruit, "Followers hold the Officer posts at your Checkpoints. You can lead %d of their levels, +1 each; you lead %d now." % [crew.capacity(), crew.used()]])
+	if not crew.followers.is_empty():
+		entries.append(["Your Followers (%d)" % crew.followers.size(), _followers_menu.bind(""), "Posts, levels, bonuses, and letting them go. Wages come due at the end of every Term: %d coin now." % crew.wages()])
+
+
+func _recruit() -> void:
+	var crew := Run.crew
+	var entries: Array = []
+	for id: String in Followers.TEMPLATES:
+		var t: Dictionary = Followers.TEMPLATES[id]
+		var suits: String = ", ".join(t.suits) if not t.suits.is_empty() else "none of the Adventure posts"
+		entries.append([t.name, func() -> void:
+			if Run.coins < Followers.RECRUIT:
+				_tavern.call_deferred("You can't pay the recruiting.")
+				return
+			if crew.used() + 1 > crew.capacity():
+				_tavern.call_deferred("You can't lead anyone else (%d of %d)." % [crew.used(), crew.capacity()])
+				return
+			Run.coins -= Followers.RECRUIT
+			var f := crew.recruit(id)
+			var kind: Dictionary = Followers.ARCHETYPES[f.archetype]
+			_followers_menu.call_deferred("%s the %s signs on: a %s. They like %s, and hate %s." % [f.name, t.name, kind.name, kind.likes, kind.hates]),
+			"%s (%s training). %s\n\nSuits: %s." % [t.name, t.class, t.about, suits]])
+	entries.append(["Back", func() -> void: _tavern.call_deferred()])
+	_ask("Recruit a Follower", ["Which kind of Follower? They start at level 0. The game rolls their Archetype.", "You have %d coin." % Run.coins] as Array[String], entries, func() -> void: _tavern())
+
+
+func _follower_line(f: Dictionary) -> String:
+	var kind: Dictionary = Followers.ARCHETYPES[f.archetype]
+	return "%s, %s %d, %s. Loyalty %d (%s). %s" % [f.name, Followers.TEMPLATES[f.template].name, f.level, kind.name, f.loyalty,
+		Followers.state(int(f.loyalty)), ("Post: %s." % f.post) if f.post else "No post."]
+
+
+func _followers_menu(note := "") -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	for f in Run.crew.followers:
+		lines.append(_follower_line(f))
+	lines.append("You have %d coin. Wages each Term: %d." % [Run.coins, Run.crew.wages()])
+	var entries: Array = []
+	for f in Run.crew.followers:
+		entries.append([f.name, _follower.bind(f, "")])
+	entries.append(["Back", func() -> void: _tavern.call_deferred()])
+	_ask("Your Followers", lines, entries, func() -> void: _tavern())
+
+
+func _follower(f: Dictionary, note := "") -> void:
+	var crew := Run.crew
+	var kind: Dictionary = Followers.ARCHETYPES[f.archetype]
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append(_follower_line(f))
+	lines.append("A %s: Loyalty rises with %s, and falls with %s." % [kind.name, kind.likes, kind.hates])
+	var entries: Array = []
+	for post in Followers.POSTS:
+		if f.post == post:
+			continue
+		var holder := crew.officer(post)
+		var suited: bool = post in Followers.TEMPLATES[f.template].suits
+		entries.append(["Post: %s%s%s" % [post, " (suits them)" if suited else "", (", instead of %s" % holder.name) if not holder.is_empty() else ""], func() -> void:
+			crew.assign(f, post)
+			_follower.call_deferred(f, "%s takes the post of %s." % [f.name, post]), Followers.POST_INFO[post]])
+	if f.post:
+		entries.append(["Take them off their post", func() -> void:
+			f.post = ""
+			_follower.call_deferred(f, "")])
+	var cost := Followers.raise_cost(int(f.level))
+	if int(f.level) < crew.highest_hero():
+		entries.append(["Train them to level %d (%d coin)" % [int(f.level) + 1, cost], func() -> void:
+			if Run.coins < cost:
+				_follower.call_deferred(f, "You can't pay for the training.")
+			elif crew.used() + 1 > crew.capacity():
+				_follower.call_deferred(f, "You can't lead that many levels (%d of %d)." % [crew.used(), crew.capacity()])
+			else:
+				Run.coins -= cost
+				f.level = int(f.level) + 1
+				_follower.call_deferred(f, "%s is level %d now." % [f.name, f.level])])
+	entries.append(["Give them a bonus (%d coin)" % Followers.wage(int(f.level)), func() -> void:
+		_follower.call_deferred(f, "%s is pleased." % f.name if crew.give_bonus(f) else "You can't pay a bonus.")])
+	entries.append(["Let them go", func() -> void:
+		crew.followers.erase(f)
+		_followers_menu.call_deferred("%s goes their own way." % f.name)])
+	entries.append(["Back", func() -> void: _followers_menu.call_deferred()])
+	_ask(f.name, lines, entries, func() -> void: _followers_menu())
 
 
 func _ask_around(who: int) -> void:
@@ -3090,6 +3214,7 @@ func _spend_term() -> void:
 	for i in heroes:
 		lines.append_array(_live(i, _life_of(i)))
 	lines.append_array(_raise_hounds())
+	lines.append_array(Run.crew.pay_wages())
 	var calling := Run.town_days(Lifestyles.DAYS, true)
 	if calling > 0.0:
 		lines.append("The Bloom is calling, and you're still here: Dread %d each when you reach the next dungeon." % int(Run.called))
@@ -3880,8 +4005,100 @@ func _preparers() -> Array[int]:
 
 
 ## After a dungeon campfire, a Cleric or Wizard may prepare other spells.
+# --- Checkpoints ---
+
+## A patrol broke through the Checkpoint on the chart: the rest waits until it's dead.
+var _rest_after_fight := false
+## Treasure the Packmaster has sent out since the last rest.
+var _sent_out := 0
+var _rest_lines: Array[String] = []
+
+
+## Camping on the chart. With a crew, the place becomes a Checkpoint and a patrol may test it.
+func _map_rest() -> void:
+	var node := Run.current()
+	var held := {} if Run.current_id == 0 else Run.crew.hold(Run.current_id, Followers.qualities(str(node.kind)))
+	if held.is_empty():
+		Run.rest()
+		Sfx.play("learn")
+		return
+	var lines := _checkpoint_lines(held, str(node.name))
+	var which := Run.crew.draw(NodeLevel.PATROLS, Tension.tier())
+	var row: Array = NodeLevel.PATROLS[which]
+	var met := Run.crew.meet(Followers.danger(row[1]) if not row.is_empty() else 0.0)
+	lines.append_array(met.lines)
+	_clear()
+	if met.outcome == "broke":
+		node.assault = which
+		_rest_after_fight = true
+		_ui.add_child(MenuScreen.create("The Checkpoint", lines, [["Fight", enter_node.bind(Run.current_id)]], enter_node.bind(Run.current_id)))
+		return
+	_rest_at_checkpoint(lines)
+
+
+func _checkpoint_lines(held: Dictionary, place: String) -> Array[String]:
+	var lines: Array[String] = ["The crew moves up: %d Soldier%s hold %s." % [Run.crew.at_hand(), "" if Run.crew.at_hand() == 1 else "s", place]]
+	if not held.fortified.is_empty():
+		lines.append("%s fortifies it: %s." % [Run.crew.officer("Engineer").name, ", ".join(held.fortified)])
+	var q: Array = held.qualities
+	lines.append("Reinforcement %d%s." % [Run.crew.reinforcement(), (" (%s)" % ", ".join(q)) if not q.is_empty() else ""])
+	if Run.crew.cut:
+		lines.append("The supply line is cut: a Checkpoint behind you was left with nobody. No porters, no runs to the wagon.")
+	return lines
+
+
+func _rest_at_checkpoint(lines: Array[String]) -> void:
+	Run.rest()
+	Sfx.play("learn")
+	lines.append("You rest behind the Soldiers. Hours pass (Tension +%d)." % int(Tension.REST))
+	lines.append_array(Run.crew.rested())
+	_sent_out = 0
+	_rest_lines = lines
+	_rest_report()
+
+
+func _rest_report() -> void:
+	_clear()
+	var entries: Array = _packmaster_entries(_rest_report)
+	entries.append(["Go on", show_map])
+	_ui.add_child(MenuScreen.create("The Checkpoint", _rest_lines, entries, show_map))
+
+
+## The Packmaster's runs down the supply line: Treasure out to the wagon, where it's safe.
+func _packmaster_entries(back: Callable) -> Array:
+	var slots := Run.crew.packmaster_slots()
+	if slots <= 0 or Run.contract.is_empty():
+		return []
+	if _sent_out >= slots:
+		return [["%s has made every run this rest" % Run.crew.officer("Packmaster").name, func() -> void: back.call_deferred()]]
+	return [["%s: send Treasure out to the wagon (%d of %d)" % [Run.crew.officer("Packmaster").name, slots - _sent_out, slots], _packmaster.bind(back)]]
+
+
+func _packmaster(back: Callable) -> void:
+	var entries: Array = []
+	for who in Run.party.size():
+		for item in Run.carried_by(who):
+			if item.kind == "treasure":
+				entries.append(["%s (%s), from %s" % [item.name, item.quality, Run.party[who].data.name], func() -> void:
+					Run.remove_find(item)
+					Run.wagon.append(item)
+					_sent_out += 1
+					back.call_deferred()])
+	entries.append(["Back", func() -> void: back.call_deferred()])
+	var lines: Array[String] = ["What goes back up the line? It waits on the wagon, safe whatever happens down here."]
+	if entries.size() == 1:
+		lines = ["Nobody is carrying any Treasure."]
+	if _level:
+		_ask("The Packmaster", lines, entries, back)
+	else:
+		_clear()
+		_ui.add_child(MenuScreen.create("The Packmaster", lines, entries, back))
+
+
 func _on_camped() -> void:
 	var entries: Array = []
+	if _level and not _level.checkpoint.is_empty():
+		entries.append_array(_packmaster_entries(_on_camped))
 	for i in _preparers():
 		entries.append(["Prepare spells: %s" % Run.party[i].data.name, _caster_spells.bind(i, "", _on_camped)])
 	entries.append_array(_forge_entry(_on_camped))

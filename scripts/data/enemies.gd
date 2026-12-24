@@ -204,6 +204,7 @@ static func _build(entry: Dictionary) -> Dictionary:
 	out["armor"] = (float(stats.def) - 10.0) * ARMOUR_PER_DEF
 	out["damage"] = float(stats.damage) * HP_SCALE * float(stats.atk) / 20.0 / float(Weapons.DATA[entry.weapon].heavy.damage)
 	out["minion"] = stats.role == "Minion"
+	out["level"] = float(stats.level)
 	out["atk"] = int(stats.atk)
 	for reaction: String in ["vulnerable", "resists", "immune"]:
 		out[reaction] = stats.get(reaction, [])

@@ -6,6 +6,8 @@ signal travel(id: int)
 ## The player wants out; main asks if they're sure.
 signal leave
 signal descend
+## Camp where you stand: main makes it a Checkpoint if there's a crew.
+signal rest
 
 const KIND_MARK := {"surface": "^", "den": "D", "crossing": "X", "cache": "C", "camp": "R", "gate": "G", "barrow": "B", "cellar": "F"}
 
@@ -34,8 +36,8 @@ func _process(delta: float) -> void:
 		Run.approach = Run.Approach.BREACH if Run.approach == Run.Approach.CASE else Run.Approach.CASE
 		Sfx.play("tick")
 	elif Input.is_action_just_pressed("special_2") and can_rest():
-		Run.rest()
-		Sfx.play("learn")
+		rest.emit()
+		return
 	elif Input.is_action_just_pressed("swap_hero"):
 		_swap_lead()
 	elif (Input.is_action_just_pressed("back") or Input.is_action_just_pressed("ui_cancel")) and can_extract():
@@ -152,6 +154,7 @@ func _draw() -> void:
 	Ui.text(self, Vector2(60, 80), Run.CONTRACTS[Run.contract].name if Run.contract else "The Black Bloom", 44, Ui.BONE)
 	Ui.text(self, Vector2(60, 112), "Banish the Bloom. Pay: %d" % Run.CONTRACTS[Run.contract].pay if Run.contract else "Depth %d   Seed %d" % [Run.depth, Run.seed_value], 18, Color(Ui.BONE, 0.5))
 	_draw_status()
+	_draw_crew()
 	for n in Run.map.nodes:
 		for other: int in n.links:
 			if other > n.id:
@@ -187,6 +190,25 @@ func _draw_status() -> void:
 
 
 ## Cleared ground is only crossed, never walked again, so a shrine left there is out of reach.
+## The crew under the title, and a banner on each place it holds.
+func _draw_crew() -> void:
+	var y := 150.0
+	for line in Run.crew.summary():
+		Ui.text(self, Vector2(60, y), line, 18, Color("c8b88a") if not Run.crew.cut else Color("e0913a"))
+		y += 26
+	var held := Run.crew.checkpoints
+	for i in held.size():
+		var id := int(held[i].node)
+		if id < 0 or id >= Run.map.nodes.size():
+			continue
+		var at := _at(id) + Vector2(-30, -30)
+		var count := Run.crew.at_hand() if i == held.size() - 1 else int(held[i].held)
+		var colour := Color("c8b88a") if count > 0 else Color("c2452d")
+		draw_line(at, at + Vector2(0, -26), colour, 2.0)
+		draw_colored_polygon(PackedVector2Array([at + Vector2(0, -26), at + Vector2(16, -21), at + Vector2(0, -16)]), colour)
+		Ui.text(self, at + Vector2(4, 14), str(count), 15, colour)
+
+
 func _offers_shrine(n: Dictionary) -> bool:
 	return n.shrine and not n.has("shrine_used") and n.status != DungeonMap.Status.SECURED
 
@@ -256,7 +278,7 @@ func _draw_panel() -> void:
 	if Run.contract.is_empty():
 		actions.insert(1, ["special_1", "Change approach"])
 	if can_rest():
-		actions.append(["special_2", "Camp here (Tension +%d)" % int(Tension.REST)])
+		actions.append(["special_2", ("Make a Checkpoint and camp (Tension +%d)" if Run.crew.any() and Run.current_id != 0 else "Camp here (Tension +%d)") % int(Tension.REST)])
 	if can_extract():
 		actions.append(["back", "Leave the dungeon"])
 	for a: Array in actions:

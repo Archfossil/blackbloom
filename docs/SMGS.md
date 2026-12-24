@@ -346,6 +346,29 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Lineage fall traits** (Branch Runner, Cat's Grace, Daredevil) and the Monk's Slow Fall aren't in yet.
 - **As built:** shallow water is [[Difficult Terrain]], adapted as half pace while you wade. Traits that ignore difficult terrain aren't in yet.
 
+## Rulings (2026-12-23, the support crew)
+
+- **Where:** contracts hire the crew at the tavern. The endless dungeon has no town, so it starts with 4 Soldiers.
+- **Soldiers** are a number, 10 coin each. They ride with the wagon and eat its Camp Supplies.
+- **A Checkpoint is wherever the party rests in a dungeon with a crew:** a cleared place on the chart, or a fire in a level. With no crew, a rest is just a rest.
+- **Reinforcement and Danger** are as written. Qualities come from the kind of place: camp is a Chokepoint, gate is Vantage, crossing is Exposed, the Barrow is Enchanted.
+- **Patrols:** a patrol that breaks through is fought for real, in that place, before the rest counts.
+- **The supply line:** 1 Soldier stays at each earlier Checkpoint by itself. Porters are the Soldiers on the line; cut it and nobody fetches the fallen.
+- **Officers are Followers;** heroes are the vanguard.
+- **Followers:**
+  - Recruiting costs 30 coin, as there are no Milestones; training a level costs 30 × the level they're at (30 at level 0).
+  - The five templates are as written, and the game rolls the Archetype.
+  - Wages are paid each Term.
+  - Followers don't fight yet.
+- **Loyalty** uses the wiki's table, with each Archetype's triggers where the game can see them. Each rest in the dungeon after the first in a delve costs every Follower 1.
+- **The Chirurgeon:** a rest already heals fully, so instead it mends 1 Injury a rest (2 at level 3).
+- **As built:**
+  - The chart already shows every place's kind, so the Seer marks traps nearby instead.
+  - Treasure has no hidden quality, so the Scholar finds hidden doors nearby instead ("spots magic runes").
+  - The Breach, Warded and Locked paths are left out: the chart has no gated paths.
+  - In Loyalty's table, "saves their life", "ends a journey Exhausted" and "another Follower dies" have nothing to fire them, since Followers don't fight.
+  - Devoted's once-a-delve deed isn't in. Breaking just means they refuse their post.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*

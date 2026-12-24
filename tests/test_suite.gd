@@ -28,7 +28,8 @@ const PARTS := {
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits"],
 	"beasts": ["_test_beasts_sheet", "_test_beasts_level", "_test_beasts_town"],
-	"heights": ["_test_falls", "_test_ramps", "_test_secrets", "_test_room_doors", "_test_reclaim", "_test_water"],
+	"heights": ["_test_falls", "_test_ramps", "_test_secrets"],
+	"ground": ["_test_room_doors", "_test_reclaim", "_test_water"],
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_cellar"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
@@ -43,6 +44,7 @@ const PARTS := {
 	"wizard": ["_test_wizard_sheet", "_test_wizard_duel", "_test_wizard_paths_sheet", "_test_wizard_paths_duel"],
 	"talents": ["_test_talents_sheet", "_test_talents_duel", "_test_talent_swap_sheet", "_test_talent_swap_screen"],
 	"buttons": ["_test_buttons_sheet", "_test_buttons_screen"],
+	"crew": ["_test_crew_rules", "_test_crew_checkpoint", "_test_crew_town"],
 }
 
 var fails := 0
@@ -790,6 +792,225 @@ func _test_water() -> void:
 	check(paces[1] < paces[0] * 0.65 and paces[1] > paces[0] * 0.3, "at about half pace (%.1f m dry, %.1f m wading)" % paces)
 	level.players[0].process_mode = Node.PROCESS_MODE_INHERIT
 	level.free()
+
+
+func _test_crew_rules() -> void:
+	section("the support crew, on paper")
+	Run.start("warrior", 5)
+	var crew := Run.crew
+	check(crew.soldiers == Followers.ENDLESS_SOLDIERS and crew.followers.is_empty(), "the endless dungeon starts with %d Soldiers" % Followers.ENDLESS_SOLDIERS)
+	check(is_equal_approx(Followers.danger(["goblin_cutter", "goblin_cutter", "goblin_spear"]), 0.75) and Followers.danger(["bandit", "bandit", "bandit"]) == 3.0
+		and Followers.danger(["orc_raider", "orc_raider"]) == 4.0, "Danger: monster levels, a Minion a quarter")
+	var at := crew.hold(2, ["Exposed"] as Array[String])
+	check(crew.reinforcement() == 2 and at.qualities.size() == 1 and at.qualities[0] == "Exposed", "4 Soldiers, Exposed: Reinforcement 2")
+	var tension := Tension.value
+	check(crew.meet(0.75).outcome == "driven" and Tension.value == tension + 1.0 and crew.soldiers == 4, "a weaker patrol is driven off, and the noise is Tension +1")
+	check(crew.meet(2.0).outcome == "held" and crew.soldiers == 3, "an even one costs a Soldier")
+	var broke := crew.meet(9.0)
+	check(broke.outcome == "broke" and broke.lost >= 1 and crew.soldiers == 3 - broke.lost, "a stronger one breaks through, and 1d4 die (%d)" % broke.lost)
+	check(crew.meet(0.0).outcome == "quiet", "and no patrol at all is quiet")
+
+	crew.soldiers = 4
+	crew.new_delve()
+	crew.hold(1, [] as Array[String])
+	crew.hold(1, [] as Array[String])
+	check(crew.checkpoints.size() == 1, "resting at the same place again is the same Checkpoint")
+	crew.hold(3, [] as Array[String])
+	check(crew.on_the_line() == 1 and crew.at_hand() == 3 and not crew.cut, "moving on leaves 1 Soldier on the line")
+	crew.soldiers = 2
+	crew.hold(4, [] as Array[String])
+	check(crew.on_the_line() == 2 and crew.at_hand() == 0 and not crew.cut, "the last Soldier stays behind too, and nobody holds the front")
+	crew.hold(5, [] as Array[String])
+	check(crew.cut, "a Checkpoint left with nobody cuts the line")
+
+	crew.soldiers = 4
+	crew.new_delve()
+	var captain := crew.recruit("sellsword")
+	crew.assign(captain, "Captain")
+	crew.hold(1, [] as Array[String])
+	check(Crew.works_at(captain) == 1 and crew.reinforcement() == 5, "a level 0 Sellsword captains at level 1: suited")
+	captain.loyalty = 9
+	check(Crew.works_at(captain) == 2, "Devoted: a level higher")
+	captain.loyalty = 2
+	check(Crew.works_at(captain) == 0, "Restless: a level lower")
+	captain.loyalty = 1
+	check(crew.post_level("Captain") == -1 and crew.reinforcement() == 4, "Breaking: they won't do it")
+	captain.loyalty = 5
+	var scribe := crew.recruit("rune_scribe")
+	crew.assign(scribe, "Engineer")
+	var fort := crew.hold(2, ["Exposed"] as Array[String])
+	check(fort.qualities.is_empty(), "an Engineer takes Exposed off a new Checkpoint")
+	scribe.level = 2
+	fort = crew.hold(3, ["Exposed"] as Array[String])
+	check(fort.qualities.size() == 1 and fort.qualities[0] == "Chokepoint", "and at level 3, makes it a Chokepoint too")
+	var other := crew.recruit("wanderer")
+	crew.assign(other, "Engineer")
+	check(scribe.post == "" and other.post == "Engineer", "one Officer a post")
+
+	crew.followers.clear()
+	var counter := crew.recruit("sellsword")
+	counter.archetype = 6  # Coin-Counter
+	var zealot := crew.recruit("hedge_druid")
+	zealot.archetype = 3
+	Run.coins = 100
+	crew.pay_wages()
+	check(Run.coins == 90 and counter.loyalty == 6 and zealot.loyalty == 5, "wages: 5 a head at level 0, and a Coin-Counter likes being paid")
+	Run.coins = 0
+	crew.pay_wages()
+	check(counter.loyalty == 3 and zealot.loyalty == 3, "missed wages: -2, and a Coin-Counter takes it worse")
+	crew.new_scene()
+	crew.moved("boon")
+	crew.moved("boon")
+	check(zealot.loyalty == 2 and counter.loyalty == 3, "a Zealot hates a shrine bargain, once a scene")
+	crew.new_delve()
+	crew.rested()
+	crew.rested()
+	check(zealot.loyalty == 1 and counter.loyalty == 2, "a second rest down there costs everyone Loyalty")
+	zealot.loyalty = 0
+	counter.loyalty = 0
+	Run.coins = 100
+	var gone := crew.arrive_in_town()
+	check(crew.followers.is_empty() and gone.size() == 2 and Run.coins == 100, "at 0 they leave at the next town")
+	var thief := crew.recruit("wanderer")
+	thief.archetype = 1  # Ruthless Scoundrel
+	thief.loyalty = 0
+	crew.arrive_in_town()
+	check(Run.coins == 75, "and a Ruthless Scoundrel takes a quarter of the purse")
+
+	Run.start_party(HeroKits.companions(), 5, "barrow")
+	crew = Run.crew
+	check(crew.soldiers == 0, "a contract's crew is hired in town")
+	var druid := crew.recruit("hedge_druid")
+	crew.assign(druid, "Chirurgeon")
+	Run.party[0].data.sheet.injuries = 2
+	crew.hold(1, [] as Array[String])
+	crew.rested()
+	check(int(Run.party[0].data.sheet.injuries) == 1 and Run.party[0].exhaustion == 1.0, "a Chirurgeon mends an Injury at each rest")
+	check(crew.capacity() > 0 and crew.used() == 1, "Followers take their levels +1 of what you can lead (%d of %d)" % [crew.used(), crew.capacity()])
+	var j := Journey.out_to("barrow", 5)
+	check(j.crew == 3 + crew.people(), "Followers and Soldiers ride with the wagon")
+
+
+func _test_crew_checkpoint() -> void:
+	section("a Checkpoint at the fire")
+	var level := await _level(41, "camp", Run.Approach.BREACH)
+	_clear_out(level)
+	var fire: Campfire
+	for prop in level._props:
+		if prop is Campfire:
+			fire = prop
+	check(fire != null, "a camp room has a fire")
+	if fire == null:
+		level.free()
+		return
+	var hero := level.heroes[0]
+	Run.crew.soldiers = 40
+	await ticks(2)
+	fire.use(hero)
+	check(not fire.enabled and Run.crew.checkpoints.size() == 1 and "Chokepoint" in Run.crew.here().qualities and Run.crew.rests == 1,
+		"camping makes the camp room a Checkpoint, a Chokepoint")
+	var packs := level.packs.size()
+	Tension.reset(100.0)
+	var through := false
+	for i in 60:
+		level._crew_checked = false
+		Run.crew.new_delve()
+		Run.crew.soldiers = 1
+		if not level.hold_checkpoint():
+			through = true
+			break
+	check(through and level.packs.size() == packs + 1 and not level.packs[-1].passing and level._assaulted, "a patrol that breaks through comes for you")
+	fire.enabled = true
+	Run.crew.soldiers = 0
+	Run.crew.followers.clear()
+	Run.crew.new_delve()
+	level._crew_checked = false
+	check(level.hold_checkpoint() and level.checkpoint.is_empty(), "with no crew, a fire is just a fire")
+	Run.crew.cut = true
+	check(not level.porters(), "a cut line has no porters")
+	Run.crew.cut = false
+	level.free()
+	Tension.reset()
+
+	for s in 30:
+		level = await _level(600 + s, "cache", Run.Approach.CASE)
+		if not level._traps.is_empty():
+			break
+		level.free()
+		level = null
+	check(level != null, "a cache with traps")
+	if level:
+		var trap: Trap = level._traps[0]
+		check(level.read_around(trap.global_position, {"seer": 2.0, "scholar": -1.0}) >= 1 and trap.spotted, "the Seer's reading marks traps nearby")
+		Run.crew.foresight = {"seer": 1000.0, "scholar": 1000.0}
+		level._read_ahead()
+		check(Run.crew.foresight.is_empty() and level._traps.all(func(t: Trap) -> bool: return t.spotted or not t.armed), "and a reading waits for the next place, then is spent")
+		level.free()
+
+
+func _test_crew_town() -> void:
+	section("hiring, and holding the chart")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.start_party(HeroKits.companions(), 5, "barrow", true)
+	Run.coins = 200
+	main.enter_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	main._tavern()
+	await ticks(1)
+	var hire: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Hire a Soldier"))
+	check(hire.size() == 1, "the tavern hires Soldiers")
+	hire[0][1].call()
+	await ticks(2)
+	check(Run.crew.soldiers == 1 and Run.coins == 190, "one Soldier, %d coin" % Followers.SOLDIER)
+	main._recruit()
+	await ticks(1)
+	check_fills(main._pause_menu, "recruiting")
+	main._pause_menu.buttons[0][1].call()
+	await ticks(2)
+	check(Run.crew.followers.size() == 1 and Run.coins == 160 and main._pause_menu.heading == "Your Followers", "a Follower signs on for %d" % Followers.RECRUIT)
+	var f: Dictionary = Run.crew.followers[0]
+	main._follower(f)
+	await ticks(1)
+	check_fills(main._pause_menu, "a Follower")
+	var post: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Post: Captain"))
+	post[0][1].call()
+	await ticks(2)
+	check(f.post == "Captain", "and takes a post")
+	main.resume()
+	main.queue_free()
+	await ticks(2)
+
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.begin("warrior", 5)
+	await ticks(2)
+	Run.current_id = 1
+	DungeonMap.secure(Run.map.nodes[1])
+	Run.crew.soldiers = 40
+	main._map_rest()
+	await ticks(2)
+	var screen: MenuScreen = main._ui.get_child(-1)
+	check(screen.heading == "The Checkpoint" and Run.crew.checkpoints.size() == 1 and Run.crew.rests == 1, "camping on the chart makes a Checkpoint")
+	check_fills(screen, "the Checkpoint")
+	main.show_map()
+	await ticks(2)
+	Tension.reset(100.0)
+	for i in 60:
+		Run.crew.new_delve()
+		Run.crew.soldiers = 1
+		main._map_rest()
+		if main._rest_after_fight:
+			break
+	check(main._rest_after_fight and Run.map.nodes[1].has("assault"), "a patrol that breaks through has to be fought there first")
+	main._rest_after_fight = false
+	Run.map.nodes[1].erase("assault")
+	Tension.reset()
+	main.queue_free()
+	await ticks(2)
 
 
 func _test_reclaim() -> void:
