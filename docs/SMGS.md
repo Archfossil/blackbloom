@@ -435,6 +435,20 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
   - The models replace the code-built crown, tabards and pauldrons; arms, legs and cloaks stay code-built, for the poses.
   - The lineup showed three Followers bare-headed, against the art rulings: the Sellsword now wears a helm, the Wanderer and the Rune-Scribe hoods.
 
+## Rulings (2026-12-24, more tiles)
+
+1. Three new room tiles, one leaning each way: stealth, fight and height.
+2. The Cells: a dark gaol corridor between rows of open cells with low barred fronts to crouch behind, a lit gaoler's alcove, and a hidden door from one cell into a back passage.
+3. The Audience Hall: a wide, lit hall, a dais 1.2 m up with steps, and aisles behind the columns for flanking.
+4. The Well: a ramp spiralling down one full turn to a flooded floor 4 m below. Jumping in costs 1d6, and you can plunge from the ramp.
+5. No new rules; a balance check after.
+6. A screenshot of each from inside.
+- **As built:**
+  - Tiles aren't weighted by a place's lean, so "leaning" describes the tile, not where it turns up.
+  - A doorway can't be below ground, so the Well's bottom exit is a tunnel that climbs back up to the south door. The only way on from the top is down.
+  - The Well's spiral is square: a straight ramp down each wall, with 3 m landings in the corners.
+  - Balance: a full party won 20 of 24 endless runs, none stuck.
+
 ## Rulings (2026-12-24, Followers who fight)
 
 1. A Follower with no post may walk with the party: up to 2 at a time, and never first in the marching order (the Bloom kills mortals who lead the way). A Follower holding a post stays at the Checkpoint.

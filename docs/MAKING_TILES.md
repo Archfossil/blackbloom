@@ -22,6 +22,7 @@ Tiles are ordinary scenes in `scenes/tiles/`. The quickest start is to duplicate
 - **A ramp's foot must open onto floor, at least 2 m clear.** A body can't step up onto a ramp's side, but the nav mesh will happily plan a path over any edge under 0.25 m. So rail every side of a ramp that runs beside other floor, including the last metre or two at the top where ramp and floor nearly meet. Keep ramps under 35°.
 - A drop of less than 3.05 m (10 ft) is free; deeper drops cost 1d6 per whole 10 ft.
 - Leave 2 m of headroom under anything you can walk beneath.
+- Make ramps, landings and the openings between them 3 m wide, like doorways. The nav mesh keeps 0.5 m off every edge, so a 2 m way with a rail or a prop beside it can break in two.
 - Add any new floor height to the list in `_test_levels`, and a walk up and down to `_test_ramps`.
 
 ## Water

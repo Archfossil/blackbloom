@@ -1,0 +1,84 @@
+extends Node
+## Screenshots of map tiles in a real window: for each tile listed, a level that has it, the hero stood
+## at a few spots inside looking a given way, once by the level's own light and once under a lamp.
+##   godot --path . res://tests/shots_tiles.tscn -- <existing folder> [tile ...]
+## With no tiles named, it does the newest ones. Point APPDATA somewhere else first, or it uses the real
+## save. Heavy on the PC: ask first.
+
+## tile: [[where the hero stands, which way they look], ...], in the tile's own frame.
+const VIEWS := {
+	"cells": [[Vector3(0, 0, -9.5), Vector3(0, 0, 1)], [Vector3(7, 0, -8), Vector3(0, 0, 1)], [Vector3(-3.5, 0, -1), Vector3(1, 0, 0)]],
+	"audience_hall": [[Vector3(0, 0, 10), Vector3(0, 0, -1)], [Vector3(0, 1.2, -9), Vector3(0, 0, 1)], [Vector3(7, 0, 9), Vector3(0, 0, -1)]],
+	"well": [[Vector3(-8, 0, 4.5), Vector3(1, 0, -0.4)], [Vector3(-1, -4, 2), Vector3(0.6, 0, -1)], [Vector3(4.5, -1.5, 0), Vector3(-1, 0, 0.3)], [Vector3(0, -4, 7.5), Vector3(0, 0, 1)]],
+}
+
+var out := ""
+var level: NodeLevel
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	out = args[0]
+	var wanted: Array = args.slice(1) if args.size() > 1 else VIEWS.keys()
+	for tile_name: String in wanted:
+		var placed: Stitcher.Placed = null
+		for s in 60:
+			placed = await _find(200 + s, tile_name)
+			if placed:
+				break
+			level.queue_free()
+			await get_tree().process_frame
+		if placed == null:
+			print("no level has ", tile_name)
+			continue
+		var hero := level.player.fighter
+		var cam := level.player.camera
+		for pack in level.packs:
+			for foe in pack.members:
+				foe.pacified = true
+		var lamp := OmniLight3D.new()
+		lamp.light_energy = 0.0
+		lamp.omni_range = 14.0
+		level.add_child(lamp)
+		for i in (VIEWS[tile_name] as Array).size():
+			var view: Array = VIEWS[tile_name][i]
+			var look: Vector3 = placed.at.basis * (view[1] as Vector3).normalized()
+			hero.global_position = placed.at * (view[0] as Vector3) + Vector3.UP * 0.1
+			hero.velocity = Vector3.ZERO
+			hero.rotation.y = atan2(look.x, look.z)
+			cam.yaw = atan2(-look.x, -look.z)
+			cam.pitch = -0.2
+			lamp.global_position = hero.global_position + Vector3.UP * 3.0
+			lamp.light_energy = 0.0
+			await wait(0.8)
+			await shot("%s_%d" % [tile_name, i + 1])
+			lamp.light_energy = 2.5
+			await wait(0.2)
+			await shot("%s_%d_lamp" % [tile_name, i + 1])
+		level.queue_free()
+		await get_tree().process_frame
+	get_tree().quit()
+
+
+## A level built from this seed, and the tile in it, if it has one.
+func _find(map_seed: int, tile_name: String) -> Stitcher.Placed:
+	Run.start("warrior", map_seed)
+	level = NodeLevel.new()
+	level.setup({"id": 1, "name": "Shots", "kind": "den", "seed": map_seed, "chain": 6, "threat": 2, "race": "goblin", "shrine": false})
+	add_child(level)
+	while not level.ready_to_play:
+		await get_tree().physics_frame
+	for p in level.tiles:
+		if p.path.get_file() == tile_name + ".tscn":
+			return p
+	return null
+
+
+func wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func shot(id: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, id])
+	print("shot ", id)

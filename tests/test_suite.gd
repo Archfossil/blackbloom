@@ -615,7 +615,7 @@ func _test_levels() -> void:
 		await ticks(30)
 		for f: Fighter in get_tree().get_nodes_in_group("fighters"):
 			var y := f.global_position.y
-			check([0.0, 2.0, 2.9, -2.5, -3.0, -4.0].any(func(floor_y: float) -> bool: return absf(y - floor_y) < 0.6), "seed %d: %s stands on a floor, a gallery or a pit (y=%.2f)" % [s, f.name, y])
+			check([0.0, 1.2, 2.0, 2.9, -2.5, -3.0, -4.0].any(func(floor_y: float) -> bool: return absf(y - floor_y) < 0.6), "seed %d: %s stands on a floor, a gallery or a pit (y=%.2f)" % [s, f.name, y])
 		check(level.phase == NodeLevel.Phase.CASING, "seed %d: arriving unseen keeps the casing phase" % s)
 		print("  %s: %d tiles, %d packs, %d denizens, %d traps" % [kind, level.tiles.size(), level.packs.size(), level.enemies_left(), get_tree().get_nodes_in_group("traps").size()])
 		level.free()
@@ -923,7 +923,10 @@ func _test_room_doors() -> void:
 ## Every raised or sunken floor can be walked to and from, along the path the nav mesh gives.
 func _test_ramps() -> void:
 	section("ramps up and down")
-	await _walk_rows([["pit.tscn", Vector3(-3, -4, 0), Vector3(-7, 0, 7)], ["pit.tscn", Vector3(-7, 0, 7), Vector3(-3, -4, 0)], ["undercroft.tscn", Vector3(4, 0, 6), Vector3(-6, 2, -2)], ["undercroft.tscn", Vector3(-6, 2, -2), Vector3(4, 0, 6)], ["chapel.tscn", Vector3(0, 0, -2.5), Vector3(-3, 2.9, 9)], ["chapel.tscn", Vector3(-3, 2.9, 9), Vector3(0, 0, -2.5)], ["warren.tscn", Vector3(-3, 0, 3), Vector3(3, 0, -3)], ["cistern.tscn", Vector3(-4, 0, -5), Vector3(4, -2.5, 0)], ["cistern.tscn", Vector3(4, -2.5, 0), Vector3(4, 0, 5)], ["sinkhole.tscn", Vector3(-4, 0, -5), Vector3(0, -3, 4.5)], ["sinkhole.tscn", Vector3(0, -3, 4.5), Vector3(-4, 0, 7)]])
+	await _walk_rows([["pit.tscn", Vector3(-3, -4, 0), Vector3(-7, 0, 7)], ["pit.tscn", Vector3(-7, 0, 7), Vector3(-3, -4, 0)], ["undercroft.tscn", Vector3(4, 0, 6), Vector3(-6, 2, -2)], ["undercroft.tscn", Vector3(-6, 2, -2), Vector3(4, 0, 6)], ["chapel.tscn", Vector3(0, 0, -2.5), Vector3(-3, 2.9, 9)], ["chapel.tscn", Vector3(-3, 2.9, 9), Vector3(0, 0, -2.5)], ["warren.tscn", Vector3(-3, 0, 3), Vector3(3, 0, -3)], ["cistern.tscn", Vector3(-4, 0, -5), Vector3(4, -2.5, 0)], ["cistern.tscn", Vector3(4, -2.5, 0), Vector3(4, 0, 5)], ["sinkhole.tscn", Vector3(-4, 0, -5), Vector3(0, -3, 4.5)], ["sinkhole.tscn", Vector3(0, -3, 4.5), Vector3(-4, 0, 7)],
+		["well.tscn", Vector3(-8, 0, 4.5), Vector3(-4.5, -4, 2)], ["well.tscn", Vector3(-1, -4, 2), Vector3(0, 0, 16)],
+		["audience_hall.tscn", Vector3(0, 0, 0), Vector3(0, 1.2, -9)], ["audience_hall.tscn", Vector3(0, 1.2, -9), Vector3(7, 0, 8)],
+		["cells.tscn", Vector3(0, 0, -9), Vector3(7, 0, 5)]])
 
 
 ## The Overlook's ledge and the Collapsed Hall's way over (Jaquaysed dungeons).

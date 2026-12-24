@@ -768,6 +768,12 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - **New tiles:**
   - The Overlook: a guard post behind a breastwork, under a ledge 2.9 m up. A side stair behind its own wall reaches the ledge out of the guards' sight, for a plunge.
   - The Collapsed Hall: the upper floor fell in. What's left of it runs along one wall, with walled stairs at each end and a hanging shelf of broken floor, so you can cross over the hall and the denizens below.
+- **More tiles** (2026-12-24), one leaning each way. Tiles aren't weighted by a place's lean: like the rest, they turn up anywhere.
+  - The Cells (stealth): a dark corridor between two rows of four open cells. Cell fronts are 1.1 m walls to crouch behind, each with an open cell door. The gaoler's alcove at the north end is lit. A back passage runs behind the east row, open at the north end; the south-east cell's back wall is a `Secret…` block into it.
+  - The Audience Hall (fight): an 18 × 24 m lit hall. A dais 1.2 m up at the north end (a throne, braziers) has railed steps up its front. Behind column rows on each side run aisles with their own doors, a way to flank.
+  - The Well (height): a square shaft. A ramp runs down each wall in turn, one full turn, 1 m a leg, to a flooded floor 4 m below. The only way to the south door is a tunnel from the bottom that climbs back up under the first leg. Jumping in from the first leg's open edge costs 1d6. Doorways can't be below ground, so the bottom's exit is that tunnel.
+  - Every ramp, landing and opening in the Well is 3 m wide. At 2 m, the nav mesh, which keeps 0.5 m off every edge, split the shaft in two.
+  - `tests/shots_tiles.tscn` stands a hero at set spots in a tile, by the level's own light and under a lamp, to judge new tiles.
 - **Weenies** (Disney's "beckoning finger": something seen from afar that draws you on). These only light things: none of them changes what anyone can see in the stealth sense, which counts only torches.
   - Warm light round the far door, with a bright crack round its edges: the way on.
   - A glint of gold over every chest in a side room.
@@ -795,10 +801,10 @@ Everything is built in code from low-poly shapes: tapered cylinders, faceted orb
 - **Creatures** (`CreatureRig`): rat, wolf, hound, spider, ooze. Legs are jointed. Hind legs stand thigh-forward and hock-back, and lift their paws as they swing. Muzzles, ears and tails are tapered. The spider's legs splay fore and aft.
 - **Nemeses**:
   - the Hound Below: roots along its spine and a jaw;
-  - the Hollow King: a crown round his helm, a tabard and a cloak;
+  - the Hollow King: a Blender upper body (crowned helm, cracked breastplate, burial mantle), and a cloak;
   - the Stone Warden: made of the walls' own masonry (`look.stone`, the stone shader with its blocks fixed to the body);
-  - the Fallen Saint: tabard, cloak and pauldrons;
-  - the Lantern-Eater: a hooded, robed, stooped shadow with long arms.
+  - the Fallen Saint: a Blender upper body (blackened plate, vestment, cowl, broken halo, censer), and a cloak;
+  - the Lantern-Eater: a hooded, robed, stooped shadow with long arms, its Blender upper body showing swallowed lanterns through open ribs.
 - **Walls and floors** (`materials/stone.gdshader`): triplanar, in world space, so the hand-edited tiles needed no new UVs.
   - Walls are running-bond blocks; floors are flagstones.
   - Each block gets its own shade. Grime streaks down walls and lies in patches on floors. Edges are worn, and broad soot and damp patches stop any two stretches from looking alike.
