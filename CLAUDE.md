@@ -10,6 +10,7 @@ Godot 4.8, GDScript with static types. Co-op dungeon crawler, currently a single
 - Balance and stall check: `bash tools/test.sh playthrough -- 20`, `-- 20 four` for a full party, `-- 20 four shrines` with a boon from every shrine, `-- 12 four barrow [duel] [late]` for the Harrow Barrow, `-- 12 four cellar [late]` for Fernhollow's cellar, `-- 12 four hound` with the Nemesis hunting (or `king`, `warden`, `saint`, `eater`); add `followers` to any of these for a Sellsword and Hedge Druid at the party's side
 - Refresh the rules from a wiki export: `python tools/import_rules.py <smgs-tiddlers.json>`
 - Models: `bash tools/models.sh [name]` builds `models/<name>.glb` from `tools/models/<name>.py` with headless Blender (portable 5.3 in `~/tools/blender`, or `BLENDER=`), shared helpers in `tools/models/kit.py`. Set `PREVIEWS=<folder>` to keep each model's lit preview render, and look at it before using the model.
+- Sounds: `python tools/sounds.py [name ...]` synthesises `sounds/<name>.wav` (plain Python). Add a new one to `NAMES` there and in `scripts/core/sfx.gd`.
 - After adding a `class_name`, run Godot once with `--headless --path . --import` so other scripts can see it.
 
 Run the suite after any gameplay change. Tests are headless and draw nothing, so they can't judge how anything looks.

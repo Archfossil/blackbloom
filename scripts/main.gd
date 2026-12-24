@@ -96,6 +96,7 @@ func _process(_delta: float) -> void:
 func show_title() -> void:
 	_in_run = false
 	_clear()
+	Sfx.ambience("")
 	_mouse(false)
 	var lines: Array[String] = ["Something is flowering under the old road."]
 	if Net.is_host():
@@ -109,6 +110,7 @@ func show_title() -> void:
 		["Online", show_online],
 		["Controls", show_controls],
 		["Graphics: %s" % Graphics.label(), _choose_graphics.bind(show_title), "How the world is lit and graded.\n\n" + Graphics.TEXT[Graphics.current()]],
+		["Sound", _choose_sound.bind(show_title, 0), SOUND_TEXT],
 		["Quit", get_tree().quit],
 	]))
 
@@ -477,6 +479,7 @@ func begin(hero: String, forced_seed := 0, partner := "") -> void:
 
 func show_map() -> void:
 	_clear()
+	Sfx.ambience("")
 	_mouse(false)
 	var chart := MapScreen.new()
 	chart.travel.connect(travel_to)
@@ -536,6 +539,7 @@ func pause() -> void:
 			open_case(_level.player)],
 		["Lock-on: %s" % ("toggle" if Controls.lock_is_toggle else "hold"), _toggle_lock_mode],
 		["Graphics: %s" % Graphics.label(), _choose_graphics.bind(pause), "How the world is lit and graded.\n\n" + Graphics.TEXT[Graphics.current()]],
+		["Sound", _choose_sound.bind(pause, 0), SOUND_TEXT],
 		["Players: %d" % Controls.local_seats().size(), _change_players],
 		["Marching order: %s first" % Run.party[Run.march()[0]].data.name, _marching.bind(pause), MARCHING_TEXT],
 		["Leave the game" if Net.is_guest() else "Abandon the run", _abandon],
@@ -729,6 +733,37 @@ func _fit_split() -> void:
 		_ui.move_child(split, _hud.get_index())
 	elif split:
 		split.dissolve()
+
+
+const SOUND_TEXT := "How loud each kind of sound is: blows and steps, cries, the air of each place, and the menus."
+const SOUND_CHANNELS := {
+	"Effects": "Blows, blocks, footsteps, shots and spells.",
+	"Voices": "Denizens crying out, and a Nemesis finding you.",
+	"Ambience": "Each place's air, and the dungeon's drone, which grows with Tension.",
+	"Interface": "Menus, coin and learning something.",
+}
+
+
+## Each channel steps down a fifth at a press, from full to silent and round again. Kept for next time.
+func _choose_sound(back: Callable, focus: int) -> void:
+	var entries: Array = []
+	var i := 0
+	for bus: String in SOUND_CHANNELS:
+		var at := i
+		entries.append([Sfx.label(bus), func() -> void:
+			Sfx.next_volume(bus)
+			if bus != "Ambience":  # its loops would never stop; the place you're in already plays it
+				Sfx.play({"Effects": "hit_slash", "Voices": "goblin_spot", "Interface": "tick"}[bus], null, -8.0, false)
+			_choose_sound(back, at), SOUND_CHANNELS[bus]])
+		i += 1
+	entries.append(["Back", _reopen.bind(back)])
+	var menu := MenuScreen.create("Sound", ["Press to turn one down a step. Below silent it comes back at full."] as Array[String], entries, _reopen.bind(back), 0.88)
+	if get_tree().paused:
+		_paused_with(menu)
+	else:
+		_clear()
+		_ui.add_child(menu)
+	menu.show_focus(focus)
 
 
 ## Pick a look; it applies at once to the level you're in, and is kept for next time.

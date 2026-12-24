@@ -837,6 +837,7 @@ func _begin_dodge() -> void:
 	if exhausted or has_effect("hobbled") or has_effect("rooted"):
 		return
 	add_effect("dodged", MonsterMoves.DODGE_GRACE)
+	Sfx.play("dodge", self, -14.0)
 	_dodge_dir = intent.move.normalized() if intent.move.length() > 0.2 else -forward()
 	if RangerPaths.escapes_horde(self):
 		add_effect("escaping", DODGE_TIME)  # Escape the Horde
@@ -996,7 +997,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		return _shield_takes(source, swing, part)
 	if not caught_unaware and not blind and not true_strike and _can_block(source, swing, matches):
 		_spend(swing.damage * part * 0.8 * float(weapon.block_cost) * float(hand.block) * (float(weapon.one_handed.block_cost) if holds_torch else 1.0))
-		Sfx.play("block", self)
+		Sfx.play("block_steel", self)
 		make_noise(12.0)
 		if exhausted:
 			take_damage(swing.damage * part * 0.5, source, swing.type)
@@ -1044,7 +1045,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	Beasts.coordinated(source, self)  # Coordinated Hunt
 	if source.data.has("drains") and faction == Faction.PARTY:
 		_drain(source, swing, before - hp)
-	Sfx.play("heavy" if swing.heavy else "hit", self)
+	Sfx.play(Sfx.hit_for(swing.type), self, -4.0 if swing.heavy else -8.0)
 	ClassFeatures.wronged(source, self)
 	if swing.heavy and not data.get("steady", false) and not has_effect("bladesong"):
 		Spells.lose_focus(self)  # trained in CON (Concentration), only a broken guard or going down ends it
@@ -1151,7 +1152,7 @@ func shield_covers(source: Fighter, swing: Attack) -> bool:
 ## as hard as being parried.
 func _shield_takes(source: Fighter, swing: Attack, part: float) -> Result:
 	shield_guard -= swing.damage * part * (SHIELD_HEAVY if swing.heavy else 1.0)
-	Sfx.play("block", self)
+	Sfx.play("block_shield", self)
 	make_noise(12.0)
 	if shield_guard > 0.0:
 		Talents.shield_shove(self, source)  # Shield Mastery
@@ -1227,6 +1228,8 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 	if faction == Faction.PARTY and source:
 		Oaths.rebuke(self, source, amount)
 	rig.flash()
+	if amount > 0.0:
+		Sfx.cry(self, "hurt")
 	if hp > 0.0:
 		if type in data.get("splits", []) and hp >= SPLITS_ABOVE:
 			hp *= 0.5
@@ -1366,6 +1369,7 @@ func _fall() -> void:
 	_buffer = ""
 	put_down()
 	_enter(State.DOWNED)
+	Sfx.play("knockdown", self, -6.0)
 	Events.fighter_downed.emit(self)
 
 
@@ -1450,6 +1454,7 @@ func _die() -> void:
 	hp = 0.0
 	target = null
 	_enter(State.DEAD)
+	Sfx.play("death", self, -8.0)
 	collision_layer = 0
 	if lantern:
 		lantern.visible = false
@@ -1663,6 +1668,7 @@ func _mind_the_drop(delta: float) -> void:
 		if drop >= Falls.PLUNGE_DROP and is_up():
 			Falls.plunge(self, drop)
 	if Falls.dice(drop) > 0 and is_up():
+		Sfx.play("fall", self, -4.0)
 		take_damage(Falls.damage(drop), null, "Crush")
 
 

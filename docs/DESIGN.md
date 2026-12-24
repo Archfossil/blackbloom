@@ -826,6 +826,22 @@ Everything is built in code from low-poly shapes: tapered cylinders, faceted orb
   - A look's `model` names the file. The .glb files are committed, so the game builds without Blender.
 - **Hero glow** (`Fighter.glow`): a faint, cold, shadowless light round every hero (5 m, energy 0.9), so the ground at their feet shows with no light at all. It's for the players' eyes only: `brightness()` and stealth don't count it.
 
+## Sound: `scripts/core/sfx.gd`, `tools/sounds.py`
+
+- **Files.** Every sound is a WAV in `sounds/`, synthesised by `python tools/sounds.py [name ...]`: plain Python, no libraries, no recordings, the same bytes every run. Mono, 16-bit, 22050 Hz, about 4 MB in all. The files are committed, so the game builds without running it. `Sfx.NAMES` lists them; a test checks each one loads.
+- **Sound is for the players.** Denizens hear `Events.noise`, which is unchanged.
+- **Channels** (`Sfx.BUSES`): Effects, Voices, Ambience and Interface, each with a volume in `user://sound.json`. The Sound menu, on the title and pause screens, turns one down a fifth at a press, and back to full below silent.
+- **What plays what:**
+  - Swings (`swing`, `swing_heavy`), a dodge, falls (`fall`), going down (`knockdown`) and dying (`death`), all in `Fighter`.
+  - Blows by damage type (`Sfx.hit_for`): Slash, Pierce and Crush have their own; any other type is `hit_magic`. A heavy blow is louder. A blocked blow rings on steel (`block_steel`) or thuds on a shield (`block_shield`).
+  - Shots (`Projectile.shot_sound`): `bow`, `crossbow`, a whoosh for anything thrown, and the Followers' thorns, sparks and hexes by colour.
+  - Spells by colour on casting (`Sfx.cast_for`): white chimes, red roar, blue glass, green rustle, black drone.
+  - **Cries** (`Sfx.cry`): a pack's leader cries out when the pack challenges or turns on you (`Pack._cry`), and a denizen when hurt, at most every 1.2 s. Seven voices by race or body (`Sfx.VOICE_OF`): goblin, hobgoblin, orc, bandit (and the watch), the dead, beasts, vermin (rats, spiders, oozes). Heroes, Followers and Nemeses don't cry out.
+  - A Nemesis finding you plays its own sting (`nemesis_<shape>`): a howl, a toll, a grinding, a choir, a swell out of nothing.
+  - **Footsteps** (`Sfx.step`) from the stride in `Rig` and `CreatureRig`: on stone, or splashing while wading; 8 dB quieter crouched. Each screen makes its own, so they're never sent online. Creatures step once a stride, oozes not at all.
+- **Ambience** (`Sfx.ambience`, by `NodeLevel.air()`): a 12 s loop for the dungeon (rumble, air, drips), the road (wind, birds) and towns (murmur, clinks). The map and the title are quiet. In a dungeon a low drone plays too, from -34 dB at no Tension to -14 dB and a little sharper at full: it's the score until there's music.
+- Nobody has listened to these yet. They're short and fairly quiet; to change one, change its recipe in `tools/sounds.py` and run it again.
+
 ## Support crew: `scripts/core/crew.gd`, `scripts/data/followers.gd`
 
 - **Who.** `Run.crew` has Soldiers (a number) and Followers (named, each with a template, Archetype, level, Loyalty and post). The endless dungeon starts with 4 Soldiers and no Followers. Contracts hire both at the tavern: a Soldier costs 10 coin, a Follower 30.

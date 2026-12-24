@@ -26,7 +26,21 @@ var _struck: Array[Fighter] = []
 static func loose(from: Fighter, swing: Attack) -> void:
 	var spec_now := swing.shot.duplicate()
 	spec_now["attack"] = swing
+	Sfx.play(shot_sound(from, spec_now), from, -10.0)
 	launch(from, spec_now)
+
+
+## The sound of letting go: a bow, a crossbow, or a whoosh for anything thrown or conjured.
+static func shot_sound(from: Fighter, spec_now: Dictionary) -> String:
+	if spec_now.has("drops"):
+		return "throw"
+	var ranged: Dictionary = from.weapon.get("ranged", {})
+	var label := String(spec_now.get("label", ranged.get("label", from.weapon.get("name", "")))).to_lower()
+	if "crossbow" in label:
+		return "crossbow"
+	if "bow" in label:
+		return "bow"
+	return {"thorns": "cast_green", "spark": "cast_blue", "hex": "cast_black", "magic": "cast_red"}.get(label, "throw")
 
 
 static func launch(from: Fighter, p_spec: Dictionary) -> Projectile:
@@ -136,7 +150,7 @@ func _body_distance(victim: Fighter) -> float:
 
 func _finish() -> void:
 	if spec.has("blast"):
-		Sfx.play("hit", self)
+		Sfx.play("hit_magic", self, -4.0)
 		for other: Fighter in get_tree().get_nodes_in_group("fighters"):
 			if not other in _struck and other.is_up() and FriendlyFire.can_hurt(source, other) \
 					and other.global_position.distance_to(global_position) < float(spec.blast) + 0.6:
@@ -172,7 +186,7 @@ func _wound(victim: Fighter) -> void:
 	var mult: float = spec.get("unaware_mult", 1.5) if unaware else 1.0
 	# Knives and arrows are weapons. Bursts aren't.
 	var extra := 0.0 if spec.has("blast") else ClassFeatures.extra_damage(source, victim, false, unaware or victim.has_effect("guided"), true)
-	Sfx.play("hit", victim)
+	Sfx.play(Sfx.hit_for(spec.get("type", "Pierce")), victim, -8.0)
 	victim._blasted = spec.has("blast")
 	FriendlyFire.hurt(source, victim, float(spec.damage) * mult + extra, spec.stagger, spec.get("effects", {}), spec.get("type", "Pierce"))
 	victim._blasted = false

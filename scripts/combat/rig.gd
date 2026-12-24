@@ -61,6 +61,7 @@ var _meshes: Array[MeshInstance3D] = []
 var _hand_pos: Vector3 = REST[0]
 var _blade: Vector3 = REST[1].normalized()
 var _walk := 0.0
+var _footfall := 0   ## which half-stride the last footstep sounded on
 var _shield := false
 var _paired := false
 var _bow := false
@@ -387,6 +388,9 @@ func _pose_body(f: Fighter, delta: float, lean: float) -> void:
 	position.y = lerpf(position.y, 0.0, k)
 	var speed := Vector2(f.velocity.x, f.velocity.z).length()
 	_walk += speed * delta * 3.4
+	if speed > 0.6 and floori(_walk / PI) != _footfall:
+		Sfx.step(f)
+	_footfall = floori(_walk / PI)
 	var stride := sin(_walk) * clampf(speed * 0.2, 0.0, 0.75)
 	var low := f.crouched or f.has_effect("kneeling")
 	var amp := clampf(speed * 0.2, 0.0, 0.75)

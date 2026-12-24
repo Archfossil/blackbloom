@@ -115,6 +115,7 @@ func notice(_who: EnemyBrain, hero: Fighter) -> void:
 		_standoff = STANDOFF_TIME + maxf(disposition, 0.0) * 0.1
 		for member in active_members():
 			member.brain.become_wary(hero)
+		_cry()
 		Events.pack_challenged.emit(self)
 	elif Beasts.wary(self):
 		# Beasts don't talk, but they stop and watch a moment: time for a treat, or to back off.
@@ -122,6 +123,7 @@ func notice(_who: EnemyBrain, hero: Fighter) -> void:
 		_standoff = Beasts.WARY_TIME
 		for member in active_members():
 			member.brain.become_wary(hero)
+		_cry()
 		Events.pack_challenged.emit(self)
 	else:
 		turn_hostile(hero)
@@ -150,8 +152,18 @@ func turn_hostile(hero: Fighter) -> void:
 		if first or member.brain.mood != EnemyBrain.Mood.COMBAT:
 			member.brain.engage(hero)
 	if first:
+		_cry()
 		Grit.howl(self)
 		Events.pack_alerted.emit(self)
+
+
+## Whoever leads it cries out on seeing you.
+func _cry() -> void:
+	var who := leader()
+	if who == null and not active_members().is_empty():
+		who = active_members()[0]
+	if who:
+		Sfx.cry(who, "spot")
 
 
 func begin_parley(hero: Fighter) -> void:

@@ -144,3 +144,7 @@ func exp_key(_at: Vector3) -> String:
 ## The road north. main.gd decides whether you're ready.
 func travel_on() -> void:
 	landmark_requested.emit("leave", player.fighter if player else null)
+
+
+func air() -> String:
+	return "town"

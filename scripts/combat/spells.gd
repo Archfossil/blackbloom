@@ -461,6 +461,7 @@ static func cast(f: Fighter, id: String) -> String:
 	_overcharge = false
 	_specialised = 0
 	if problem.is_empty():
+		Sfx.play(Sfx.cast_for(String(DIVINE[id].get("colour", ""))), f, -8.0)
 		ArcanePaths.on_cast(f, id)  # Arcane Ward
 	return problem
 

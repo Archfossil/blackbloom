@@ -449,6 +449,19 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
   - The Well's spiral is square: a straight ramp down each wall, with 3 m landings in the corners.
   - Balance: a full party won 20 of 24 endless runs, none stuck.
 
+## Rulings (2026-12-24, sound)
+
+1. No outside packs: every sound is synthesised by `tools/sounds.py` into committed WAV files.
+2. Combat first: swings, blows by damage type, blocks on shield or steel, the parry, dodges, falls and deaths, shots, and a cast sound for each spell colour.
+3. Footsteps on stone and in water, quieter crouched. A cry on spotting you and one when hurt for each people and creature, and a sting for each Nemesis.
+4. Ambience for each kind of place, and in the dungeon a drone that grows with Tension, in place of music for now.
+5. Sound is for the players only: the game's own noise is unchanged.
+6. Four volume channels, kept between sessions.
+7. Tests check that sounds load and that the right events play them. Listening waits for the playtest.
+- **As built:**
+  - The volume "sliders" are menu entries that step down a fifth at a press, as the menus have no sliders.
+  - Seven voices cover every denizen: the watch shares the bandits', rats, spiders and oozes share one, the barrow's keeper the dead's.
+
 ## Rulings (2026-12-24, Followers who fight)
 
 1. A Follower with no post may walk with the party: up to 2 at a time, and never first in the marching order (the Bloom kills mortals who lead the way). A Follower holding a post stays at the Checkpoint.

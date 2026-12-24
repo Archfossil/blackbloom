@@ -186,6 +186,9 @@ func pose(f: Fighter, delta: float) -> void:
 	_body.rotation.z = lerp_angle(_body.rotation.z, tilt.z, k)
 	var speed := Vector2(f.velocity.x, f.velocity.z).length()
 	_walk += speed * delta * 7.0
+	if _form != "ooze" and speed > 0.6 and floori(_walk / TAU) != _footfall:
+		Sfx.step(f)  # a paw every stride, not every foot: four would patter
+	_footfall = floori(_walk / TAU)
 	if _form == "ooze":
 		var breath := sin(Time.get_ticks_msec() * 0.003 + _walk) * 0.06
 		_body.scale = Vector3(1.0 - breath, 1.0 + breath, 1.0 - breath)

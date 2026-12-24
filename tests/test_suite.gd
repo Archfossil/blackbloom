@@ -49,6 +49,7 @@ const PARTS := {
 	"buttons": ["_test_buttons_sheet", "_test_buttons_screen"],
 	"crew": ["_test_crew_rules", "_test_crew_checkpoint", "_test_crew_town"],
 	"followers": ["_test_followers_rules", "_test_followers_level"],
+	"sound": ["_test_sound_files", "_test_sound_events"],
 	"march": ["_test_party_size", "_test_marching"],
 	"crawl": ["_test_crawl_plan", "_test_crawl_level", "_test_back_way"],
 }
@@ -1145,6 +1146,77 @@ func _test_followers_rules() -> void:
 	check(not sword in crew.followers and druid.loyalty == 4 and monk.loyalty == 4, "a death: gone, and the rest -1")
 	crew.assign(monk, Followers.SIDE)
 	check(monk.post == Followers.SIDE and crew.summary().any(func(l: String) -> bool: return l.begins_with("At your side")), "room again, and the summary says who")
+
+
+func _test_sound_files() -> void:
+	section("sound files and channels")
+	check(Sfx.NAMES.all(func(id: String) -> bool: return Sfx.has(id)), "every sound in the list is built and loads")
+	check((Sfx._streams["amb_dungeon"] as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD and (Sfx._streams["hit"] as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_DISABLED, "the places' air loops; a blow doesn't")
+	check(Sfx.BUSES.all(func(bus: String) -> bool: return AudioServer.get_bus_index(bus) >= 0), "four channels")
+	check(Sfx.bus_of("orc_spot") == "Voices" and Sfx.bus_of("nemesis_king") == "Voices" and Sfx.bus_of("drone") == "Ambience" and Sfx.bus_of("coin") == "Interface" and Sfx.bus_of("hit_crush") == "Effects", "each sound on its channel")
+	check(Sfx.hit_for("Slash") == "hit_slash" and Sfx.hit_for("Crush") == "hit_crush" and Sfx.hit_for("Radiant") == "hit_magic", "blows by damage type, magic for the rest")
+	check(Sfx.cast_for("Red") == "cast_red" and Sfx.cast_for("White or Green") == "cast_white" and Sfx.cast_for("") == "cast_white", "spells by colour")
+	var cries := {"goblin_raider": "goblin", "orc_raider": "orc", "wolf": "beast", "rat": "vermin"}
+	for id: String in cries:
+		if Enemies.DATA.has(id):
+			var foe := Fighter.spawn(id, Enemies.data(id), Fighter.Faction.DENIZEN)
+			check(Sfx.voice_of(foe) == cries[id], "%s cries like a %s" % [id, cries[id]])
+			foe.free()
+	var before: Dictionary = Sfx.volumes.duplicate()
+	Sfx.set_volume("Effects", 1.0)
+	Sfx.next_volume("Effects")
+	check(is_equal_approx(float(Sfx.volumes.Effects), 0.8) and Sfx.label("Effects") == "Effects: 80%" and AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Effects")) < -1.0, "a press turns a channel down a step")
+	Sfx.set_volume("Effects", 0.0)
+	Sfx.next_volume("Effects")
+	check(is_equal_approx(float(Sfx.volumes.Effects), 1.0), "below silent it comes back at full")
+	for bus: String in before:
+		Sfx.set_volume(bus, float(before[bus]))
+
+
+func _test_sound_events() -> void:
+	section("what makes a sound")
+	var arena := _arena()
+	var hero := Fighter.spawn("warrior", HeroKits.fighter_data(HeroKits.companions()[0]), Fighter.Faction.PARTY)
+	var orc := _foe(arena, "orc_raider", Vector3(0, 0, -1.8))
+	arena.add_child(hero)
+	hero.global_position = Vector3(0, 0.02, 0)
+	orc.rotation.y = PI
+	await ticks(2)
+	Sfx.heard.clear()
+	orc.max_hp = 999.0
+	orc.hp = 999.0
+	var swing := Attack.from_weapon(hero.weapon, Dir.TOP, false)
+	swing.type = "Crush"
+	orc.receive_attack(hero, swing)
+	check("hit_crush" in Sfx.heard and "orc_hurt" in Sfx.heard, "a crushing blow lands with a crunch, and the orc cries out")
+	Sfx.heard.clear()
+	orc.take_damage(1.0, hero, "Slash")
+	check(not "orc_hurt" in Sfx.heard, "but not at every scratch")
+	Sfx.heard.clear()
+	hero.take_damage(1.0, orc, "Slash")
+	check(not Sfx.heard.any(func(id: String) -> bool: return id.ends_with("_hurt")), "heroes don't cry out")
+	Sfx.heard.clear()
+	hero.intent.dodge = true
+	await ticks(2)
+	check("dodge" in Sfx.heard, "a dodge whooshes")
+	await ticks(30)
+	Sfx.heard.clear()
+	hero.velocity = Vector3.ZERO
+	for t in 40:
+		hero.intent.move = Vector3.RIGHT
+		await ticks(1)
+	check(Sfx.heard.any(func(id: String) -> bool: return id.begins_with("step_stone")), "walking, footsteps on stone")
+	hero.intent.move = Vector3.ZERO
+	check(Projectile.shot_sound(hero, {"label": "Crossbow"}) == "crossbow" and Projectile.shot_sound(hero, {"drops": true}) == "throw" and Projectile.shot_sound(hero, {"label": "Hex"}) == "cast_black", "shots by what looses them")
+	arena.free()
+	var level := await _level(140, "den", Run.Approach.CASE, 3)
+	check(Sfx.place() == "dungeon", "a dungeon's air plays in a dungeon")
+	var pack: Pack = level.packs[0]
+	Sfx.heard.clear()
+	pack.turn_hostile(level.heroes[0])
+	var kind := Sfx.voice_of(pack.leader() if pack.leader() else pack.active_members()[0])
+	check(kind.is_empty() or (kind + "_spot") in Sfx.heard, "the pack's leader cries out on seeing you (%s)" % kind)
+	level.free()
 
 
 func _test_followers_level() -> void:

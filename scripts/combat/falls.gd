@@ -48,5 +48,6 @@ static func plunge(f: Fighter, drop: float) -> Fighter:
 	if victim.is_up():
 		victim.stagger(PLUNGE_STAGGER)
 	Events.say("%s drops onto %s." % [f.display_name, victim.display_name], Color("e8c070"))
-	Sfx.play("hit", victim, -4.0)
+	Sfx.play("hit_crush", victim, -2.0)
+	Sfx.play("knockdown", victim, -6.0)
 	return victim

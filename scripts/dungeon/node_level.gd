@@ -139,6 +139,7 @@ func _ready() -> void:
 	if not self is JourneyLevel:
 		Tension.held = false
 	Brain.tokens.clear()
+	Sfx.ambience(air())
 	_build_environment()
 	Graphics.dress(_environment, outdoors())
 	_grade()
@@ -388,6 +389,11 @@ func outdoors() -> bool:
 	return false
 
 
+## The place's air, for Sfx.ambience.
+func air() -> String:
+	return "dungeon"
+
+
 func burns_light() -> bool:
 	return true
 
@@ -462,7 +468,7 @@ func wake_nemesis() -> Fighter:
 			_add_foe(pack, "zombie", spot).set_meta("court", true)
 	pack.turn_hostile(nearest_hero(at))
 	Events.say("%s has found you" % stats.name, Lexicon.COLOR.nemesis)
-	Sfx.play("alarm", null, -6.0)
+	Sfx.play("nemesis_" + String(Run.nemesis.shape), null, -6.0)
 	return beast
 
 

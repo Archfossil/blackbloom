@@ -53,6 +53,10 @@ func outdoors() -> bool:
 	return true
 
 
+func air() -> String:
+	return "road"
+
+
 ## The time of day here.
 func hour() -> Journey.Hour:
 	return Run.journey.now
