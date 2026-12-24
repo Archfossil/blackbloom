@@ -9,10 +9,10 @@ const HITSTOP := {"light": 0.045, "heavy": 0.085, "blocked": 0.035, "parried": 0
 const RECOIL := {"light": 0.22, "heavy": 0.42, "blocked": 0.1}
 ## Sparks and spray: [count, speed, colour].
 const SPRAY := {
-	"blood": [10, 3.2, Color("7a1610")],
-	"dust": [12, 2.4, Color("b9b2a0")],      # the dead have no blood to give
-	"sparks": [9, 5.0, Color("ffb050")],
-	"parry": [18, 6.5, Color("fff2c0")],
+	"blood": [14, 3.2, Color("b8261a")],
+	"dust": [14, 2.4, Color("c9c2b0")],      # the dead have no blood to give
+	"sparks": [12, 5.0, Color("ffc060")],
+	"parry": [24, 6.5, Color("fff2c0")],
 }
 const BLOODLESS: Array[String] = ["undead", "wight", "ooze", "construct"]
 const LIFETIME := 0.4
@@ -72,7 +72,7 @@ static func _spray(near: Node3D, at: Vector3, toward: Vector3, kind: String, fla
 	burst.initial_velocity_min = float(look[1]) * 0.5
 	burst.initial_velocity_max = float(look[1])
 	burst.gravity = Vector3(0, -9.8, 0)
-	burst.scale_amount_min = 0.5
+	burst.scale_amount_min = 0.6
 	burst.scale_amount_max = 1.0
 	burst.mesh = _mesh()
 	burst.material_override = _material(look[2])
@@ -92,7 +92,7 @@ static func _spray(near: Node3D, at: Vector3, toward: Vector3, kind: String, fla
 static func _mesh() -> Mesh:
 	if _shared_mesh == null:
 		var box := BoxMesh.new()
-		box.size = Vector3(0.035, 0.035, 0.035)
+		box.size = Vector3(0.07, 0.07, 0.07)
 		_shared_mesh = box
 	return _shared_mesh
 

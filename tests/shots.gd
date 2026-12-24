@@ -50,8 +50,20 @@ func _ready() -> void:
 	Input.action_press("lock_on")
 	pack.turn_hostile(me)
 	var taken := 0
+	# A few frames after contact, for the spray, the recoil and the camera's kick (Feel).
+	var struck := [-1, 0]
+	var on_hit := func(_a: Node3D, _v: Node3D, result: int, _p: Vector3) -> void:
+		if struck[0] < 0 and result != Fighter.Result.MISS and result != Fighter.Result.DODGED:
+			struck[0] = 4
+	Events.hit_resolved.connect(on_hit)
 	for i in 60 * 12:
 		await get_tree().physics_frame
+		if struck[0] > 0:
+			struck[0] -= 1
+			if struck[0] == 0 and struck[1] < 4:
+				struck[1] += 1
+				await shot("4_contact%d" % struck[1])
+				struck[0] = -1 if struck[1] < 4 else -2
 		if i % 50 == 20:
 			Input.action_press("light")
 		if i % 50 == 23:
@@ -59,6 +71,7 @@ func _ready() -> void:
 		if taken < 3 and is_instance_valid(foe) and foe.state == Fighter.State.WINDUP and foe.time_to_impact() < 0.3 and i > 40 * (taken + 1):
 			taken += 1
 			await shot("4_fight%d" % taken)
+	Events.hit_resolved.disconnect(on_hit)
 	Input.action_release("lock_on")
 	await shot("5_after_fight")
 	print("fight survived, phase ", level.phase)
