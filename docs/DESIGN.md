@@ -707,6 +707,26 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - Clearing it again (`DungeonMap.secure`) makes it yours until the next tier.
 - Contracts and guests skip all of this.
 
+## Party size and the marching order: `Run.march`, `NodeLevel.point_man`, `PlayerController._march`
+
+- **Party size.** Before a run, where the first player chooses their hero, "Party:" goes from the players' own number of heroes up to 4. Companions make up the rest (`HeroKits.fill_party_with(chosen, size)`).
+  - A place's threat grows for parties over two. Alone, it's one less, but never below 1.
+  - A lone hero who falls crawls to the door or dies: nobody comes to pick them up.
+- **The marching order** (`Run.marching`, party indices, first to last) is set from the pause menu, or on the chart with "open case" (I, or LB+View). Empty means the hero you drive walks first, as before.
+- **Leading.** After 2 s of quiet (`NodeLevel.calm`: no fight, no pack hunting the party, nobody struck in the last 2 s), the first player's controller drives whoever is first in line.
+  - `PlayerController.own` stays your hero, and `Run.lead` doesn't change. Your hero's AI follows.
+  - The camera pulls back (`CameraRig.WIDE`).
+  - The leader does the searching, disarming and opening, because they're the one being driven.
+- **Single file:** while someone else leads, each AI hero follows the one ahead of them in line. In a fight they all go back to following you.
+- **Snapping back** to your own hero happens at once on any of these:
+  - a fight starts, or a pack starts hunting;
+  - anyone in the party strikes or is struck;
+  - you press attack, an ability, lock-on or swap hero;
+  - the leader falls.
+
+  The button you pressed then acts for your own hero.
+- **Co-op:** only the first player leads like this, and never with a hero another human drives.
+
 ## How a blow lands: `scripts/combat/feel.gd`
 
 - Every resolved blow goes through `Feel.on_hit`, which Events connects once. It only changes how the blow feels: none of its effects alter what the blow does.

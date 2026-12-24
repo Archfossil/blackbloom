@@ -28,7 +28,8 @@ const PARTS := {
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits"],
 	"beasts": ["_test_beasts_sheet", "_test_beasts_level", "_test_beasts_town"],
-	"heights": ["_test_falls", "_test_ramps", "_test_secrets"],
+	"heights": ["_test_falls", "_test_ramps"],
+	"secrets": ["_test_secrets"],
 	"ground": ["_test_room_doors", "_test_reclaim", "_test_water"],
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_cellar"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes"],
@@ -45,6 +46,7 @@ const PARTS := {
 	"talents": ["_test_talents_sheet", "_test_talents_duel", "_test_talent_swap_sheet", "_test_talent_swap_screen"],
 	"buttons": ["_test_buttons_sheet", "_test_buttons_screen"],
 	"crew": ["_test_crew_rules", "_test_crew_checkpoint", "_test_crew_town"],
+	"march": ["_test_party_size", "_test_marching"],
 }
 
 var fails := 0
@@ -1041,6 +1043,86 @@ func _test_crew_town() -> void:
 	await ticks(2)
 
 
+func _test_party_size() -> void:
+	section("fewer heroes, down to one")
+	var mine: Array[CharacterSheet] = [HeroKits.companions()[2]]
+	check(HeroKits.fill_party_with(mine, 1).size() == 1 and HeroKits.fill_party_with(mine, 2).size() == 2 and HeroKits.fill_party_with(mine).size() == 4,
+		"a party of one, two or four")
+	mine.append(HeroKits.companions()[0])
+	check(HeroKits.fill_party_with(mine, 1).size() == 2, "the players' own heroes always go")
+	Run.start_party(HeroKits.fill_party_with([HeroKits.companions()[0]] as Array[CharacterSheet], 1), 9)
+	var alone := NodeLevel.new()
+	alone.setup({"id": 1, "name": "Test", "kind": "den", "seed": 9, "chain": 3, "threat": 3, "race": "goblin", "shrine": false})
+	Run.start_party(HeroKits.fill_party_with([HeroKits.companions()[0]] as Array[CharacterSheet], 2), 9)
+	var pair := NodeLevel.new()
+	pair.setup({"id": 1, "name": "Test", "kind": "den", "seed": 9, "chain": 3, "threat": 3, "race": "goblin", "shrine": false})
+	check(int(alone.info.budget) == int(pair.info.budget) - 1, "alone, the dungeon sends one less (%d against %d)" % [alone.info.budget, pair.info.budget])
+	alone.free()
+	pair.free()
+
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.choose_hero()
+	await ticks(1)
+	var screen: MenuScreen = main._ui.get_child(-1)
+	var size_entry: Array = screen.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Party: "))
+	check(size_entry.size() == 1 and str(size_entry[0][0]) == "Party: 4 heroes", "choosing a hero says how many go down")
+	size_entry[0][1].call()
+	await ticks(2)
+	screen = main._ui.get_child(-1)
+	check(screen.buttons.any(func(b: Array) -> bool: return str(b[0]) == "Party: alone") and screen.lines[0] == "You go down alone.", "and goes round to alone")
+	screen.buttons[1][1].call()
+	await ticks(3)
+	check(Run.party.size() == 1 and main._ui.get_child(0) is MapScreen, "a run of one")
+	main._party_size = HeroKits.PARTY_SIZE
+	main.queue_free()
+	await ticks(2)
+
+
+func _test_marching() -> void:
+	section("the marching order")
+	Run.start_party(HeroKits.companions(), 5)
+	check(Run.march() == ([0, 1, 2, 3] as Array[int]), "with no order set, you walk first and the rest as they came")
+	Run.march_first(2)
+	check(Run.march() == ([2, 0, 1, 3] as Array[int]), "someone else can walk first")
+	Run.march_last(2)
+	check(Run.march() == ([0, 1, 3, 2] as Array[int]), "or last")
+	Run.marching.assign([2, 0, 1, 3])
+	var level := NodeLevel.new()
+	level.setup({"id": 1, "name": "Test", "kind": "den", "seed": 33, "chain": 3, "threat": 3, "race": "goblin", "shrine": false})
+	add_child(level)
+	while not level.ready_to_play:
+		await get_tree().physics_frame
+	_clear_out(level)
+	var me := level.player
+	var mine := level.heroes[0]
+	var rogue := level.heroes[2]
+	for i in int(NodeLevel.CALM_TO_LEAD * 60) + 30:
+		await ticks(1)
+		if me.leading:
+			break
+	check(me.leading and me.fighter == rogue and me.own == mine and me.camera.wide, "out of a fight, you walk whoever is first in line")
+	check(mine.brain.active and level.driver(mine) == null, "and your own hero walks on their own")
+	check(level.heroes[0].brain.leader == rogue and level.heroes[1].brain.leader == level.heroes[0] and level.heroes[3].brain.leader == level.heroes[1],
+		"single file, each behind the one ahead")
+	check(Run.lead == 0, "you're still your own hero")
+	level._last_struck = level.clock
+	await ticks(2)
+	check(not me.leading and me.fighter == mine and not me.camera.wide, "a blow, and you're your own hero again")
+	check(level.heroes[3].brain.leader == mine, "and the party gathers on you")
+	for i in int(NodeLevel.CALM_TO_LEAD * 120) + 30:  # the blow's quiet, then the wait
+		await ticks(1)
+		if me.leading:
+			break
+	check(me.leading, "once it's quiet, the one in front leads again")
+	rogue.take_damage(rogue.max_hp * 3.0, null)
+	await ticks(2)
+	check(not me.leading and me.fighter == mine, "if they fall, you're back")
+	Run.marching.clear()
+	level.free()
+
+
 func _test_reclaim() -> void:
 	section("the Bloom takes back cleared ground")
 	Run.start("warrior", 77)
@@ -1327,7 +1409,7 @@ func _test_screens() -> void:
 	check_fills(main._ui.get_child(0), "controls")
 	main.choose_hero()
 	await ticks(2)
-	check(main._ui.get_child(0).buttons.size() == HeroKits.COMPANIONS.size() + 3, "the four companions are on offer, plus Create, Random and Back")
+	check(main._ui.get_child(0).buttons.size() == HeroKits.COMPANIONS.size() + 4, "the four companions are on offer, plus Create, Random, the party's size and Back")
 	main.create_character()
 	await ticks(2)
 	# B steps back one screen at a time, and stops at the title.

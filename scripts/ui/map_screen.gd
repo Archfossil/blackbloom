@@ -8,6 +8,8 @@ signal leave
 signal descend
 ## Camp where you stand: main makes it a Checkpoint if there's a crew.
 signal rest
+## Who walks first.
+signal marching
 
 const KIND_MARK := {"surface": "^", "den": "D", "crossing": "X", "cache": "C", "camp": "R", "gate": "G", "barrow": "B", "cellar": "F"}
 
@@ -37,6 +39,9 @@ func _process(delta: float) -> void:
 		Sfx.play("tick")
 	elif Input.is_action_just_pressed("special_2") and can_rest():
 		rest.emit()
+		return
+	elif Input.is_action_just_pressed("open_case") or Input.is_action_just_pressed("swap_hero") and Input.is_action_pressed("modifier"):
+		marching.emit()
 		return
 	elif Input.is_action_just_pressed("swap_hero"):
 		_swap_lead()
@@ -274,7 +279,7 @@ func _draw_panel() -> void:
 		_draw_approach(x)
 	y = size.y - 220
 	var actions: Array = [["interact", "Descend deeper" if at_the_gate() and _selected == Run.map.last_id() else "Enter"],
-		["swap_hero", "Change hero"]]
+		["swap_hero", "Change hero"], ["open_case", "Marching order: %s first" % Run.party[Run.march()[0]].data.name]]
 	if Run.contract.is_empty():
 		actions.insert(1, ["special_1", "Change approach"])
 	if can_rest():

@@ -122,6 +122,8 @@ var approach := Approach.CASE
 var party: Array[Dictionary] = []
 ## Index of the hero the player drives.
 var lead := 0
+## The marching order, as party indices, first to last. Empty: the hero you drive walks first, as ever.
+var marching: Array[int] = []
 ## How each people feels about you, -100 to 100. Feeds every pack's disposition.
 var standing := START_STANDING.duplicate()
 var lexicon := Lexicon.new()
@@ -198,6 +200,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 			"spent": {}, "drained": 0.0, "exp": int(sheet.get("exp", 0))})
 		_sent_on(party.size() - 1)
 	lead = 0
+	marching.clear()
 	lexicon.load_from(LEXICON_PATH)
 	boons.clear()
 	omen = 0
@@ -668,6 +671,35 @@ func _new_map() -> void:
 		_:
 			map = DungeonMap.generate(hash([seed_value, depth]), depth)
 	current_id = 0
+
+
+## The marching order, first to last: everyone in the party, the set order first.
+func march() -> Array[int]:
+	var out: Array[int] = []
+	for i in marching:
+		if i >= 0 and i < party.size() and not i in out:
+			out.append(i)
+	if out.is_empty():
+		out.append(lead)
+	for i in party.size():
+		if not i in out:
+			out.append(i)
+	return out
+
+
+## Put this hero first in line, or last.
+func march_first(who: int) -> void:
+	var order := march()
+	order.erase(who)
+	order.push_front(who)
+	marching = order
+
+
+func march_last(who: int) -> void:
+	var order := march()
+	order.erase(who)
+	order.append(who)
+	marching = order
 
 
 func current() -> Dictionary:

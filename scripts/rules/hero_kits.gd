@@ -821,15 +821,17 @@ static func fill_party(lead: CharacterSheet) -> Array[CharacterSheet]:
 
 
 ## The players' own heroes first, in seat order, then companions, other callings before repeats.
-static func fill_party_with(chosen: Array[CharacterSheet]) -> Array[CharacterSheet]:
+## size: how many heroes go down, 1 to PARTY_SIZE. The players' own always go, whatever it says.
+static func fill_party_with(chosen: Array[CharacterSheet], size := PARTY_SIZE) -> Array[CharacterSheet]:
+	size = clampi(maxi(size, chosen.size()), 1, PARTY_SIZE)
 	var names := chosen.map(func(c: CharacterSheet) -> String: return c.name)
 	var jobs := chosen.map(func(c: CharacterSheet) -> String: return c.job)
 	var others := companions().filter(func(c: CharacterSheet) -> bool: return not c.name in names)
 	var fresh := others.filter(func(c: CharacterSheet) -> bool: return not c.job in jobs)
 	var same := others.filter(func(c: CharacterSheet) -> bool: return c.job in jobs)
-	var out: Array[CharacterSheet] = chosen.slice(0, PARTY_SIZE)
+	var out: Array[CharacterSheet] = chosen.slice(0, size)
 	var joining: Array[CharacterSheet] = []
-	joining.assign((fresh + same).slice(0, maxi(PARTY_SIZE - out.size(), 0)))
+	joining.assign((fresh + same).slice(0, maxi(size - out.size(), 0)))
 	# Companions keep pace: they come at the players' heroes' average level.
 	var total := 0
 	for sheet in out:

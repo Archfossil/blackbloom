@@ -346,6 +346,15 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Lineage fall traits** (Branch Runner, Cat's Grace, Daredevil) and the Monk's Slow Fall aren't in yet.
 - **As built:** shallow water is [[Difficult Terrain]], adapted as half pace while you wade. Traits that ignore difficult terrain aren't in yet.
 
+## Rulings (2026-12-23, solo play and the marching order)
+
+- Pick 1 to 4 heroes before a run. Alone, places send one less threat. A lone hero who falls must crawl out or die.
+- The marching order is set on the chart and in the pause menu.
+- Out of a fight, your stick walks whoever is first, and your own hero follows in their place. A fight, a blow, or reaching for a weapon or a move gives you back your own hero at once.
+- The one in front searches, disarms and opens doors. The camera sits a little further back.
+- The AI heroes walk single file in that order.
+- In co-op, a human always drives their own hero, and only the first player sets the order.
+
 ## Rulings (2026-12-23, the support crew)
 
 - **Where:** contracts hire the crew at the tavern. The endless dungeon has no town, so it starts with 4 Soldiers.

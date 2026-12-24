@@ -117,7 +117,8 @@ func setup(node_info: Dictionary) -> void:
 	# Tension shapes a node the first time you see it. After that it keeps its shape.
 	if not info.has("budget"):
 		# Threat is set for two heroes. Bigger parties meet more denizens.
-		info.budget = info.threat + Tension.extra_enemies() + maxi(0, Run.party.size() - 2)
+		# A lone hero meets one less: solo is meant to be risky, not a pair's fight.
+		info.budget = maxi(info.threat + Tension.extra_enemies() + maxi(0, Run.party.size() - 2) - (1 if Run.party.size() == 1 else 0), 1)
 		info.trap_chance = Tension.trap_chance() + (0.25 if info.kind == "cache" else 0.0)
 		Run.settle_omen(info)
 		if "swarm" in info.omens:
@@ -169,6 +170,7 @@ func _ready() -> void:
 	Events.pack_challenged.connect(_on_pack_challenged)
 	Events.pack_resolved.connect(_on_pack_resolved)
 	Events.fighter_died.connect(_on_fighter_died)
+	Events.hit_resolved.connect(_on_struck)
 	Events.item_found.connect(func(item: Dictionary, finder: Node3D, at: Vector3) -> void: stow(item, finder as Fighter, at))
 	Events.fighter_downed.connect(_on_fighter_downed)
 	Controls.seat_dropped.connect(_on_seat_dropped)
@@ -781,6 +783,45 @@ func _new_player(seat: Seat) -> PlayerController:
 	p.case_requested.connect(func(who: PlayerController) -> void: case_requested.emit(who))
 	add_child(p)
 	return p
+
+
+# --- Marching order ---
+
+const CALM_TO_LEAD := 2.0         ## seconds of quiet before the one in front leads again
+## When a hero of the party was last struck, or struck at.
+var _last_struck := -100.0
+
+
+## The party in marching order, those standing and inside.
+func marching_line() -> Array[Fighter]:
+	var line: Array[Fighter] = []
+	for i in Run.march():
+		if i < heroes.size() and heroes[i].is_up() and heroes[i].visible and not heroes[i].escaped:
+			line.append(heroes[i])
+	return line
+
+
+## Who walks in front for this player: the first in line nobody else is driving. Null with no order set.
+func point_man(for_player: PlayerController) -> Fighter:
+	if Run.marching.is_empty() or for_player != player:
+		return null
+	for hero in marching_line():
+		if driver(hero) in [null, for_player]:
+			return hero
+	return null
+
+
+## No fight on, nobody hunting the party, and nobody struck lately: the one in front may lead.
+func calm() -> bool:
+	if Tension.fighting or clock - _last_struck < CALM_TO_LEAD:
+		return false
+	return not packs.any(func(p: Pack) -> bool:
+		return p.active_members().any(func(m: Fighter) -> bool: return m.brain.mood == EnemyBrain.Mood.COMBAT))
+
+
+func _on_struck(_attacker: Node3D, victim: Node3D, _result: int, _at: Vector3) -> void:
+	if victim in heroes or _attacker in heroes:
+		_last_struck = clock
 
 
 ## The player driving this hero, if anyone is.
@@ -2035,3 +2076,8 @@ func _update_leaders() -> void:
 				break
 	for hero in heroes:
 		hero.brain.leader = lead
+	# Out of a fight with someone else leading, single file: each follows the one ahead of them.
+	if player.leading:
+		var line := marching_line()
+		for i in range(1, line.size()):
+			line[i].brain.leader = line[i - 1]

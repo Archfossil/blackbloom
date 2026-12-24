@@ -36,6 +36,8 @@ var _kneeling: Fighter
 var _contract := ""
 ## Heroes the players have chosen so far, in seat order.
 var _chosen: Array[CharacterSheet] = []
+## How many heroes go down: the players' own, and companions to make up the rest. 1 is solo.
+var _party_size := HeroKits.PARTY_SIZE
 ## Host: which online player is choosing their hero, counting the guests' seats, or -1.
 var _asking := -1
 ## Host: a run is on, so the screens between places are shown to guests.
@@ -322,6 +324,13 @@ func _choose_for() -> void:
 	for sheet: CharacterSheet in choices:
 		entries.append(["%s, %s" % [sheet.name, sheet.job], _picked.bind(sheet)])
 	entries.append(["Random", func() -> void: _picked(choices.pick_random())])
+	if i == 0:
+		var least := maxi(Controls.local_seats().size() + Controls.remote_seats().size(), 1)
+		_party_size = clampi(_party_size, least, HeroKits.PARTY_SIZE)
+		entries.append(["Party: %s" % _party_words(), func() -> void:
+			_party_size = least if _party_size >= HeroKits.PARTY_SIZE else _party_size + 1
+			_choose_for.call_deferred(),
+			"How many heroes go down. Companions make up the numbers. Alone, the dungeon sends one less against you, and nobody comes to pick you up."])
 	entries.append(["Back", _unpick])
 	var lines := _intro()
 	if Controls.sharing():
@@ -330,8 +339,12 @@ func _choose_for() -> void:
 	_ui.add_child(MenuScreen.create("Player %d: who are you?" % (i + 1) if Controls.sharing() else "Who are you?", lines, entries, _unpick))
 
 
+func _party_words() -> String:
+	return "alone" if _party_size == 1 else "%d heroes" % _party_size
+
+
 func _intro() -> Array[String]:
-	var lines: Array[String] = ["Three companions go down with you."]
+	var lines: Array[String] = [["You go down alone.", "One companion goes down with you.", "Two companions go down with you.", "Three companions go down with you."][_party_size - 1]]
 	if Run.CONTRACTS.has(_contract):
 		lines.assign(Run.CONTRACTS[_contract].intro)
 	return lines
@@ -350,7 +363,7 @@ func _picked(sheet: CharacterSheet) -> void:
 ## Seats take heroes in order, so someone who leaves it to the companions still holds their place.
 func _ask_guests(next: int) -> void:
 	var remote := Controls.remote_seats()
-	if next >= remote.size() or _chosen.size() >= HeroKits.PARTY_SIZE:
+	if next >= remote.size() or _chosen.size() >= maxi(_party_size, Controls.local_seats().size()):
 		_asking = -1
 		begin_with(_chosen[0])
 		return
@@ -367,7 +380,7 @@ func _ask_guests(next: int) -> void:
 func _companion_for(asked: int) -> void:
 	if _asking != asked:
 		return
-	_chosen.append(HeroKits.fill_party_with(_chosen)[_chosen.size()])
+	_chosen.append(HeroKits.fill_party_with(_chosen, _chosen.size() + 1)[_chosen.size()])
 	_ask_guests(asked + 1)
 
 
@@ -440,10 +453,10 @@ func begin_with(lead: CharacterSheet, forced_seed := 0, in_town := true) -> void
 		chosen = _chosen.duplicate()
 	_chosen.clear()
 	if in_town and Run.has_town(_contract):
-		Run.start_party(HeroKits.fill_party_with(chosen), forced_seed, _contract, true)
+		Run.start_party(HeroKits.fill_party_with(chosen, _party_size), forced_seed, _contract, true)
 		_start_in_town()
 		return
-	Run.start_party(HeroKits.fill_party_with(chosen), forced_seed, _contract)
+	Run.start_party(HeroKits.fill_party_with(chosen, _party_size), forced_seed, _contract)
 	if JourneyCards.DECKS.has(_contract):
 		Run.journey = Journey.out_to(_contract, Run.seed_value)
 		show_caravan()
@@ -468,6 +481,7 @@ func show_map() -> void:
 	var chart := MapScreen.new()
 	chart.travel.connect(travel_to)
 	chart.rest.connect(_map_rest)
+	chart.marching.connect(_marching.bind(show_map))
 	chart.leave.connect(confirm_extract)
 	chart.descend.connect(func() -> void:
 		Run.descend()
@@ -523,8 +537,58 @@ func pause() -> void:
 		["Lock-on: %s" % ("toggle" if Controls.lock_is_toggle else "hold"), _toggle_lock_mode],
 		["Graphics: %s" % Graphics.label(), _choose_graphics.bind(pause), "How the world is lit and graded.\n\n" + Graphics.TEXT[Graphics.current()]],
 		["Players: %d" % Controls.local_seats().size(), _change_players],
+		["Marching order: %s first" % Run.party[Run.march()[0]].data.name, _marching.bind(pause), MARCHING_TEXT],
 		["Leave the game" if Net.is_guest() else "Abandon the run", _abandon],
 	], resume, 0.88))
+
+
+const MARCHING_TEXT := "Who walks first. Out of a fight, you walk whoever is first in line, and your own hero follows in their place. The moment a fight starts, or you reach for a weapon or a move, you're your own hero again."
+
+
+## Set the marching order. back: the screen to go back to (the pause menu, or the chart).
+func _marching(back: Callable, note := "") -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	var order := Run.march()
+	for n in order.size():
+		var member: Dictionary = Run.party[order[n]]
+		lines.append("%d. %s, %s%s%s" % [n + 1, member.data.name, member.data.get("job", member.id), " (you)" if order[n] == Run.lead else "",
+			"" if member.alive else " - dead"])
+	lines.append(MARCHING_TEXT)
+	var entries: Array = []
+	for i in order:
+		if not Run.party[i].alive:
+			continue
+		var name: String = Run.party[i].data.name
+		if order[0] != i:
+			entries.append(["%s walks first" % name, func() -> void:
+				Run.march_first(i)
+				_marched()
+				_marching.call_deferred(back, "%s takes the front." % name)])
+		if order[-1] != i:
+			entries.append(["%s walks last" % name, func() -> void:
+				Run.march_last(i)
+				_marched()
+				_marching.call_deferred(back, "%s brings up the rear." % name)])
+	if not Run.marching.is_empty():
+		entries.append(["You walk first, as ever", func() -> void:
+			Run.marching.clear()
+			_marched()
+			_marching.call_deferred(back, "You lead again.")])
+	entries.append(["Back", func() -> void: back.call_deferred()])
+	if _level:
+		_ask("Marching order", lines, entries, back)
+	else:
+		_clear()
+		_ui.add_child(MenuScreen.create("Marching order", lines, entries, back))
+
+
+## The order changed: whoever was walking in front gives way to the new one.
+func _marched() -> void:
+	if _level and _level.player:
+		_level.player.stop_leading()
+		_level._update_leaders()
 
 
 func _paused_with(menu: MenuScreen) -> void:

@@ -13,7 +13,17 @@ const SHIELD_HOLD := 0.2          ## with a shield on, hold X this long and it's
 
 var level: NodeLevel
 var seat: Seat = Controls.seats[0]
+## Who you drive right now: your own hero, or whoever leads the marching order while all is quiet.
 var fighter: Fighter
+## The hero you are. Every fight starts with you as them.
+var own: Fighter
+## Driving the one in front of the marching order, not your own hero.
+var leading := false
+var _calm := 0.0
+var _told_lead := false
+## Any of these, pressed while someone else leads, hands you back your own hero at once.
+const SNAP_BACK: Array[String] = ["light", "heavy", "special_1", "special_2", "lock_on", "lock_toggle",
+	"ability_up", "ability_right", "ability_down", "ability_left"]
 ## Nobody left in here for you to drive: the camera follows someone else's hero.
 var watching: Fighter
 ## Your controller dropped out: the AI has your hero until it's back.
@@ -63,10 +73,15 @@ func _ready() -> void:
 	add_child(camera)
 
 
-func take(next: Fighter) -> void:
+## as_point: walking the one in front for a while, as yourself still.
+func take(next: Fighter, as_point := false) -> void:
 	if is_instance_valid(fighter) and fighter.brain is AllyBrain and fighter != next:
 		fighter.brain.active = true
 	fighter = next
+	if not as_point:
+		own = next
+		leading = false
+	camera.wide = as_point
 	watching = null
 	if fighter.brain is AllyBrain:
 		fighter.brain.active = false
@@ -77,6 +92,42 @@ func take(next: Fighter) -> void:
 	sprinting = false
 	camera.driving = true
 	camera.follow(fighter)
+
+
+## The marching order: out of a fight, the one in front leads and you walk them. A fight, a blow,
+## or reaching for a weapon or a move gives you back your own hero.
+func _march(delta: float) -> void:
+	if leading:
+		var pressed := SNAP_BACK.any(func(action: String) -> bool: return seat.just_pressed(action)) \
+			or seat.just_pressed("swap_hero")
+		if pressed or not level.calm() or not is_instance_valid(own) or not own.is_up() or not fighter.is_up() \
+				or level.point_man(self) != fighter:
+			stop_leading()
+		return
+	if not enabled or not level.ready_to_play or fighter != own or not own.is_up() or not level.calm():
+		_calm = 0.0
+		return
+	_calm += delta
+	var point := level.point_man(self)
+	if _calm >= NodeLevel.CALM_TO_LEAD and point and point != own:
+		var me := own
+		take(point, true)
+		own = me
+		leading = true
+		level._update_leaders()
+		if not _told_lead:
+			_told_lead = true
+			Events.say("%s walks first. A fight gives you back %s." % [point.display_name, own.display_name], Color("d8b65a"))
+
+
+func stop_leading() -> void:
+	if not leading:
+		return
+	leading = false
+	_calm = 0.0
+	if is_instance_valid(own):
+		take(own)
+	level._update_leaders()
 
 
 ## Watch another hero until you have one of your own again.
@@ -122,6 +173,7 @@ func _physics_process(delta: float) -> void:
 	if watching:
 		_watch(delta)
 		return
+	_march(delta)
 	at_risk = FriendlyFire.at_risk(fighter) if enabled else {}
 	for hero in level.party_fighters():
 		if level.driver(hero) in [self, null]:
