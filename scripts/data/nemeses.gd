@@ -37,7 +37,8 @@ const SHAPES := {
 		"rises": true,              ## what dies near it gets up in its court
 		"block": 0.45, "parry": 0.15, "react": 0.26, "heavy": 0.4, "rest": [0.8, 1.6], "dirs": [1.2, 1.0, 0.9, 1.0],
 		"treasure": "Memento Mori", "finds": ["A dead king's crown", "A fistful of grave-gold", "A bone reliquary"],
-		"look": {"body": Color("3a3430"), "trim": Color("b08a3a"), "skin": Color("9a8f78"), "scale": 1.18, "bulk": 1.1, "helm": true, "eyes": Color("c9f0ff")},
+		"look": {"body": Color("3a3430"), "trim": Color("b08a3a"), "skin": Color("9a8f78"), "scale": 1.18, "bulk": 1.1, "helm": true, "eyes": Color("c9f0ff"),
+			"people": "dead", "crown": true, "tabard": true, "pauldrons": true, "cloak": 1.1},
 	},
 	"warden": {
 		"name": "The Stone Warden", "ritual": "Call the Stone Warden",
@@ -49,7 +50,8 @@ const SHAPES := {
 		"through_walls": true, "push": 8.0, "quakes": true, "steady": true,
 		"block": 0.3, "parry": 0.0, "react": 0.34, "heavy": 0.5, "rest": [1.0, 1.9], "dirs": [1.4, 1.0, 0.8, 1.0],
 		"treasure": "Vestiges", "finds": ["A rune-stone", "An engine fragment", "A warding nail"],
-		"look": {"body": Color("57534c"), "trim": Color("3d3a35"), "skin": Color("6b665c"), "scale": 1.35, "bulk": 1.6, "helm": true, "eyes": Color("e0913a")},
+		"look": {"body": Color("57534c"), "trim": Color("3d3a35"), "skin": Color("6b665c"), "scale": 1.35, "bulk": 1.6, "helm": true, "eyes": Color("e0913a"),
+			"stone": true, "pauldrons": true, "hunch": 0.15, "arms": 1.15},
 	},
 	"saint": {
 		"name": "The Fallen Saint", "ritual": "Call the Fallen Saint",
@@ -58,7 +60,8 @@ const SHAPES := {
 		"vow": true, "halo": true, "penance": true,
 		"block": 0.55, "parry": 0.2, "react": 0.22, "heavy": 0.4, "rest": [0.7, 1.4], "dirs": [1.1, 1.0, 1.0, 1.0],
 		"treasure": "Ornaments", "finds": ["A blackened censer", "A saint's finger-bone", "A broken halo"],
-		"look": {"body": Color("1e1c22"), "trim": Color("d9cf9a"), "skin": Color("e8e0c0"), "scale": 1.12, "bulk": 1.2, "helm": true, "eyes": Color("fff6c8")},
+		"look": {"body": Color("1e1c22"), "trim": Color("d9cf9a"), "skin": Color("e8e0c0"), "scale": 1.12, "bulk": 1.2, "helm": true, "eyes": Color("fff6c8"),
+			"tabard": true, "pauldrons": true, "cloak": 1.0},
 	},
 	"eater": {
 		"name": "The Lantern-Eater", "ritual": "Call the Lantern-Eater",
@@ -67,7 +70,8 @@ const SHAPES := {
 		"eats_light": true, "shadow_body": true, "snuffs": true, "howls": true, "howl_word": "whispers",
 		"block": 0.1, "parry": 0.0, "react": 0.26, "heavy": 0.35, "rest": [0.6, 1.3], "dirs": [1.0, 1.2, 1.0, 1.2],
 		"treasure": "Enigmas", "finds": ["A lightless lens", "A shard of black glass", "A riddle in no language"],
-		"look": {"body": Color("050507"), "trim": Color("0d0c10"), "skin": Color("08070a"), "scale": 1.2, "bulk": 0.8, "helm": false, "eyes": Color("6a5cff")},
+		"look": {"body": Color("050507"), "trim": Color("0d0c10"), "skin": Color("08070a"), "scale": 1.2, "bulk": 0.8, "helm": false, "eyes": Color("6a5cff"),
+			"robe": true, "hood": true, "cloak": 1.2, "hunch": 0.35, "arms": 1.35},
 	},
 }
 ## The order a shrine draws from, and Clerics and Wizards choose among.

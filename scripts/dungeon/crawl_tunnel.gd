@@ -233,7 +233,20 @@ static func build(way: Way, tiles: Array[Stitcher.Placed], parent: Node3D) -> Ar
 			grate.size = Vector3(INSIDE, HIGH, 0.15)
 			grate.use_collision = true
 			grate.collision_layer = 1
-			grate.material = load("res://materials/door.tres")
+			var iron := StandardMaterial3D.new()
+			iron.albedo_color = Color("2c2a28")
+			iron.metallic = 0.6
+			iron.roughness = 0.55
+			iron.albedo_texture = Rig.grime()
+			iron.uv1_triplanar = true
+			grate.material = iron
+			# Bars, not a slab: slots between them show the light past it.
+			for i in 5:
+				var slot := CSGBox3D.new()
+				slot.operation = CSGShape3D.OPERATION_SUBTRACTION
+				slot.size = Vector3(0.17, HIGH - 0.24, 0.4)
+				slot.position = Vector3(-INSIDE * 0.5 + 0.2 + i * 0.33, 0, 0)
+				grate.add_child(slot)
 			parent.add_child(grate)
 			grate.global_transform = at * Transform3D(Basis.IDENTITY, Vector3(0, HIGH * 0.5, -0.4))
 	return [zone, grate]

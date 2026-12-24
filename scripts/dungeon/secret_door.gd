@@ -93,7 +93,12 @@ func reveal(by: Fighter, say := true) -> void:
 	if found:
 		return
 	found = true
-	if wall:
+	if wall and wall.material is ShaderMaterial:
+		var stone := wall.material.duplicate() as ShaderMaterial  # dressed stone (materials/stone.gdshader)
+		stone.set_shader_parameter("glow", FOUND_GLOW)
+		stone.set_shader_parameter("glow_energy", 0.35)
+		wall.material = stone
+	elif wall:
 		var mat := (wall.material as StandardMaterial3D).duplicate() as StandardMaterial3D if wall.material is StandardMaterial3D else StandardMaterial3D.new()
 		mat.emission_enabled = true
 		mat.emission = FOUND_GLOW

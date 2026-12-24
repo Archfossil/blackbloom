@@ -773,6 +773,44 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
   - A glint of gold over every chest in a side room.
   - A draught of cool light past each barred grate, hinting at the way round to it.
 
+## Art: `scripts/combat/rig.gd`, `scripts/combat/creature_rig.gd`, `materials/stone.gdshader`
+
+Everything is built in code from low-poly shapes: tapered cylinders, faceted orbs and boxes. The style is dark fantasy: chunky, desaturated, worn with a shared grime noise (`Rig.grime`), no outlines. No faces are modelled: heads are hooded, helmed or in shadow, with glowing eyes. `Rig`'s calls (`setup`, `pose`, `flash`, `recoil`) are the seam where real models can go in later.
+- **People** (`Rig`). Legs have a thigh, knee, shin and boot. The spine bends at the waist (`hunch`). The arms are two-bone IK, elbows out and down, reaching for where the hand is posed.
+  - The pose code is as before. On top of it: knees bend in the stride, the body breathes, and cloaks swing behind as the spine leans.
+  - **Callings** read in silhouette, from `look.calling`:
+    - Fighter: pauldrons and a mail skirt;
+    - Paladin: plate, tabard and cape;
+    - Cleric: robe-tabard and the hearth sash;
+    - Rogue: hood, mask and short cloak;
+    - Ranger: long cloak and quiver;
+    - Wizard: tall hat and robe.
+  - **Peoples** (`Rig.PEOPLES`, `look.people`) set arm reach, hunch, ears and tusks:
+    - goblins are small and long-armed;
+    - hobgoblins upright and armoured;
+    - orcs broad and hunched;
+    - the dead thin and stooped.
+  - Lineages add ears (Elf, Fey, Goblin) or tusks (Orc). Elites wear a crest on the helm.
+  - Other look keys: `helm`, `hood`, `mask`, `robe`, `tabard`, `pauldrons`, `cloak` (its length), `crown`, `bones`, `quiver`, `stone`.
+- **Creatures** (`CreatureRig`): rat, wolf, hound, spider, ooze. Legs are jointed. Hind legs stand thigh-forward and hock-back, and lift their paws as they swing. Muzzles, ears and tails are tapered. The spider's legs splay fore and aft.
+- **Nemeses**:
+  - the Hound Below: roots along its spine and a jaw;
+  - the Hollow King: a crown round his helm, a tabard and a cloak;
+  - the Stone Warden: made of the walls' own masonry (`look.stone`, the stone shader with its blocks fixed to the body);
+  - the Fallen Saint: tabard, cloak and pauldrons;
+  - the Lantern-Eater: a hooded, robed, stooped shadow with long arms.
+- **Walls and floors** (`materials/stone.gdshader`): triplanar, in world space, so the hand-edited tiles needed no new UVs.
+  - Walls are running-bond blocks; floors are flagstones.
+  - Each block gets its own shade. Grime streaks down walls and lies in patches on floors. Edges are worn, and broad soot and damp patches stop any two stretches from looking alike.
+  - The normals bend along the joints, so torchlight catches the block edges.
+  - Found hidden doors glow through the shader's `glow`.
+- **Props** (`Interactable.post`, `Interactable.piece`):
+  - chests are banded, with an arched lid and a lock;
+  - torches sit in iron brackets, with a flame and a hot core;
+  - crawlway grates are iron with slots cut through.
+- **Cost.** About 40–60 small meshes a body, on shared materials. The art doesn't change with the graphics preset: Plain draws the same bodies and stone, and still goes without the fog, bounced light and soft shadows the other looks add. Not yet measured on a slow machine.
+- `tests/shots_beasts.tscn` lines up every denizen, creature and Nemesis side-on under a lamp, to judge the bodies.
+
 ## Support crew: `scripts/core/crew.gd`, `scripts/data/followers.gd`
 
 - **Who.** `Run.crew` has Soldiers (a number) and Followers (named, each with a template, Archetype, level, Loyalty and post). The endless dungeon starts with 4 Soldiers and no Followers. Contracts hire both at the tavern: a Soldier costs 10 coin, a Follower 30.

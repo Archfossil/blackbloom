@@ -59,12 +59,27 @@ func _build() -> void:
 	pass
 
 
-## Little helper so props can be a few lines of greybox.
-func block(size: Vector3, at: Vector3, color: Color, glow := 0.0) -> MeshInstance3D:
-	var mesh := MeshInstance3D.new()
+## Little helpers so props can be a few lines: a box, or a tapered post (a cone with top 0).
+func block(size: Vector3, at: Vector3, color: Color, glow := 0.0, parent: Node3D = null) -> MeshInstance3D:
 	var box := BoxMesh.new()
 	box.size = size
-	mesh.mesh = box
+	return piece(box, at, color, glow, parent)
+
+
+func post(bottom: float, top: float, height: float, at: Vector3, color: Color, glow := 0.0, parent: Node3D = null, sides := 8) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.bottom_radius = bottom
+	mesh.top_radius = top
+	mesh.height = height
+	mesh.radial_segments = sides
+	mesh.rings = 1
+	return piece(mesh, at, color, glow, parent)
+
+
+## Worn like everything else (Rig.grime), unless it glows.
+func piece(shape: Mesh, at: Vector3, color: Color, glow := 0.0, parent: Node3D = null) -> MeshInstance3D:
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = shape
 	mesh.position = at
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
@@ -73,6 +88,11 @@ func block(size: Vector3, at: Vector3, color: Color, glow := 0.0) -> MeshInstanc
 		mat.emission_enabled = true
 		mat.emission = color
 		mat.emission_energy_multiplier = glow
+	else:
+		mat.albedo_color = color.lightened(0.08)
+		mat.albedo_texture = Rig.grime()
+		mat.uv1_triplanar = true
+		mat.uv1_scale = Vector3.ONE * 2.5
 	mesh.material_override = mat
-	add_child(mesh)
+	(parent if parent else self).add_child(mesh)
 	return mesh

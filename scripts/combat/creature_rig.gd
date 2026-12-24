@@ -30,23 +30,24 @@ func _build_rat(look: Dictionary) -> void:
 	var fur := _mat(look.body)
 	var bare := _mat(look.skin)
 	_ball(Vector3(0.42, 0.4, 0.8), Vector3(0, 0.42, 0.1), fur)
-	_ball(Vector3(0.28, 0.27, 0.42), Vector3(0, 0.5, -0.45), fur)
-	_ball(Vector3(0.12, 0.11, 0.2), Vector3(0, 0.45, -0.68), bare)
+	_ball(Vector3(0.3, 0.3, 0.36), Vector3(0, 0.46, -0.3), fur)       # the haunches of its neck
+	_snout(Vector3(0, 0.47, -0.42), 0.15, 0.03, 0.4, fur)
+	_ball(Vector3(0.07, 0.06, 0.07), Vector3(0, 0.45, -0.66), bare)    # the nose
 	for x: float in [-0.12, 0.12]:
-		_ball(Vector3(0.13, 0.15, 0.04), Vector3(x, 0.66, -0.36), bare)
-		_glow_box(Vector3(x * 0.75, 0.55, -0.62), look.eyes)
+		_ball(Vector3(0.14, 0.15, 0.04), Vector3(x, 0.62, -0.34), bare)
+		_glow_box(Vector3(x * 0.62, 0.54, -0.52), look.eyes)
 		for z: float in [-0.22, 0.36]:
-			var hip := Node3D.new()
-			hip.position = Vector3(x * 1.3, 0.3, z)
-			_body.add_child(hip)
-			_box(hip, Vector3(0.08, 0.3, 0.1), Vector3(0, -0.15, 0), bare)
-			_legs.append(hip)
+			_leg(Vector3(x * 1.3, 0.3, z), 0.3, 0.045, bare, bare, z > 0.0)
 	_tail = Node3D.new()
 	_tail.position = Vector3(0, 0.4, 0.48)
 	_body.add_child(_tail)
-	_box(_tail, Vector3(0.05, 0.05, 0.7), Vector3(0, 0, 0.35), bare)
+	_taper(_tail, 0.045, 0.012, 0.75, Vector3(0, 0, 0.37), bare).rotation.x = PI * 0.5
 	if look.get("crown", false):
-		_box(_body, Vector3(0.2, 0.1, 0.2), Vector3(0, 0.72, -0.42), _mat(Color("c9a03a"), 0.8, 0.4))
+		var gold := _mat(Color("c9a03a"), 0.8, 0.4)
+		_taper(_body, 0.11, 0.13, 0.08, Vector3(0, 0.66, -0.3), gold, 6)
+		for i in 5:
+			var a := TAU * i / 5.0
+			_taper(_body, 0.025, 0.0, 0.08, Vector3(0.12 * cos(a), 0.74, -0.3 + 0.12 * sin(a)), gold, 4)
 
 
 ## A hound the size of a cart, of black roots and smoke. Moves like the rat: legs and a tail.
@@ -57,51 +58,47 @@ func _build_hound(look: Dictionary) -> void:
 	smoke.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_ball(Vector3(0.95, 0.95, 1.9), Vector3(0, 1.25, 0.1), hide)
 	_ball(Vector3(1.05, 1.05, 0.9), Vector3(0, 1.45, -0.55), hide)        # the shoulders
-	_ball(Vector3(0.6, 0.6, 0.75), Vector3(0, 1.75, -1.15), hide)         # the head, low and forward
-	_ball(Vector3(0.38, 0.3, 0.55), Vector3(0, 1.58, -1.55), hide)        # the muzzle
+	_ball(Vector3(0.6, 0.6, 0.7), Vector3(0, 1.75, -1.1), hide)           # the head, low and forward
+	_snout(Vector3(0, 1.62, -1.3), 0.25, 0.13, 0.55, hide)                # the muzzle
+	var jaw := _snout(Vector3(0, 1.48, -1.28), 0.17, 0.09, 0.45, root)
+	jaw.rotation.x = -PI * 0.5 + 0.25
 	for x: float in [-0.17, 0.17]:
-		_glow_box(Vector3(x, 1.85, -1.45), look.eyes)
-		_box(_body, Vector3(0.12, 0.3, 0.1), Vector3(x * 1.3, 2.1, -1.05), hide)   # ears
+		_glow_box(Vector3(x, 1.86, -1.4), look.eyes)
+		_taper(_body, 0.1, 0.0, 0.38, Vector3(x * 1.4, 2.12, -1.0), hide, 4).rotation = Vector3(0.3, 0, -x * 1.2)   # ears
 		for z: float in [-0.55, 0.65]:
-			var hip := Node3D.new()
-			hip.position = Vector3(x * 2.4, 1.0, z)
-			_body.add_child(hip)
-			_box(hip, Vector3(0.22, 1.0, 0.26), Vector3(0, -0.5, 0), hide)
-			_box(hip, Vector3(0.28, 0.12, 0.38), Vector3(0, -0.96, -0.08), root)
-			_legs.append(hip)
+			_leg(Vector3(x * 2.4, 1.05, z), 1.05, 0.15, hide, root, z > 0.0)
 	for i in 7:  # roots twisting through the hide
-		var strand := _box(_body, Vector3(0.07, 0.07, 1.4), Vector3(0.36 * sin(i * 1.7), 1.1 + 0.12 * (i % 4), 0.1 - 0.12 * i), root)
-		strand.rotation = Vector3(0.4 * cos(i * 2.3), 0.6 * sin(i * 1.3), 0.0)
+		var strand := _taper(_body, 0.05, 0.02, 0.9, Vector3(0.42 * sin(i * 1.7), 1.15 + 0.1 * (i % 4), 0.35 - 0.12 * i), root, 5)
+		strand.rotation = Vector3(PI * 0.5 + 0.15 * cos(i * 2.3), 0.2 * sin(i * 1.3), 0.0)
 	for i in 5:  # smoke coming off its back
 		_ball(Vector3(0.5, 0.4, 0.5) * (1.0 - 0.1 * i), Vector3(0.2 * sin(i * 2.0), 1.85 + 0.12 * i, 0.5 - 0.3 * i), smoke)
+	for i in 4:  # a ridge of root along its spine
+		_taper(_body, 0.08, 0.0, 0.35, Vector3(0, 1.95 - 0.08 * i, -0.4 + 0.35 * i), root, 4).rotation.x = 0.5
 	_tail = Node3D.new()
 	_tail.position = Vector3(0, 1.4, 0.95)
 	_body.add_child(_tail)
-	_box(_tail, Vector3(0.12, 0.12, 0.9), Vector3(0, 0.15, 0.45), root).rotation.x = -0.4
+	_taper(_tail, 0.12, 0.03, 1.0, Vector3(0, 0.15, 0.45), root, 5).rotation.x = PI * 0.5 - 0.4
 
 
 ## Lean and long-legged, head low, tail out behind.
 func _build_wolf(look: Dictionary) -> void:
 	var fur := _mat(look.body, 0.0, 0.95)
 	var dark := _mat(look.skin, 0.0, 0.95)
-	_ball(Vector3(0.48, 0.5, 1.05), Vector3(0, 0.78, 0.1), fur)
-	_ball(Vector3(0.52, 0.56, 0.5), Vector3(0, 0.86, -0.32), fur)        # the ruff
-	_ball(Vector3(0.32, 0.32, 0.4), Vector3(0, 0.98, -0.62), fur)        # the head
-	_ball(Vector3(0.16, 0.14, 0.3), Vector3(0, 0.9, -0.86), dark)        # the muzzle
+	_ball(Vector3(0.46, 0.5, 1.05), Vector3(0, 0.8, 0.12), fur)
+	_ball(Vector3(0.54, 0.6, 0.52), Vector3(0, 0.88, -0.3), fur)         # the ruff
+	_ball(Vector3(0.3, 0.3, 0.34), Vector3(0, 0.98, -0.6), fur)          # the head
+	_snout(Vector3(0, 0.93, -0.7), 0.12, 0.05, 0.3, dark)                # the muzzle
 	for x: float in [-0.09, 0.09]:
-		_glow_box(Vector3(x, 1.03, -0.78), look.eyes)
-		_box(_body, Vector3(0.07, 0.16, 0.05), Vector3(x * 1.2, 1.2, -0.56), dark)   # ears
+		_glow_box(Vector3(x, 1.03, -0.74), look.eyes)
+		_taper(_body, 0.055, 0.0, 0.18, Vector3(x * 1.2, 1.18, -0.56), dark, 4).rotation.z = -x * 2.0   # ears
 		for z: float in [-0.3, 0.42]:
-			var hip := Node3D.new()
-			hip.position = Vector3(x * 1.6, 0.62, z)
-			_body.add_child(hip)
-			_box(hip, Vector3(0.1, 0.62, 0.12), Vector3(0, -0.31, 0), fur)
-			_box(hip, Vector3(0.12, 0.06, 0.16), Vector3(0, -0.6, -0.03), dark)
-			_legs.append(hip)
+			_leg(Vector3(x * 1.7, 0.68, z), 0.68, 0.07, fur, dark, z > 0.0)
+	if look.has("collar"):
+		_taper(_body, 0.24, 0.22, 0.07, Vector3(0, 0.9, -0.5), _mat(look.collar), 8).rotation.x = 1.2
 	_tail = Node3D.new()
-	_tail.position = Vector3(0, 0.85, 0.6)
+	_tail.position = Vector3(0, 0.88, 0.6)
 	_body.add_child(_tail)
-	_box(_tail, Vector3(0.12, 0.12, 0.55), Vector3(0, -0.1, 0.25), dark).rotation.x = 0.5
+	_taper(_tail, 0.08, 0.03, 0.6, Vector3(0, -0.12, 0.25), fur, 6).rotation.x = PI * 0.5 + 0.5
 
 
 ## A body the size of a pony's, slung low between eight bent legs.
@@ -110,23 +107,29 @@ func _build_spider(look: Dictionary) -> void:
 	var hair := _mat(look.skin)
 	_ball(Vector3(0.9, 0.7, 1.1), Vector3(0, 0.75, 0.55), shell)          # the abdomen
 	_ball(Vector3(0.6, 0.45, 0.6), Vector3(0, 0.65, -0.2), shell)         # the head and thorax
+	_ball(Vector3(0.7, 0.45, 0.6), Vector3(0, 0.98, 0.8), shell)          # the hump of the abdomen
+	for i in 6:  # bristles along its back
+		_taper(_body, 0.03, 0.0, 0.18, Vector3(0.18 * sin(i * 2.1), 1.12, 0.3 + 0.15 * i), hair, 3).rotation.x = 0.4
 	for i in 4:
 		_glow_box(Vector3(-0.12 + 0.08 * i, 0.78, -0.48), look.eyes)
+	_glow_box(Vector3(-0.06, 0.84, -0.44), look.eyes)
+	_glow_box(Vector3(0.06, 0.84, -0.44), look.eyes)
 	for x: float in [-1.0, 1.0]:
 		for i in 4:
 			var hip := Node3D.new()
 			hip.position = Vector3(x * 0.25, 0.7, -0.4 + 0.22 * i)
-			hip.rotation.z = x * 0.9
+			hip.rotation = Vector3(0, x * (0.75 - 0.5 * i), x * 0.9)   # fore legs reach forward, hind legs back
 			_body.add_child(hip)
-			_box(hip, Vector3(0.07, 0.07, 0.07), Vector3.ZERO, hair)
-			_box(hip, Vector3(0.6, 0.06, 0.06), Vector3(x * 0.3, 0, 0), hair)
-			_box(hip, Vector3(0.06, 0.75, 0.06), Vector3(x * 0.6, -0.35, 0), hair).rotation.z = -x * 0.9
+			_orb(hip, 0.05, Vector3.ZERO, shell)
+			_taper(hip, 0.06, 0.045, 0.6, Vector3(x * 0.3, 0, 0), hair, 5).rotation.z = PI * 0.5
+			_orb(hip, 0.04, Vector3(x * 0.6, 0, 0), shell)
+			_taper(hip, 0.015, 0.045, 1.25, Vector3(x * 0.221, -0.497, 0), hair, 5).rotation.z = -x * 0.65   # splayed out, down to the floor
 			_legs.append(hip)
 	_tail = Node3D.new()        # the fangs
 	_tail.position = Vector3(0, 0.55, -0.5)
 	_body.add_child(_tail)
 	for x: float in [-0.08, 0.08]:
-		_box(_tail, Vector3(0.05, 0.18, 0.05), Vector3(x, -0.08, -0.02), hair)
+		_taper(_tail, 0.035, 0.005, 0.2, Vector3(x, -0.09, -0.02), hair, 4).rotation.x = PI - 0.3
 
 
 func _build_ooze(look: Dictionary) -> void:
@@ -183,9 +186,42 @@ func pose(f: Fighter, delta: float) -> void:
 		var reach := 1.6 if f.state == Fighter.State.WINDUP and f.time_to_impact() <= 0.15 else 0.4
 		_tail.scale.z = lerpf(_tail.scale.z, reach, k)
 		return
+	var stride := clampf(speed * 0.3, 0.0, 0.8)
 	for i in _legs.size():
-		_legs[i].rotation.x = sin(_walk + PI * float(i == 1 or i == 2)) * clampf(speed * 0.3, 0.0, 0.8)
+		var phase := _walk + PI * float(i % 4 == 1 or i % 4 == 2)
+		var hind: bool = _legs[i].get_meta("hind", false)
+		_legs[i].rotation.x = sin(phase) * stride + (0.35 if hind else 0.0)
+		if i < _knees.size():   # the foot lifts as the leg swings forward, and the hock stays bent
+			var lift := maxf(0.0, cos(phase)) * stride * 1.4
+			_knees[i].rotation.x = (-0.7 - lift * 0.5) if hind else -lift
 	_tail.rotation.y = sin(_walk * 0.5 + Time.get_ticks_msec() * 0.002) * 0.4
+
+
+## A leg from the hip down: thigh, knee and shin, and a paw on the floor. Hind legs stand with the thigh
+## forward and the hock back, the way a dog's do.
+func _leg(hip_at: Vector3, length: float, radius: float, material: Material, paw: Material, hind: bool) -> void:
+	var hip := Node3D.new()
+	hip.position = hip_at
+	_body.add_child(hip)
+	var upper := length * (0.55 if hind else 0.5) / (0.94 if hind else 1.0)
+	var lower := length * (0.45 if hind else 0.5) / (0.94 if hind else 1.0)
+	_taper(hip, radius * 0.9, radius * 1.5, upper, Vector3(0, -upper * 0.5, 0), material, 6)
+	var knee := Node3D.new()
+	knee.position = Vector3(0, -upper, 0)
+	hip.add_child(knee)
+	_orb(knee, radius * 0.95, Vector3.ZERO, material)
+	_taper(knee, radius * 0.7, radius * 0.95, lower, Vector3(0, -lower * 0.5, 0), material, 6)
+	_box(knee, Vector3(radius * 2.4, radius * 0.9, radius * 3.2), Vector3(0, -lower + radius * 0.45, -radius * 0.7), paw)
+	hip.set_meta("hind", hind)
+	_legs.append(hip)
+	_knees.append(knee)
+
+
+## A muzzle, pointing forward from where it meets the head.
+func _snout(at: Vector3, thick: float, tip: float, length: float, material: Material) -> MeshInstance3D:
+	var snout := _taper(_body, thick, tip, length, at + Vector3(0, 0, -length * 0.5), material, 6)
+	snout.rotation.x = -PI * 0.5
+	return snout
 
 
 ## An ooze shrinks as it's cut in half.
@@ -197,6 +233,8 @@ func _sphere() -> SphereMesh:
 	var ball := SphereMesh.new()
 	ball.radius = 0.5
 	ball.height = 1.0
+	ball.radial_segments = 10   # chunky facets, like the people
+	ball.rings = 6
 	return ball
 
 

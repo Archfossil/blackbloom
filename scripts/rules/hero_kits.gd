@@ -53,10 +53,10 @@ const LOOKS := {
 	"Automus": {"skin": Color("7c8087"), "bulk": 1.15},
 	"Dryad": {"skin": Color("5f7d4a"), "bulk": 0.95},
 	"Dwarf": {"skin": Color("b98d6f"), "scale": 0.88, "bulk": 1.25},
-	"Elf": {"skin": Color("d0ab86"), "scale": 1.02, "bulk": 0.88},
+	"Elf": {"skin": Color("d0ab86"), "scale": 1.02, "bulk": 0.88, "ears": true},
 	"Elirzi": {"skin": Color("8f9bb0"), "bulk": 0.85},
-	"Fey": {"skin": Color("c4a3c0"), "scale": 0.86, "bulk": 0.8},
-	"Goblin": {"skin": Color("6f8443"), "bulk": 0.85},
+	"Fey": {"skin": Color("c4a3c0"), "scale": 0.86, "bulk": 0.8, "ears": true},
+	"Goblin": {"skin": Color("6f8443"), "bulk": 0.85, "ears": true},
 	"Human": {"skin": Color("b98d6f")},
 	"Kanid": {"skin": Color("7a6248"), "bulk": 1.05},
 	"Mastodon": {"skin": Color("7d7470"), "scale": 1.15, "bulk": 1.4},
@@ -64,7 +64,7 @@ const LOOKS := {
 	"Monyi": {"skin": Color("4a4a3a"), "bulk": 0.9},
 	"Nijidi": {"skin": Color("a87f4e"), "scale": 1.0, "bulk": 0.92},
 	"Okeanis": {"skin": Color("4f7288"), "bulk": 1.05},
-	"Orc": {"skin": Color("6d7f5c"), "scale": 1.08, "bulk": 1.25},
+	"Orc": {"skin": Color("6d7f5c"), "scale": 1.08, "bulk": 1.25, "tusks": true},
 	"Raask": {"skin": Color("4f7a62"), "scale": 1.0, "bulk": 1.0},
 	"Rodentai": {"skin": Color("9a8672"), "scale": 0.85, "bulk": 0.85},
 	"Sliverkin": {"skin": Color("7fa3ad"), "bulk": 1.05},
@@ -652,6 +652,7 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 		var deft := 0.75 * (Exploits.SKILLED if "DEX (Sleight of Hand)" in sheet.specialties else 1.0)
 		out.disarm = out.disarm.map(func(seconds: float) -> float: return seconds * deft)
 	out.look.merge(LOOKS[sheet.people().lineage], true)
+	out.look.calling = sheet.job  # what they wear: the Paladin's tabard, the Wizard's hat
 	if sheet.people().size == "Small":
 		out.look.scale = minf(out.look.scale, SMALL)
 		out.small = true

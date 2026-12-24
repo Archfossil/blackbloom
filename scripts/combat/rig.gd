@@ -31,11 +31,30 @@ const END := {
 }
 const SHOULDER_R := Vector3(0.27, 1.42, 0.0)
 const SHOULDER_L := Vector3(-0.27, 1.42, 0.0)
+const WAIST := 0.95                ## the spine bends here: a hunch leans everything above it
+const UPPER_ARM := 0.31
+const FOREARM := 0.31
+const THIGH := 0.45
+const SHIN := 0.43
+## A people's build, where the look doesn't say: [arm length, hunch in radians, ears, tusks].
+const PEOPLES := {
+	"goblin": [1.2, 0.2, true, false],
+	"hobgoblin": [1.05, 0.05, true, false],
+	"orc": [1.12, 0.3, false, true],
+	"dead": [1.05, 0.12, false, false],
+}
+
+static var _grime: NoiseTexture2D
 
 var _body := Node3D.new()
-var _legs: Array[Node3D] = []
-var _arm_r: MeshInstance3D
-var _arm_l: MeshInstance3D
+var _spine := Node3D.new()         ## everything above the waist
+var _legs: Array[Node3D] = []      ## hips; each holds its thigh and a knee
+var _knees: Array[Node3D] = []
+var _arm_r: Array[MeshInstance3D] = []   ## [upper arm, forearm]
+var _arm_l: Array[MeshInstance3D] = []
+var _cloak: Node3D
+var _reach := 1.0                  ## arm length, by people
+var _hunch := 0.0
 var _hand := Node3D.new()
 var _off_hand := Node3D.new()
 var _meshes: Array[MeshInstance3D] = []
@@ -67,53 +86,137 @@ var risk := 0
 
 
 func setup(look: Dictionary, weapon_id: String) -> void:
-	var bulk: float = look.bulk
+	var bulk: float = look.get("bulk", 1.0)
 	scale = Vector3.ONE * float(look.scale)
+	var people: Array = PEOPLES.get(look.get("people", ""), [1.0, 0.0, false, false])
+	_reach = float(look.get("arms", people[0]))
+	_hunch = float(look.get("hunch", people[1]))
+	var calling: String = look.get("calling", "")
+	var armoured: bool = look.get("helm", false) or calling in ["Fighter", "Paladin"]
 	add_child(_body)
+	_spine.position.y = WAIST
+	_spine.rotation.x = -_hunch
+	_body.add_child(_spine)
 	var cloth := _mat(look.body)
-	var trim := _mat(look.trim)
+	var trim := _mat(look.trim if look.has("trim") else look.body)
 	var skin := _mat(look.skin)
-	_box(_body, Vector3(0.44 * bulk, 0.58, 0.27 * bulk), Vector3(0, 1.2, 0), cloth)
-	_box(_body, Vector3(0.46 * bulk, 0.12, 0.3 * bulk), Vector3(0, 0.95, 0), trim)
-	_box(_body, Vector3(0.66 * bulk, 0.14, 0.3 * bulk), Vector3(0, 1.46, 0), trim)
-	var head := SphereMesh.new()
-	head.radius = 0.145
-	head.height = 0.31
-	_mesh(_body, head, Vector3(0, 1.67, 0), skin)
-	if look.helm:
-		_box(_body, Vector3(0.31, 0.17, 0.33), Vector3(0, 1.79, 0.01), trim)
-	if look.get("hood", false):
-		_box(_body, Vector3(0.36, 0.3, 0.3), Vector3(0, 1.72, 0.05), cloth)
-		_box(_body, Vector3(0.36, 0.08, 0.38), Vector3(0, 1.86, 0.0), cloth)
-	if look.get("robe", false):
-		var skirt := CylinderMesh.new()
-		skirt.top_radius = 0.22
-		skirt.bottom_radius = 0.36
-		skirt.height = 0.78
-		_mesh(_body, skirt, Vector3(0, 0.56, 0), cloth)
-	if look.get("quiver", false):
-		var quiver := _box(_body, Vector3(0.13, 0.5, 0.11), Vector3(0.08, 1.3, 0.2), trim)
-		quiver.rotation.z = -0.35
-		for x: float in [-0.03, 0.0, 0.03]:
-			_box(quiver, Vector3(0.012, 0.16, 0.012), Vector3(x, 0.32, 0), _mat(Color("d9cfc0")))
-	if look.eyes != Color(0, 0, 0):
+	var plate := _mat(Color(look.body).lightened(0.15), 0.65, 0.45)
+	var dark := _mat(Color("0c0a0b"))
+	var bone := _mat(Color("d8cfb8"))
+	var w := bulk
+	# Hips and legs: a thigh, a knee, a shin and a boot each.
+	_taper(_body, 0.15 * w, 0.17 * w, 0.2, Vector3(0, 0.93, 0), trim).scale.z = 0.75
+	for x: float in [-0.1, 0.1]:
+		var hip := Node3D.new()
+		hip.position = Vector3(x * w, 0.92, 0)
+		_body.add_child(hip)
+		_taper(hip, 0.07 * w, 0.095 * w, THIGH, Vector3(0, -THIGH * 0.5, 0), cloth)
+		var knee := Node3D.new()
+		knee.position.y = -THIGH
+		hip.add_child(knee)
+		_taper(knee, 0.06 * w, 0.075 * w, SHIN, Vector3(0, -SHIN * 0.5, 0), cloth)
+		_box(knee, Vector3(0.13 * w, 0.12, 0.25), Vector3(0, -SHIN + 0.02, -0.04), trim)  # boot
+		_legs.append(hip)
+		_knees.append(knee)
+	if look.get("robe", false) or calling == "Wizard":
+		_taper(_body, 0.36 * w, 0.18 * w, 0.82, Vector3(0, 0.5, 0), cloth, 8)
+	elif calling == "Fighter":
+		_taper(_body, 0.25 * w, 0.18 * w, 0.32, Vector3(0, 0.78, 0), _mat(Color("6b6e72"), 0.7, 0.5), 8)  # mail skirt
+	# The torso, from the waist up, leaning with the spine.
+	var chest := _taper(_spine, 0.23 * w, 0.17 * w, 0.52, Vector3(0, 0.27, 0), plate if armoured else cloth)
+	chest.scale.z = 0.68
+	_taper(_spine, 0.175 * w, 0.18 * w, 0.07, Vector3(0, 0.03, 0), trim).scale.z = 0.72  # belt
+	_box(_spine, Vector3(0.1, 0.1, 0.06), Vector3(0.12 * w, -0.02, -0.12 * w), trim)  # pouch
+	if look.get("bones", false):
+		for i in 4:
+			_box(_spine, Vector3(0.3 * w, 0.025, 0.03), Vector3(0, 0.15 + i * 0.08, -0.13 * w), bone)
+	if look.get("tabard", false) or calling in ["Paladin", "Cleric"]:
+		_box(_spine, Vector3(0.26 * w, 0.82, 0.02), Vector3(0, 0.07, -0.165 * w), trim)
+	if calling == "Cleric":
+		var sash := _box(_spine, Vector3(0.07, 0.62, 0.02), Vector3(0, 0.3, -0.18 * w), _mat(Color("d2b45c")))
+		sash.rotation.z = 0.7
+	if armoured or look.get("pauldrons", false):
+		for side: float in [-1.0, 1.0]:
+			var pad := _orb(_spine, 0.12 * w, Vector3(side * 0.25 * w, 0.49, 0), plate, true)
+			pad.scale = Vector3(1.25, 0.8, 1.1)
+			pad.rotation.z = -side * 0.35
+	# Neck and head.
+	_taper(_spine, 0.06, 0.07, 0.1, Vector3(0, 0.6, -0.02), skin)
+	var head_at := Vector3(0, 0.72, -0.03)
+	var head := _orb(_spine, 0.125, head_at, skin)
+	head.scale.y = 1.12
+	var hooded: bool = (look.get("hood", false) or calling == "Rogue") and calling != "Wizard"
+	var helmed: bool = look.get("helm", false)
+	if look.get("ears", people[2]) and not hooded and not helmed:
+		for side: float in [-1.0, 1.0]:
+			var ear := _taper(_spine, 0.035, 0.0, 0.2, head_at + Vector3(side * 0.15, 0.03, 0.02), skin, 4)
+			ear.rotation = Vector3(0.4, 0, -side * 1.25)
+	if look.get("tusks", people[3]):
+		for side: float in [-1.0, 1.0]:
+			_taper(_spine, 0.018, 0.0, 0.08, head_at + Vector3(side * 0.05, -0.07, -0.11), bone, 4)
+	if helmed:
+		# A great helm down to the jaw, its crown rounded off.
+		_taper(_spine, 0.15, 0.14, 0.26, head_at + Vector3(0, -0.01, 0), plate, 8)
+		_orb(_spine, 0.14, head_at + Vector3(0, 0.12, 0), plate, true)
+		_box(_spine, Vector3(0.2, 0.025, 0.02), head_at + Vector3(0, 0.03, -0.148), dark)  # visor slit
+		_box(_spine, Vector3(0.025, 0.1, 0.02), head_at + Vector3(0, -0.04, -0.148), dark)
+		if look.get("crest", false):
+			_box(_spine, Vector3(0.035, 0.12, 0.3), head_at + Vector3(0, 0.29, 0.01), _mat(Color("8f2f2a")))
+	elif hooded:
+		# A rounded cowl over the head, its point falling down the back.
+		var cowl := _orb(_spine, 0.16, head_at + Vector3(0, 0.025, 0.025), cloth)
+		cowl.scale = Vector3(1.0, 1.05, 1.12)
+		var tail := _taper(_spine, 0.07, 0.0, 0.2, head_at + Vector3(0, -0.02, 0.19), cloth, 5)
+		tail.rotation.x = 2.3
+		_taper(_spine, 0.27 * w, 0.15, 0.13, Vector3(0, 0.52, 0), cloth, 8)  # mantle
+		_box(_spine, Vector3(0.17, 0.17, 0.02), head_at + Vector3(0, -0.01, -0.125), dark)  # the face in shadow
+	elif calling == "Wizard":
+		_taper(_spine, 0.3, 0.3, 0.02, head_at + Vector3(0, 0.1, 0), cloth, 10)  # brim
+		var crown := _taper(_spine, 0.14, 0.06, 0.28, head_at + Vector3(0, 0.25, 0.02), cloth, 7)
+		crown.rotation.x = 0.15
+		var tip := _taper(_spine, 0.06, 0.0, 0.22, head_at + Vector3(0, 0.46, 0.08), cloth, 6)
+		tip.rotation.x = 0.55
+		_box(_spine, Vector3(0.2, 0.1, 0.02), head_at + Vector3(0, -0.01, -0.125), dark)
+	if look.get("mask", false) or calling == "Rogue":
+		_box(_spine, Vector3(0.2, 0.08, 0.03), head_at + Vector3(0, -0.06, -0.12), dark)
+	if look.get("crown", false):  # a circlet of points, on the brow or round the helm
+		var gold := _mat(Color("b8963a"), 0.8, 0.4)
+		var ring_at := head_at + Vector3(0, 0.2 if helmed else 0.12, 0)
+		var r := 0.155 if helmed else 0.135
+		_taper(_spine, r, r + 0.01, 0.06, ring_at, gold, 8)
+		for i in 6:
+			var a := TAU * i / 6.0
+			_taper(_spine, 0.025, 0.0, 0.08, ring_at + Vector3(r * cos(a), 0.07, r * sin(a)), gold, 4)
+	if Color(look.get("eyes", Color(0, 0, 0))) != Color(0, 0, 0):
 		var glow := _mat(look.eyes)
 		glow.emission_enabled = true
 		glow.emission = look.eyes
 		glow.emission_energy_multiplier = 2.0
-		for x: float in [-0.055, 0.055]:
-			_box(_body, Vector3(0.035, 0.022, 0.02), Vector3(x, 1.68, -0.145), glow)
-	for x: float in [-0.12, 0.12]:
-		var hip := Node3D.new()
-		hip.position = Vector3(x * bulk, 0.9, 0)
-		_body.add_child(hip)
-		_box(hip, Vector3(0.16 * bulk, 0.86, 0.18 * bulk), Vector3(0, -0.43, 0), cloth)
-		_box(hip, Vector3(0.17 * bulk, 0.1, 0.28), Vector3(0, -0.85, -0.04), trim)
-		_legs.append(hip)
-	_arm_r = _limb(skin)
-	_arm_l = _limb(skin)
+		for x: float in [-0.045, 0.045]:
+			_box(_spine, Vector3(0.035, 0.02, 0.02), head_at + Vector3(x, 0.01, -0.135 if not hooded else -0.14), glow)
+	if look.get("quiver", false):
+		var quiver := _box(_spine, Vector3(0.12, 0.5, 0.1), Vector3(0.08, 0.37, 0.19 * w), trim)
+		quiver.rotation.z = -0.35
+		for x: float in [-0.03, 0.0, 0.03]:
+			_box(quiver, Vector3(0.012, 0.16, 0.012), Vector3(x, 0.32, 0), bone)
+	var cloak_length := float(look.get("cloak", {"Ranger": 1.15, "Rogue": 0.7, "Paladin": 0.95}.get(calling, 0.0)))
+	if cloak_length > 0.0:
+		_cloak = Node3D.new()
+		_cloak.position = Vector3(0, 0.5, 0.13 * w)
+		_spine.add_child(_cloak)
+		# Narrow at the shoulders, wide at the hem, and curved round the back.
+		var drape := _taper(_cloak, 0.34 * w, 0.21 * w, cloak_length, Vector3(0, -cloak_length * 0.5, 0.0), trim if calling == "Paladin" else cloth, 10)
+		drape.scale.z = 0.3
+	# Arms: an upper arm and a forearm each, bent at the elbow to reach the hand.
+	for arm: Array[MeshInstance3D] in [_arm_r, _arm_l]:
+		arm.append(_limb(plate if armoured else cloth, 0.06 * w, 0.055 * w))
+		arm.append(_limb(skin, 0.05 * w, 0.045 * w))
 	_body.add_child(_hand)
 	_body.add_child(_off_hand)
+	for hand: Node3D in [_hand, _off_hand]:
+		_box(hand, Vector3(0.08, 0.08, 0.1), Vector3.ZERO, plate if armoured else skin)
+	if look.get("stone", false):
+		_turn_to_stone(look.body)
 	_build_weapon(weapon_id)
 	_build_lights()
 
@@ -184,8 +287,8 @@ func pose(f: Fighter, delta: float) -> void:
 	_blade = (_blade.lerp((goal[1] as Vector3).normalized(), k) + Vector3(0.0, 0.0, -0.001)).normalized()
 	_place(_hand, _hand_pos, _blade)
 	_pose_off_hand(f, k)
-	_pose_limb(_arm_r, SHOULDER_R, _hand_pos)
-	_pose_limb(_arm_l, SHOULDER_L, _off_hand.position)
+	_pose_arm(_arm_r, _spine.transform * (SHOULDER_R - Vector3(0, WAIST, 0)), _hand_pos, 1.0)
+	_pose_arm(_arm_l, _spine.transform * (SHOULDER_L - Vector3(0, WAIST, 0)), _off_hand.position, -1.0)
 	if spinning:
 		_body.rotation.y -= delta * (TAU / f.attack.windup)
 	else:
@@ -259,6 +362,9 @@ func _pose_body(f: Fighter, delta: float, lean: float) -> void:
 		var crawling := f.state == Fighter.State.DOWNED
 		rotation.x = lerp_angle(rotation.x, PI * (-0.47 if crawling else 0.47), down)
 		position.y = lerpf(position.y, 0.16, down)
+		_spine.rotation.x = lerp_angle(_spine.rotation.x, 0.0, down)
+		for knee in _knees:
+			knee.rotation.x = lerp_angle(knee.rotation.x, -0.2, down)
 		if crawling:
 			_walk += Vector2(f.velocity.x, f.velocity.z).length() * delta * 5.0
 			_legs[0].rotation.x = sin(_walk) * 0.35
@@ -275,11 +381,28 @@ func _pose_body(f: Fighter, delta: float, lean: float) -> void:
 	_walk += speed * delta * 3.4
 	var stride := sin(_walk) * clampf(speed * 0.2, 0.0, 0.75)
 	var low := f.crouched or f.has_effect("kneeling")
-	var crouch := 0.85 if low else 0.0
-	_legs[0].rotation.x = stride + crouch
-	_legs[1].rotation.x = -stride - crouch
+	var amp := clampf(speed * 0.2, 0.0, 0.75)
+	if low:
+		# One knee down, one foot forward; a crouched walk still steps.
+		_legs[0].rotation.x = lerp_angle(_legs[0].rotation.x, 1.25 + stride * 0.5, k)
+		_knees[0].rotation.x = lerp_angle(_knees[0].rotation.x, -1.35, k)
+		_legs[1].rotation.x = lerp_angle(_legs[1].rotation.x, -0.15 - stride * 0.5, k)
+		_knees[1].rotation.x = lerp_angle(_knees[1].rotation.x, -1.75, k)
+	else:
+		for i in 2:
+			var phase := _walk + PI * float(i)
+			_legs[i].rotation.x = sin(phase) * amp
+			# The knee bends as the leg comes through, and straightens to land.
+			_knees[i].rotation.x = -maxf(0.0, cos(phase)) * amp * 1.3 - 0.05
 	var drop := -0.36 if low else -absf(sin(_walk)) * 0.03 * minf(speed, 3.0)
 	_body.position.y = lerpf(_body.position.y, drop, k)
+	# The spine keeps its hunch, bows lower when crouched, and breathes at rest.
+	var breath := sin(Time.get_ticks_msec() * 0.0025) * 0.015 * (1.0 if speed < 0.3 else 0.0)
+	_spine.rotation.x = lerp_angle(_spine.rotation.x, -_hunch - (0.3 if low else 0.0) + breath, k)
+	if _cloak:
+		# It hangs straight down whatever the spine does, and streams back as you move.
+		var swing := clampf(speed * 0.14, 0.0, 0.7) + sin(_walk * 0.5) * 0.05 * minf(speed, 2.0)
+		_cloak.rotation.x = lerp_angle(_cloak.rotation.x, -_spine.rotation.x - rotation.x - swing, 1.0 - exp(-5.0 * delta))
 
 
 func _update_overlay(f: Fighter, delta: float) -> void:
@@ -419,12 +542,35 @@ func _place(node: Node3D, pos: Vector3, dir: Vector3) -> void:
 	node.transform = Transform3D(Basis.looking_at(dir, up), pos)
 
 
-func _limb(material: Material) -> MeshInstance3D:
+func _limb(material: Material, top := 0.055, bottom := 0.065) -> MeshInstance3D:
 	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.055
-	mesh.bottom_radius = 0.065
+	mesh.top_radius = top
+	mesh.bottom_radius = bottom
 	mesh.height = 1.0
+	mesh.radial_segments = 6
+	mesh.rings = 1
 	return _mesh(_body, mesh, Vector3.ZERO, material)
+
+
+## Shoulder to hand with the elbow out, down and back: two-bone IK. Past full reach, the arm stretches.
+func _pose_arm(arm: Array[MeshInstance3D], shoulder: Vector3, hand: Vector3, side: float) -> void:
+	var a := UPPER_ARM * _reach
+	var b := FOREARM * _reach
+	var span := hand - shoulder
+	var d := maxf(span.length(), 0.01)
+	var along := span / d
+	var elbow: Vector3
+	if d >= a + b - 0.001:
+		elbow = shoulder + along * d * a / (a + b)
+	else:
+		var x := (a * a - b * b + d * d) / (2.0 * d)
+		var h := sqrt(maxf(a * a - x * x, 0.0))
+		var pole := Vector3(side, -0.7, 0.45)
+		var out := pole - along * pole.dot(along)
+		out = out.normalized() if out.length() > 0.001 else Vector3(side, 0, 0)
+		elbow = shoulder + along * x + out * h
+	_pose_limb(arm[0], shoulder, elbow)
+	_pose_limb(arm[1], elbow, hand)
 
 
 ## Stretch a unit cylinder between two points.
@@ -434,6 +580,27 @@ func _pose_limb(limb: MeshInstance3D, from: Vector3, to: Vector3) -> void:
 	var up := span / length
 	var side := up.cross(Vector3.FORWARD if absf(up.z) < 0.9 else Vector3.UP).normalized()
 	limb.transform = Transform3D(Basis(side, up * length, side.cross(up)), (from + to) * 0.5)
+
+
+## A tapered post (or a cone, with top 0): torsos, limbs, hoods and hats. Few sides, for the low-poly look.
+func _taper(parent: Node3D, bottom: float, top: float, height: float, pos: Vector3, material: Material, sides := 7) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.bottom_radius = bottom
+	mesh.top_radius = top
+	mesh.height = height
+	mesh.radial_segments = sides
+	mesh.rings = 1
+	return _mesh(parent, mesh, pos, material)
+
+
+func _orb(parent: Node3D, radius: float, pos: Vector3, material: Material, half := false) -> MeshInstance3D:
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * (1.0 if half else 2.0)
+	mesh.is_hemisphere = half
+	mesh.radial_segments = 8
+	mesh.rings = 3 if half else 6
+	return _mesh(parent, mesh, pos, material)
 
 
 func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material) -> MeshInstance3D:
@@ -454,10 +621,45 @@ func _mesh(parent: Node3D, mesh: Mesh, pos: Vector3, material: Material) -> Mesh
 
 func _mat(color: Color, metallic := 0.0, roughness := 0.85) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	m.albedo_color = color
+	m.albedo_color = color.lightened(0.08)  # the grime takes a little back off
 	m.metallic = metallic
 	m.roughness = roughness
+	m.albedo_texture = grime()
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * 2.5
 	return m
+
+
+## Mottled wear and dirt over everything a body wears: one small seamless noise, shared.
+## Everything but what glows made of the dungeon's own masonry, the blocks fixed to the body as it moves.
+func _turn_to_stone(color: Color) -> void:
+	var stone := (load("res://materials/wall.tres") as ShaderMaterial).duplicate() as ShaderMaterial
+	stone.set_shader_parameter("object_space", true)
+	stone.set_shader_parameter("base_color", color)
+	stone.set_shader_parameter("block", Vector2(0.32, 0.16))
+	stone.set_shader_parameter("flag", Vector2(0.3, 0.3))
+	stone.set_shader_parameter("mortar", 0.012)
+	for mesh in _meshes:
+		var was := mesh.material_override as StandardMaterial3D
+		if was != null and not was.emission_enabled:
+			mesh.material_override = stone
+
+
+static func grime() -> NoiseTexture2D:
+	if _grime == null:
+		var noise := FastNoiseLite.new()
+		noise.frequency = 0.06
+		noise.fractal_octaves = 4
+		var ramp := Gradient.new()
+		ramp.set_color(0, Color(0.68, 0.66, 0.64))
+		ramp.set_color(1, Color(1, 1, 1))
+		_grime = NoiseTexture2D.new()
+		_grime.width = 128
+		_grime.height = 128
+		_grime.seamless = true
+		_grime.noise = noise
+		_grime.color_ramp = ramp
+	return _grime
 
 
 func _overlay(color: Color, through_walls := false) -> StandardMaterial3D:

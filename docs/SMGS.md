@@ -395,6 +395,23 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
   - With more than one player, every player's hero comes in the back way together; the AI companions wait at the front.
   - Balance: to keep the full party at 16–20 wins in 24, poise is light (6% of health, 10% for elites), Standards and elites hit a little softer (×0.8 and ×0.75), a swarm stops at 9 Minions, and only dens get the extra crowd in big rooms. Places take about 1.3 times as long, not twice.
 
+## Rulings (2026-12-24, art)
+
+1. Built in code, as low-poly shapes on the existing rig, so real models can replace it later. No outside asset packs.
+2. Dark fantasy: chunky low poly, desaturated, worn with noise grime, no outlines.
+3. Order: heroes and denizens; walls and floors (tiles untouched); props; creatures last.
+4. No modelled faces: hooded, helmed or in shadow.
+5. Silhouettes:
+   - by class: Fighter pauldrons; Paladin tabard and plate; Cleric robe and sash; Rogue hood and short cloak; Ranger long cloak and quiver; Wizard tall hat and robe;
+   - by people: Goblins small and long-armed; Hobgoblins upright and armoured; Orcs broad and hunched; Bandits rag and leather;
+   - elites wear a crest.
+6. Animation stays code poses, plus IK elbows and knees, a stride, breathing and swinging cloaks. Skeletal animation waits for models.
+7. Plain stays fast; the detail is for Atmospheric and Cinematic.
+8. Screenshots after each step.
+- **As built:**
+  - The Nemeses got their own looks too: the Warden in the walls' own stone, the Hollow King crowned, the Lantern-Eater a stooped, hooded shadow.
+  - Plain draws the same bodies as the other presets; they cost little.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*

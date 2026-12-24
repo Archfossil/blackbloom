@@ -25,62 +25,62 @@ const DATA := {
 		"block": 0.25, "parry": 0.0, "react": 0.3, "heavy": 0.25, "rest": [1.1, 2.2], "cost": 1, "band": 3, "noise": 0.7,
 		"dirs": [1.0, 1.4, 0.4, 1.4], "courage": 0.35, "slippery": true,
 		"omen_move": {"text": "The goblins scatter", "scatter": true},
-		"look": {"body": Color("4a4327"), "trim": Color("6d3f22"), "skin": Color("5f7a3a"), "scale": 0.78, "bulk": 0.85, "helm": false, "eyes": Color("e8c93c")},
+		"look": {"body": Color("4a4327"), "trim": Color("6d3f22"), "skin": Color("5f7a3a"), "scale": 0.78, "bulk": 0.85, "helm": false, "eyes": Color("e8c93c"), "people": "goblin"},
 	},
 	"goblin_spear": {
 		"monster": "Goblin Raider", "attack": "Jagged Knife", "race": "goblin", "stamina": 70.0, "speed": 1.0, "weapon": "gutting_spear",
 		"block": 0.2, "parry": 0.0, "react": 0.32, "heavy": 0.3, "rest": [1.3, 2.4], "cost": 1, "band": 3, "noise": 0.7,
 		"dirs": [0.5, 0.4, 3.0, 0.4], "courage": 0.4, "slippery": true,
 		"omen_move": {"text": "The goblins scatter", "scatter": true},
-		"look": {"body": Color("3b3a30"), "trim": Color("7c6a3d"), "skin": Color("6f8443"), "scale": 0.8, "bulk": 0.8, "helm": true, "eyes": Color("e8c93c")},
+		"look": {"body": Color("3b3a30"), "trim": Color("7c6a3d"), "skin": Color("6f8443"), "scale": 0.8, "bulk": 0.8, "helm": true, "eyes": Color("e8c93c"), "people": "goblin"},
 	},
 	"goblin_boss": {
 		"name": "Goblin Boss", "elite_stats": {"hp": 10, "def": 13, "damage": 4.5, "role": "Standard"},
 		"monster": "Goblin Raider", "attack": "Jagged Knife", "race": "goblin", "stamina": 95.0, "speed": 1.05, "weapon": "rusty_cleaver",
 		"block": 0.4, "parry": 0.12, "react": 0.25, "heavy": 0.35, "rest": [0.8, 1.7], "cost": 2, "noise": 0.8,
 		"dirs": [1.0, 1.3, 0.7, 1.3], "courage": 0.6, "elite": true, "slippery": true, "raises_atk": true,
-		"look": {"body": Color("5b2f2a"), "trim": Color("9b7a35"), "skin": Color("5f7a3a"), "scale": 0.92, "bulk": 1.05, "helm": true, "eyes": Color("ffb02a")},
+		"look": {"body": Color("5b2f2a"), "trim": Color("9b7a35"), "skin": Color("5f7a3a"), "scale": 0.92, "bulk": 1.05, "helm": true, "eyes": Color("ffb02a"), "people": "goblin", "pauldrons": true},
 	},
 	"hobgoblin": {
 		"monster": "Hobgoblin", "attack": "Longsword", "race": "goblin", "stamina": 100.0, "speed": 0.98, "weapon": "soldier_sword",
 		"block": 0.5, "parry": 0.08, "react": 0.26, "heavy": 0.3, "rest": [1.0, 2.0], "cost": 2, "noise": 1.1,
 		"dirs": [1.0, 1.1, 0.9, 1.1], "courage": 0.85, "shield_wall": true,
 		"omen_move": {"text": "The hobgoblins form up", "form_up": true},
-		"look": {"body": Color("4c4a4d"), "trim": Color("7a2c26"), "skin": Color("8a6a3a"), "scale": 1.02, "bulk": 1.1, "helm": true, "eyes": Color("e8c93c")},
+		"look": {"body": Color("4c4a4d"), "trim": Color("7a2c26"), "skin": Color("8a6a3a"), "scale": 1.02, "bulk": 1.1, "helm": true, "eyes": Color("e8c93c"), "people": "hobgoblin", "pauldrons": true},
 	},
 	"bandit": {
 		"monster": "Bandit", "attack": "Short Sword", "race": "bandit", "stamina": 90.0, "speed": 1.03, "weapon": "rusty_cleaver",
 		"block": 0.35, "parry": 0.05, "react": 0.28, "heavy": 0.3, "rest": [1.0, 2.1], "cost": 1, "noise": 0.9,
 		"dirs": [1.0, 1.2, 0.9, 1.2], "courage": 0.5, "yields": true,
 		"omen_move": {"text": "More bandits step out of hiding", "brings": ["bandit"], "roll": 4},
-		"look": {"body": Color("4b3d33"), "trim": Color("6e2f2a"), "skin": Color("b08767"), "scale": 1.0, "bulk": 1.0, "helm": false, "eyes": Color(0, 0, 0)},
+		"look": {"body": Color("4b3d33"), "trim": Color("6e2f2a"), "skin": Color("b08767"), "scale": 1.0, "bulk": 1.0, "helm": false, "eyes": Color(0, 0, 0), "hood": true, "mask": true},
 	},
 	"watchman": {
 		"name": "Watchman", "monster": "House Soldier", "attack": "Spear", "race": "watch", "stamina": 110.0, "speed": 1.0,
 		"weapon": "soldier_sword", "block": 0.5, "parry": 0.1, "react": 0.25, "heavy": 0.35, "rest": [0.9, 1.8], "cost": 1,
 		"noise": 1.0, "dirs": [1.0, 1.0, 1.0, 1.0], "courage": 1.0, "spares": true, "surrenders": true,
-		"look": {"body": Color("3e4a5c"), "trim": Color("b89a4a"), "skin": Color("b08767"), "scale": 1.0, "bulk": 1.05, "helm": true, "eyes": Color(0, 0, 0)},
+		"look": {"body": Color("3e4a5c"), "trim": Color("b89a4a"), "skin": Color("b08767"), "scale": 1.0, "bulk": 1.05, "helm": true, "eyes": Color(0, 0, 0), "tabard": true},
 	},
 	"bandit_captain": {
 		"name": "Bandit Captain", "elite_stats": {"hp": 28, "def": 15, "atk": 16, "damage": 9.0},
 		"monster": "Bandit", "attack": "Short Sword", "race": "bandit", "stamina": 115.0, "speed": 1.03, "weapon": "soldier_sword",
 		"block": 0.55, "parry": 0.15, "react": 0.23, "heavy": 0.4, "rest": [0.8, 1.6], "cost": 3, "noise": 1.0,
 		"dirs": [1.0, 1.1, 1.0, 1.1], "courage": 0.9, "elite": true,
-		"look": {"body": Color("2f3542"), "trim": Color("9b7a35"), "skin": Color("a57c5c"), "scale": 1.05, "bulk": 1.12, "helm": true, "eyes": Color(0, 0, 0)},
+		"look": {"body": Color("2f3542"), "trim": Color("9b7a35"), "skin": Color("a57c5c"), "scale": 1.05, "bulk": 1.12, "helm": true, "eyes": Color(0, 0, 0), "pauldrons": true, "cloak": 0.8},
 	},
 	"orc_raider": {
 		"name": "Orc Raider", "monster": "Orc", "attack": "Greataxe", "race": "orc", "stamina": 100.0, "speed": 0.95, "weapon": "orc_axe",
 		"block": 0.45, "parry": 0.08, "react": 0.26, "heavy": 0.4, "rest": [0.9, 1.9], "cost": 2, "noise": 1.1,
 		"dirs": [1.3, 1.0, 0.7, 1.0], "courage": 0.85,
 		"omen_move": {"text": "The orcs' blood is up: whoever sees one fall swings at once", "frenzy": true},
-		"look": {"body": Color("3d3230"), "trim": Color("5c5c60"), "skin": Color("53644f"), "scale": 1.12, "bulk": 1.3, "helm": false, "eyes": Color("e2552f")},
+		"look": {"body": Color("3d3230"), "trim": Color("5c5c60"), "skin": Color("53644f"), "scale": 1.12, "bulk": 1.3, "helm": false, "eyes": Color("e2552f"), "people": "orc"},
 	},
 	"orc_captain": {
 		"name": "Orc Warchief", "elite_stats": {"hp": 28, "atk": 16},
 		"monster": "Orc", "attack": "Greataxe", "race": "orc", "stamina": 130.0, "speed": 0.92, "weapon": "war_maul",
 		"block": 0.55, "parry": 0.18, "react": 0.22, "heavy": 0.5, "rest": [0.7, 1.5], "cost": 4, "noise": 1.3,
 		"dirs": [1.4, 1.0, 1.0, 1.0], "courage": 1.0, "elite": true, "raises_atk": true,
-		"look": {"body": Color("2b2427"), "trim": Color("9b7a35"), "skin": Color("47584a"), "scale": 1.25, "bulk": 1.45, "helm": true, "eyes": Color("ff5a2a")},
+		"look": {"body": Color("2b2427"), "trim": Color("9b7a35"), "skin": Color("47584a"), "scale": 1.25, "bulk": 1.45, "helm": true, "eyes": Color("ff5a2a"), "people": "orc", "pauldrons": true},
 	},
 	# --- The Harrow Barrow ---
 	"giant_rat": {
@@ -124,21 +124,21 @@ const DATA := {
 		"block": 0.35, "parry": 0.05, "react": 0.28, "heavy": 0.35, "rest": [1.0, 2.0], "cost": 1, "noise": 1.0,
 		"dirs": [1.1, 1.0, 0.9, 1.0], "courage": 9.0,
 		"omen_move": {"text": "A fallen skeleton gathers itself and stands", "raises": 40.0},
-		"look": {"body": Color("8f8671"), "trim": Color("5e4a36"), "skin": Color("cfc6ae"), "scale": 1.0, "bulk": 0.68, "helm": false, "eyes": Color("7fb8e8")},
+		"look": {"body": Color("8f8671"), "trim": Color("5e4a36"), "skin": Color("cfc6ae"), "scale": 1.0, "bulk": 0.68, "helm": false, "eyes": Color("7fb8e8"), "people": "dead", "bones": true},
 	},
 	"zombie": {
 		"monster": "Zombie", "attack": "Slam", "race": "undead", "stamina": 120.0, "speed": 0.62, "weapon": "dead_hands",
 		"block": 0.05, "parry": 0.0, "react": 0.4, "heavy": 0.45, "rest": [1.0, 2.2], "cost": 2, "noise": 1.2,
 		"dirs": [1.4, 1.0, 0.5, 1.0], "courage": 9.0, "mute": true, "wont_stay_down": true, "grabs": true,
 		"omen_move": {"text": "More of the dead shamble in", "brings": ["zombie"], "roll": 4},
-		"look": {"body": Color("4c4535"), "trim": Color("3a2f24"), "skin": Color("6f7a5c"), "scale": 1.03, "bulk": 1.1, "helm": false, "eyes": Color("b7c98a")},
+		"look": {"body": Color("4c4535"), "trim": Color("3a2f24"), "skin": Color("6f7a5c"), "scale": 1.03, "bulk": 1.1, "helm": false, "eyes": Color("b7c98a"), "people": "dead", "hunch": 0.35},
 	},
 	"ghoul": {
 		"monster": "Ghoul", "attack": "Claws", "race": "undead", "stamina": 120.0, "speed": 1.12, "weapon": "ghoul_claws",
 		"block": 0.15, "parry": 0.0, "react": 0.24, "heavy": 0.3, "rest": [0.6, 1.4], "cost": 3, "noise": 0.5,
 		"dirs": [1.0, 1.3, 0.8, 1.3], "courage": 9.0, "heavy_stagger": 1.4,
 		"omen_move": {"text": "A call goes out, and another ghoul answers", "brings": ["ghoul"]},
-		"look": {"body": Color("4a3f3c"), "trim": Color("6a5a4c"), "skin": Color("a7a596"), "scale": 1.02, "bulk": 0.88, "helm": false, "eyes": Color("e9d25a")},
+		"look": {"body": Color("4a3f3c"), "trim": Color("6a5a4c"), "skin": Color("a7a596"), "scale": 1.02, "bulk": 0.88, "helm": false, "eyes": Color("e9d25a"), "people": "dead", "hunch": 0.45, "arms": 1.25},
 	},
 	"bloom_ooze": {
 		"monster": "Bloom Ooze", "attack": "Pseudopod", "race": "ooze", "stamina": 140.0, "speed": 0.6, "weapon": "pseudopod",
@@ -164,7 +164,7 @@ const DATA := {
 		"dirs": [1.2, 1.0, 0.9, 1.0], "courage": 9.0, "elite": true,
 		"drains": {"amount": 1.0, "dir": Dir.LOW, "word": "LIFE DRAINED"},
 		"omen_move": {"text": "Skeletons climb out of the barrow walls", "brings": ["skeleton", "skeleton"]},
-		"look": {"body": Color("3b3f3a"), "trim": Color("8a6a33"), "skin": Color("8a6a33"), "scale": 1.14, "bulk": 1.2, "helm": true, "eyes": Color("9fe3ff")},
+		"look": {"body": Color("3b3f3a"), "trim": Color("8a6a33"), "skin": Color("8a6a33"), "scale": 1.14, "bulk": 1.2, "helm": true, "eyes": Color("9fe3ff"), "cloak": 1.0},
 	},
 }
 
@@ -204,6 +204,8 @@ static func _build(entry: Dictionary) -> Dictionary:
 	out["armor"] = (float(stats.def) - 10.0) * ARMOUR_PER_DEF
 	out["damage"] = float(stats.damage) * HP_SCALE * float(stats.atk) / 20.0 / float(Weapons.DATA[entry.weapon].heavy.damage) * Grit.damage_mult(entry, str(stats.role))
 	out["minion"] = stats.role == "Minion"
+	if entry.get("elite", false):
+		out.look.crest = true  # a leader stands out at a glance
 	out["level"] = float(stats.level)
 	out["atk"] = int(stats.atk)
 	for reaction: String in ["vulnerable", "resists", "immune"]:
