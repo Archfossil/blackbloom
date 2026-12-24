@@ -3038,7 +3038,7 @@ func _recruit() -> void:
 func _follower_line(f: Dictionary) -> String:
 	var kind: Dictionary = Followers.ARCHETYPES[f.archetype]
 	return "%s, %s %d, %s. Loyalty %d (%s). %s" % [f.name, Followers.TEMPLATES[f.template].name, f.level, kind.name, f.loyalty,
-		Followers.state(int(f.loyalty)), ("Post: %s." % f.post) if f.post else "No post."]
+		Followers.state(int(f.loyalty)), ("At your side." if f.post == Followers.SIDE else "Post: %s." % f.post) if f.post else "No post."]
 
 
 func _followers_menu(note := "") -> void:
@@ -3064,6 +3064,14 @@ func _follower(f: Dictionary, note := "") -> void:
 	lines.append(_follower_line(f))
 	lines.append("A %s: Loyalty rises with %s, and falls with %s." % [kind.name, kind.likes, kind.hates])
 	var entries: Array = []
+	if f.post != Followers.SIDE:
+		var full := not crew.side_room(f)
+		entries.append(["%s%s" % [Followers.SIDE, " (%d already are)" % Followers.SIDE_MOST if full else ""], func() -> void:
+			if not crew.side_room(f):
+				_follower.call_deferred(f, "No more than %d can walk with you." % Followers.SIDE_MOST)
+				return
+			crew.assign(f, Followers.SIDE)
+			_follower.call_deferred(f, "%s will walk with you, and fight beside you." % f.name), Followers.SIDE_INFO])
 	for post in Followers.POSTS:
 		if f.post == post:
 			continue
@@ -3073,7 +3081,7 @@ func _follower(f: Dictionary, note := "") -> void:
 			crew.assign(f, post)
 			_follower.call_deferred(f, "%s takes the post of %s." % [f.name, post]), Followers.POST_INFO[post]])
 	if f.post:
-		entries.append(["Take them off their post", func() -> void:
+		entries.append(["Leave them at the wagon" if f.post == Followers.SIDE else "Take them off their post", func() -> void:
 			f.post = ""
 			_follower.call_deferred(f, "")])
 	var cost := Followers.raise_cost(int(f.level))

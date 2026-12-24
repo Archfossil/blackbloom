@@ -21,6 +21,8 @@ var rests := 0
 ## {seer: metres, scholar: metres}, either -1.
 var foresight := {}
 var rng := RandomNumberGenerator.new()
+## Devoted Followers who have already thrown themselves in front of a blow this delve, by name.
+var deeds: Array[String] = []
 ## Triggers already heard this scene: each moves Loyalty at most once a scene.
 var _scene := {}
 
@@ -39,6 +41,7 @@ func new_delve() -> void:
 	cut = false
 	rests = 0
 	foresight = {}
+	deeds.clear()
 
 
 func new_scene() -> void:
@@ -47,7 +50,7 @@ func new_scene() -> void:
 
 ## Anyone to make a Checkpoint with.
 func any() -> bool:
-	return soldiers > 0 or followers.any(func(f: Dictionary) -> bool: return not str(f.post).is_empty())
+	return soldiers > 0 or followers.any(func(f: Dictionary) -> bool: return not str(f.post).is_empty() and f.post != Followers.SIDE)
 
 
 func people() -> int:
@@ -245,11 +248,60 @@ func summary() -> Array[String]:
 	if not checkpoints.is_empty() and int(here().node) == Run.current_id:
 		var q: Array = here().qualities
 		lines.append("Checkpoint here: Reinforcement %d%s" % [reinforcement(), (" (%s)" % ", ".join(q)) if not q.is_empty() else ""])
-	var posted := followers.filter(func(f: Dictionary) -> bool: return not str(f.post).is_empty())
+	var posted := followers.filter(func(f: Dictionary) -> bool: return not str(f.post).is_empty() and f.post != Followers.SIDE)
 	if not posted.is_empty():
 		lines.append("   ".join(posted.map(func(f: Dictionary) -> String:
 			return "%s %s %d%s" % [f.post, f.name, maxi(works_at(f), 0), " (won't work)" if works_at(f) < 0 else ""])))
+	if not at_side().is_empty():
+		lines.append("At your side: %s" % ", ".join(at_side().map(func(f: Dictionary) -> String: return f.name)))
 	return lines
+
+
+# --- Followers who fight ---
+
+## Who walks with the party into a place: at its side, and not Breaking (they refuse to come at all).
+func at_side() -> Array[Dictionary]:
+	return followers.filter(func(f: Dictionary) -> bool: return f.post == Followers.SIDE)
+
+
+func coming() -> Array[Dictionary]:
+	return at_side().filter(func(f: Dictionary) -> bool: return Followers.state(int(f.loyalty)) != "Breaking")
+
+
+## Officers at the Checkpoint who'll stand and fight a patrol that broke through.
+func on_post() -> Array[Dictionary]:
+	return followers.filter(func(f: Dictionary) -> bool:
+		return not str(f.post).is_empty() and f.post != Followers.SIDE and Followers.state(int(f.loyalty)) != "Breaking")
+
+
+## Room for another at the party's side, not counting this one.
+func side_room(f: Dictionary = {}) -> bool:
+	return at_side().filter(func(g: Dictionary) -> bool: return g != f).size() < Followers.SIDE_MOST
+
+
+func deed_left(f: Dictionary) -> bool:
+	return not str(f.name) in deeds
+
+
+## You stabilized them as they bled: +2.
+func saved(f: Dictionary) -> void:
+	_shift(f, int(Followers.EVENTS.saved))
+
+
+## Gone in a fight: off the books, and every other Follower likes it less.
+func died(f: Dictionary) -> void:
+	followers.erase(f)
+	for other in followers:
+		_shift(other, int(Followers.EVENTS.follower_died))
+
+
+## The party left while they lay there: they crawl out after it, and don't forget it.
+func left_behind(f: Dictionary) -> void:
+	_shift(f, int(Followers.EVENTS.left_behind))
+
+
+func _shift(f: Dictionary, by: int) -> void:
+	f.loyalty = clampi(int(f.loyalty) + by, 0, Followers.MOST_LOYALTY)
 
 
 # --- Loyalty ---
@@ -316,6 +368,10 @@ func _new_name() -> String:
 
 
 func assign(f: Dictionary, post: String) -> void:
+	if post == Followers.SIDE:
+		if side_room(f):
+			f.post = post
+		return
 	var holder := officer(post)
 	if not holder.is_empty():
 		holder.post = ""

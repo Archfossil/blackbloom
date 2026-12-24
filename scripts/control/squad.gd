@@ -122,12 +122,20 @@ func rout(who: Fighter = null) -> void:
 func command(next: Order, p_firm := false, who: Fighter = null, by_hand := false) -> void:
 	for hero in recipients(who):
 		hero.brain.obey(next, p_firm, by_hand)
+	if who == null:
+		for follower in _followers():
+			follower.brain.obey(next if next != Order.FORWARD else Order.FOLLOW, p_firm, by_hand)  # they never go first
 	_marks.clear()
+
+
+## Followers who fight (Followers) hear orders given to everyone. They never lead, so they never go ahead.
+func _followers() -> Array[Fighter]:
+	return level.followers.filter(func(f: Fighter) -> bool: return f.is_up())
 
 
 ## The alarm, or the end of the fight, frees anyone who was only waiting.
 func stand_easy() -> void:
-	for hero in members():
+	for hero in members() + _followers():
 		if hero.brain.order == Order.HOLD and not hero.brain.firm:
 			hero.brain.obey(Order.FOLLOW)
 

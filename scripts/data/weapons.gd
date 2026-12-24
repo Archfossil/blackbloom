@@ -110,6 +110,65 @@ const DATA := {
 		"light": {"damage": 22.0, "windup": 0.72, "recover": 0.65, "stamina": 15.0},
 		"heavy": {"damage": 46.0, "windup": 1.15, "recover": 0.95, "stamina": 30.0},
 	},
+	# --- Followers (Followers.FIGHT) ---
+	"open_hands": {
+		"type": "Crush",
+		"name": "Open Hands", "reach": 1.7, "side_space": 0.4, "low": "sweep", "block_cost": 1.2,
+		"light": {"damage": 10.0, "windup": 0.3, "recover": 0.3, "stamina": 7.0},
+		"heavy": {"damage": 20.0, "windup": 0.62, "recover": 0.5, "stamina": 15.0},
+	},
+	"thorn_staff": {
+		"type": "Crush",
+		"name": "Thorn Staff", "reach": 2.2, "side_space": 1.0, "low": "thrust", "block_cost": 1.1,
+		"light": {"damage": 11.0, "windup": 0.42, "recover": 0.4, "stamina": 9.0},
+		"heavy": {"damage": 22.0, "windup": 0.85, "recover": 0.6, "stamina": 19.0},
+		"ranged": {
+			"label": "Thorns", "range": 9.0, "speed": 20.0, "noise": 3.0, "blockable": true,
+			"light": {"damage": 11.0, "windup": 0.55, "recover": 0.45, "stamina": 9.0},
+			"heavy": {"damage": 22.0, "windup": 1.0, "recover": 0.55, "stamina": 18.0},
+			"dirs": {
+				Dir.TOP: {"name": "Thorns", "type": "Pierce", "color": Color("8fae5a")},
+				Dir.RIGHT: {"name": "Thorns", "type": "Pierce", "color": Color("8fae5a"), "damage": 0.9},
+				Dir.LOW: {"name": "Thorns", "type": "Pierce", "color": Color("8fae5a"), "damage": 0.85, "effects": {"slowed": 2.0}},
+				Dir.LEFT: {"name": "Thorns", "type": "Pierce", "color": Color("8fae5a"), "damage": 0.9},
+			},
+		},
+	},
+	"rune_rod": {
+		"type": "Crush",
+		"name": "Rune Rod", "reach": 1.9, "side_space": 0.7, "low": "thrust", "block_cost": 1.2,
+		"light": {"damage": 11.0, "windup": 0.4, "recover": 0.4, "stamina": 9.0},
+		"heavy": {"damage": 22.0, "windup": 0.8, "recover": 0.6, "stamina": 18.0},
+		"ranged": {
+			"label": "Spark", "range": 18.0, "speed": 24.0, "noise": 6.0, "blockable": true,
+			"light": {"damage": 11.0, "windup": 0.5, "recover": 0.42, "stamina": 9.0},
+			"heavy": {"damage": 22.0, "windup": 0.95, "recover": 0.55, "stamina": 18.0},
+			"dirs": {
+				Dir.TOP: {"name": "Spark", "type": "Disruption", "color": Color("9fd0ff")},
+				Dir.RIGHT: {"name": "Spark", "type": "Disruption", "color": Color("9fd0ff"), "damage": 0.9},
+				Dir.LOW: {"name": "Spark", "type": "Disruption", "color": Color("9fd0ff"), "damage": 0.9, "stagger": 0.3},
+				Dir.LEFT: {"name": "Spark", "type": "Disruption", "color": Color("9fd0ff"), "damage": 0.9},
+			},
+		},
+	},
+	# The Hex is a slow curse: no guard stops it, but it can be dodged (it stands in for the target's save).
+	"hex_hand": {
+		"type": "Crush",
+		"name": "Bare Hands", "reach": 1.6, "side_space": 0.4, "low": "sweep", "block_cost": 1.4,
+		"light": {"damage": 8.0, "windup": 0.4, "recover": 0.4, "stamina": 8.0},
+		"heavy": {"damage": 16.0, "windup": 0.75, "recover": 0.6, "stamina": 16.0},
+		"ranged": {
+			"label": "Hex", "range": 9.0, "speed": 11.0, "noise": 2.0, "blockable": false,
+			"light": {"damage": 12.0, "windup": 0.85, "recover": 0.5, "stamina": 10.0},
+			"heavy": {"damage": 24.0, "windup": 1.3, "recover": 0.6, "stamina": 20.0},
+			"dirs": {
+				Dir.TOP: {"name": "Hex", "type": "Eldritch", "color": Color("b05ad0")},
+				Dir.RIGHT: {"name": "Hex", "type": "Eldritch", "color": Color("b05ad0")},
+				Dir.LOW: {"name": "Hex", "type": "Eldritch", "color": Color("b05ad0")},
+				Dir.LEFT: {"name": "Hex", "type": "Eldritch", "color": Color("b05ad0")},
+			},
+		},
+	},
 	# --- The Harrow Barrow ---
 	"rat_teeth": {
 		"name": "Teeth", "reach": 1.5, "side_space": 0.3, "low": "thrust", "block_cost": 1.0,

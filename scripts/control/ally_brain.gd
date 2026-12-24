@@ -7,6 +7,8 @@ const ACT_RANGE := 6.5            ## how near the front gets before it talks, or
 const SHIELD_KEEP := 0.4          ## seconds the shield stays up after the danger passes
 const SHIELD_LOW := 0.25          ## below this share of its guard, the shield comes down to mend
 const SHOT_SEEN := 9.0            ## metres off an incoming shot is seen
+const HELP_STALL := 8.0           ## seconds stuck in place before giving up on reaching someone fallen
+const HELP_AGAIN := 30.0          ## and how long before trying them again
 
 var active := true
 var leader: Fighter
@@ -21,6 +23,10 @@ var _heeding: Object            ## the friend or falling volley being avoided
 var _heed_in := 0.0              ## seconds before noticing it
 var _heed_roll := false          ## whether to dive clear at the last moment
 var _shield_for := 0.0           ## seconds left behind the raised shield
+var _help_goal: Fighter           ## the fallen being reached or carried, and where the helper last got going
+var _help_from := Vector3.INF
+var _help_stall := 0.0
+var _gave_up := {}                ## fallen -> seconds before trying to reach them again
 
 
 func _init(p_fighter: Fighter, p_level: NodeLevel) -> void:
@@ -118,13 +124,23 @@ func _crawl() -> void:
 func _help_the_fallen(delta: float) -> bool:
 	if (firm and order in [Squad.Order.HOLD, Squad.Order.RETREAT]) or _threat(3.5):
 		return false
+	for who: Fighter in _gave_up.keys():
+		_gave_up[who] -= delta
+		if _gave_up[who] <= 0.0:
+			_gave_up.erase(who)
 	if fighter.carrying:
 		fighter.target = null
 		fighter.intent.crouch = false
-		steer_to(level.way_out(fighter.global_position), 1.0)
+		var out := level.way_out(fighter.global_position)
+		if _stalled(fighter.carrying, fighter.global_position.distance_to(out), delta):
+			fighter.put_down()  # no way through with them: they wait for someone else, or the porters
+			return false
+		steer_to(out, 1.0)
 		return true
 	var fallen := level.casualty_for(fighter)
 	if fallen == null:
+		return false
+	if _stalled(fallen, fighter.global_position.distance_to(fallen.global_position), delta):
 		return false
 	var lying := fallen.carriable()
 	if lying and Tension.fighting and order != Squad.Order.RETREAT:
@@ -137,6 +153,26 @@ func _help_the_fallen(delta: float) -> bool:
 		else:
 			fallen.tend(delta, fighter)
 	return true
+
+
+## True once the helper has been stuck in one spot on the way to them, or out with them: then they're left
+## a while. Standing over them to stop the bleeding isn't stuck.
+func _stalled(fallen: Fighter, gap: float, delta: float) -> bool:
+	if fallen != _help_goal or fighter.global_position.distance_to(_help_from) > 0.6 or gap < 1.6:
+		_help_goal = fallen
+		_help_from = fighter.global_position
+		_help_stall = 0.0
+	else:
+		_help_stall += delta
+	if _help_stall < HELP_STALL:
+		return false
+	_gave_up[fallen] = HELP_AGAIN
+	_help_goal = null
+	return true
+
+
+func gave_up_on(fallen: Fighter) -> bool:
+	return _gave_up.has(fallen)
 
 
 ## Heroes can hit each other, so step out of a friend's swing or spell. It takes a moment to

@@ -368,14 +368,14 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
   - Recruiting costs 30 coin, as there are no Milestones; training a level costs 30 × the level they're at (30 at level 0).
   - The five templates are as written, and the game rolls the Archetype.
   - Wages are paid each Term.
-  - Followers don't fight yet.
+  - Followers don't fight yet. (Since 2026-12-24 they do: see "Followers who fight" below.)
 - **Loyalty** uses the wiki's table, with each Archetype's triggers where the game can see them. Each rest in the dungeon after the first in a delve costs every Follower 1.
 - **The Chirurgeon:** a rest already heals fully, so instead it mends 1 Injury a rest (2 at level 3).
 - **As built:**
   - The chart already shows every place's kind, so the Seer marks traps nearby instead.
   - Treasure has no hidden quality, so the Scholar finds hidden doors nearby instead ("spots magic runes").
   - The Breach, Warded and Locked paths are left out: the chart has no gated paths.
-  - In Loyalty's table, "saves their life", "ends a journey Exhausted" and "another Follower dies" have nothing to fire them, since Followers don't fight.
+  - In Loyalty's table, "ends a journey Exhausted" has nothing to fire it. "Saves their life" and "another Follower dies" fire now that Followers fight (see below).
   - Devoted's once-a-delve deed isn't in. Breaking just means they refuse their post.
 
 ## Rulings (2026-12-24, tougher fights and Jaquaysed dungeons)
@@ -422,6 +422,43 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
   - The grate stays code-built: its bars are its collision, and it already reads as iron.
   - The Warden's model is its upper body only, so its arms and legs keep their poses.
   - The glow isn't light in the rules: stealth and Dread ignore it.
+
+## Rulings (2026-12-24, Followers who fight)
+
+1. A Follower with no post may walk with the party: up to 2 at a time, and never first in the marching order (the Bloom kills mortals who lead the way). A Follower holding a post stays at the Checkpoint.
+2. When a patrol breaks through, the Officers at the Checkpoint fight it with you. Soldiers stay a number.
+3. Their numbers are built the way monsters' are, from the wiki's Followers by Level and the template's adjustments: HP ×8, with no extra denizen health.
+4. Attacks:
+   - Sellsword: sword and shield.
+   - Wanderer: quick strikes, with a free second strike once the first lands.
+   - Hedge Druid: thorns, 9 m.
+   - Rune-Scribe: a Spark, 18 m, and through a weapon in melee from level 2.
+   - Hedge-Blood: a slow Hex, 9 m, that can be dodged but not blocked or parried (it stands in for the save).
+5. Knacks in a fight:
+   - Shield Wall: an ally right beside the Sellsword takes 10% less.
+   - Mend: once a rest, (1d6 + level) ×8 to a friend beside the Hedge Druid.
+   - Unseen: the Wanderer makes no noise.
+   - Ward-Reader and Bad Feeling stay out of fights.
+6. AI only, through Intent. They obey the party's orders and walk at the back. Online, the host runs them.
+7. They fall like heroes, and can be stabilized and carried. Denizens finish them off, and a death is for good. Loyalty:
+   - stabilizing one is "you save their life", +2;
+   - a death is "another Follower dies", −1 to the others;
+   - leaving one lying when the party goes is "you leave them behind in danger", −3.
+8. Devoted's deed, once a delve: they throw themself in front of a blow that would drop a hero.
+9. A Breaking Follower refuses to come along.
+10. Places don't send more for Followers. Check with the playthrough that they don't make a full party's runs too easy, and tune them down if they do.
+11. "At my side" is a choice beside the posts.
+12. Looks: the code-built body, dressed by template, with no modelled face and no crest.
+- **As built:**
+  - "At my side" is chosen at the tavern's Followers menu, beside the posts. The chart has no crew screen of its own yet.
+  - Balance: two level 1 Followers took a full party from about 17 of 24 endless runs to about 20 (18 to 23 across samples). To hold them back:
+    - their blows land at 60% of the table's damage;
+    - they swing more slowly and guard less well than heroes;
+    - they only fight whoever comes at them, or comes within 4 m.
+  - Followers don't feel Dread or Exhaustion, carry no torch or pack, and their bodies aren't carried home (no rule raises them).
+  - Left lying when the party goes, a Follower crawls out after it rather than dying: −3 Loyalty, not a death.
+  - They walk into dungeon places only. On the road and in town they ride with the wagon.
+  - Companion heroes now give up for 30 s on reaching someone fallen when stuck in one spot for 8 s, so a place can't stall on a body nobody can get to.
 
 ## Stages
 

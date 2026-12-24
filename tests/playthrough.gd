@@ -8,6 +8,7 @@ extends Node
 ##   bash tools/test.sh playthrough -- 12 four barrow [duel] [late]   (the Harrow Barrow instead)
 ##   bash tools/test.sh playthrough -- 12 four cellar [late]   (Fernhollow's cellar instead)
 ##   add "back" and they come in the back way wherever a place has a crawlway
+##   add "followers" and a level 1 Sellsword and Hedge Druid walk at the party's side
 
 const PAIRS := [["warrior", "scout"], ["warrior", "mage"], ["warrior", "ranger"], ["scout", "mage"], ["scout", "ranger"], ["mage", "ranger"]]
 const NODE_LIMIT := 420.0        ## seconds of game time before a node counts as stuck
@@ -46,6 +47,7 @@ func _ready() -> void:
 			Run.start_party(_party(), 1000 + i)
 		else:
 			Run.start(pair[0], 1000 + i, pair[1])
+		_bring_followers()
 		if hunter:
 			Tension.add(20.0)
 			Run.coins += 40
@@ -75,12 +77,23 @@ func _ready() -> void:
 	get_tree().quit(stuck)
 
 
+## Two level 1 Followers at the party's side, with "followers".
+func _bring_followers() -> void:
+	if not "followers" in OS.get_cmdline_user_args():
+		return
+	for template: String in ["sellsword", "hedge_druid"]:
+		var f := Run.crew.recruit(template)
+		f.level = 1
+		Run.crew.assign(f, Followers.SIDE)
+
+
 ## The Harrow Barrow, once per run, with no going back out.
 func _barrows(first: int, runs: int) -> void:
 	var wins := 0
 	var stuck := 0
 	for i in range(first, first + runs):
 		Run.start_party(_party(), 2000 + i, "barrow")
+		_bring_followers()
 		if "late" in OS.get_cmdline_user_args():  # a slow, careful party: the barrow is awake, and a patrol is due
 			Tension.reset(60.0)
 			Run.patrol_in = 20.0
@@ -99,6 +112,7 @@ func _cellars(first: int, runs: int) -> void:
 	var stuck := 0
 	for i in range(first, first + runs):
 		Run.start_party(_party(), 3000 + i, "fernhollow")
+		_bring_followers()
 		if "late" in OS.get_cmdline_user_args():
 			Tension.reset(60.0)
 			Run.patrol_in = 20.0
@@ -245,6 +259,10 @@ func _play(info: Dictionary) -> Array:
 		var path := NavigationServer3D.map_get_path(level.get_world_3d().navigation_map, level.heroes[0].global_position, exit, true)
 		print("   exit ", exit, " path ends ", path[-1] if not path.is_empty() else null, " via ", path)
 		print("   heroes: ", level.heroes.map(func(h: Fighter) -> String: return "%s %s %d" % [h.name, h.global_position, h.state]))
+		print("   followers: ", level.followers.map(func(h: Fighter) -> String: return "%s %s %d stable %s carried %s escaped %s" % [h.display_name, h.global_position, h.state, h.stable, h.carried_by != null, h.escaped]))
+		if lead:
+			var aim := level.casualty_for(lead)
+			print("   helping: ", "%s %s carrying %s" % [aim.display_name if aim else "nobody", aim.global_position if aim else null, lead.carrying.display_name if lead.carrying else "nothing"])
 		print("   lead ", lead.name if lead else "none", " helping ", lead.brain.helping if lead else null, " fighting ", Tension.fighting, " crawling ", lead.has_effect("crawling") if lead else false,
 			" foes ", AbilityRunner.foes_within(lead, 400.0).map(func(f: Fighter) -> String: return "%s %s mood %d" % [f.name, f.global_position, f.brain.mood if f.brain else -1]) if lead else [])
 	var took := level.clock

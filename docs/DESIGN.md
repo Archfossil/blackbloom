@@ -845,3 +845,33 @@ Everything is built in code from low-poly shapes: tapered cylinders, faceted orb
 - **Wages** are paid at the end of each Term, from the purse while it lasts.
 - **Capacity:** the party can lead its heroes' CHA/2 (rounded up) in Follower levels, +1 for each Follower.
 - **On the road,** Soldiers and Followers ride with the wagon: they add to its crew, so they count toward the Profile and eat its supplies.
+
+### Followers who fight: `Followers.FIGHT`, `scripts/control/follower_brain.gd`
+
+- **Who comes.** A Follower's post can be `Followers.SIDE` ("At my side"), up to 2 at once (`Crew.side_room`). They walk into each dungeon place behind the party, but not on the road or in town. A Breaking one refuses (`Crew.coming`). When a patrol breaks through a Checkpoint, the Officers there (`Crew.on_post`) come and fight it too (`NodeLevel.call_the_officers`, or with the party when it goes back in to fight an assault).
+- **In the level.** `NodeLevel.followers`, made by `spawn_follower`. They are `Faction.PARTY` and `Fighter.follower` holds their crew entry, so they appear in `party_fighters()`: foes see and strike them, and heroes stabilize and carry them. They aren't in `heroes`, so they have no seat, no pack, no torch, no Dread and no Exhaustion. They don't count toward `anyone_up()`, and their bodies are never carried (`body_left()` is false).
+- **Numbers** (`Followers.fighter_data`): the wiki's Followers by Level, plus the template's adjustments, built the way a denizen is. That means HP ×8, armour from DEF and damage from ATK, with no Grit health. Blows land at `HOLD_BACK` (60%).
+- **Fighting** (`FollowerBrain`, on `AllyBrain`):
+  - They're slower to swing and guard worse than a hero.
+  - They only fight a foe who comes at them or is within `HANG_BACK` (4 m).
+  - Shooters keep to their ranged mode, and come to blows only with someone within 2.4 m.
+  - A Rune-Scribe below level 2 shoots even then.
+  - They walk single file behind the last hero in the marching order (`_lead_followers`).
+  - They take orders given to everyone. Move Forward becomes Follow, because they never go first.
+- **Templates:**
+  - Sellsword: sword and shield, plus Shield Wall (`Followers.shield_wall`): an ally within 1.8 m takes ×0.9.
+  - Wanderer: open hands, with a free second light blow after one lands (at most once a second); silent (noise 0) and quick.
+  - Hedge Druid: thorn staff, 9 m thorns. Mend, once a rest: kneels 1.2 s by the worst-hurt friend under half health, or a fallen one, for (1d6 + level) ×8.
+  - Rune-Scribe: rune rod, an 18 m Spark (Disruption).
+  - Hedge-Blood: a 9 m Hex (Eldritch) that can't be blocked or parried, only dodged, in place of a save.
+- **Loyalty:**
+  - Stabilizing one is +2 (`Crew.saved`).
+  - A death takes them off the books, and −1 to the rest (`Crew.died`).
+  - Leaving one lying when the party goes is −3 (`Crew.left_behind`); they crawl out after you. The porters fetch a stable one from a cleared place, as they do a hero.
+  - Wounds carry to the next place (`health`) until a rest.
+  - Devoted, once a delve (`Followers.devoted`): one within 4 m takes a blow that would drop a hero.
+- **Companions who can't reach the fallen** (`AllyBrain._stalled`): stuck in one spot for 8 s on the way to someone fallen, or carrying them out, a companion puts them down or leaves them for 30 s, so a place can't stall on them.
+- **Balance** (`playthrough -- 24 four followers`), 2026-12-24:
+  - A full party with a level 1 Sellsword and Hedge Druid at its side wins 18 to 23 runs of 24, about 20 on average. Without them it's 16 to 18. The spread between samples is about ±3.
+  - Harrow Barrow: 11 in 12. Cellar: 7 in 8.
+  - Weaker blows changed little. Followers help mostly by being extra bodies.

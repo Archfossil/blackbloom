@@ -111,6 +111,8 @@ var war_waits := {}               ## the Fighter subclasses' every-few-seconds c
 var rival: Fighter               ## in a duel of honour: the only one this fighter will strike or be struck by
 var master: Fighter              ## a bonded beast's Ranger (Beasts)
 var beast: Fighter               ## a Master of Hounds' beast, walking with them
+## A Follower who fights (Followers): their entry in Run.crew.followers, shared, so Loyalty lands there. {} for anyone else.
+var follower := {}
 var lurking := false             ## looks like a stain on the floor. Nobody can see it, so nobody can aim at it.
 var drained := 0.0               ## health a hero can't win back until they camp
 var last_type := ""              ## damage type of the last thing that hurt them
@@ -369,13 +371,19 @@ func is_beast() -> bool:
 	return master != null
 
 
+## A Follower walking with the party or holding the Checkpoint: on its side, carried like a hero, but no
+## seat, no pack and no Dread.
+func is_follower() -> bool:
+	return not follower.is_empty()
+
+
 func needs_help() -> bool:
 	return state == State.DOWNED and not escaped and carried_by == null
 
 
 ## A dead hero lying where they fell. Carried out, the healer in town can raise them; left, they're lost.
 func body_left() -> bool:
-	return state == State.DEAD and faction == Faction.PARTY and visible and not escaped and carried_by == null and not is_beast()
+	return state == State.DEAD and faction == Faction.PARTY and visible and not escaped and carried_by == null and not is_beast() and not is_follower()
 
 
 ## Someone can be lifted onto a shoulder: the stable fallen, and the dead.
@@ -529,7 +537,7 @@ func sees_by() -> Run.Light:
 
 ## fill: what a second of pitch darkness adds to the meter. ease: what a second of full light takes off.
 func add_dread_meter(amount: float) -> void:
-	if is_beast():
+	if is_beast() or is_follower():
 		return
 	if amount > 0.0 and Spells.hearthguarded(self):
 		amount *= Spells.HEARTH_DREAD  # Hearthguard
@@ -1208,6 +1216,9 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 	if faction == Faction.PARTY:
 		amount = ArcanePaths.ward(self, amount)  # Arcane Ward, Projected Ward
 		amount = Beasts.shielded(self, amount)  # Coordinated Hunt
+		amount = Followers.shield_wall(self, amount)  # a Sellsword beside you
+		if hp + temp_hp - amount <= 0.0:
+			amount = Followers.devoted(self, amount)  # a Devoted Follower takes it instead
 	if temp_hp > 0.0:
 		var soaked := minf(temp_hp, amount)
 		temp_hp -= soaked
@@ -1349,7 +1360,7 @@ func _fall() -> void:
 	if feature("challenge") > 0.0:
 		ClassFeatures.forget(self)
 	Spells.lose_focus(self)
-	if not is_beast():
+	if not is_beast() and not is_follower():
 		exhaustion = minf(exhaustion + FALL_EXHAUSTION, MAX_STRAIN)
 	target = null
 	_buffer = ""
@@ -1369,6 +1380,8 @@ func tend(delta: float, by: Fighter = null) -> bool:
 
 func stabilize() -> void:
 	stable = true
+	if is_follower():
+		Run.crew.saved(follower)  # you saved their life
 	Events.say("%s is stable. Carry them to the entrance." % display_name, Color("9fc08a"))
 
 

@@ -120,7 +120,7 @@ func setup(look: Dictionary, weapon_id: String) -> void:
 		_knees.append(knee)
 	if look.get("robe", false) or calling == "Wizard":
 		_taper(_body, 0.36 * w, 0.18 * w, 0.82, Vector3(0, 0.5, 0), cloth, 8)
-	elif calling == "Fighter":
+	elif calling == "Fighter" or look.get("mail", false):
 		_taper(_body, 0.25 * w, 0.18 * w, 0.32, Vector3(0, 0.78, 0), _mat(Color("6b6e72"), 0.7, 0.5), 8)  # mail skirt
 	# The torso, from the waist up, leaning with the spine.
 	var chest := _taper(_spine, 0.23 * w, 0.17 * w, 0.52, Vector3(0, 0.27, 0), plate if armoured else cloth)
@@ -194,6 +194,12 @@ func setup(look: Dictionary, weapon_id: String) -> void:
 		glow.emission_energy_multiplier = 2.0
 		for x: float in [-0.045, 0.045]:
 			_box(_spine, Vector3(0.035, 0.02, 0.02), head_at + Vector3(x, 0.01, -0.135 if not hooded else -0.14), glow)
+	if look.get("apron", false):  # a Rune-Scribe's leather apron, belt to knee
+		_box(_body, Vector3(0.3 * w, 0.5, 0.02), Vector3(0, 0.66, -0.15 * w), trim)
+	if look.get("satchel", false):  # and the satchel of pens, lenses and rules, on a strap across the chest
+		_box(_body, Vector3(0.08, 0.2, 0.22), Vector3(0.24 * w, 0.82, 0.02), trim)
+		var strap := _box(_spine, Vector3(0.05, 0.66, 0.02), Vector3(0, 0.27, -0.165 * w), _mat(Color("2c2018")))
+		strap.rotation.z = -0.75
 	if look.get("quiver", false):
 		var quiver := _box(_spine, Vector3(0.12, 0.5, 0.1), Vector3(0.08, 0.37, 0.19 * w), trim)
 		quiver.rotation.z = -0.35
@@ -489,6 +495,22 @@ func _build_weapon(id: String) -> void:
 			_box(_hand, Vector3(0.62, 0.04, 0.05), Vector3(0, 0, -0.5), wood)
 			_box(_hand, Vector3(0.6, 0.008, 0.008), Vector3(0, 0.02, -0.38), _mat(Color("d9cfc0")))
 			_box(_hand, Vector3(0.015, 0.015, 0.3), Vector3(0, 0.05, -0.45), steel)
+		"thorn_staff":
+			_box(_hand, Vector3(0.045, 0.045, 1.6), Vector3(0, 0, -0.3), wood)
+			var leaf := _mat(Color("5f7f3a"))
+			for i in 3:
+				_box(_hand, Vector3(0.1, 0.015, 0.06), Vector3(0.04 * (i - 1), 0.02, -1.0 - 0.06 * i), leaf).rotation.y = 0.6 * (i - 1)
+		"rune_rod":
+			_box(_hand, Vector3(0.035, 0.035, 0.7), Vector3(0, 0, -0.3), _mat(Color("3a2c22")))
+			_crystal = _mat(Color("9fd0ff"))
+			_crystal.emission_enabled = true
+			_box(_hand, Vector3(0.07, 0.07, 0.1), Vector3(0, 0, -0.68), _crystal)
+		"hex_hand":
+			var hex := _mat(Color("b05ad0"))
+			hex.emission_enabled = true
+			hex.emission = Color("b05ad0")
+			hex.emission_energy_multiplier = 1.5
+			_box(_hand, Vector3(0.06, 0.06, 0.06), Vector3(0, 0, -0.08), hex)
 		"rusty_cleaver":
 			_paired = true
 			_box(_hand, Vector3(0.03, 0.16, 0.5), Vector3(0, 0.03, -0.38), rust)

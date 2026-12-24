@@ -48,6 +48,7 @@ const PARTS := {
 	"talents": ["_test_talents_sheet", "_test_talents_duel", "_test_talent_swap_sheet", "_test_talent_swap_screen"],
 	"buttons": ["_test_buttons_sheet", "_test_buttons_screen"],
 	"crew": ["_test_crew_rules", "_test_crew_checkpoint", "_test_crew_town"],
+	"followers": ["_test_followers_rules", "_test_followers_level"],
 	"march": ["_test_party_size", "_test_marching"],
 	"crawl": ["_test_crawl_plan", "_test_crawl_level", "_test_back_way"],
 }
@@ -1103,6 +1104,120 @@ func _test_crew_rules() -> void:
 	check(crew.capacity() > 0 and crew.used() == 1, "Followers take their levels +1 of what you can lead (%d of %d)" % [crew.used(), crew.capacity()])
 	var j := Journey.out_to("barrow", 5)
 	check(j.crew == 3 + crew.people(), "Followers and Soldiers ride with the wagon")
+
+
+func _test_followers_rules() -> void:
+	section("Followers who fight, on paper")
+	Run.start("warrior", 5)
+	var crew := Run.crew
+	var sword := crew.recruit("sellsword")
+	var druid := crew.recruit("hedge_druid")
+	var monk := crew.recruit("wanderer")
+	check(Followers.numbers(sword) == [8, 12, 12, 3.5] and Followers.numbers(monk) == [6, 11, 13, 3.5], "the table, with the Sellsword's DEF and HP and the Wanderer's ATK")
+	druid.level = 7
+	check(Followers.numbers(druid) == [49, 18, 19, 11.0], "past level 5: +7 HP and +1 DEF and ATK a level")
+	druid.level = 1
+	var d := Followers.fighter_data(sword)
+	check(is_equal_approx(d.hp, 8.0 * HeroKits.HP_SCALE) and is_equal_approx(d.armor, 2.0 * Enemies.ARMOUR_PER_DEF) and d.weapon == "soldier_sword", "eight times the HP, armour from DEF, sword and shield")
+	check(is_equal_approx(d.damage * Weapons.DATA.soldier_sword.heavy.damage, 3.5 * HeroKits.HP_SCALE * 12.0 / 20.0 * Followers.HOLD_BACK), "a heavy deals the table's damage, scaled by ATK as a denizen's is, held back")
+	check(Followers.fighter_data(monk).noise == 0.0 and Followers.fighter_data(monk).speed > 1.0, "the Wanderer is silent, and quick")
+	check(Attack.from_shot(Weapons.DATA.hex_hand, Dir.TOP, false).unblockable and not Attack.from_shot(Weapons.DATA.thorn_staff, Dir.TOP, false).unblockable,
+		"the Hex can't be blocked or parried; the thorns can")
+	check(Weapons.DATA.thorn_staff.ranged.range == 9.0 and Weapons.DATA.rune_rod.ranged.range == 18.0 and Weapons.DATA.hex_hand.ranged.range == 9.0, "30 ft, 60 ft and 30 ft")
+	crew.assign(sword, Followers.SIDE)
+	crew.assign(druid, Followers.SIDE)
+	crew.assign(monk, Followers.SIDE)
+	check(crew.at_side().size() == 2 and monk.post == "", "no more than two at your side")
+	crew.soldiers = 0
+	check(not crew.any(), "those at your side don't hold a Checkpoint")
+	sword.loyalty = 1
+	check(crew.coming().size() == 1 and crew.coming()[0] == druid, "a Breaking Follower won't come")
+	sword.loyalty = 5
+	crew.saved(sword)
+	check(sword.loyalty == 7, "saving their life: +2")
+	crew.left_behind(sword)
+	check(sword.loyalty == 4, "leaving them behind: -3")
+	druid.loyalty = 5
+	crew.died(sword)
+	check(not sword in crew.followers and druid.loyalty == 4 and monk.loyalty == 4, "a death: gone, and the rest -1")
+	crew.assign(monk, Followers.SIDE)
+	check(monk.post == Followers.SIDE and crew.summary().any(func(l: String) -> bool: return l.begins_with("At your side")), "room again, and the summary says who")
+
+
+func _test_followers_level() -> void:
+	section("Followers who fight, in a node")
+	Run.start_party(HeroKits.companions(), 5)
+	var crew := Run.crew
+	var sword := crew.recruit("sellsword")
+	var druid := crew.recruit("hedge_druid")
+	druid.level = 1
+	var scribe := crew.recruit("rune_scribe")
+	crew.assign(sword, Followers.SIDE)
+	crew.assign(druid, Followers.SIDE)
+	crew.assign(scribe, "Captain")
+	var level := await _enter(_nodeinfo())
+	_clear_out(level)
+	for h in level.heroes:
+		h.max_hp = 9999.0
+		h.hp = 9999.0
+	check(level.followers.size() == 2 and level.followers.all(func(f: Fighter) -> bool: return f.is_follower() and f.faction == Fighter.Faction.PARTY),
+		"the two at your side come in; the Captain stays at the Checkpoint")
+	var sw := level.followers[0]
+	var dr := level.followers[1]
+	check(sw in level.party_fighters() and not sw in level.heroes and not sw in level.squad.members(), "foes see them; seats and the hero picker don't")
+	await ticks(1)
+	check(sw.brain is FollowerBrain and sw.brain.leader == level.marching_line()[-1] and dr.brain.leader == sw, "single file, behind the last hero")
+	level.squad.command(Squad.Order.HOLD)
+	check(sw.brain.order == Squad.Order.HOLD, "orders to everyone reach them")
+	level.squad.command(Squad.Order.FORWARD)
+	check(sw.brain.order == Squad.Order.FOLLOW, "but they never go first")
+	level.squad.command(Squad.Order.FOLLOW)
+	var hero := level.heroes[0]
+	sw.global_position = level._ground(hero.global_position + hero.global_basis.x * 1.0)
+	await ticks(1)
+	check(is_equal_approx(Followers.shield_wall(hero, 10.0), 9.0), "Shield Wall: right beside the Sellsword, a tenth less")
+	sw.add_dread_meter(5.0)
+	check(is_zero_approx(sw.dread_meter), "no Dread for Followers")
+	# Devoted: once a delve, they take the blow that would drop you.
+	sword.loyalty = 9
+	hero.hp = 5.0
+	hero.take_damage(400.0)
+	check(hero.is_up() and sw.hp < sw.max_hp and not crew.deed_left(sword), "a Devoted Follower throws themself in the way")
+	hero.hp = 9999.0
+	# Down and carried, and their Loyalty.
+	sw.hp = 1.0
+	sw.take_damage(400.0)
+	check(sw.needs_help() and sw.carriable() == false and not sw.body_left(), "down: stabilise them first")
+	var loyal := int(sword.loyalty)
+	sw.stabilize()
+	check(sw.carriable() and sword.loyalty == mini(loyal + 2, Followers.MOST_LOYALTY), "stable, they can be carried, and saving them is +2")
+	sw.revive(1.0)
+	# Mend: the Hedge Druid kneels by whoever is badly hurt.
+	var other := level.heroes[1]
+	other.global_position = level._ground(dr.global_position + dr.global_basis.x * 1.0)
+	other.hp = other.max_hp * 0.2
+	var before := other.hp
+	await ticks(150)
+	check(druid.get("mended", false) and other.hp > before, "the Hedge Druid mends a friend, once a rest")
+	level.rest_beasts()
+	check(not druid.has("mended") and dr.hp == dr.max_hp and sw.is_up(), "a rest heals them and gives Mend back")
+	# Leaving one lying.
+	sw.hp = 1.0
+	sw.take_damage(400.0)
+	loyal = int(sword.loyalty)
+	level._followers_out()
+	check(sword.loyalty == maxi(loyal - 3, 0) and is_equal_approx(float(sword.health), NodeLevel.CARRIED_OUT), "left lying, they crawl out after you: -3")
+	# A death.
+	druid.loyalty = 5
+	sword.loyalty = 5
+	dr.hp = 1.0
+	dr.take_damage(400.0)
+	dr._die()
+	check(not druid in crew.followers and sword.loyalty == 4, "a Follower dies for good, and the others like it less")
+	# A patrol through the Checkpoint: the Officers stand with you.
+	level.call_the_officers(hero.global_position)
+	check(level.followers.size() == 3 and level.followers[2].follower == scribe, "the Captain comes to fight the patrol")
+	level.free()
 
 
 func _test_crew_checkpoint() -> void:

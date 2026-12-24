@@ -860,6 +860,9 @@ func rest() -> void:
 			member.spent = {}
 			member.drained = 0.0
 			member.erase("beast_hp")  # a Master of Hounds' beast rests too
+	for f in crew.followers:
+		f.erase("health")  # and so do the Followers
+		f.erase("mended")
 	Tension.add(Tension.REST, "Hours pass")
 
 

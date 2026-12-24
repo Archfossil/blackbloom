@@ -51,6 +51,9 @@ var clock := 0.0
 var heroes: Array[Fighter] = []
 ## Masters of Hounds' beasts (Beasts): on the party's side, but not heroes, so not in `heroes`.
 var beasts: Array[Fighter] = []
+## Followers who fight (Followers): at the party's side, or Officers standing with you when a patrol broke
+## through the Checkpoint. On the party's side, carried like heroes, but not heroes.
+var followers: Array[Fighter] = []
 var packs: Array[Pack] = []
 ## The host: the first seat. Alone, the only player.
 var player: PlayerController
@@ -270,6 +273,7 @@ func _physics_process(delta: float) -> void:
 	Tension.fighting = not on_you.is_empty()
 	Tension.only_the_nemesis = Tension.fighting and on_you.all(func(p: Pack) -> bool: return p.race == "nemesis")
 	squad.tick(delta)
+	_lead_followers()
 	# The Bloom thickens the air.
 	if not outdoors():
 		Graphics.bloom_air(_environment, Tension.value)
@@ -330,7 +334,7 @@ func way_out(from: Vector3) -> Vector3:
 
 ## Bring someone to a way out, or crawl there yourself, and they're safe.
 func _watch_the_fallen() -> void:
-	for hero in heroes:
+	for hero: Fighter in heroes + followers:
 		if hero.carrying and _at_way_out(hero):
 			var friend := hero.carrying
 			hero.put_down()
@@ -360,6 +364,8 @@ func casualty_for(helper: Fighter) -> Fighter:
 			continue
 		if fallen.body_left() and enemies_left() == 0 and porters():
 			continue  # the porters will fetch them
+		if helper.brain is AllyBrain and (helper.brain as AllyBrain).gave_up_on(fallen):
+			continue  # can't get to them just now
 		var nearest: Fighter = null
 		for hero in heroes:
 			if hero.is_up() and hero.carrying == null and hero.brain.active \
@@ -669,6 +675,8 @@ func hold_checkpoint() -> bool:
 		Events.say(line, Color("c2452d") if met.outcome == "broke" else Color("9fc08a"))
 	if met.outcome == "broke":
 		send_patrol(which, true)
+		if is_instance_valid(player.fighter):
+			call_the_officers(player.fighter.global_position)
 		return false
 	return true
 
@@ -724,12 +732,13 @@ func banner() -> String:
 
 
 
-## Everyone on the party's side that foes see and strike: the heroes, and their beasts.
+## Everyone on the party's side that foes see and strike: the heroes, their beasts and the Followers.
 func party_fighters() -> Array[Fighter]:
-	if beasts.is_empty():
+	if beasts.is_empty() and followers.is_empty():
 		return heroes
 	var out := heroes.duplicate()
 	out.append_array(beasts)
+	out.append_array(followers)
 	return out
 
 
@@ -1182,6 +1191,7 @@ func _pack_up() -> void:
 			member.hp = hero.max_hp * CARRIED_OUT if hero.state == Fighter.State.DOWNED else hero.hp
 		if is_instance_valid(hero.beast) and hero.beast.state != Fighter.State.DEAD:
 			member.beast_hp = hero.beast.hp if hero.beast.is_up() else 0.0
+	_followers_out()
 	if not Run.party[Run.lead].alive and Run.anyone_alive():
 		Run.lead = Run.party.find_custom(func(m: Dictionary) -> bool: return m.alive)
 	Run.lose_packs()
@@ -1527,6 +1537,9 @@ func _on_fighter_died(fighter: Fighter) -> void:
 		return
 	if fighter.is_beast():
 		_beast_died(fighter)
+		return
+	if fighter.is_follower():
+		_follower_died(fighter)
 		return
 	if fighter.has_meta("body"):
 		_lay_down(fighter)
@@ -1884,6 +1897,17 @@ func _spawn_heroes() -> void:
 		if beast:
 			beast.global_position = _ground(entry * Vector3(-0.7 + 1.4 * (beasts.size() % 2), 0, 5.0 + 1.3 * (beasts.size() / 2))) + Vector3.UP * 0.05
 			beast.rotation.y = entry.basis.get_euler().y + PI
+	if mirror or self is JourneyLevel:
+		return  # on the road and in town they ride with the wagon
+	var coming := Run.crew.coming()
+	for f in Run.crew.at_side():
+		if not f in coming:
+			Events.say("%s won't come any further with you" % f.name, Color("c2452d"))
+	if info.has("assault"):
+		coming.append_array(Run.crew.on_post())  # the Officers come back in with you, to fight the patrol
+	for f in coming:
+		var spot := entry * Vector3(-0.7 + 1.4 * (followers.size() % 2), 0, 7.0 + 1.3 * (followers.size() / 2))
+		spawn_follower(f, _ground(spot), entry.basis.get_euler().y + PI)
 
 
 # --- Beasts ---
@@ -1953,14 +1977,76 @@ func bond(member: Fighter, hero: Fighter) -> void:
 		" %s goes back to the stable in town." % before if before else ""], Beasts.CALM)
 
 
-## A long rest in front of you: beasts get up and heal, as the heroes do.
+## A long rest in front of you: beasts and Followers get up and heal, as the heroes do.
 func rest_beasts() -> void:
-	for beast in beasts:
+	for f in followers:
+		f.follower.erase("mended")
+		f.follower.erase("health")
+	for beast: Fighter in beasts + followers:
 		if beast.state == Fighter.State.DEAD or beast.process_mode == Node.PROCESS_MODE_DISABLED:
 			continue
 		if beast.state == Fighter.State.DOWNED:
 			beast.revive()
 		beast.heal(beast.max_hp)
+
+
+# --- Followers who fight ---
+
+## A Follower in the level: behind the last hero, on the companions' brain. Hurt in the last place, they
+## keep their wounds.
+func spawn_follower(f: Dictionary, at: Vector3, facing: float) -> Fighter:
+	var body := Fighter.spawn("follower", Followers.fighter_data(f), Fighter.Faction.PARTY)
+	body.follower = f
+	add_child(body)
+	body.global_position = at + Vector3.UP * 0.05
+	body.rotation.y = facing
+	body.hp = body.max_hp * clampf(float(f.get("health", 1.0)), 0.1, 1.0)
+	body.brain = FollowerBrain.new(body, self)
+	body.add_child(body.brain)
+	followers.append(body)
+	return body
+
+
+## Single file behind the last hero in the marching order. Officers who came to fight a patrol stay
+## with whoever leads.
+func _lead_followers() -> void:
+	if followers.is_empty():
+		return
+	var line := marching_line()
+	var ahead: Fighter = line[-1] if not line.is_empty() else (player.fighter if is_instance_valid(player.fighter) else null)
+	for f in followers:
+		if not f.is_up():
+			continue
+		f.brain.leader = ahead
+		ahead = f
+
+
+## The patrol is through the Checkpoint: the Officers there stand and fight it beside you.
+func call_the_officers(at: Vector3) -> void:
+	var officers := Run.crew.on_post()
+	for i in officers.size():
+		spawn_follower(officers[i], _ground(at + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / maxf(officers.size(), 1.0)) * 1.6), 0.0)
+	if not officers.is_empty():
+		Events.say("%s stand%s with you" % [", ".join(officers.map(func(f: Dictionary) -> String: return f.name)), "s" if officers.size() == 1 else ""], Color("9fc08a"))
+
+
+func _follower_died(body: Fighter) -> void:
+	Events.say("%s is dead" % body.display_name, Color("c2452d"))
+	if not mirror:
+		Run.crew.died(body.follower)
+
+
+## Out of the place: wounds are kept, and anyone left lying here crawls out after the party, bitter.
+## The porters fetch the stable from a place you cleared, as they do heroes.
+func _followers_out() -> void:
+	for body in followers:
+		var f := body.follower
+		if body.state == Fighter.State.DEAD or not f in Run.crew.followers:
+			continue
+		if body.needs_help() and not (body.stable and enemies_left() == 0 and porters()):
+			Run.crew.left_behind(f)
+			Events.say("%s crawls out after you. They won't forget it." % body.display_name, Color("c2452d"))
+		f.health = CARRIED_OUT if body.state == Fighter.State.DOWNED else body.hp / body.max_hp
 
 
 ## At a campfire, each Ranger looks for a treat (INT (Survival)).
