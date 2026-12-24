@@ -685,6 +685,10 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
   - The Archive's shelves are taller than a head, so they make sight-blocking aisles. It has a hidden study.
   - The Kennels are pens either side of an aisle, split by walls low enough to crouch behind.
   - The Hall of Pillars is the deliberate exception to all this: a 20 m room with a ring of pillars, made for open fighting.
+  - The Flooded Hall has a lit, dry walk down one side; the rest is dark water among pillars. The fast way is exposed, the slow way hidden.
+  - The Sinkhole's floor has fallen into a chamber 3 m down, just shallow enough to drop into for free. A ramp cut into a railed trench leads down too.
+  - The Guardroom is a second camp room, with bunks, a rack and three doors.
+- **Shallow water** (`scripts/combat/terrain.gd`) is Difficult Terrain: you wade at half pace. A tile marks it with a `CSGBox3D` named `Water…` outside its combiner, with no collision. `Terrain.flood` puts a wading zone under each one, and the level marks everyone in a zone "wading" every tick.
 
 ## Doors between rooms: `scripts/dungeon/room_door.gd`
 

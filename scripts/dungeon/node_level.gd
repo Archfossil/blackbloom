@@ -68,6 +68,8 @@ var went_loud := false
 var _rng := RandomNumberGenerator.new()
 var _region := NavigationRegion3D.new()
 var _environment := Environment.new()
+## Shallow water to wade through.
+var waters: Array[Area3D] = []
 ## Hidden doors, found or not.
 var secrets: Array[SecretDoor] = []
 const SECRET_CHANCE := 0.65
@@ -133,6 +135,8 @@ func _ready() -> void:
 	_seal_doors()
 	_place_secrets()
 	_overgrow()
+	for placed in tiles:
+		waters.append_array(Terrain.flood(placed.node, self))
 	# CSG meshes finish building on the next frame; the bake needs them.
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -193,6 +197,7 @@ func _physics_process(delta: float) -> void:
 			Graphics.bloom_air(_environment, Tension.value)
 		return
 	clock += delta
+	Terrain.wade(waters)
 	if burns_light():
 		Run.burn(delta)
 	_mind_the_torch()

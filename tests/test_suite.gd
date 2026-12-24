@@ -28,7 +28,7 @@ const PARTS := {
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits"],
 	"beasts": ["_test_beasts_sheet", "_test_beasts_level", "_test_beasts_town"],
-	"heights": ["_test_falls", "_test_ramps", "_test_secrets", "_test_room_doors", "_test_reclaim"],
+	"heights": ["_test_falls", "_test_ramps", "_test_secrets", "_test_room_doors", "_test_reclaim", "_test_water"],
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_cellar"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
@@ -544,7 +544,7 @@ func _test_levels() -> void:
 		await ticks(30)
 		for f: Fighter in get_tree().get_nodes_in_group("fighters"):
 			var y := f.global_position.y
-			check([0.0, 2.0, 2.9, -2.5, -4.0].any(func(floor_y: float) -> bool: return absf(y - floor_y) < 0.6), "seed %d: %s stands on a floor, a gallery or a pit (y=%.2f)" % [s, f.name, y])
+			check([0.0, 2.0, 2.9, -2.5, -3.0, -4.0].any(func(floor_y: float) -> bool: return absf(y - floor_y) < 0.6), "seed %d: %s stands on a floor, a gallery or a pit (y=%.2f)" % [s, f.name, y])
 		check(level.phase == NodeLevel.Phase.CASING, "seed %d: arriving unseen keeps the casing phase" % s)
 		print("  %s: %d tiles, %d packs, %d denizens, %d traps" % [kind, level.tiles.size(), level.packs.size(), level.enemies_left(), get_tree().get_nodes_in_group("traps").size()])
 		level.free()
@@ -726,7 +726,7 @@ func _test_room_doors() -> void:
 ## Every raised or sunken floor can be walked to and from, along the path the nav mesh gives.
 func _test_ramps() -> void:
 	section("ramps up and down")
-	for row in [["pit.tscn", Vector3(-3, -4, 0), Vector3(-7, 0, 7)], ["pit.tscn", Vector3(-7, 0, 7), Vector3(-3, -4, 0)], ["undercroft.tscn", Vector3(4, 0, 6), Vector3(-6, 2, -2)], ["undercroft.tscn", Vector3(-6, 2, -2), Vector3(4, 0, 6)], ["chapel.tscn", Vector3(0, 0, -2.5), Vector3(-3, 2.9, 9)], ["chapel.tscn", Vector3(-3, 2.9, 9), Vector3(0, 0, -2.5)], ["warren.tscn", Vector3(-3, 0, 3), Vector3(3, 0, -3)], ["cistern.tscn", Vector3(-4, 0, -5), Vector3(4, -2.5, 0)], ["cistern.tscn", Vector3(4, -2.5, 0), Vector3(4, 0, 5)]]:
+	for row in [["pit.tscn", Vector3(-3, -4, 0), Vector3(-7, 0, 7)], ["pit.tscn", Vector3(-7, 0, 7), Vector3(-3, -4, 0)], ["undercroft.tscn", Vector3(4, 0, 6), Vector3(-6, 2, -2)], ["undercroft.tscn", Vector3(-6, 2, -2), Vector3(4, 0, 6)], ["chapel.tscn", Vector3(0, 0, -2.5), Vector3(-3, 2.9, 9)], ["chapel.tscn", Vector3(-3, 2.9, 9), Vector3(0, 0, -2.5)], ["warren.tscn", Vector3(-3, 0, 3), Vector3(3, 0, -3)], ["cistern.tscn", Vector3(-4, 0, -5), Vector3(4, -2.5, 0)], ["cistern.tscn", Vector3(4, -2.5, 0), Vector3(4, 0, 5)], ["sinkhole.tscn", Vector3(-4, 0, -5), Vector3(0, -3, 4.5)], ["sinkhole.tscn", Vector3(0, -3, 4.5), Vector3(-4, 0, 7)]]:
 		var level: NodeLevel = null
 		var tile: Stitcher.Placed = null
 		for s in 40:
@@ -757,6 +757,39 @@ func _test_ramps() -> void:
 		var ended := tile.at.affine_inverse() * hero.global_position
 		check(ended.distance_to(row[2]) < 1.2, "%s: %s to %s on foot (ended %s, path %d)" % [row[0], row[1], row[2], ended, path.size()])
 		level.free()
+
+
+func _test_water() -> void:
+	section("wading")
+	var level: NodeLevel = null
+	var tile: Stitcher.Placed = null
+	for s in 40:
+		level = await _level(800 + s, "den", Run.Approach.CASE, 6)
+		for p in level.tiles:
+			if p.path.ends_with("flooded.tscn"):
+				tile = p
+		if tile:
+			break
+		level.free()
+	check(tile != null, "a flooded hall turns up")
+	if tile == null:
+		return
+	_clear_out(level)
+	var hero := level.heroes[0]
+	level.players[0].process_mode = Node.PROCESS_MODE_DISABLED
+	var paces: Array[float] = []
+	for spot: Vector3 in [Vector3(5, 0, -6), Vector3(-2.5, 0, -6)]:
+		hero.global_position = level._ground(tile.at * spot) + Vector3.UP * 0.05
+		await ticks(10)
+		var from := hero.global_position
+		for i in 60:
+			hero.intent.move = tile.at.basis * Vector3(0, 0, 1)
+			await ticks(1)
+		paces.append(hero.global_position.distance_to(from))
+	check(hero.has_effect("wading"), "in the water, you wade")
+	check(paces[1] < paces[0] * 0.65 and paces[1] > paces[0] * 0.3, "at about half pace (%.1f m dry, %.1f m wading)" % paces)
+	level.players[0].process_mode = Node.PROCESS_MODE_INHERIT
+	level.free()
 
 
 func _test_reclaim() -> void:

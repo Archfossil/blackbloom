@@ -24,6 +24,10 @@ Tiles are ordinary scenes in `scenes/tiles/`. The quickest start is to duplicate
 - Leave 2 m of headroom under anything you can walk beneath.
 - Add any new floor height to the list in `_test_levels`, and a walk up and down to `_test_ramps`.
 
+## Water
+
+A `CSGBox3D` named `Water…`, outside the combiner, no collision, about 0.05 m thick and 0.3 m above the floor, is shallow water. It's Difficult Terrain: everyone in it wades at half pace. Keep the floor under it at the same height as the floor around it, because even a small step stops a body.
+
 ## Hidden doors
 
 Put a `CSGBox3D` named `Secret…` (outside the combiner, Use Collision on, layer 1) in a gap in a wall, its thin side across the way through. About two in three become hidden doors; the rest are freed and leave an open gap. Name loot markers behind it `SecretLoot…` so they always pay. The room behind needs at least 3 × 3.5 m of floor inside its walls: the nav mesh drops islands smaller than about 4 m² once a body's width is taken off the edges, and nobody could walk in.

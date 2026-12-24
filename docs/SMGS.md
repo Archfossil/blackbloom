@@ -344,6 +344,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Shoves and knockbacks** can drive a fighter off an edge, and the fall rule applies.
 - **Tension reshapes cleared ground:** a cleared place you come back to changes once per Tension tier (traps reset, Bloom seals a side door, at high tiers a pack moves back in). It keeps its layout but is no longer counted as cleared.
 - **Lineage fall traits** (Branch Runner, Cat's Grace, Daredevil) and the Monk's Slow Fall aren't in yet.
+- **As built:** shallow water is [[Difficult Terrain]], adapted as half pace while you wade. Traits that ignore difficult terrain aren't in yet.
 
 ## Stages
 

@@ -1583,6 +1583,8 @@ func _move(delta: float) -> void:
 			wish = intent.move.limit_length() * CRAWL_SPEED
 	if has_effect("slowed"):
 		wish *= 0.5
+	if has_effect("wading"):
+		wish *= Terrain.WADE  # shallow water: Difficult Terrain
 	if has_effect("slashed"):
 		wish *= Talents.SLASHED  # Slasher
 	if has_effect("root") or has_effect("sleep"):
