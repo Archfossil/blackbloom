@@ -305,6 +305,11 @@ func lose_track_of(hero: Fighter) -> void:
 
 # --- Behaviours ---
 
+## A guard's post: the way it watches, mostly. ZERO: it looks about at random.
+var post_facing := Vector3.ZERO
+const GLANCE := 0.3               ## chance a guard looks away from its post for a while
+
+
 func _idle(delta: float) -> void:
 	fighter.target = null
 	if pack.passing:
@@ -320,6 +325,8 @@ func _idle(delta: float) -> void:
 			_patrol_index = (_patrol_index + 1) % patrol.size()
 		_wait = rng.randf_range(2.5, 6.0)
 		_look = Vector3.FORWARD.rotated(Vector3.UP, rng.randf() * TAU)
+		if post_facing != Vector3.ZERO and patrol.is_empty() and rng.randf() > GLANCE:
+			_look = post_facing
 	else:
 		fighter.intent.move *= 0.5
 
@@ -360,6 +367,8 @@ func _combat(delta: float) -> void:
 	if MonsterMoves.steer(fighter, self):  # Scatter, Form Up
 		return
 	var foe := _pick_target(delta)
+	if fighter.has_effect("howling"):
+		return  # a swarm's howl: it holds its ground a moment before it rushes
 	if foe:
 		_last_seen = foe.global_position
 		if _through_the_wall(foe, delta):

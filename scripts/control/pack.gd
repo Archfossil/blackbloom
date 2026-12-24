@@ -27,6 +27,7 @@ var passing := false             ## a patrol on its way through: it walks its ro
 
 var champion: Fighter            ## the hero fighting this pack's leader alone
 var omen_spent := false          ## each pack gets one Omen move
+var broken := false              ## a swarm that has lost half its number, and had its chance to run (Grit)
 var frenzy := false              ## the orcs' Blood Frenzy, bought with Omen: whoever sees one fall swings at once
 var fought := 0.0                ## seconds since it came to blows
 
@@ -149,6 +150,7 @@ func turn_hostile(hero: Fighter) -> void:
 		if first or member.brain.mood != EnemyBrain.Mood.COMBAT:
 			member.brain.engage(hero)
 	if first:
+		Grit.howl(self)
 		Events.pack_alerted.emit(self)
 
 

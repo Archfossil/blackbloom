@@ -31,6 +31,14 @@ static func flood(tile: Node3D, into: Node3D) -> Array[Area3D]:
 	return out
 
 
+## Everyone in a crawlway's zone has to crawl this tick.
+static func crawl(zones: Array[Area3D]) -> void:
+	for zone in zones:
+		for body in zone.get_overlapping_bodies():
+			if body is Fighter:
+				(body as Fighter).add_effect("crawling", 0.15)
+
+
 ## Everyone standing in water wades this tick.
 static func wade(zones: Array[Area3D]) -> void:
 	for zone in zones:

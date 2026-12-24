@@ -76,6 +76,10 @@ var target: Fighter              ## locked opponent. Having one puts you in comb
 var attack: Attack
 ## Seconds left frozen on a blow's contact: see Feel. Everything waits, timers too.
 var hitstop := 0.0
+## A denizen's footing against light blows (Grit). 0 max: none, every blow staggers as ever.
+var max_poise := 0.0
+var poise := 0.0
+var poise_quiet := 0.0
 var ranged_mode := false         ## bow drawn or staff channelling: shoots, but can't block
 var crouched := false
 var brain: Node                  ## set by whichever brain drives this body, may be null
@@ -234,6 +238,7 @@ static func spawn(p_id: String, p_data: Dictionary, p_faction: Faction) -> Fight
 	f.specials = p_data.get("specials", [])
 	f.abilities = p_data.get("abilities", [])
 	f.cantrips = p_data.get("cantrips", [])
+	Grit.ready(f)
 	return f
 
 
@@ -571,7 +576,9 @@ func cooldown_left(ability: String) -> float:
 func _read_intent() -> void:
 	if carrying and (intent.light or intent.heavy or intent.dodge or intent.special >= 0 or intent.ability >= 0):
 		put_down()  # you need your hands
-	crouched = intent.crouch and not in_stance() and state in [State.FREE, State.CAST] and not intent.sprint
+	# In a crawlway (Terrain.crawl) there's no standing up.
+	var crawling := has_effect("crawling")
+	crouched = (intent.crouch or crawling) and state in [State.FREE, State.CAST] and (crawling or (not in_stance() and not intent.sprint))
 	if intent.guard >= 0 and state != State.STAGGER and state != State.WINDUP:
 		guard = intent.guard
 	if intent.shield and can_raise_shield():
@@ -1019,7 +1026,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	ClassFeatures.wronged(source, self)
 	if swing.heavy and not data.get("steady", false) and not has_effect("bladesong"):
 		Spells.lose_focus(self)  # trained in CON (Concentration), only a broken guard or going down ends it
-	if is_up() and not (state == State.WINDUP and attack.armored):
+	if is_up() and not (state == State.WINDUP and attack.armored) and not Grit.withstands(self, swing, before - hp):
 		stagger(swing.stagger * part)
 	if swing.knockback > 0.0 and not WarPaths.steadfast(self) and not Materials.steady(self):
 		velocity += source.global_position.direction_to(global_position) * swing.knockback * part * Talents.knockback(self)
@@ -1493,6 +1500,7 @@ func _tick_timers(delta: float) -> void:
 	if has_effect("warded") and (not is_instance_valid(bonded_to) or not bonded_to.is_up() or flat_distance(bonded_to) > Spells.BOND_REACH):
 		effects.erase("warded")
 		bonded_to = null
+	Grit.tick(self, delta)
 	protect_wait -= delta
 	sacred_wait -= delta
 	uncanny_wait -= delta
@@ -1551,7 +1559,7 @@ func _move(delta: float) -> void:
 				speed = CROUCH_SPEED
 			elif in_stance():
 				speed = STANCE_SPEED
-			if intent.sprint and carrying == null and not exhausted and intent.move.length() > 0.5:
+			if intent.sprint and carrying == null and not exhausted and intent.move.length() > 0.5 and not has_effect("crawling"):
 				speed = SPRINT_SPEED
 				sprinting = true
 			if has_effect("rushing"):

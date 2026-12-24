@@ -72,10 +72,14 @@ var _environment := Environment.new()
 var waters: Array[Area3D] = []
 ## Hidden doors, found or not.
 var secrets: Array[SecretDoor] = []
+var crawlways: Array[CrawlTunnel.Way] = []
+var crawl_zones: Array[Area3D] = []
+var shortcuts: Array[ShortcutBar] = []
 ## The Checkpoint the crew made at this place's fire, once someone tries to camp; {} with no crew.
 var checkpoint := {}
 var _crew_checked := false
 const SECRET_CHANCE := 0.65
+const SECRET_CHANCE_STEALTHY := 0.85   ## caches and crossings lean to stealth: more ways round
 ## Reclaimed ground: the growth across a side room's door, if any.
 var overgrown: CSGBox3D
 ## Doors hung between rooms, so a fight stays where it starts.
@@ -136,9 +140,11 @@ func _ready() -> void:
 	Graphics.dress(_environment, outdoors())
 	_grade()
 	tiles = _lay_out()
+	_plan_crawlways()
 	add_child(_region)
 	Stitcher.build(_region, tiles)
 	_seal_doors()
+	_dig_crawlways()
 	_place_secrets()
 	_overgrow()
 	for placed in tiles:
@@ -153,6 +159,8 @@ func _ready() -> void:
 	_hang_doors()
 	_spawn_heroes()
 	_spawn_props()
+	if not (self is FixedLevel or outdoors() or self is JourneyLevel):
+		Weenie.light_the_way(self)
 	_spawn_packs()
 	_residents = packs.size()
 	_recall()
@@ -190,11 +198,39 @@ func _lay_out() -> Array[Stitcher.Placed]:
 
 
 func _arrive() -> void:
-	if Run.approach == Run.Approach.CASE and not _assaulted:
+	if Run.approach == Run.Approach.BACK_WAY and not _assaulted and not crawlways.is_empty():
+		_come_the_back_way()
+		squad.command(Squad.Order.HOLD)
+		phase_changed.emit(phase)
+	elif Run.approach != Run.Approach.BREACH and not _assaulted:
 		squad.command(Squad.Order.HOLD)
 		phase_changed.emit(phase)
 	else:
 		_breach()
+
+
+## The back way: the players' heroes come in alone through a crawlway's far end, unseen, deep in
+## the place. The rest wait at the front door, as when casing it, until called or the alarm goes.
+func _come_the_back_way() -> void:
+	var way := crawlways[0]
+	for each in crawlways:
+		if not each.barred:
+			way = each  # one you can go both ways along, if there is one
+			break
+	var mouth := Stitcher.door(tiles[way.b], way.b_door)
+	var start := way.points[-2]  # the turn before the far mouth
+	var on := (mouth.origin - start).normalized()
+	var across := mouth.basis.x
+	var placed := 0
+	for p in players:
+		var hero := p.fighter
+		if hero == null or not hero.is_up():
+			continue
+		var spot := start + on * 0.8 * float(placed / 2) + across * (0.7 * float(placed % 2) - 0.35)
+		hero.global_position = _ground(spot) + Vector3.UP * 0.05
+		hero.rotation.y = mouth.basis.get_euler().y + PI  # facing out, into the room
+		placed += 1
+	Events.say("You come in the back way, by a crawlway, unseen. The others wait at the front.", Color("7fa8c9"))
 
 
 func _exit_tree() -> void:
@@ -211,6 +247,7 @@ func _physics_process(delta: float) -> void:
 		return
 	clock += delta
 	Terrain.wade(waters)
+	Terrain.crawl(crawl_zones)
 	if burns_light():
 		Run.burn(delta)
 	_mind_the_torch()
@@ -1163,6 +1200,7 @@ func _remember() -> void:
 		"packs": pack_notes,
 		"props": _props.map(func(p: Interactable) -> bool: return p.enabled),
 		"traps": _traps.map(func(t: Trap) -> Array: return [t.armed, t.spotted]),
+		"bars": shortcuts.map(func(b: ShortcutBar) -> bool: return b.open),
 	}
 
 
@@ -1202,6 +1240,10 @@ func _recall() -> void:
 			_traps[i].disable()
 		elif info.memory.traps[i][1]:
 			_traps[i].spot()
+	var bars: Array = info.memory.get("bars", [])
+	for i in mini(bars.size(), shortcuts.size()):
+		if bars[i]:
+			shortcuts[i].swing_open(false)  # a way back stays a way back
 
 
 # --- Boons and Omen ---
@@ -1504,8 +1546,11 @@ func _on_fighter_died(fighter: Fighter) -> void:
 				_take_over_inside(p)
 		return
 	earn(Run.EXP_DEED, fighter.global_position)
-	# Minions come in pairs for the price of one, so each spills half as much.
-	Tension.add(Tension.KILL * (0.5 if fighter.data.get("minion", false) else 1.0), "Blood spilled")
+	for pack in packs:
+		if fighter in pack.members:
+			Grit.fell(pack, _rng)
+	# Minions come in bands for the price of one, so each spills that much less.
+	Tension.add(Tension.KILL / float(fighter.data.get("band", 1)), "Blood spilled")
 	for pack in packs:
 		if fighter in pack.members:
 			Run.shift_standing(pack.race, -2.0 if fighter.data.get("minion", false) else -4.0)
@@ -1630,13 +1675,33 @@ func _place_secrets() -> void:
 		for block in placed.node.get_children():
 			if not (block is CSGBox3D and String(block.name).begins_with("Secret")):
 				continue
-			if roll.randf() >= SECRET_CHANCE:
+			if roll.randf() >= (SECRET_CHANCE_STEALTHY if leans_to_stealth() else SECRET_CHANCE):
 				block.free()
 				continue
 			var door := SecretDoor.new()
 			add_child(door)
 			door.fit(block)
 			secrets.append(door)
+
+
+## A place's crawlways (CrawlTunnel): planned before the build so their doorways aren't sealed.
+## Places that lean to stealth get more of them.
+func _plan_crawlways() -> void:
+	if self is FixedLevel or outdoors() or self is JourneyLevel:
+		return
+	crawlways = CrawlTunnel.dig(info, tiles)
+
+
+func _dig_crawlways() -> void:
+	for way in crawlways:
+		var made := CrawlTunnel.build(way, tiles, _region)
+		crawl_zones.append(made[0])
+		if made[1]:
+			var bar := ShortcutBar.new()
+			add_child(bar)
+			bar.fit(made[1])
+			bar.outward = -Stitcher.door(tiles[way.a], way.a_door).basis.z
+			shortcuts.append(bar)
 
 
 ## Ground the Bloom took back (DungeonMap.reclaim) from tier 2: a side room's way in grown shut.
@@ -2002,12 +2067,44 @@ func _spawn_packs() -> void:
 			var others := Enemies.BY_RACE.keys().filter(func(r: String) -> bool: return r != info.race)
 			race = others[_rng.randi_range(0, others.size() - 1)]
 		var spend := clampi(budget / 2 + _rng.randi_range(0, 1), 1, 5)
+		if info.kind == "den" and _roomy(room):
+			spend += 1  # a den's big rooms hold its crowds
 		if boss:
 			spend = maxi(spend + 1, 5)
 		var spots: Array[Vector3] = []
 		for marker in room.node.markers(TileMarker.Kind.ENEMY):
 			spots.append(marker.global_position)
-		_make_pack(race, Enemies.compose(race, spend, boss, _rng), spots)
+		var pack := _make_pack(race, Grit.thin(Enemies.compose(race, spend, boss, _rng)), spots)
+		_face_the_way_in(pack, room)
+
+
+## Caches and crossings favour sneaking: more crawlways, hidden doors and guards standing watch.
+## Dens favour fighting: crowds in the big rooms.
+func leans_to_stealth() -> bool:
+	return str(info.kind) in CrawlTunnel.STEALTHY
+
+
+const ROOMY := 150.0              ## square metres of floor that makes a room a big one
+
+
+func _roomy(room: Stitcher.Placed) -> bool:
+	return room.box.size.x * room.box.size.z >= ROOMY
+
+
+## Those standing watch face the doorway the party is expected to come in by, so a way round comes
+## out behind them. In a place that favours sneaking, all but one stand watch.
+func _face_the_way_in(pack: Pack, room: Stitcher.Placed) -> void:
+	var door_at := Stitcher.door(room, room.entry).origin
+	for i in pack.members.size():
+		var foe := pack.members[i]
+		if leans_to_stealth() and i > 0:
+			foe.brain.patrol.clear()
+		if not foe.brain.patrol.is_empty():
+			continue
+		var look := Vector3(door_at.x, foe.global_position.y, door_at.z)
+		if look.distance_to(foe.global_position) > 0.5:
+			foe.look_at(look, Vector3.UP)
+			foe.brain.post_facing = (look - foe.global_position).normalized()
 
 
 func _make_pack(race: String, ids: Array[String], spots: Array) -> Pack:
@@ -2030,6 +2127,7 @@ func _add_foe(pack: Pack, id: String, at: Vector3) -> Fighter:
 	var foe := Fighter.spawn(id, Enemies.data(id), Fighter.Faction.DENIZEN)
 	foe.max_hp *= Tension.enemy_health_mult()
 	foe.hp = foe.max_hp
+	Grit.ready(foe)
 	foe.damage_mult *= Tension.enemy_damage_mult()
 	add_child(foe)
 	foe.global_position = at + Vector3.UP * 0.05

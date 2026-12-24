@@ -1,7 +1,7 @@
 extends Node
 ## Everything that survives between nodes: the map, the party, the haul, and what you know.
 
-enum Approach { CASE, BREACH }
+enum Approach { CASE, BREACH, BACK_WAY }
 
 enum Light { DARK, LANTERN, TORCH }
 

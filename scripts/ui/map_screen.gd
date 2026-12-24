@@ -14,6 +14,7 @@ signal marching
 const KIND_MARK := {"surface": "^", "den": "D", "crossing": "X", "cache": "C", "camp": "R", "gate": "G", "barrow": "B", "cellar": "F"}
 
 var _selected := -1
+var _back_ways := {}             ## node id: has a crawlway in (worked out once)
 ## Online, on a guest's screen: the host picks the way. This only shows it.
 var watching := false
 var _t := 0.0
@@ -35,7 +36,7 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("interact"):
 		_confirm()
 	elif Input.is_action_just_pressed("special_1") and Run.contract.is_empty():
-		Run.approach = Run.Approach.BREACH if Run.approach == Run.Approach.CASE else Run.Approach.CASE
+		next_approach()
 		Sfx.play("tick")
 	elif Input.is_action_just_pressed("special_2") and can_rest():
 		rest.emit()
@@ -292,12 +293,36 @@ func _draw_panel() -> void:
 		y += 32
 
 
+## Case it, Breach, and the back way where the place you're looking at has a crawlway in.
+func next_approach() -> void:
+	match Run.approach:
+		Run.Approach.CASE:
+			Run.approach = Run.Approach.BREACH
+		Run.Approach.BREACH:
+			Run.approach = Run.Approach.BACK_WAY if back_way_here() else Run.Approach.CASE
+		_:
+			Run.approach = Run.Approach.CASE
+
+
+func back_way_here() -> bool:
+	if _selected < 0:
+		return false
+	if not _back_ways.has(_selected):
+		_back_ways[_selected] = CrawlTunnel.has_back_way(Run.map.nodes[_selected])
+	return _back_ways[_selected]
+
+
 func _draw_approach(x: float) -> void:
 	var y := size.y * 0.52
-	var casing: bool = Run.approach == Run.Approach.CASE
-	Ui.text(self, Vector2(x, y), "Approach: %s" % ("Case it" if casing else "Breach"), 23, Color("7fa8c9") if casing else Color("e0913a"))
-	var about := "You slip in alone. The others wait at the door until you call, or the alarm does." if casing \
-		else "Straight in together. Foes reel for %d seconds, but Tension jumps." % int(NodeLevel.SURPRISE_TIME)
+	var shown := Run.approach
+	if shown == Run.Approach.BACK_WAY and not back_way_here():
+		shown = Run.Approach.CASE  # no way in round the back here: you case it from the door
+	var title: String = ["Case it", "Breach", "The back way"][shown]
+	var tint: Color = [Color("7fa8c9"), Color("e0913a"), Color("9fc08a")][shown]
+	Ui.text(self, Vector2(x, y), "Approach: %s" % title, 23, tint)
+	var about: String = ["You slip in alone. The others wait at the door until you call, or the alarm does.",
+		"Straight in together. Foes reel for %d seconds, but Tension jumps." % int(NodeLevel.SURPRISE_TIME),
+		"You crawl in alone by a tunnel, deep inside and unseen. The others wait at the front door."][shown]
 	for line in _wrap(about, 38):
 		y += 25
 		Ui.text(self, Vector2(x, y), line, 17, Color(Ui.BONE, 0.75))

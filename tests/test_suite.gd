@@ -6,11 +6,12 @@ extends Node
 ## Independent parts, so tools/test.sh can run them side by side. No argument runs them all.
 const PARTS := {
 	"rules": ["_test_map", "_test_stitcher", "_test_lexicon", "_test_tension", "_test_parley_rules", "_test_sheets", "_test_monsters", "_test_omen"],
-	"combat": ["_test_combat", "_test_flanks", "_test_ranged", "_test_feel"],
+	"combat": ["_test_combat", "_test_flanks", "_test_ranged", "_test_feel", "_test_grit"],
 	"friends": ["_test_friendly_fire"],
 	"levels": ["_test_levels", "_test_stealth", "_test_escape", "_test_graphics"],
 	"orders": ["_test_one_hero", "_test_hold_and_regroup"],
-	"marches": ["_test_forward", "_test_retreat_orders"],
+	"marches": ["_test_forward"],
+	"retreats": ["_test_retreat_orders"],
 	"places": ["_test_traps", "_test_retreat", "_test_parley_in_level"],
 	"shrines": ["_test_shrines", "_test_boons"],
 	"screens": ["_test_screens"],
@@ -29,6 +30,7 @@ const PARTS := {
 	"omen": ["_test_omen_moves", "_test_monster_traits"],
 	"beasts": ["_test_beasts_sheet", "_test_beasts_level", "_test_beasts_town"],
 	"heights": ["_test_falls", "_test_ramps"],
+	"overlook": ["_test_high_ways"],
 	"secrets": ["_test_secrets"],
 	"ground": ["_test_room_doors", "_test_reclaim", "_test_water"],
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_cellar"],
@@ -47,6 +49,7 @@ const PARTS := {
 	"buttons": ["_test_buttons_sheet", "_test_buttons_screen"],
 	"crew": ["_test_crew_rules", "_test_crew_checkpoint", "_test_crew_town"],
 	"march": ["_test_party_size", "_test_marching"],
+	"crawl": ["_test_crawl_plan", "_test_crawl_level", "_test_back_way"],
 }
 
 var fails := 0
@@ -332,6 +335,41 @@ func _test_feel() -> void:
 	check(pair[1].rig._recoil.length() > 0.2, "the struck body is thrown back")
 	await ticks(60)
 	check(pair[0].hitstop <= 0.0 and pair[1].rig._recoil.length() < 0.05, "then both carry on, and the body settles")
+	arena.free()
+
+
+func _test_grit() -> void:
+	section("tougher denizens")
+	check(Grit.health_mult({}, "Minion") == 1.0 and Grit.health_mult({}, "Standard") == 1.5 and Grit.health_mult({"elite": true}, "Standard") == 2.0,
+		"Minions keep their health, Standards take half again, elites double")
+	var arena := _arena()
+	var pair := _duelists(arena)
+	await ticks(2)
+	var hero := pair[0]
+	var orc := pair[1]
+	check(hero.max_poise == 0.0, "heroes have no poise: they stagger as ever")
+	check(is_equal_approx(orc.max_poise, orc.max_hp * Grit.POISE) and orc.poise == orc.max_poise, "a Standard's poise is a quarter of its health")
+	var light := Attack.new()
+	var heavy := Attack.new()
+	heavy.heavy = true
+	check(Grit.withstands(orc, light, orc.max_poise * 0.5), "it shrugs off a light blow")
+	check(not Grit.withstands(orc, light, orc.max_poise * 0.6) and orc.poise == orc.max_poise, "the next breaks its poise into a stagger, and it's whole again")
+	check(not Grit.withstands(orc, heavy, 1.0), "a heavy staggers a Standard outright")
+	Grit.withstands(orc, light, orc.max_poise * 0.5)
+	Grit.tick(orc, Grit.POISE_BACK + 0.1)
+	check(orc.poise == orc.max_poise, "left alone a moment, its poise comes back")
+	var boss := Fighter.spawn("goblin_boss", Enemies.data("goblin_boss"), Fighter.Faction.DENIZEN)
+	arena.add_child(boss)
+	boss.global_position = Vector3(5, 0.02, 0)
+	await ticks(1)
+	check(is_equal_approx(boss.max_poise, boss.max_hp * Grit.ELITE_POISE), "an elite has more poise")
+	check(Grit.withstands(boss, heavy, 1.0), "and keeps its feet under a heavy")
+	var cutter := Fighter.spawn("goblin_cutter", Enemies.data("goblin_cutter"), Fighter.Faction.DENIZEN)
+	arena.add_child(cutter)
+	cutter.global_position = Vector3(-5, 0.02, 0)
+	await ticks(1)
+	check(cutter.max_poise == 0.0 and not Grit.withstands(cutter, light, 1.0), "a Minion has none: every blow staggers it")
+	check(int(Enemies.data("goblin_cutter").band) == 3, "goblin raiders come three to a budget point")
 	arena.free()
 
 
@@ -715,6 +753,132 @@ func _test_secrets() -> void:
 	level.free()
 
 
+## The plan alone, over many seeds: cheap, so it can look at lots of layouts.
+func _crawl_plans(kind_seeds: int, chain: int) -> Array:
+	var out: Array = []
+	for s in kind_seeds:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 900 + s
+		var tiles := Stitcher.plan(rng, chain, false)
+		var roll := RandomNumberGenerator.new()
+		roll.seed = 900 + s
+		out.append([900 + s, tiles, CrawlTunnel.plan(tiles, chain, roll, 2)])
+	return out
+
+
+func _test_crawl_plan() -> void:
+	section("crawlways: where they go")
+	var found := 0
+	var barred := 0
+	var ok := true
+	for plan: Array in _crawl_plans(60, 6):
+		var tiles: Array[Stitcher.Placed] = plan[1]
+		for way: CrawlTunnel.Way in plan[2]:
+			found += 1
+			barred += 1 if way.barred else 0
+			ok = ok and way.a > 0 and way.b > way.a and way.b - way.a <= 2
+			ok = ok and way.a_door in tiles[way.a].used and way.b_door in tiles[way.b].used
+			ok = ok and CrawlTunnel._length(way.points) <= CrawlTunnel.LONGEST
+			for k in way.points.size() - 1:
+				var d := way.points[k + 1] - way.points[k]
+				ok = ok and (absf(d.x) < 0.01 or absf(d.z) < 0.01)
+	check(found >= 10, "many layouts have room for one (%d crawlways in 60)" % found)
+	check(barred > 0 and barred < found, "some are barred shortcuts, some open (%d of %d)" % [barred, found])
+	check(ok, "never from the first room, one or two rooms on, doorways kept, straight runs, not too long")
+	var again := _crawl_plans(5, 6)
+	var first := _crawl_plans(5, 6)
+	var same := true
+	for i in 5:
+		same = same and (again[i][2] as Array).size() == (first[i][2] as Array).size()
+	check(same, "the same seed digs the same crawlways")
+
+
+func _test_crawl_level() -> void:
+	section("crawlways: going through")
+	var level: NodeLevel = null
+	for s in 30:
+		level = await _level(700 + s, "cache", Run.Approach.CASE, 6)
+		if level.crawlways.any(func(w: CrawlTunnel.Way) -> bool: return w.barred):
+			break
+		level.free()
+		level = null
+	check(level != null, "a cache digs a barred crawlway")
+	if level == null:
+		return
+	_clear_out(level)
+	check(level.crawl_zones.size() == level.crawlways.size(), "every crawlway has its crawling zone")
+	var way: CrawlTunnel.Way = level.crawlways.filter(func(w: CrawlTunnel.Way) -> bool: return w.barred)[0]
+	var bar: ShortcutBar = level.shortcuts[level.crawlways.filter(func(w: CrawlTunnel.Way) -> bool: return w.barred).find(way)]
+	var hero := level.heroes[0]
+	var map := hero.get_world_3d().navigation_map
+	var inside := way.points[1] + Vector3.UP * 0.05
+	var on_mesh := NavigationServer3D.map_get_closest_point(map, inside)
+	check(Vector2(on_mesh.x, on_mesh.z).distance_to(Vector2(inside.x, inside.z)) < 0.3, "the tunnel is on the navmesh, for hunters to follow")
+	hero.global_position = inside
+	await ticks(10)
+	check(hero.has_effect("crawling") and hero.crouched, "inside, there's no standing up")
+	check(not hero.sprinting, "and no running")
+	var room_a := level._ground(level.tiles[way.a].box.get_center())
+	var room_b := level._ground(level.tiles[way.b].box.get_center())
+	var to_b := NavigationServer3D.map_get_path(map, inside, room_b, true)
+	check(not to_b.is_empty() and to_b[-1].distance_to(room_b) < 1.5, "the far end opens into the room beyond")
+	var long_way := NavigationServer3D.map_get_path(map, inside, room_a, true)
+	var before := _path_length(long_way)
+	var mouth := Stitcher.door(level.tiles[way.a], way.a_door).origin
+	hero.global_position = level._ground(mouth + bar.outward * -2.0) + Vector3.UP * 0.05
+	await ticks(3)
+	check(not bar.can_use(hero), "from the room, the bar won't lift: it's barred from the far side")
+	hero.global_position = level._ground(mouth + bar.outward * 1.0) + Vector3.UP * 0.05
+	await ticks(3)
+	check(bar.can_use(hero), "from inside, it lifts")
+	bar.use(hero)
+	await ticks(10)
+	var short_way := NavigationServer3D.map_get_path(map, inside, room_a, true)
+	check(long_way.is_empty() or long_way[-1].distance_to(room_a) > 1.5 or before > _path_length(short_way) + 3.0, "shut, it's no way back")
+	check(bar.open and not short_way.is_empty() and short_way[-1].distance_to(room_a) < 1.5 and _path_length(short_way) < 25.0, "opened, it's a shortcut back (%.0f m)" % _path_length(short_way))
+	level._remember()
+	check(level.info.memory.bars.has(true), "the place remembers it open")
+	check(bar.get_node_or_null("Draught") != null, "light shows past a grate, a hint of the way round to it")
+	var beacon: Node3D = level.get_node_or_null("Beacon")
+	check(beacon != null and beacon.global_position.distance_to(level.exit_point()) < 4.0, "warm light glows round the far door")
+	var side_chests := level.get_children().filter(func(c: Node) -> bool: return c is Chest and level.tiles.any(func(p: Stitcher.Placed) -> bool: return p.branch and p.box.grow(0.3).has_point(c.global_position + Vector3.UP * 0.3)))
+	check(side_chests.all(func(c: Node) -> bool: return c.get_node_or_null("Glint") != null), "and gold glints down the side rooms (%d)" % side_chests.size())
+	level.free()
+
+
+func _test_back_way() -> void:
+	section("the back way")
+	var with: Array[int] = []
+	var without: Array[int] = []
+	for s in 40:
+		var info := {"seed": 800 + s, "chain": 6, "kind": "crossing"}
+		(with if CrawlTunnel.has_back_way(info) else without).append(800 + s)
+	check(not with.is_empty() and not without.is_empty(), "the chart sees a back way into some places, not all (%d of 40)" % with.size())
+	var level := await _level(without[0], "crossing", Run.Approach.BACK_WAY, 6)
+	check(level.crawlways.is_empty() and level.phase == NodeLevel.Phase.CASING, "where the chart saw none, there's none, and you case it from the door")
+	level.free()
+	level = await _level(with[0], "crossing", Run.Approach.BACK_WAY, 6)
+	check(not level.crawlways.is_empty(), "where it saw one, there is one")
+	await ticks(10)
+	var hero := level.player.fighter
+	var door := level.entrance_point()
+	check(hero.has_effect("crawling") and hero.global_position.distance_to(door) > 15.0, "the player's hero starts in the crawlway, deep inside (%.0f m from the front door)" % hero.global_position.distance_to(door))
+	var waiting := level.heroes.filter(func(h: Fighter) -> bool: return h != hero and h.global_position.distance_to(door) < 8.0)
+	check(waiting.size() == level.heroes.size() - 1, "the others wait at the front")
+	check(level.phase == NodeLevel.Phase.CASING and not level.packs.any(func(p: Pack) -> bool: return p.state == Pack.State.HOSTILE), "nobody has seen them")
+	Run.approach = Run.Approach.CASE
+	level.free()
+
+
+func _path_length(path: PackedVector3Array) -> float:
+	if path.is_empty():
+		return INF
+	var total := 0.0
+	for i in path.size() - 1:
+		total += path[i].distance_to(path[i + 1])
+	return total
+
+
 func _test_room_doors() -> void:
 	section("doors between rooms")
 	var level := await _level(41, "den", Run.Approach.CASE, 6)
@@ -758,7 +922,27 @@ func _test_room_doors() -> void:
 ## Every raised or sunken floor can be walked to and from, along the path the nav mesh gives.
 func _test_ramps() -> void:
 	section("ramps up and down")
-	for row in [["pit.tscn", Vector3(-3, -4, 0), Vector3(-7, 0, 7)], ["pit.tscn", Vector3(-7, 0, 7), Vector3(-3, -4, 0)], ["undercroft.tscn", Vector3(4, 0, 6), Vector3(-6, 2, -2)], ["undercroft.tscn", Vector3(-6, 2, -2), Vector3(4, 0, 6)], ["chapel.tscn", Vector3(0, 0, -2.5), Vector3(-3, 2.9, 9)], ["chapel.tscn", Vector3(-3, 2.9, 9), Vector3(0, 0, -2.5)], ["warren.tscn", Vector3(-3, 0, 3), Vector3(3, 0, -3)], ["cistern.tscn", Vector3(-4, 0, -5), Vector3(4, -2.5, 0)], ["cistern.tscn", Vector3(4, -2.5, 0), Vector3(4, 0, 5)], ["sinkhole.tscn", Vector3(-4, 0, -5), Vector3(0, -3, 4.5)], ["sinkhole.tscn", Vector3(0, -3, 4.5), Vector3(-4, 0, 7)]]:
+	await _walk_rows([["pit.tscn", Vector3(-3, -4, 0), Vector3(-7, 0, 7)], ["pit.tscn", Vector3(-7, 0, 7), Vector3(-3, -4, 0)], ["undercroft.tscn", Vector3(4, 0, 6), Vector3(-6, 2, -2)], ["undercroft.tscn", Vector3(-6, 2, -2), Vector3(4, 0, 6)], ["chapel.tscn", Vector3(0, 0, -2.5), Vector3(-3, 2.9, 9)], ["chapel.tscn", Vector3(-3, 2.9, 9), Vector3(0, 0, -2.5)], ["warren.tscn", Vector3(-3, 0, 3), Vector3(3, 0, -3)], ["cistern.tscn", Vector3(-4, 0, -5), Vector3(4, -2.5, 0)], ["cistern.tscn", Vector3(4, -2.5, 0), Vector3(4, 0, 5)], ["sinkhole.tscn", Vector3(-4, 0, -5), Vector3(0, -3, 4.5)], ["sinkhole.tscn", Vector3(0, -3, 4.5), Vector3(-4, 0, 7)]])
+
+
+## The Overlook's ledge and the Collapsed Hall's way over (Jaquaysed dungeons).
+func _test_high_ways() -> void:
+	section("ledges and ways over")
+	await _walk_rows([["overlook.tscn", Vector3(0, 0, -7), Vector3(-6, 2.9, 6)], ["overlook.tscn", Vector3(-6, 2.9, 6), Vector3(4, 0, 0)],
+		["collapsed_hall.tscn", Vector3(0, 0, -10), Vector3(4.75, 2.9, 0)], ["collapsed_hall.tscn", Vector3(4.75, 2.9, 0), Vector3(1, 0, 10.5)],
+		["collapsed_hall.tscn", Vector3(-2, 2.9, -2), Vector3(-3, 0, 5)]])
+	var ledge_over_post := false
+	var print_data := Stitcher.blueprint("res://scenes/tiles/overlook.tscn")
+	var tile: Node3D = (load("res://scenes/tiles/overlook.tscn") as PackedScene).instantiate()
+	for marker in tile.get_children():
+		if marker is TileMarker and marker.kind == TileMarker.Kind.ENEMY and absf(marker.position.x - -4.5) < Falls.PLUNGE_REACH + 0.5 and marker.position.z > -2.0:
+			ledge_over_post = true
+	tile.free()
+	check(ledge_over_post and print_data.doors.size() == 3, "the Overlook's guards stand within a plunge of the ledge")
+
+
+func _walk_rows(rows: Array) -> void:
+	for row in rows:
 		var level: NodeLevel = null
 		var tile: Stitcher.Placed = null
 		for s in 40:
@@ -1645,8 +1829,8 @@ func _test_monsters() -> void:
 		var heavy: float = foe.damage * Weapons.DATA[foe.weapon].heavy.damage
 		print("  %s: %d health, %d%% armour, heavy hits for %d" % [foe.name, foe.hp, roundi(foe.armor * 100), roundi(heavy)])
 		check(foe.hp > 0.0 and heavy > 10.0 and heavy < 70.0, "%s has workable numbers" % id)
-	check(Enemies.data("orc_raider").hp == 18 * HeroKits.HP_SCALE, "an orc has the wiki's 18 HP")
-	check(Enemies.data("orc_captain").hp == 28 * HeroKits.HP_SCALE, "and its Warchief 10 more")
+	check(Enemies.data("orc_raider").hp == 18 * HeroKits.HP_SCALE * Grit.HEALTH.Standard, "an orc has the wiki's 18 HP, half again for Grit")
+	check(Enemies.data("orc_captain").hp == 28 * HeroKits.HP_SCALE * Grit.ELITE, "and its Warchief 10 more, doubled as an elite")
 	check(Enemies.data("goblin_cutter").minion and not Enemies.data("goblin_boss").minion, "raiders are minions, their Boss isn't")
 	check(not Enemies.DATA.orc_raider.has("hp"), "building one leaves the catalogue alone")
 	var rng := RandomNumberGenerator.new()
@@ -1657,7 +1841,7 @@ func _test_monsters() -> void:
 		var led := i % 2 == 0
 		var ids := Enemies.compose(race, budget, led, rng)
 		check(ids.all(func(id: String) -> bool: return Enemies.DATA[id].race == race), "a %s pack is all %s: %s" % [race, Enemies.PEOPLE[race], ids])
-		check(ids.size() >= 1 and ids.size() <= budget * 2 + 1, "a budget of %d buys a sane pack: %s" % [budget, ids])
+		check(ids.size() >= 1 and ids.size() <= budget * 3 + 1, "a budget of %d buys a sane pack: %s" % [budget, ids])
 		check((ids[0] == Enemies.LEADER[race]) == led, "a leader comes first, and only when asked for")
 
 
@@ -8045,13 +8229,20 @@ func _test_beasts_level() -> void:
 	var foes := level._make_pack("goblin", ["goblin_cutter"] as Array[String], [at.call(0.0, 3.0)])
 	var cutter := foes.members[0]
 	cutter.global_position = at.call(0.0, 3.0)
-	mine.global_position = at.call(0.8, 3.0)
+	# A line through the goblin with floor both sides, whatever the layout puts nearby.
+	var line := Vector3.RIGHT
+	for each: Vector3 in [Vector3.RIGHT, Vector3.BACK, Vector3.LEFT, Vector3.FORWARD]:
+		var ends := [level._ground(cutter.global_position + each * 0.8), level._ground(cutter.global_position - each * 0.8)]
+		if ends.all(func(e: Vector3) -> bool: return Vector2(e.x, e.z).distance_to(Vector2(cutter.global_position.x, cutter.global_position.z)) > 0.7):
+			line = each
+			break
+	mine.global_position = level._ground(cutter.global_position + line * 0.8)
 	await ticks(1)
 	check((mine.brain as BeastBrain).pick_foe() == null, "with no quarry, it leaves the goblin alone")
 	ClassFeatures.single_out(hero, cutter, "quarry")
 	check((mine.brain as BeastBrain).pick_foe() == cutter, "it goes for the quarry")
 	check(Beasts.bite(mine, cutter, true) > 0.0 and cutter.state == Fighter.State.STAGGER, "its bite adds the Quarry Die, and knocks a Medium one down")
-	hero.global_position = at.call(-0.8, 3.0)
+	hero.global_position = level._ground(cutter.global_position - line * 0.8)
 	await ticks(1)
 	check(is_equal_approx(Beasts.pack_tactics(hero, cutter), Beasts.PACK_TACTICS) and is_equal_approx(Beasts.pack_tactics(mine, cutter), Beasts.PACK_TACTICS), "Pack Tactics, both ways")
 	var hp := cutter.hp

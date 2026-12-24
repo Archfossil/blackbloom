@@ -378,6 +378,23 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
   - In Loyalty's table, "saves their life", "ends a journey Exhausted" and "another Follower dies" have nothing to fire them, since Followers don't fight.
   - Devoted's once-a-delve deed isn't in. Breaking just means they refuse their post.
 
+## Rulings (2026-12-24, tougher fights and Jaquaysed dungeons)
+
+- **Health:** Standards ×1.5, elites and leaders ×2, on top of the ×8. Minions stay one real blow.
+- **Poise** for Standard and elite denizens: light blows wear it down. A heavy staggers a Standard outright, but not an elite. Minions always stagger; heroes are unchanged.
+- **Swarms:** a budget point buys 3 Minions. Swarms sit in the big rooms and howl a warning before they rush. Once half a swarm is down, the rest may run.
+- **Crawlways:** a low, dark tunnel linking two rooms' spare doorways, going round the room between them. 1.3 m high, so crouch only. Denizens use one only when hunting. 50% of places have one, never from the first room.
+- **New tiles:** the Overlook, a ledge above a guard post reached by a side stair, for a plunge; and the Collapsed Hall, a broken upper floor that skips the room below.
+- **Guards** face the expected way in.
+- **The back way** is a third approach on the endless chart. You start at a crawlway's far end, alone and unseen.
+- **Each place leans one way:** dens favour fights (big rooms, swarms); caches and crossings favour stealth (more crawlways, hidden doors, guard posts).
+- **Weenies:** a light glowing round the far door; treasure glinting in side rooms; barred crawlways that open from the far side into shortcuts back.
+- **Balance:** places should take about twice as long, and a full party should win about 16–20 runs of 24.
+- **As built:**
+  - "Denizens use it only when hunting" works out as: crawlways are on the navmesh, but patrols walk room to room, so in practice only hunters follow you in.
+  - With more than one player, every player's hero comes in the back way together; the AI companions wait at the front.
+  - Balance: to keep the full party at 16–20 wins in 24, poise is light (6% of health, 10% for elites), Standards and elites hit a little softer (×0.8 and ×0.75), a swarm stops at 9 Minions, and only dens get the extra crowd in big rooms. Places take about 1.3 times as long, not twice.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*

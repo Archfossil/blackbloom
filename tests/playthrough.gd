@@ -7,12 +7,15 @@ extends Node
 ##   add "level2" to "level5" and the party starts at that level, with what it would have chosen
 ##   bash tools/test.sh playthrough -- 12 four barrow [duel] [late]   (the Harrow Barrow instead)
 ##   bash tools/test.sh playthrough -- 12 four cellar [late]   (Fernhollow's cellar instead)
+##   add "back" and they come in the back way wherever a place has a crawlway
 
 const PAIRS := [["warrior", "scout"], ["warrior", "mage"], ["warrior", "ranger"], ["scout", "mage"], ["scout", "ranger"], ["mage", "ranger"]]
 const NODE_LIMIT := 420.0        ## seconds of game time before a node counts as stuck
 const BARROW_LIMIT := 1500.0
 
 var _duel := false               ## in the barrow, the leader fights the king alone
+var _crawlways := 0              ## dug in the places played
+var _back_ways := 0              ## places come into by one
 
 
 func _ready() -> void:
@@ -51,7 +54,7 @@ func _ready() -> void:
 		var log_line: String = "four:" if four else "%s+%s:" % pair
 		var route := [1, 2 + i % 2, 4]
 		for id: int in route:
-			Run.approach = Run.Approach.BREACH if breach else Run.Approach.CASE
+			Run.approach = Run.Approach.BACK_WAY if "back" in args else (Run.Approach.BREACH if breach else Run.Approach.CASE)
 			Tension.add(Tension.TRAVEL)
 			var outcome: Array = await _play(Run.map.nodes[id])
 			log_line += "  %s %.0fs T%d hp%s" % [outcome[0], outcome[1], roundi(Tension.value),
@@ -68,6 +71,7 @@ func _ready() -> void:
 				wins += 1
 		print(log_line, "  coin ", Run.coins, ("  %s put down %d" % [hunter, Run.nemesis.downs]) if hunter else "")
 	print("%d/%d runs won, %d nodes cleared, %d stuck" % [wins, runs, cleared_total, stuck])
+	print("%d crawlways dug, %d places come into the back way" % [_crawlways, _back_ways])
 	get_tree().quit(stuck)
 
 
@@ -180,6 +184,11 @@ func _play(info: Dictionary) -> Array:
 	while not level.ready_to_play:
 		await get_tree().physics_frame
 	level.player.process_mode = Node.PROCESS_MODE_DISABLED
+	_crawlways += level.crawlways.size()
+	if OS.has_environment("SHOW_PACKS"):
+		print("   %s %s budget %d: %s" % [info.kind, info.race, int(info.budget), level.packs.map(func(p: Pack) -> String: return ",".join(p.members.map(func(m: Fighter) -> String: return "%s:%d" % [m.name.get_slice("@", 0), roundi(m.max_hp)])))])
+	if Run.approach == Run.Approach.BACK_WAY and not level.crawlways.is_empty():
+		_back_ways += 1
 	var result: Array = []
 	level.finished.connect(func(secured: bool) -> void: result.append("secured" if secured else "bypassed"))
 	level.party_lost.connect(func() -> void: result.append("LOST"))
@@ -236,6 +245,8 @@ func _play(info: Dictionary) -> Array:
 		var path := NavigationServer3D.map_get_path(level.get_world_3d().navigation_map, level.heroes[0].global_position, exit, true)
 		print("   exit ", exit, " path ends ", path[-1] if not path.is_empty() else null, " via ", path)
 		print("   heroes: ", level.heroes.map(func(h: Fighter) -> String: return "%s %s %d" % [h.name, h.global_position, h.state]))
+		print("   lead ", lead.name if lead else "none", " helping ", lead.brain.helping if lead else null, " fighting ", Tension.fighting, " crawling ", lead.has_effect("crawling") if lead else false,
+			" foes ", AbilityRunner.foes_within(lead, 400.0).map(func(f: Fighter) -> String: return "%s %s mood %d" % [f.name, f.global_position, f.brain.mood if f.brain else -1]) if lead else [])
 	var took := level.clock
 	level.free()
 	return [result[0], took]

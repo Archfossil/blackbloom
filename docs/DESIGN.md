@@ -738,6 +738,41 @@ Not yet: a playtest on two real machines. A guest's own hero isn't written back 
 - **Sound:** heavy swings and heavy hits have their own deeper sounds (`swing_heavy`, `heavy`).
 - All the numbers are first guesses, to be tuned in playtests.
 
+## Tougher fights: `scripts/combat/grit.gd`
+
+- **Health.** On top of the ×8 every body has, `Grit.health_mult` gives Standards and Brutes ×1.5 and elites (a pack's leader, a boss) ×2. Minions stay at one real blow.
+- **Damage.** To keep longer fights from simply meaning more blows taken, Standards and Brutes hit at ×0.8 and elites at ×0.75 (`Grit.damage_mult`). Minions hit as before.
+- **Poise.** A Standard denizen has poise worth 6% of its health, and an elite 10%. `Grit.withstands` decides on each blow that lands:
+  - a light blow wears poise down, and the one that breaks it staggers;
+  - a heavy wears it twice as fast, and staggers a Standard outright, but not an elite;
+  - 3 s without a blow and it's whole again.
+  Heroes, Minions and Nemeses have none, and stagger as before.
+- **Swarms** are packs with 4 or more Minions. A budget point buys 3 Goblin Raiders now (`band` 3), up to 9 in a pack (`Grit.thin`).
+  - In a den, a pack in a big room (over `ROOMY` m² of floor) gets an extra point to spend.
+  - A swarm howls and bangs its blades for 1.6 s before it rushes (`Grit.howl`, the "howling" effect), which is the moment to back off or shut a door.
+  - Once half its Minions are down, each one left standing may lose its nerve and run, against its courage (`Grit.fell`).
+- Tension per kill is divided by the kind's `band`, so a swarm doesn't fill the meter three times as fast.
+- **Balance** (playthrough, 24 runs of four): 19 won, none stuck, against 23 before. Places take about 1.2–1.3 times as long, not the 2× aimed for. Poise is what decides it: at a quarter of health it won 9–13 of 24, and with none, 21. The numbers are first guesses for playtests.
+
+## Jaquaysed dungeons: `scripts/dungeon/crawl_tunnel.gd`, `scripts/dungeon/shortcut_bar.gd`, `scripts/dungeon/weenie.gd`
+
+- **Each place leans one way** (`NodeLevel.leans_to_stealth`). Dens favour fights: their big rooms get swarms. Caches and crossings favour stealth: more crawlways (75% against 50%, and up to two), more hidden doors (85% of Secret blocks against 65%), and guard posts.
+- **Guards face the way in.** In a stealth place, all but the first of a pack stand watch facing their room's way in (`EnemyBrain.post_facing`), glancing about now and then. Elsewhere they mill about as before.
+- **Crawlways** (`CrawlTunnel`) loop round a room: a low tunnel from one room's spare doorway to another's one or two rooms on, never from the first room.
+  - Planned on paper before the build (`CrawlTunnel.dig`, with its own RNG), so their doorways aren't sealed. Each is straight runs with right-angle turns, at most 44 m, and clear of every room and other crawlway.
+  - Built from a walled trench on layer 1, with a roof at 1.3 m and lintels over the mouths on layer 2: the roof stops the camera, not bodies, so the navmesh runs through and hunters can follow you in. Patrols route room to room, so they rarely take one.
+  - Inside, everyone has to crawl: the "crawling" zone forces a crouch and stops sprinting (`Terrain.crawl`).
+  - Not the Barrow's `Crawlway`, which you use to squeeze through in one go.
+- **Barred shortcuts.** Half the crawlways have a grate at the near end (`ShortcutBar`, a `SecretDoor` that's always found). From the room it won't lift; from inside, it does, and stays open, even on later visits (`info.memory.bars`). It's a quick way back to ground already taken.
+- **The back way** (`Run.Approach.BACK_WAY`): a third approach on the endless chart, offered where the chosen place has a crawlway (`CrawlTunnel.has_back_way` lays it out on paper the same way the level will). The players' heroes start in the crawlway's far end, unseen; the rest wait at the front door as when casing it. Where there isn't one, it falls back to casing.
+- **New tiles:**
+  - The Overlook: a guard post behind a breastwork, under a ledge 2.9 m up. A side stair behind its own wall reaches the ledge out of the guards' sight, for a plunge.
+  - The Collapsed Hall: the upper floor fell in. What's left of it runs along one wall, with walled stairs at each end and a hanging shelf of broken floor, so you can cross over the hall and the denizens below.
+- **Weenies** (Disney's "beckoning finger": something seen from afar that draws you on). These only light things: none of them changes what anyone can see in the stealth sense, which counts only torches.
+  - Warm light round the far door, with a bright crack round its edges: the way on.
+  - A glint of gold over every chest in a side room.
+  - A draught of cool light past each barred grate, hinting at the way round to it.
+
 ## Support crew: `scripts/core/crew.gd`, `scripts/data/followers.gd`
 
 - **Who.** `Run.crew` has Soldiers (a number) and Followers (named, each with a template, Archetype, level, Loyalty and post). The endless dungeon starts with 4 Soldiers and no Followers. Contracts hire both at the tavern: a Soldier costs 10 coin, a Follower 30.

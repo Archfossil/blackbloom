@@ -45,5 +45,6 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 5. Ranger: beasts, treats and bonding (done)
 6. More tiles, elevation, secret doors; Tension reshaping cleared ground between visits (in: the Undercroft, the Pit and the Crypt, falls and plunges, hidden doors and searching, doors between rooms, reclaimed ground; more tiles to come)
 7. Support crew: porters, guards, engineers, scribes, morale and supply lines (in: Soldiers, Checkpoints and patrols, the supply line, Followers in six posts, Loyalty and wages; Followers who fight come later)
-8. Combat feel pass and art, from playtesting
+8. Combat feel pass and art, from playtesting (in: hit-stop, recoil, spray, camera kick; art to come)
+   - Tougher fights and Jaquaysed dungeons (in: Grit health, poise and swarms; crawlways, barred shortcuts and the back way; the Overlook and the Collapsed Hall; guards facing the way in; places leaning to fight or stealth; weenies)
 9. Online co-op: in everywhere; last, a playtest on two real machines

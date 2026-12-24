@@ -22,14 +22,14 @@ const ARMOUR_PER_DEF := 0.02      ## each point of DEF over 10 turns this share 
 const DATA := {
 	"goblin_cutter": {
 		"monster": "Goblin Raider", "attack": "Jagged Knife", "race": "goblin", "stamina": 70.0, "speed": 1.08, "weapon": "rusty_cleaver",
-		"block": 0.25, "parry": 0.0, "react": 0.3, "heavy": 0.25, "rest": [1.1, 2.2], "cost": 1, "band": 2, "noise": 0.7,
+		"block": 0.25, "parry": 0.0, "react": 0.3, "heavy": 0.25, "rest": [1.1, 2.2], "cost": 1, "band": 3, "noise": 0.7,
 		"dirs": [1.0, 1.4, 0.4, 1.4], "courage": 0.35, "slippery": true,
 		"omen_move": {"text": "The goblins scatter", "scatter": true},
 		"look": {"body": Color("4a4327"), "trim": Color("6d3f22"), "skin": Color("5f7a3a"), "scale": 0.78, "bulk": 0.85, "helm": false, "eyes": Color("e8c93c")},
 	},
 	"goblin_spear": {
 		"monster": "Goblin Raider", "attack": "Jagged Knife", "race": "goblin", "stamina": 70.0, "speed": 1.0, "weapon": "gutting_spear",
-		"block": 0.2, "parry": 0.0, "react": 0.32, "heavy": 0.3, "rest": [1.3, 2.4], "cost": 1, "band": 2, "noise": 0.7,
+		"block": 0.2, "parry": 0.0, "react": 0.32, "heavy": 0.3, "rest": [1.3, 2.4], "cost": 1, "band": 3, "noise": 0.7,
 		"dirs": [0.5, 0.4, 3.0, 0.4], "courage": 0.4, "slippery": true,
 		"omen_move": {"text": "The goblins scatter", "scatter": true},
 		"look": {"body": Color("3b3a30"), "trim": Color("7c6a3d"), "skin": Color("6f8443"), "scale": 0.8, "bulk": 0.8, "helm": true, "eyes": Color("e8c93c")},
@@ -200,9 +200,9 @@ static func _build(entry: Dictionary) -> Dictionary:
 			out["attack_type"] = attack.type
 	stats.merge(entry.get("elite_stats", {}), true)
 	out["name"] = entry.get("name", entry.monster)
-	out["hp"] = float(stats.hp) * HP_SCALE
+	out["hp"] = float(stats.hp) * HP_SCALE * Grit.health_mult(entry, str(stats.role))
 	out["armor"] = (float(stats.def) - 10.0) * ARMOUR_PER_DEF
-	out["damage"] = float(stats.damage) * HP_SCALE * float(stats.atk) / 20.0 / float(Weapons.DATA[entry.weapon].heavy.damage)
+	out["damage"] = float(stats.damage) * HP_SCALE * float(stats.atk) / 20.0 / float(Weapons.DATA[entry.weapon].heavy.damage) * Grit.damage_mult(entry, str(stats.role))
 	out["minion"] = stats.role == "Minion"
 	out["level"] = float(stats.level)
 	out["atk"] = int(stats.atk)
