@@ -594,7 +594,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 ## Not in yet
 
 - Resistances that magic gets round are imported (`resists_mundane`) but not used. Players don't spend Omen dice. Elite sections that need a monster not in the game yet.
-- Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class), Luck, Elemental Savant, Ritualist and Hybrid Class. Elite weapons (none written yet). Ammunition. Companions throwing their weapons. A guest's own hero isn't saved after an online run.
+- Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class), Luck, Elemental Savant, Ritualist and Hybrid Class. Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Divine rituals; a fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet. Mana on a guest's screen online.
 - Creation doesn't yet offer: hybrids, spells and subclasses, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).
 - Nemesis rituals from scrolls, and the Ritualist talent. The Stone Warden doesn't leave holes in the walls it comes through.

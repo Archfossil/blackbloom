@@ -35,7 +35,7 @@ const PARTS := {
 	"secrets": ["_test_secrets"],
 	"ground": ["_test_room_doors", "_test_reclaim", "_test_water"],
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_cellar"],
-	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes"],
+	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
 	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade", "_test_buying_gear", "_test_masterwork", "_test_workshops"],
 	"campaign": ["_test_campaign_road", "_test_debts", "_test_lifestyles"],
@@ -5301,6 +5301,28 @@ func _test_coop_level() -> void:
 	level.free()
 	Controls.set_seats([])
 	check(Controls.seats.size() == 1, "back to one player")
+
+
+func _test_roster_news() -> void:
+	section("a guest's heroes come home")
+	var mine: CharacterSheet = HeroKits.companions()[3]
+	mine.id = "news-test-mine"
+	mine.name = "Tobin Testwell"
+	var doomed: CharacterSheet = HeroKits.companions()[2]
+	doomed.id = "news-test-doomed"
+	doomed.name = "Ada Doomed"
+	Roster.add(mine)
+	Roster.add(doomed)
+	var back := CharacterSheet.from_dict(mine.to_dict())
+	back.exp = 450
+	var stranger: CharacterSheet = HeroKits.companions()[1]
+	stranger.id = "news-test-not-mine"
+	Net.apply_roster_news([back.to_dict(), stranger.to_dict()], ["news-test-doomed", "news-test-never-here"])
+	var kept := Roster.all().filter(func(s: CharacterSheet) -> bool: return s.id == "news-test-mine")
+	check(kept.size() == 1 and kept[0].exp == 450, "a hero of ours comes back as they came out")
+	check(not Roster.has("news-test-doomed"), "one dead for good is struck off")
+	check(not Roster.has("news-test-not-mine"), "someone else's hero isn't added to our roster")
+	Roster.remove("news-test-mine")
 
 
 func _test_coop_changes() -> void:

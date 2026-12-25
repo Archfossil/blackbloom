@@ -289,6 +289,8 @@ static func _kit(data: Dictionary, sheet: Dictionary) -> Backpack:
 ## The run is over. Heroes from the roster go back to it as they are now; the dead and the lost are gone
 ## for good. Companions and other players' heroes aren't on this roster, and are left alone.
 func settle_roster() -> void:
+	var news: Array = []   # online, every guest hears how the heroes came back, and keeps what's theirs
+	var gone: Array = []
 	for who in party.size():
 		var member := party[who]
 		var saved: Dictionary = member.data.get("sheet", {})
@@ -297,6 +299,7 @@ func settle_roster() -> void:
 			continue
 		if not member.alive or member.lost:
 			Roster.remove(hero_id)
+			gone.append(hero_id)
 			continue
 		var sheet := CharacterSheet.from_dict(saved)
 		sheet.exp = member.exp
@@ -308,7 +311,9 @@ func settle_roster() -> void:
 		wagon.clear()
 		sheet.kit = var_to_str((member.case as Backpack).to_net())
 		Roster.update(sheet)
+		news.append(sheet.to_dict())
 	commissions.clear()
+	Net.roster_news(news, gone)
 
 
 # --- Name in town: Towns ---

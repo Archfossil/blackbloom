@@ -821,6 +821,30 @@ func _send_hero(slot: int, sheet: Dictionary) -> void:
 		hero_chosen.emit(multiplayer.get_remote_sender_id(), slot, sheet)
 
 
+## Host, as a run ends: every hero's sheet as they came back, and the ids of those dead for good or lost.
+## Each guest keeps the ones on its own roster (Roster.update and remove leave anyone else's alone).
+## A guest who left before the end doesn't hear: their hero stays as it was when they set out.
+func roster_news(news: Array, gone: Array) -> void:
+	if is_host() and not guests.is_empty() and not (news.is_empty() and gone.is_empty()):
+		_roster_news.rpc(news, gone)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _roster_news(news: Array, gone: Array) -> void:
+	apply_roster_news(news, gone)
+
+
+## Guest: what the host said of the heroes, onto our own roster.
+static func apply_roster_news(news: Array, gone: Array) -> void:
+	for entry: Variant in news:
+		if entry is Dictionary and Roster.has(str(entry.get("id", ""))):
+			var sheet := CharacterSheet.from_dict(entry)
+			sheet.tidy()
+			Roster.update(sheet)
+	for id: Variant in gone:
+		Roster.remove(str(id))
+
+
 # --- Things to see and hear, passed on ---
 
 @rpc("authority", "call_remote", "reliable")

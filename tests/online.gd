@@ -6,7 +6,10 @@ extends Node
 const PORT := 24599
 const LIMIT := 90.0
 ## Everything the guest reports, in the order it does.
-const REPORTS := 26
+const REPORTS := 28
+## The guest's own heroes, for the roster news at a run's end.
+const KEPT_ID := "online-test-hero"
+const DOOMED_ID := "online-test-doomed"
 const GUEST_LOG := "user://online_guest.log"
 
 var fails := 0
@@ -164,7 +167,12 @@ func _host() -> void:
 	menu.queue_free()
 	await until(func() -> bool: return _reports.size() >= 25, 8.0)
 	chart.queue_free()
-	await until(func() -> bool: return _reports.size() >= REPORTS, 5.0)
+	await until(func() -> bool: return _reports.size() >= 26, 5.0)
+	# The run ends: how the guest's heroes came back goes to the guest's own roster.
+	var back := _test_hero(KEPT_ID, "Tobin Testwell")
+	back.exp = 777
+	Net.roster_news([back.to_dict()], [DOOMED_ID])
+	await until(func() -> bool: return _reports.size() >= REPORTS, 10.0)
 	for report: Array in _reports:
 		check(report[1], "guest: " + str(report[0]))
 	check(_reports.size() >= REPORTS, "the guest reported everything (%d)" % _reports.size())
@@ -192,6 +200,13 @@ func _finish() -> void:
 	get_tree().quit(fails)
 
 
+func _test_hero(id: String, name: String) -> CharacterSheet:
+	var sheet: CharacterSheet = HeroKits.companions()[3]
+	sheet.id = id
+	sheet.name = name
+	return sheet
+
+
 # --- The guest ---
 
 func note(a: Variant, b: Variant = "") -> void:
@@ -211,6 +226,8 @@ func _guest() -> void:
 		note("out of time")
 		get_tree().quit(1)
 	clock.call()
+	Roster.add(_test_hero(KEPT_ID, "Tobin Testwell"))
+	Roster.add(_test_hero(DOOMED_ID, "Ada Doomed"))
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await ticks(2)
@@ -305,6 +322,10 @@ func _guest() -> void:
 	var chart_up := await until(func() -> bool: return watched.call("map"), 10.0)
 	_say("then the chart, as the host has it", chart_up and main._watched.watching and Run.map.nodes.size() > 1 and Run.current_id == 0)
 	_say("and when it's gone, back to waiting", await until(func() -> bool: return main._ui.get_child_count() > 0 and main._ui.get_child(0) is MenuScreen and main._ui.get_child(0).heading == "Online", 10.0))
+	# The run's end, on this roster.
+	var kept := func() -> Array: return Roster.all().filter(func(s: CharacterSheet) -> bool: return s.id == KEPT_ID)
+	_say("a run's end comes back to this roster: the hero as they came out", await until(func() -> bool: return kept.call().size() == 1 and kept.call()[0].exp == 777, 10.0))
+	_say("and a hero dead for good is struck off", await until(func() -> bool: return not Roster.has(DOOMED_ID), 5.0))
 	await until(func() -> bool: return false, LIMIT)
 
 
