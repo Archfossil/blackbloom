@@ -325,6 +325,8 @@ func rest_party(only := Callable()) -> int:
 		hero.dread_meter = 0.0
 		hero.stood = false
 		hero.spent = {}
+		if i < Run.party.size():
+			Run.party[i].spent = {}  # what checks used up comes back too
 		hero.mana_tapped = 0
 		Luck.rested(hero.luck_box)
 	if only.is_valid():

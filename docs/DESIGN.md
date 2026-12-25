@@ -531,6 +531,11 @@ Not yet: a playtest on two real machines.
 - **`HitDice.short_rest(f)`** spends them while the hero is missing at least `average` (an average roll plus CON, ×8), heals each through `Fighter.heal` (so a stable fallen hero gets up), rerolls 1s for Patchwork Frame, sets `kneeling` for `KNEEL` seconds, and emits `Events.hit_dice_rolled`. Called last in `NodeLevel._check_secured` (after the traits that heal) and on a hungry night in `Main` for everyone but the Carrion Stomachs.
 - **On screen:** the HUD shares the mana tray (`_mana` with `kind` "hit", `HitDice.COLOR`), adds a line for every hero, and draws the dice left as pips right of the health bar.
 
+## Elemental Savant: `Talents.savant`
+
+- In `Fighter._soaked`, just before resistances: a party fighter's blow from a foe or a trap, of a type, worth a die (`SAVANT_BLOW` of the health, or the last of it), turns into a Savant's chosen type when that lets more of it off (`Fighter.type_share`, the silent half of `_taken_from`). The Savant is any hero of `NodeLevel.heroes` within `SAVANT_REACH` with a Ready die and the `savant` clock run down (`WarPaths.ready`, `SAVANT_EVERY`); the die goes through `Spells.spend`, named for the tray.
+- `Heritage.MEMBER_MARKS` (Counsel, Seize the Day, honey) are written by checks on `Run.party[i].spent`; `NodeLevel._pack_up` keeps them when it copies the hero's `spent` back, and `JourneyLevel.rest_party` clears the member's too.
+
 ## Luck: `scripts/combat/luck.gd`
 
 - **Where it lives:** the party member's dictionary (`Run.party[i].luck`), from and back to `CharacterSheet.luck` (`Run._begin`, `settle_roster`). The level hands each hero their member as `Fighter.luck_box` (`NodeLevel`, beside `spent`), so a fight and a check on the road change the same number. A fighter spawned alone keeps its own box. `HeroKits.fighter_data` gives `luck_die` (the WIS modifier die, 0 for a flat 1); a fighter without it (Followers, beasts) has no Luck. `Net.pools` sends the points to guests for the HUD.

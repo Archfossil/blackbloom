@@ -1324,6 +1324,7 @@ func _soaked(amount: float, source: Fighter, type: String) -> float:
 		amount = maxf(amount - Spells.RESILIENT * HeroKits.HP_SCALE, 0.0)  # Nature's Resilience
 	if source and Heritage.dr(self, type) > 0.0:
 		amount = maxf(amount - Heritage.dr(self, type) * HeroKits.HP_SCALE, 0.0)  # Thickened Skin
+	type = Talents.savant(self, amount, type, source)  # Elemental Savant: a friend's mana makes it something you resist
 	amount *= _taken_from(type, source)
 	amount = Materials.soak(self, amount, type)  # Deep-Iron
 	amount = Domains.soak(self, amount, type)  # Soul of the Forge, Elemental Protection
@@ -1352,20 +1353,28 @@ func take_pure(amount: float) -> void:
 
 
 func _taken_from(type: String, source: Fighter) -> float:
-	var share := 1.0
+	var share := type_share(type, source)
 	var word := ""
-	if type in data.get("immune", []):
-		share = 0.0
+	if share == 0.0:
 		word = "UNHARMED BY %s"
-	elif type in data.get("vulnerable", []):
-		share = 2.0
+	elif share > 1.0:
 		word = "WEAK TO %s"
-	elif (type in data.get("resists", []) or type in Materials.resists(self) or type in Heritage.resists(self)) and not has_effect("silvered") and not Talents.pierces(source, type) and not (source and source.singled_out == self and ClassFeatures.slays(source, self)):
-		share = 0.5  # the Monster Slayer's mark ignores it
+	elif share < 1.0:
 		word = "RESISTS %s"
 	if source and not word.is_empty():
 		Events.feature_used.emit(source, self, word % type.to_upper(), Color("ffd070") if share > 1.0 else Color("8d8a80"))
 	return share
+
+
+## How much of a blow of this type gets through: 0 immune, 0.5 resisted, 2 vulnerable. Says nothing.
+func type_share(type: String, source: Fighter) -> float:
+	if type in data.get("immune", []):
+		return 0.0
+	if type in data.get("vulnerable", []):
+		return 2.0
+	if (type in data.get("resists", []) or type in Materials.resists(self) or type in Heritage.resists(self)) and not has_effect("silvered") and not Talents.pierces(source, type) and not (source and source.singled_out == self and ClassFeatures.slays(source, self)):
+		return 0.5  # the Monster Slayer's mark ignores it
+	return 1.0
 
 
 ## Some wounds take the room for health with them, until the hero camps.

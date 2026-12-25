@@ -1191,6 +1191,9 @@ func _pack_up() -> void:
 		member.dread = hero.dread
 		member.dread_meter = hero.dread_meter
 		member.stood = hero.stood
+		for key: String in Heritage.MEMBER_MARKS:
+			if member.spent.has(key) and not hero.spent.has(key):
+				hero.spent[key] = member.spent[key]  # used up by a check while here, on the member
 		member.spent = hero.spent
 		member.corroded = hero.corroded
 		if member.alive:

@@ -32,6 +32,8 @@ const DATA := {
 		"text": "Spells you shoot reach twice as far, and spells of touch reach 4.5m."},
 	"spell_sniper": {"name": "Spell Sniper", "list": "Magic", "level": 4, "casts": true, "scores_any": {"WIS": 13, "ATT": 13}, "raise": ["WIS", "ATT"],
 		"text": "+1 WIS or ATT. Spells you shoot reach 15m further."},
+	"elemental_savant": {"name": "Elemental Savant", "list": "Magic", "casts": true, "choice": "type", "again": true,
+		"text": "When a heavy blow lands on you or a friend within 18m, a mana die turns its damage into your type, if they resist that and not the blow's own. Once every 6s."},
 	"spiritual_fortitude": {"name": "Spiritual Fortitude", "list": "Magic",
 		"text": "Once a minute, chains, a curse or Blight that lands on you is shrugged off at once. Under one of them, 1 Luck every 6s."},
 	"armor_expert": {"name": "Armor Expert", "list": "Martial", "scores": {"STR": 13},
@@ -151,6 +153,9 @@ const KIND_OF := {"STR": "body", "DEX": "body", "CON": "body", "INT": "mind", "P
 	"ATT": "spirit", "ESS": "spirit", "WIS": "spirit"}
 const FORTITUDE := {"physical_fortitude": "body", "spiritual_fortitude": "spirit"}
 const SHRUG_EVERY := 60.0
+const SAVANT_BLOW := 0.2           ## Elemental Savant: a blow of at least this share of the health is worth a die
+const SAVANT_REACH := 18.0
+const SAVANT_EVERY := 6.0
 const RESILIENT := 0.75
 const CRIT_TRAINED := 0.05
 const FOLLOW_THROUGH := 0.5         ## Heavy Weapon Mastery: the next swing's wind-up after a critical
@@ -315,6 +320,40 @@ static func has(f: Fighter, id: String) -> bool:
 
 static func count(f: Fighter, id: String, choice: String) -> int:
 	return Array(f.data.get("talents", [])).count("%s:%s" % [id, choice])
+
+
+## Elemental Savant: a blow from a foe or a trap that's worth a mana die (a fifth of the health, or the last of
+## it) turns into the type that lets the most of it off, if a Savant within reach has a die ready. Returns the type.
+static func savant(f: Fighter, amount: float, type: String, source: Fighter) -> String:
+	if f.faction != Fighter.Faction.PARTY or type.is_empty() or source and source.faction == f.faction:
+		return type
+	if amount < f.max_hp * SAVANT_BLOW and amount < f.hp + f.temp_hp:
+		return type
+	var level := f.get_parent() as NodeLevel
+	if level == null:
+		return type
+	var best := type
+	var best_share := f.type_share(type, source)
+	var by: Fighter = null
+	for friend: Fighter in level.heroes:
+		if not friend.is_up() or friend.flat_distance(f) > SAVANT_REACH or Spells.ready_dice(friend) <= 0 or float(friend.war_waits.get("savant", 0.0)) > 0.0:
+			continue
+		for entry: String in friend.data.get("talents", []):
+			if id_of(entry) != "elemental_savant":
+				continue
+			var share := f.type_share(choice_of(entry), source)
+			if share < best_share:
+				best = choice_of(entry)
+				best_share = share
+				by = friend
+	if by == null:
+		return type
+	WarPaths.ready(by, "savant", SAVANT_EVERY)
+	Spells._spell = "Elemental Savant"
+	Spells.spend(by, 1)
+	Spells._spell = ""
+	Events.feature_used.emit(by, f, "ELEMENTAL SAVANT: %s" % best.to_upper(), Spells.MANA)
+	return best
 
 
 ## Durable: how fast a fallen hero bleeds out.

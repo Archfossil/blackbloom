@@ -51,7 +51,7 @@ const PARTS := {
 	"heritage": ["_test_heritage_sheet", "_test_heritage_duel", "_test_heritage_camp", "_test_heritage_more_sheet", "_test_heritage_more_duel", "_test_heritage_more_buttons", "_test_heritage_hybrids", "_test_heritage_road", "_test_heritage_more_camp", "_test_hit_dice", "_test_luck"],
 	"buttons": ["_test_buttons_sheet", "_test_buttons_screen"],
 	"crew": ["_test_crew_rules", "_test_crew_checkpoint", "_test_crew_town"],
-	"followers": ["_test_followers_rules", "_test_followers_level"],
+	"followers": ["_test_followers_rules", "_test_followers_level", "_test_elemental_savant"],
 	"sound": ["_test_sound_files", "_test_sound_events"],
 	"march": ["_test_party_size", "_test_marching"],
 	"crawl": ["_test_crawl_plan", "_test_crawl_level", "_test_back_way"],
@@ -1220,6 +1220,58 @@ func _test_sound_events() -> void:
 	var kind := Sfx.voice_of(pack.leader() if pack.leader() else pack.active_members()[0])
 	check(kind.is_empty() or (kind + "_spot") in Sfx.heard, "the pack's leader cries out on seeing you (%s)" % kind)
 	level.free()
+
+
+func _test_elemental_savant() -> void:
+	section("Elemental Savant, and marks kept on leaving")
+	get_tree().paused = false
+	Run.start_party(HeroKits.companions(), 5)
+	var level := await _enter(_nodeinfo())
+	_clear_out(level)
+	var target := level.heroes[0]
+	var savant := level.heroes[1]
+	target.global_position = level._ground(savant.global_position + Vector3(2, 0, 0))
+	savant.data.talents = ["elemental_savant:Shock"]
+	savant.mana_dice = 3
+	savant.mana_sides = 6
+	savant.mana_tapped = 0
+	savant.spent.erase("mana_corrupt")
+	target.data.resists = ["Shock"]
+	target.max_hp = 100.0
+	target.hp = 100.0
+	var foe := _dummy(level, target.global_position + Vector3(0, 0, 2))
+	await ticks(1)
+	var said: Array[String] = []
+	var listen := func(_u: Node3D, _v: Node3D, text: String, _c: Color) -> void: said.append(text)
+	Events.feature_used.connect(listen)
+	check(Talents.savant(target, 5.0, "Slash", foe) == "Slash" and Spells.ready_dice(savant) == 3, "a scratch isn't worth a mana die")
+	check(Talents.savant(target, 30.0, "Slash", savant) == "Slash", "nor a friend's blow")
+	check(Talents.savant(target, 30.0, "Slash", foe) == "Shock" and Spells.ready_dice(savant) < 3 and "ELEMENTAL SAVANT: SHOCK" in said, "a heavy blow: a mana die makes it Shock, which they resist")
+	var left := Spells.ready_dice(savant)
+	check(Talents.savant(target, 30.0, "Slash", foe) == "Slash" and Spells.ready_dice(savant) == left, "once every 6s")
+	savant.war_waits["savant"] = 0.0
+	check(Talents.savant(target, 30.0, "Shock", foe) == "Shock" and Spells.ready_dice(savant) == left, "not when it's already the type")
+	target.data.resists = []
+	check(Talents.savant(target, 30.0, "Slash", foe) == "Slash" and Spells.ready_dice(savant) == left, "nor when they don't resist the type")
+	target.data.resists = ["Shock"]
+	savant.global_position = level._ground(target.global_position + Vector3(25, 0, 0))
+	check(Talents.savant(target, 30.0, "Slash", foe) == "Slash", "out of reach, nothing")
+	savant.global_position = level._ground(target.global_position + Vector3(2, 0, 0))
+	var before := target.hp
+	target.take_damage(40.0, foe, "Slash")
+	var cold_hit := before - target.hp
+	savant.mana_tapped = savant.mana_dice
+	target.hp = 100.0
+	target.take_damage(40.0, foe, "Slash")
+	check(cold_hit > 0.0 and cold_hit < 100.0 - target.hp, "the blow lands softer for it")
+	Events.feature_used.disconnect(listen)
+	# Marks a check made on the member while here survive leaving; short-rest marks the hero cleared don't come back.
+	Run.party[0].spent["counsel"] = 1
+	Run.party[0].spent["snatch"] = 1
+	target.spent.erase("snatch")
+	level._pack_up()
+	check(Run.party[0].spent.has("counsel") and not Run.party[0].spent.has("snatch"), "Counsel used here stays used after leaving")
+	level.queue_free()
 
 
 func _test_followers_level() -> void:

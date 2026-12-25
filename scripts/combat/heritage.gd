@@ -1295,6 +1295,11 @@ static func seize_the_day(who: int) -> bool:
 	return true
 
 
+## What checks mark on the party member (`Run.party[i].spent`) rather than the hero: kept when a place hands
+## the hero's `spent` back (`NodeLevel`).
+const MEMBER_MARKS: Array[String] = ["counsel", "seize_the_day", "honey"]
+
+
 ## Someone in the party has this trait (the road's traits).
 static func party_has(name: String) -> bool:
 	return Run.party.any(func(m: Dictionary) -> bool: return m.get("alive", true) and trait_in(m.data, name))

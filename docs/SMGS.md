@@ -653,6 +653,19 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 12. Out: the Invoker's Covenant of Luck, the Speaker's Tradition of Chance, the Reaver's Blood Up (classes and origins the game lacks), and the GM's awards.
 - **Soothing a beast** rolls on the hero's own dice, not the tray, so a natural 1 isn't known there: Luck can save any failed soothing.
 
+## Rulings (2026-12-25, Elemental Savant)
+
+1. The types are Elemental Adept's: Cold, Curse, Disruption, Eldritch, Heat, Psychic, Radiant, Shock, Soul, Toxic, one a pick, again for another.
+2. It fires by itself, only when it helps (the hurt one resists or is immune to the chosen type and not the blow's own), and only on a blow worth a die: a fifth of their health, or the last of it.
+3. It costs 1 mana die through the Mana Roll, so it can turn Corrupt or burn, and the tray shows "Elemental Savant".
+4. Once every 6 s a Savant.
+5. Any damage from foes and typed traps, physical too; not falls or friendly fire.
+6. The Savant and everyone on the party's side within 18 m: heroes, Followers and beasts. With two types, the one that helps more.
+7. "ELEMENTAL SAVANT: COLD" over the one it spared, and the dice in the tray. Companions use it alike.
+8. Hybrid Class waits for levels past 5: at a cap of 5 it would trade the class's level 5 for another's level 1.
+9. Ritualist waits for rituals.
+10. Fixed with it: Counsel, Seize the Day and Honey-Keeper marked on the party member while in a place are kept when the place hands the hero's own marks back, and a camp on the road clears them.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -710,7 +723,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 ## Not in yet
 
 - Resistances that magic gets round are imported (`resists_mundane`) but not used. Players don't spend Omen dice. Elite sections that need a monster not in the game yet.
-- Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class), Elemental Savant, Ritualist and Hybrid Class. Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
+- Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class), Ritualist (with rituals) and Hybrid Class (with levels past 5). Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Divine rituals; a fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
 - Heritage traits still tagged "not in yet": those waiting on the Ritualist, the Inquisitor lifestyle, mounts, grappling and alchemy.
 - Nemesis rituals from scrolls, and the Ritualist talent. The Stone Warden doesn't leave holes in the walls it comes through.
