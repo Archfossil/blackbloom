@@ -99,12 +99,31 @@ var mutation_owed := false
 var forms: Array[String] = []
 var breath := ""
 var ambition := ""
+var hybrid := ""                     ## a hybrid's other lineage: the body and the lineage traits. "" for none
+var mask := ""                       ## Many Masks: the one worn (Heritage.MASKS)
+var essence := ""                    ## Lingering Essence: how Mirage works (Heritage.ESSENCES)
+var sworn := ""                      ## Sworn: the friend's name, "" for the first other hero
+var charms: Array[String] = []       ## Warding Charm: who carries one
 
 
 # --- Choices ---
 
 func people() -> Dictionary:
 	return Rulebook.heritages()[heritage]
+
+
+## The lineage that shapes the body: a hybrid's chosen one, or the heritage's own.
+func lineage() -> String:
+	return hybrid if not hybrid.is_empty() else String(people().lineage)
+
+
+## The heritage's traits, with a hybrid's lineage traits in place of the heritage's lineage's.
+func traits() -> Array[String]:
+	return Heritage.names_of(heritage, hybrid)
+
+
+func size() -> String:
+	return Heritage.usual_size(hybrid) if not hybrid.is_empty() else String(people().size)
 
 
 func past() -> Dictionary:
@@ -224,7 +243,9 @@ func tidy() -> void:
 
 ## The choices inside heritage traits: none for a heritage without them, a sensible one if missing.
 func tidy_heritage() -> void:
-	var traits := Heritage.names_of(heritage)
+	if not Heritage.can_cross(heritage, hybrid):
+		hybrid = ""
+	var traits := traits()
 	if "Beneficial Mutation" in traits:
 		if not mutation in Heritage.MUTATIONS:
 			mutation = Heritage.FIRST_MUTATION
@@ -244,6 +265,12 @@ func tidy_heritage() -> void:
 	else:
 		forms.clear()
 	breath = (breath if breath in Heritage.BREATHS else "Heat") if "Draconic Line" in traits else ""
+	mask = (mask if mask in Heritage.MASKS else "iron") if "Many Masks" in traits else ""
+	essence = (essence if essence in Heritage.ESSENCES else "desert") if "Lingering Essence" in traits else ""
+	if not "Sworn" in traits:
+		sworn = ""
+	if not "Warding Charm" in traits:
+		charms.clear()
 	var k := talents.find(ambition) if not ambition.is_empty() else -1
 	if "Ambitious" in traits:
 		if k < 0:
@@ -519,7 +546,8 @@ func trained(skill: String) -> bool:
 
 ## 0 untrained, 1 Trained, 2 Adept, 3 Expert: Skill Advances step a skill up from wherever it was.
 func skill_tier(skill: String) -> int:
-	return (1 if skill in skills() else 0) + advances.count(skill) + int(skill.begins_with("PER") and has_talent("scrutinous"))
+	return (1 if skill in skills() else 0) + advances.count(skill) + int(skill.begins_with("PER") and has_talent("scrutinous")) \
+		+ int(not mask.is_empty() and String(Heritage.MASKS.get(mask, ["", ""])[1]) == skill)  # Many Masks
 
 
 ## The highest tier a skill can reach at this level.
@@ -744,7 +772,7 @@ func price(item: String) -> int:
 
 func max_hp() -> int:
 	var hp := int(calling().hit_die) + value("CON")
-	if people().lineage == "Dwarf":
+	if lineage() == "Dwarf":
 		hp += 2 if heritage == "Cragmaw" else 1
 	if trained("CON (Endurance)"):
 		hp += 2
@@ -761,7 +789,7 @@ func hit_dice() -> Array[int]:
 		out.append(6)
 	if mutation == "thickened_skin":
 		out.append(6)  # while it lasts
-	if people().lineage == "Dwarf":
+	if lineage() == "Dwarf":
 		out.append(6 if heritage == "Cragmaw" else 4)
 	if has_talent("toughness"):
 		out.append(12)
@@ -798,7 +826,7 @@ func class_mana_dice() -> int:
 
 ## [how many, how many sides]. Empty if this character has no mana at level 1.
 func mana_pool() -> Array[int]:
-	var bonus := (1 if people().lineage in ["Elf", "Sliverkin"] else 0) + (1 if heritage == "Ash Elf" else 0) + (1 if has_talent("arcanist") else 0)  # Magic Ancestry, Living Mana
+	var bonus := (1 if lineage() in ["Elf", "Sliverkin"] else 0) + (1 if heritage == "Ash Elf" else 0) + (1 if has_talent("arcanist") else 0)  # Magic Ancestry, Living Mana
 	var sides := maxi(value("ESS") * 2, 4)
 	if heritage == "Gempalm":
 		sides = mini(sides + 2, 12)  # Palm Stones
@@ -847,8 +875,8 @@ func defense(on: Variant = null) -> Dictionary:
 			dice = [value("CON" if heritage == "Lithos" and worn.armour == "None" else "DEX") * 2]  # Stone Body: as Heavy armour does
 	if heritage == "Ironheart" and worn.armour in ["Medium", "Heavy"]:
 		dice.append(4)
-	var flat := int(worn.ar) + (1 if people().lineage == "Raask" else 0)  # Scales
-	if (people().lineage == "Vifaru" or heritage == "Scarab") and not worn.armour in ["Medium", "Heavy"]:
+	var flat := int(worn.ar) + (1 if lineage() == "Raask" else 0)  # Scales
+	if (lineage() == "Vifaru" or heritage == "Scarab") and not worn.armour in ["Medium", "Heavy"]:
 		flat += 1  # Thick Hide, Shell Wings
 	if heritage == "Magnis":
 		flat += 1  # Self-Tempering, each camp
@@ -879,7 +907,8 @@ func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
 		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout, "shopped": shopped, "bought": bought, "waiting": waiting, "debts": debts, "injuries": injuries, "crafting": crafting, "beast": beast, "kennel": kennel,
-		"mutation": mutation, "mutation_rolled": mutation_rolled, "mutation_owed": mutation_owed, "forms": forms, "breath": breath, "ambition": ambition}
+		"mutation": mutation, "mutation_rolled": mutation_rolled, "mutation_owed": mutation_owed, "forms": forms, "breath": breath, "ambition": ambition, "hybrid": hybrid,
+		"mask": mask, "essence": essence, "sworn": sworn, "charms": charms}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -937,6 +966,11 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.forms.assign(from.get("forms", []))
 	sheet.breath = str(from.get("breath", ""))
 	sheet.ambition = str(from.get("ambition", ""))
+	sheet.hybrid = str(from.get("hybrid", ""))
+	sheet.mask = str(from.get("mask", ""))
+	sheet.essence = str(from.get("essence", ""))
+	sheet.sworn = str(from.get("sworn", ""))
+	sheet.charms.assign(Array(from.get("charms", [])).map(func(n: Variant) -> String: return str(n)))
 	var bench: Dictionary = from.get("crafting", {})
 	if not bench.is_empty():
 		sheet.crafting = {"name": str(bench.name), "price": int(bench.price), "progress": int(bench.progress)}

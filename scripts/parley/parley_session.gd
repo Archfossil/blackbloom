@@ -43,6 +43,9 @@ func _init(p_pack: Pack = null, p_hero: Fighter = null, rng: RandomNumberGenerat
 			return m.alive and m.data.get("job", "") == "Rogue"):
 		pack.set_meta("cant", true)
 		pack.disposition = clampf(pack.disposition + CANT, -100.0, 100.0)  # Rogue's Cant: one of their own
+	if Heritage.trait_in(hero.data, "Borderlander") and not pack.has_meta("borderlander"):
+		pack.set_meta("borderlander", true)
+		pack.disposition = clampf(pack.disposition + Heritage.BORDERLANDER, -100.0, 100.0)  # at home among strangers
 	disposition = pack.disposition
 	_rng = rng
 	patience = 4 + int(hero.data.charisma) / 2
@@ -111,6 +114,8 @@ func threat_chance() -> float:
 		return 0.0
 	var nerve: float = head.data.courage + pack.active_members().size() * 0.06
 	var fear := 0.35 + float(hero.data.might) * 0.09 + (0.25 if mood == "nervous" else 0.0) - (0.2 if mood == "proud" else 0.0)
+	if Heritage.trait_in(hero.data, "Velvet Glove") and pack.active_members().size() < pack.members.size():
+		fear += Heritage.VELVET_GLOVE  # they've seen what you can do
 	return clampf(0.5 + fear - nerve, 0.03, 0.9)
 
 

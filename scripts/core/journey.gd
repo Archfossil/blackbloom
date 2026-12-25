@@ -32,6 +32,8 @@ var now := Hour.DAY
 var now_day := 1
 ## Legs since the last camp. The second costs a point of Exhaustion, the third two more, and so on.
 var legs := 0
+var sunlit := false                  ## a leg by day since camp: Photosynthesis
+var stone_day := -1                  ## the day a Cragmaw last asked the stones
 var die := 4
 var profile := 3
 ## The Caravan's Profile: the lowest the die goes by camping.
@@ -203,6 +205,17 @@ func eats() -> int:
 	return QUARTERMASTER_EATS if level_of("quartermaster") > 0 else SUPPLIES_EACH
 
 
+## What everyone eats tonight at `each` a head: the crew's, and each hero's own (Heritage.eats).
+func needed(each: int) -> int:
+	var total := crew * each
+	var heroes := Run.party.filter(func(m: Dictionary) -> bool: return m.alive)
+	for member: Dictionary in heroes:
+		total += Heritage.eats(member.data, each, sunlit)
+	if heroes.size() > 1 and heroes.any(func(m: Dictionary) -> bool: return Heritage.trait_in(m.data, "Harvest Hands")):
+		total -= 1  # one ally eats one less
+	return maxi(total, 0)
+
+
 func mouths() -> int:
 	return crew + Run.party.filter(func(m: Dictionary) -> bool: return m.alive).size()
 
@@ -276,9 +289,16 @@ func draw() -> String:
 	helped = share_road
 	share_road = false
 	var cost := maxf(_leg() - Talents.road_spared(Run.party), 0.0)  # Horizon Walker
+	var forest := String(JourneyCards.DATA.get(id, {}).get("biome", "")) == "Forest"
+	if now == Hour.DAY:
+		sunlit = true  # Photosynthesis
 	for member in Run.party:
-		if member.alive:
+		if member.alive and not (forest and Heritage.trait_in(member.data, "Forest Walker")):
 			member.exhaustion = minf(float(member.exhaustion) + cost, Fighter.MAX_STRAIN)
+	if Heritage.party_has("Stone Speaker") and stone_day != Run.day() and not deck.is_empty():
+		stone_day = Run.day()  # once a day, a stone remembers what lies ahead
+		known = mini(known + 1, deck.size())
+		Events.say("A stone by the road remembers what's ahead.", Color("c8c0a8"))
 	return id
 
 
@@ -312,8 +332,9 @@ func next_cost() -> int:
 ## welcome: Hearth's Welcome, 5 Camp Supplies each, nothing gets in, and the Profile 1 lower again.
 func camp(grove := false, keeper := false, welcome := false) -> Dictionary:
 	var each := mini(eats(), WELCOME_EATS) if welcome else eats()
-	var hungry := supplies < mouths() * each
-	supplies = maxi(supplies - mouths() * each, 0)
+	var need := needed(each)
+	var hungry := supplies < need
+	supplies = maxi(supplies - need, 0)
 	profile = maxi(profile - 3, 1) if grove else maxi(profile - 1, low)
 	profile = maxi(profile - int(keeper) - int(welcome), 1)
 	now = time
@@ -329,6 +350,7 @@ func camp(grove := false, keeper := false, welcome := false) -> Dictionary:
 ## The heroes' own rest is the level's (JourneyLevel.rest_party).
 func rest() -> void:
 	legs = 0
+	sunlit = false
 	if level_of("wainwright") > 0 and armor < 5:
 		armor += 1
 
@@ -352,10 +374,15 @@ func defend_test(dc: int) -> Array:
 ## One hero's test: d20, the attribute's modifier die and the skill's proficiency die.
 ## skill is a wiki skill such as "INT (Knowledge)". dis: disadvantage, which advantage cancels. [passed, total]
 func hero_test(who: int, skill: String, dc: int, adv := false, dis := false) -> Array:
-	var with_adv := adv or helped or skill == "INT (Use Magic Device)" and scholar(who) or Oaths.advantage(Run.party[who].data, skill)
+	var with_adv := adv or helped or skill == "INT (Use Magic Device)" and scholar(who) or Oaths.advantage(Run.party[who].data, skill) \
+		or not dis and Heritage.counsel(who, skill)  # a Sagax's Counsel
 	_open("%s: %s" % [Run.party[who].data.name, skill])
 	var total := (_d20_low() if dis and not with_adv else _d20(with_adv and not dis)) + roll_bonus(Run.party[who].data, skill)
-	return _shut(total, dc)
+	var result := _shut(total, dc)
+	if not result[0] and dc > 0 and Heritage.seize_the_day(who):
+		_open("%s: %s, Seize the Day" % [Run.party[who].data.name, skill])
+		result = _shut(_d20(false) + roll_bonus(Run.party[who].data, skill), dc)
+	return result
 
 
 ## A plain roll for the tray: count dice of `sides`, and `flat` on top.

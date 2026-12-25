@@ -326,6 +326,7 @@ func _choose_for() -> void:
 	for sheet: CharacterSheet in choices:
 		entries.append(["%s, %s" % [sheet.name, sheet.job], _picked.bind(sheet)])
 	entries.append(["Random", func() -> void: _picked(choices.pick_random())])
+	_offer_delete(entries, _choose_for, taken)
 	if i == 0:
 		var least := maxi(Controls.local_seats().size() + Controls.remote_seats().size(), 1)
 		_party_size = clampi(_party_size, least, HeroKits.PARTY_SIZE)
@@ -420,6 +421,7 @@ func _guest_choose(slot: int, taken: Array, intro: Array) -> void:
 		entries.append(["%s, %s" % [sheet.name, sheet.job], send.bind(sheet)])
 	entries.append(["Random", func() -> void: send.call(choices.pick_random())])
 	entries.append(["Leave it to a companion", send.bind(null)])
+	_offer_delete(entries, _guest_choose.bind(slot, taken, intro), taken)
 	var lines: Array[String] = []
 	lines.assign(intro)
 	if mine.size() > 1:
@@ -436,6 +438,43 @@ func _unpick() -> void:
 		return
 	_chosen.pop_back()
 	_choose_for()
+
+
+## Delete a character: an entry in the hero picker, while there's anyone on the roster to delete.
+## back: the picker again. taken: names chosen already, which stay.
+func _offer_delete(entries: Array, back: Callable, taken: Array) -> void:
+	if _deletable(taken).is_empty():
+		return
+	entries.append(["Delete a character", _delete_menu.bind(back, taken),
+		"Take someone you've made off your list for good. Companions can't be deleted."])
+
+
+func _deletable(taken: Array) -> Array[CharacterSheet]:
+	var out: Array[CharacterSheet] = []
+	out.assign(Roster.all().filter(func(s: CharacterSheet) -> bool: return not s.name in taken))
+	return out
+
+
+func _delete_menu(back: Callable, taken: Array) -> void:
+	var heroes := _deletable(taken)
+	if heroes.is_empty():
+		back.call()
+		return
+	_clear()
+	var entries: Array = []
+	for sheet in heroes:
+		entries.append(["%s, level %d %s %s" % [sheet.name, sheet.level, sheet.heritage, sheet.job], _confirm_delete.bind(sheet, back, taken)])
+	entries.append(["Back", back])
+	_ui.add_child(MenuScreen.create("Delete a character", ["Who goes? A deleted character is gone for good."] as Array[String], entries, back))
+
+
+func _confirm_delete(sheet: CharacterSheet, back: Callable, taken: Array) -> void:
+	_clear()
+	var again := _delete_menu.bind(back, taken)
+	var entries: Array = [["Keep %s" % sheet.name, again], ["Delete %s for good" % sheet.name, func() -> void:
+		Roster.remove(sheet.id)
+		_delete_menu(back, taken)]]
+	_ui.add_child(MenuScreen.create("Delete %s?" % sheet.name, ["Level %d %s %s. This can't be undone." % [sheet.level, sheet.heritage, sheet.job]] as Array[String], entries, again))
 
 
 func create_character() -> void:
@@ -1360,7 +1399,7 @@ func _waystone() -> void:
 func _read_stone(who: int) -> void:
 	var j := Run.journey
 	j.done.append("read")
-	var result := j.hero_test(who, "INT (Knowledge)", JourneyCards.dc("waystone"))
+	var result := j.hero_test(who, "INT (Knowledge)", JourneyCards.dc("waystone"), Heritage.trait_in(Run.party[who].data, "Old World Memory"))
 	var name: String = Run.party[who].data.name
 	if not result[0] or j.deck.is_empty():
 		_tell("The waystone", ["%s can't make sense of the marks (%d)." % [name, result[1]]] as Array[String])
@@ -1685,6 +1724,9 @@ func _after_the_night() -> void:
 			lines.append("%s finds %s for the beasts (INT (Survival))." % [Run.party[i].data.name, found.to_lower()])
 	if _night.get("hungry", false):
 		lines.append("There wasn't enough to eat. Nobody is rested.")
+		var scavengers := level.rest_party(func(i: int) -> bool: return Heritage.trait_in(Run.party[i].data, "Carrion Stomach"))
+		if scavengers > 0:
+			lines.append("Except a Ferix: carrion will do, and they sleep well.")
 	else:
 		level.rest_party()
 		lines.append("Everyone sleeps: wounds and Exhaustion are gone.")
@@ -2022,7 +2064,8 @@ func _trails() -> void:
 func _pick_path(who: int) -> void:
 	var j := Run.journey
 	j.done.append("crossed")
-	var result := j.hero_test(who, "INT (Survival)", JourneyCards.dc("tangled_trails"), false, j.now == Journey.Hour.NIGHT)
+	var stars := j.now == Journey.Hour.NIGHT and Heritage.party_has("Star Navigator")  # a clear night: they know the way
+	var result := j.hero_test(who, "INT (Survival)", JourneyCards.dc("tangled_trails"), false, j.now == Journey.Hour.NIGHT and not stars)
 	var name: String = Run.party[who].data.name
 	if result[0]:
 		j.cleared.append("tangled_trails")
@@ -2030,6 +2073,9 @@ func _pick_path(who: int) -> void:
 		return
 	if j.level_of("guide") > 0:
 		_stuck("The trails", "%s picks wrong (%d), but your Guide brings you back to the road." % [name, result[1]])
+		return
+	if stars:
+		_stuck("The trails", "%s picks wrong (%d), but the stars bring you back to the road." % [name, result[1]])
 		return
 	j.lose_way()
 	_tell("The trails", ["%s picks wrong (%d). You're Lost: eight hours of deer paths, and you come out somewhere you've been. The trails are still ahead of you." % [name, result[1]]] as Array[String])
@@ -2225,7 +2271,7 @@ func _bones(stake: int, cheat: bool) -> void:
 	var loaded := false
 	if cheat:
 		var who := _dice.best_for(Towns.CHEAT_SKILL)
-		var roll := _dice.hero_test(who, Towns.CHEAT_SKILL, Towns.CHEAT_DC + Towns.CHEAT_WATCHED * _den_streak)
+		var roll := _dice.hero_test(who, Towns.CHEAT_SKILL, Towns.CHEAT_DC + Towns.CHEAT_WATCHED * _den_streak, Heritage.trait_in(Run.party[who].data, "Light Fingers"))
 		if not roll[0]:
 			Run.coins -= stake
 			_den_streak = 0
@@ -2524,10 +2570,15 @@ func _negotiate() -> void:
 	_ask(_client(), lines, entries)
 
 
+## Diplomat and Polished Finish: advantage when they haggle.
+func _negotiator(who: int) -> bool:
+	return Heritage.trait_in(Run.party[who].data, "Diplomat") or Heritage.trait_in(Run.party[who].data, "Polished Finish")
+
+
 func _haggle(who: int) -> void:
 	_haggled = true
 	var dc := Run.terms_dc()
-	var roll := _dice.hero_test(who, "CHA (Oration)", dc)
+	var roll := _dice.hero_test(who, "CHA (Oration)", dc, _negotiator(who))
 	var won := Run.terms_won(roll[1], dc)
 	var name: String = Run.party[who].data.name
 	_picks = maxi(won, 0)
@@ -2786,7 +2837,7 @@ func _haggle_over(item: Dictionary, favour: bool) -> void:
 	if favour:
 		Run.spend_influence(1)
 	var who := _dice.best_for(Catalog.HAGGLE_SKILL)
-	var total: int = _dice.hero_test(who, Catalog.HAGGLE_SKILL, 0, favour)[1]
+	var total: int = _dice.hero_test(who, Catalog.HAGGLE_SKILL, 0, favour or _negotiator(who))[1]
 	_haggles.append([item, maxi(total, 1), Run.day()])
 	_sell_gear.call_deferred("%s haggles: %d. They'll go to %d for the %s." % [Run.party[who].data.name, total,
 		Catalog.resale_item(item, maxi(total, 1), Run.influence()), Items.name_of(item)])
@@ -4246,11 +4297,36 @@ func _on_camped() -> void:
 ## A Wasteland Goblin's next mutation, and a Shifter's second form from level 5, when they're owed.
 func _heritage_entries(back: Callable) -> Array:
 	var out: Array = []
+	for i in Run.party.size():
+		if not Run.party[i].get("alive", true):
+			continue
+		for c: Dictionary in Heritage.camp_choices(i):
+			out.append(["%s: %s" % [c.title, Run.party[i].data.name], _choose_camp.bind(i, c.field, back)])
 	for i in Heritage.owed():
 		out.append(["Mutation: %s" % Run.party[i].data.name, _choose_mutation.bind(i, back)])
 	for i in Heritage.forms_owed():
 		out.append(["Second form: %s" % Run.party[i].data.name, _choose_form.bind(i, back)])
 	return out
+
+
+## Many Masks, Lingering Essence, Sworn, Warding Charm: the choices are Heritage.camp_choices.
+func _choose_camp(i: int, field: String, back: Callable) -> void:
+	var found := Heritage.camp_choices(i).filter(func(c: Dictionary) -> bool: return c.field == field)
+	if found.is_empty():
+		back.call()
+		return
+	var choice: Dictionary = found[0]
+	var sheet := _sheet_of(i)
+	var now: Variant = sheet.get(field)
+	var entries: Array = []
+	for option: Array in choice.options:
+		var on: bool = option[0] in now if now is Array else option[0] == now
+		entries.append(["%s%s" % [option[1], "  (now)" if on else ""], func() -> void:
+			if not Heritage.take_camp_choice(i, field, option[0], _level.heroes if _level else []):
+				Events.say("Not enough coin for the materials")
+			back.call_deferred(), "[color=#d8b65a]%s[/color]\n%s" % [option[1], option[2]]])
+	entries.append(["Not now", back])
+	_ask("%s: %s" % [sheet.name, choice.title], [] as Array[String], entries, back)
 
 
 func _choose_mutation(i: int, back: Callable) -> void:

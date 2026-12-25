@@ -108,6 +108,8 @@ static func soothe(level: NodeLevel, pack: Pack, hero: Fighter) -> String:
 	pack.parley_spent = true  # one try a pack
 	var need := dc(pack)
 	var got := roll(hero.data, SKILL, hero.rng)
+	if Heritage.trait_in(hero.data, "Friend to All Creatures"):
+		got = maxi(got, roll(hero.data, SKILL, hero.rng))  # beasts take to them
 	var people: String = Enemies.PEOPLE[pack.race]
 	if got >= need:
 		Events.say("%s offers the %s (%d against %d). The %s settle." % [hero.display_name, treat_for(pack.race).to_lower(), got, need, people], CALM)

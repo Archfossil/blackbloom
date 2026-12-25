@@ -245,7 +245,16 @@ func choices_on(page: String) -> Array[Dictionary]:
 ## The choices inside heritage traits: a mutation, a form, a breath, an Ambitious Talent.
 func _heritage_choices() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var traits := Heritage.names_of(sheet.heritage)
+	if not sheet.heritage in Heritage.RECESSIVE:
+		var others: Array = ["None"]
+		others.append_array(_lineages().filter(func(l: String) -> bool: return l != String(sheet.people().lineage)))
+		out.append({"title": "Hybrid", "options": others, "get": func() -> String: return sheet.hybrid if not sheet.hybrid.is_empty() else "None",
+			"set": func(v: String) -> void:
+				sheet.hybrid = "" if v == "None" else v
+				sheet.tidy(),
+			"name": func(v: String) -> String: return "No, one people" if v == "None" else "%s parent" % v,
+			"about": _about_hybrid})
+	var traits := sheet.traits()
 	if "Beneficial Mutation" in traits:
 		out.append({"title": "Mutation", "options": Heritage.MUTATIONS.keys(), "get": func() -> String: return sheet.mutation,
 			"set": func(v: String) -> void: sheet.mutation = v, "name": func(v: String) -> String: return String(Heritage.MUTATIONS[v].name),
@@ -258,6 +267,14 @@ func _heritage_choices() -> Array[Dictionary]:
 		out.append({"title": "Breath", "options": Heritage.BREATHS, "get": func() -> String: return sheet.breath,
 			"set": func(v: String) -> void: sheet.breath = v,
 			"about": func(v: String) -> String: return "[color=%s]%s breath[/color]\nDraconic Breath deals %s damage, and you resist it." % [GOLD, v, v]})
+	if "Many Masks" in traits:
+		out.append({"title": "Mask", "options": Heritage.MASKS.keys(), "get": func() -> String: return sheet.mask,
+			"set": func(v: String) -> void: sheet.mask = v, "name": func(v: String) -> String: return String(Heritage.MASKS[v][0]),
+			"about": func(v: String) -> String: return "[color=%s]%s[/color]\nWhile you wear it you're Trained in %s, or Adept if you already are. You can change masks at each camp." % [GOLD, Heritage.MASKS[v][0], Heritage.MASKS[v][1]]})
+	if "Lingering Essence" in traits:
+		out.append({"title": "Essence", "options": Heritage.ESSENCES.keys(), "get": func() -> String: return sheet.essence,
+			"set": func(v: String) -> void: sheet.essence = v, "name": func(v: String) -> String: return String(Heritage.ESSENCES[v][0]),
+			"about": func(v: String) -> String: return "[color=%s]%s[/color]\n%s\n\nIt changes your Mirage. You can choose another at each camp." % [GOLD, Heritage.ESSENCES[v][0], Heritage.ESSENCES[v][1]]})
 	if "Ambitious" in traits:
 		out.append({"title": "Ambitious Talent", "options": sheet.ambition_options(), "get": func() -> String: return sheet.ambition,
 			"set": func(v: String) -> void: sheet.take_ambition(v), "name": Talents.label,
@@ -720,6 +737,18 @@ func _about_skill(skill: String) -> String:
 	if skill in sheet.given_skills():
 		out += "\n\nYour heritage, origin or class already gives it."
 	return out
+
+
+## A hybrid: the other parent's lineage gives the body and its lineage traits; the heritage gives
+## the rest.
+func _about_hybrid(lineage: String) -> String:
+	var own := String(sheet.people().lineage)
+	if lineage == "None":
+		return "[color=%s]One people[/color]\nBoth parents were %s. You have the %s lineage's traits and body." % [GOLD, own, own]
+	var shared := Heritage.lineage_traits(lineage)
+	return "[color=%s]Half %s[/color]\nOne parent was %s. Your body takes after that side (%s), and you have the %s lineage's traits in place of the %s ones: %s. Your %s heritage still gives your attributes, Build Points and its own traits.\n\nRecessive heritages can't be hybrids: %s." % [
+		GOLD, lineage, lineage, Heritage.usual_size(lineage).to_lower(), lineage, own,
+		", ".join(shared) if not shared.is_empty() else "none", sheet.heritage, ", ".join(Heritage.RECESSIVE)]
 
 
 func _about_lineage(lineage: String) -> String:

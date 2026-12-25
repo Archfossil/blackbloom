@@ -283,6 +283,8 @@ const DATA := {
 		"desc": "Leap 10 ft at a foe, then bite and strike: 1d6 + CON and 1d6 + STR or DEX, both Rend."},
 	"shell": {"name": "Shell", "cooldown": 0.6, "stamina": 0.0, "cast": 0.2,
 		"desc": "Pull into your shell: half damage and nothing knocks you about, but you can't move or swing. Press again to come out."},
+	"eat_honey": {"name": "Eat Honey", "cooldown": 2.0, "stamina": 0.0, "cast": 0.8,
+		"desc": "Honey-Keeper: the pot made at camp. 1d6 + your level back."},
 	"prismatic": {"name": "Prismatic", "cooldown": 0.6, "stamina": 0.0, "cast": 0.1,
 		"desc": "Glow, or stop: your own light holds off dread as dim light does, but foes can see it."},
 	"throw_weapon": {"name": "Throw", "cooldown": 1.5, "stamina": 8.0, "cast": 0.2,

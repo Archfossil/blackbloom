@@ -109,7 +109,7 @@ const SHORTER_FOR := {
 const SHORT_REST: Array[String] = [
 	"draconic_breath", "quick_escape", "warning_colours", "roar", "mind_grip", "mire_grip", "war_howl", "alarm_call",
 	"field_surgeon", "storm_trumpet", "firebox", "shadow_step", "death_roll", "gemstone_strike", "savage_blow", "venom",
-	"hungry_jaws", "vampiric_bite", "crystal_flash", "dazzle",
+	"hungry_jaws", "vampiric_bite", "crystal_flash", "dazzle", "snatch",
 ]
 
 ## Buttons with a use between rests: the trait, and the word when it fires.
@@ -150,6 +150,11 @@ const IN_PLAY: Array[String] = [
 	"Self-Tempering", "Warrior Caste", "Shell", "Tusks", "Sour Mana", "Burn-Proof", "Snow Coat", "Avalanche",
 	"Loyal Beyond Doubt", "Sting-Proof", "Silvery Sight", "Patient Hunter", "Iron Hide", "Gore", "Shield-Frill", "Wool Coat",
 	"Gas-Breather", "Sinkhole Senses", "Mind Grip",
+	# batch 3
+	"Old World Memory", "Diplomat", "Polished Finish", "Light Fingers", "Friend to All Creatures", "Counsel", "Seize the Day",
+	"Borderlander", "Velvet Glove", "Slow Metabolism", "Glutton", "Photosynthesis", "Harvest Hands", "Carrion Stomach",
+	"Huddle", "Overgrowth", "Many Masks", "Sworn", "Warding Charm", "Lingering Essence", "Forest Walker", "Star Navigator",
+	"Stone Speaker", "Survivor", "Honey-Keeper", "Tinker", "Snatch",
 ]
 const WORDS: Array[String] = [
 	"Climber", "Mimicry", "Green Speech", "Trance", "Word-Bound", "Trunk", "Long Memory", "Swimmer",
@@ -159,17 +164,68 @@ const WORDS: Array[String] = [
 	"Spirit-Hungry", "Creeping Vines", "Unending Breath", "Levitation", "Hold Breath", "Lurker", "Hive Mind", "Torpedo Dive",
 	"Light Step", "Snowplough", "Jungle Stride", "Mask of the Wild", "Flash Immunity", "Ice Swimmer", "Steppe Eyes",
 	"Rooftop Runner",
+	# batch 3: tests the game doesn't make yet, and people it doesn't have
+	"Tufted Ears", "Bold Crest", "Noble Bearing", "Secretkeeper", "Unsettling", "Shapechanger", "Raask-Friend", "Desert Born",
 ]
 
 
 # --- Who has what ---
 
-## The trait names on a heritage, lineage traits and all.
-static func names_of(heritage: String) -> Array[String]:
+## The trait names on a heritage, lineage traits and all. hybrid: another lineage, whose traits
+## take the place of the heritage's own lineage's.
+static func names_of(heritage: String, hybrid := "") -> Array[String]:
 	var out: Array[String] = []
 	for t: Array in Rulebook.heritages().get(heritage, {}).get("traits", []):
 		out.append(String(t[0]))
+	var own := String(Rulebook.heritages().get(heritage, {}).get("lineage", ""))
+	if hybrid.is_empty() or hybrid == own:
+		return out
+	var shared := lineage_traits(own)
+	var mixed := lineage_traits(hybrid)
+	mixed.append_array(out.filter(func(t: String) -> bool: return not t in shared and not t in mixed))
+	return mixed
+
+
+# --- Hybrids (the wiki's Lineages page) ---
+
+## Heritages a hybrid can't take: the other parent's lineage wins.
+const RECESSIVE: Array[String] = ["Cragmaw", "Painted Elf", "Axial", "Kudzu", "Avis Natare", "Jotunn", "Magnis",
+	"Scrofa", "Stark", "Gnomish", "Hob Goblin"]
+
+
+## A lineage's own traits: the ones every heritage of it has.
+static func lineage_traits(lineage: String) -> Array[String]:
+	var out: Array[String] = []
+	var first := true
+	for heritage: String in Rulebook.heritages():
+		if String(Rulebook.heritages()[heritage].lineage) != lineage:
+			continue
+		var names := names_of(heritage)
+		if first:
+			out = names
+			first = false
+		else:
+			out.assign(out.filter(func(t: String) -> bool: return t in names))
 	return out
+
+
+## Can this heritage be taken with that lineage as a hybrid? "" (not a hybrid) always can.
+static func can_cross(heritage: String, lineage: String) -> bool:
+	if lineage.is_empty():
+		return true
+	return not heritage in RECESSIVE and Rulebook.heritages().has(heritage) and lineage != String(Rulebook.heritages()[heritage].lineage) \
+		and Rulebook.heritages().values().any(func(h: Dictionary) -> bool: return String(h.lineage) == lineage)
+
+
+## A lineage's usual size: Medium unless most of its heritages are Small.
+static func usual_size(lineage: String) -> String:
+	var small := 0
+	var all := 0
+	for h: Dictionary in Rulebook.heritages().values():
+		if String(h.lineage) == lineage:
+			all += 1
+			small += int(h.size == "Small")
+	return "Small" if small * 2 > all else "Medium"
 
 
 static func has(f: Fighter, name: String) -> bool:
@@ -244,7 +300,31 @@ static func fearless(f: Fighter) -> bool:
 	for name in FEARLESS:
 		if has(f, name):
 			return true
-	return f.faction == Fighter.Faction.PARTY and _noble_near(f)
+	return f.faction == Fighter.Faction.PARTY and (_noble_near(f) or _sworn_near(f))
+
+
+## Sworn: a Tricera and the friend they swore to, side by side.
+static func _sworn_near(f: Fighter) -> bool:
+	if not f.is_inside_tree():
+		return false
+	for other: Fighter in f.get_tree().get_nodes_in_group("fighters"):
+		if other == f or other.faction != f.faction or not other.is_up() or other.flat_distance(f) > BESIDE:
+			continue
+		if has(f, "Sworn") and sworn_to(f.data) == String(other.data.get("name", "")) \
+				or has(other, "Sworn") and sworn_to(other.data) == String(f.data.get("name", "")):
+			return true
+	return false
+
+
+## Whom a Tricera is sworn to: the one chosen at camp, or the first other hero in the party.
+static func sworn_to(data: Dictionary) -> String:
+	var named := String(data.get("sworn", ""))
+	if not named.is_empty():
+		return named
+	for member: Dictionary in Run.party:
+		if member.get("alive", true) and String(member.data.get("name", "")) != String(data.get("name", "")):
+			return String(member.data.name)
+	return ""
 
 
 static func dread_share(f: Fighter) -> float:
@@ -289,9 +369,21 @@ static func shelled(f: Fighter) -> float:
 
 ## Armour from the body, as a share of each blow (HeroKits.ARMOUR_PER_DEFENSE a point).
 static func armour(f: Fighter) -> float:
+	var out := HeroKits.ARMOUR_PER_DEFENSE if charmed(f) else 0.0  # a Corvus's Warding Charm: +1 Defence
 	if form(f) == "sturdy" and String(f.gear_tags.get("armour", "None")) == "None":
-		return (float(f.data.get("con_value", 0)) + 0.5) * HeroKits.ARMOUR_PER_DEFENSE
-	return 0.0
+		out += (float(f.data.get("con_value", 0)) + 0.5) * HeroKits.ARMOUR_PER_DEFENSE
+	return out
+
+
+## Does someone in the party carry a Warding Charm given to this hero?
+static func charmed(f: Fighter) -> bool:
+	if f.faction != Fighter.Faction.PARTY:
+		return false
+	var name := String(f.data.get("name", ""))
+	for member: Dictionary in Run.party:
+		if member.get("alive", true) and "Warding Charm" in member.data.get("traits", []) and name in member.data.get("charms", []):
+			return true
+	return false
 
 
 ## Agile: how far a blow pushes.
@@ -388,12 +480,20 @@ static func senses(f: Fighter) -> float:
 
 ## Can't be Surprised: a foe dropping from above doesn't knock them about.
 static func unsurprised(f: Fighter) -> bool:
+	if has(f, "Survivor") and (in_forest() or f.rng.randf() < 0.5):
+		return true  # advantage against surprise; in a forest, always
 	return has(f, "Twitching Nose") or has(f, "Great Ears") or f.has_effect("alert")  # Alarm Call
+
+
+## On the road, on a Forest card.
+static func in_forest() -> bool:
+	return Run.journey != null and not Run.journey.current().is_empty() \
+		and String(JourneyCards.DATA.get(Run.journey.current(), {}).get("biome", "")) == "Forest"
 
 
 ## What a fall of this many metres does to them, as a share.
 static func fall_share(f: Fighter, drop := INF) -> float:
-	if has(f, "Glassy Wings") or form(f) == "avian" or has(f, "One with the Winds"):
+	if has(f, "Glassy Wings") or form(f) == "avian" or has(f, "One with the Winds") or f.has_effect("windwalk"):
 		return 0.0
 	if has(f, "Branch Runner") and drop <= SHORT_FALL:
 		return 0.0
@@ -555,6 +655,8 @@ static func _rider(source: Fighter, foe: Fighter, swing: Attack, dealt: float) -
 		source.temp_hp = maxf(source.temp_hp, _level(source) * HeroKits.HP_SCALE)
 	if swing.feat == "fangs" and _once(source, "vampiric_bite", source, "VAMPIRIC BITE"):
 		source.heal(dealt)
+	if source.has_effect("desert_fire") and foe.is_up():
+		foe.take_damage(3.5 * point, source, "Heat")  # Lingering Essence: Desert
 	if swing.feat == "jaws" and not large and foe.is_up():
 		foe.add_effect("rooted", ROUND * 0.5 * Spells.control_share(foe))  # grappled: Death Roll can follow
 
@@ -594,6 +696,7 @@ static func foiled(source: Fighter, victim: Fighter, swing: Attack, damage: floa
 			worse = true
 	if worse:
 		damage *= DISADVANTAGE
+	_snatch(source, victim)
 	for other: Fighter in victim.get_tree().get_nodes_in_group("fighters"):
 		if other != victim and other.faction == victim.faction and other.is_up() and has(other, "Loyal Beyond Doubt") \
 				and other.flat_distance(victim) <= BESIDE and other.hp > victim.hp and WarPaths.ready(other, "loyal", ROUND):
@@ -743,13 +846,28 @@ static func stabilized(f: Fighter, by: Fighter) -> void:
 static func secured(f: Fighter) -> void:
 	for key in SHORT_REST:
 		f.spent.erase(key)
+	if not f.is_up() or not f.is_inside_tree():
+		return
+	if has(f, "Overgrowth"):
+		f.heal(HeroKits.HP_SCALE)
+	var up := AbilityRunner.friends_within(f, INF)
+	if up.size() >= 2 and up.any(func(o: Fighter) -> bool: return has(o, "Huddle")):
+		f.heal(HeroKits.HP_SCALE)  # Huddle
+	if has(f, "Tinker"):
+		var worst: Fighter = null
+		for o in up:
+			if o.corroded > 0 and (worst == null or o.corroded > worst.corroded):
+				worst = o
+		if worst:
+			worst.corroded -= 1
+			Events.feature_used.emit(f, worst, "TINKERED", Color("c8c0a8"))
 
 
 # --- Buttons ---
 
 ## The buttons a sheet's heritage gives.
 static func moves(sheet: CharacterSheet) -> Array[String]:
-	var traits := names_of(sheet.heritage)
+	var traits := sheet.traits()
 	var out: Array[String] = []
 	if "Draconic Breath" in traits:
 		out.append("draconic_breath")
@@ -779,6 +897,8 @@ static func moves(sheet: CharacterSheet) -> Array[String]:
 			["Mirage", "mirage"], ["Raptor Pounce", "raptor_pounce"], ["Shell", "shell"], ["Prismatic", "prismatic"]]:
 		if pair[0] in traits:
 			out.append(pair[1])
+	if "Honey-Keeper" in traits:
+		out.append("eat_honey")
 	for id in cantrips(sheet):
 		if not id in sheet.spells:
 			out.append(id)
@@ -788,7 +908,7 @@ static func moves(sheet: CharacterSheet) -> Array[String]:
 ## Cantrips cast without a Mana Pool: Fey-Touched Bloom's Guidance, Lightbender's Glimmer, and
 ## Palm Stones' Glimmer for someone with no pool.
 static func cantrips(sheet: CharacterSheet) -> Array[String]:
-	var traits := names_of(sheet.heritage)
+	var traits := sheet.traits()
 	var out: Array[String] = []
 	if "Fey-Touched Bloom" in traits:
 		out.append("guidance")
@@ -814,6 +934,8 @@ static func has_left(f: Fighter, id: String) -> bool:
 			return int(f.spent.get(id, 0)) < _level(f)
 		"darkfire":
 			return Spells.ready_dice(f) > 0
+		"eat_honey":
+			return f.spent.has("honey")
 	if id in ONCE:
 		return not f.spent.has(id)
 	return true
@@ -996,7 +1118,7 @@ static func _use(f: Fighter, id: String) -> String:
 			if int(f.spent.get("mirage", 0)) >= _level(f):
 				return "No Mirage left until you camp"
 			f.spent["mirage"] = int(f.spent.get("mirage", 0)) + 1
-			f.global_position = AbilityRunner._aim_spot(f, BLINK_REACH)
+			_mirage(f)
 			for foe in AbilityRunner.foes_within(f, 40.0):
 				if foe.brain and foe.target == f:
 					foe.brain.lose_track_of(f)  # it goes after the decoy
@@ -1025,6 +1147,12 @@ static func _use(f: Fighter, id: String) -> String:
 				f.effects.erase("prismatic")
 			else:
 				f.add_effect("prismatic", INF)
+		"eat_honey":
+			if not f.spent.has("honey"):
+				return "No honey until you camp"
+			f.spent.erase("honey")
+			f.heal((3.5 + _level(f)) * HeroKits.HP_SCALE)
+			Events.feature_used.emit(f, f, "HONEY", Color("e8c070"))
 	return ""
 
 
@@ -1048,6 +1176,186 @@ static func _bright_at(f: Fighter, spot: Vector3) -> bool:
 	return false
 
 
+# --- Batch 3: camp, road, town and parley ---
+
+## The Sanctuary Human's masks: the name, and the skill it trains (or makes Adept).
+const MASKS := {"iron": ["Mask of Iron", "STR (Athletics)"], "shadows": ["Mask of Shadows", "DEX (Stealth)"],
+	"silver": ["Mask of Silver", "CHA (Oration)"]}
+
+## The Painted Elf's Lingering Essence: how Mirage changes until the next camp.
+const ESSENCES := {
+	"desert": ["Desert", "After a Mirage your weapon burns: each blow for 6 s does 1d6 Heat more."],
+	"mountain": ["Mountain", "Where you arrive, foes beside you take 1d8 Crush and are knocked down."],
+	"storm": ["Storm", "Where you left, lightning: foes within 10 ft take 1d6 Shock, and again 3 s later."],
+	"swiftcurrent": ["Swiftcurrent", "No blink: you rush like a river through foes, half as far again, and strike each you pass."],
+	"windwalker": ["Windwalker", "Mirage reaches twice as far, and you take no harm from a fall for 6 s after."],
+}
+
+const CHARM_COST := 5                ## Warding Charm: coin for the materials
+const SUPPLIES_SLOW := 5             ## Slow Metabolism: all a Wasteland Goblin eats
+const GLUTTON_EATS := 2              ## Glutton: more
+const SUNLIT_SAVES := 2              ## Photosynthesis: less after a day in the sun
+const BORDERLANDER := 10.0           ## Borderlander: a parley starts this much friendlier
+const VELVET_GLOVE := 0.2            ## Velvet Glove: a better chance to cow a pack that has lost one
+const STORM_REACH := 3.0
+const SWIFT_REACH := 13.5            ## Swiftcurrent: triple a 15-ft speed
+
+
+## A trait on a party member's data, for the road and town (no fighter needed).
+static func trait_in(data: Dictionary, name: String) -> bool:
+	return name in data.get("traits", [])
+
+
+## Mirage, as the Lingering Essence changes it.
+static func _mirage(f: Fighter) -> void:
+	var essence := String(f.data.get("essence", "desert"))
+	var from := f.global_position
+	var point := POINT * f.damage_mult * f.vigour()
+	match essence:
+		"swiftcurrent":
+			var to := AbilityRunner._aim_spot(f, SWIFT_REACH)
+			var swing := Attack.from_weapon(f.weapon, Dir.TOP, false)
+			var type := Weapons.type_for(f.weapon, Dir.TOP)
+			for foe in AbilityRunner.foes_within(f, SWIFT_REACH + 1.0):
+				var along := Geometry3D.get_closest_point_to_segment(foe.global_position, from, to)
+				if Vector2(along.x - foe.global_position.x, along.z - foe.global_position.z).length() <= 1.0:
+					foe.take_damage(swing.damage * f.damage_mult * f.vigour(), f, type)
+			f.global_position = to
+		"windwalker":
+			f.global_position = AbilityRunner._aim_spot(f, BLINK_REACH * 2.0)
+			f.add_effect("windwalk", ROUND)
+		_:
+			f.global_position = AbilityRunner._aim_spot(f, BLINK_REACH)
+	match essence:
+		"desert":
+			f.add_effect("desert_fire", ROUND)
+		"mountain":
+			for foe in AbilityRunner.foes_within(f, BESIDE):
+				foe.take_damage(4.5 * point, f, "Crush")
+				knock_down(f, foe, "MOUNTAIN")
+		"storm":
+			_storm(f, from, 3.5 * point)
+			f.get_tree().create_timer(ROUND * 0.5, false).timeout.connect(func() -> void:
+				if is_instance_valid(f):
+					_storm(f, from, 3.5 * point))
+
+
+static func _storm(f: Fighter, at: Vector3, hurt: float) -> void:
+	for foe: Fighter in f.get_tree().get_nodes_in_group("fighters"):
+		if foe.is_up() and f.is_hostile_to(foe) and Vector2(foe.global_position.x - at.x, foe.global_position.z - at.z).length() <= STORM_REACH:
+			foe.take_damage(hurt, f, "Shock")
+
+
+## Snatch: a hand in the pocket of a person who swings at you, or at a friend beside you.
+static func _snatch(source: Fighter, victim: Fighter) -> void:
+	var race := String(source.data.get("race", ""))
+	if race in Enemies.SPEECHLESS or race in Spells.UNHOLY or race == "nemesis":
+		return  # beasts, the undead and the hunter have no pockets
+	for other: Fighter in victim.get_tree().get_nodes_in_group("fighters"):
+		if other.faction == victim.faction and other.is_up() and has(other, "Snatch") and other.flat_distance(victim) <= BESIDE \
+				and not other.spent.has("snatch"):
+			other.spent["snatch"] = 1
+			var coins := other.rng.randi_range(1, 6)
+			Run.coins += coins
+			Events.feature_used.emit(other, source, "SNATCHED %d COIN" % coins, Color("e8c070"))
+			return
+
+
+## Camp Supplies one hero eats tonight. each: what everyone eats; sunlit: the day had a daylight leg.
+static func eats(data: Dictionary, each: int, sunlit: bool) -> int:
+	var out := each
+	if trait_in(data, "Slow Metabolism"):
+		out = mini(out, SUPPLIES_SLOW)
+	if trait_in(data, "Glutton"):
+		out += GLUTTON_EATS
+	if sunlit and trait_in(data, "Photosynthesis"):
+		out -= SUNLIT_SAVES
+	return maxi(out, 0)
+
+
+## Counsel: another hero's CHA or WIS test with a Sagax's word in their ear, once between camps.
+static func counsel(who: int, skill: String) -> bool:
+	if not (skill.begins_with("CHA") or skill.begins_with("WIS")):
+		return false
+	for i in Run.party.size():
+		var member: Dictionary = Run.party[i]
+		if i != who and member.get("alive", true) and trait_in(member.data, "Counsel") and not member.spent.has("counsel"):
+			member.spent["counsel"] = 1
+			Events.say("%s counsels %s." % [member.data.name, Run.party[who].data.name], Color("e8c070"))
+			return true
+	return false
+
+
+## Seize the Day: a failed test rolled again, once between camps.
+static func seize_the_day(who: int) -> bool:
+	var member: Dictionary = Run.party[who]
+	if not trait_in(member.data, "Seize the Day") or member.spent.has("seize_the_day"):
+		return false
+	member.spent["seize_the_day"] = 1
+	return true
+
+
+## Someone in the party has this trait (the road's traits).
+static func party_has(name: String) -> bool:
+	return Run.party.any(func(m: Dictionary) -> bool: return m.get("alive", true) and trait_in(m.data, name))
+
+
+## The camp choices a hero has: [{field, title, options: [[value, label, about]]}]. Run.party[i].
+static func camp_choices(i: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var data: Dictionary = Run.party[i].data
+	var others: Array = []
+	for member: Dictionary in Run.party:
+		if member.get("alive", true) and member.data.name != data.name:
+			others.append(String(member.data.name))
+	if trait_in(data, "Many Masks"):
+		var masks: Array = []
+		for id: String in MASKS:
+			masks.append([id, MASKS[id][0], "Trained in %s while you wear it, or Adept if you already are." % MASKS[id][1]])
+		out.append({"field": "mask", "title": "Mask", "options": masks})
+	if trait_in(data, "Lingering Essence"):
+		var essences: Array = []
+		for id: String in ESSENCES:
+			essences.append([id, ESSENCES[id][0], ESSENCES[id][1]])
+		out.append({"field": "essence", "title": "Essence", "options": essences})
+	if trait_in(data, "Sworn") and not others.is_empty():
+		out.append({"field": "sworn", "title": "Sworn to", "options": others.map(func(n: String) -> Array:
+			return [n, n, "Side by side, you and %s shake off fear: it lasts a quarter less, and the Howl's dread too." % n])})
+	if trait_in(data, "Warding Charm"):
+		var friends := others.duplicate()
+		friends.push_front(String(data.name))
+		out.append({"field": "charms", "title": "Warding Charm", "options": friends.map(func(n: String) -> Array:
+			return [n, n, "A charm for %s: +1 Defence while you live. It costs %d coin in materials. You keep %d at a time." % [n, CHARM_COST, charms_allowed(int(data.get("level", 1)))]])})
+	return out
+
+
+static func charms_allowed(level: int) -> int:
+	return 1 + floori(level / 5.0)
+
+
+## Make a camp choice: false if it can't be paid for.
+static func take_camp_choice(i: int, field: String, value: String, heroes: Array) -> bool:
+	var sheet := CharacterSheet.from_dict(Run.party[i].data.sheet)
+	match field:
+		"mask":
+			sheet.mask = value
+		"essence":
+			sheet.essence = value
+		"sworn":
+			sheet.sworn = value
+		"charms":
+			if value in sheet.charms:
+				return true
+			if Run.coins < CHARM_COST:
+				return false
+			Run.coins -= CHARM_COST
+			sheet.charms.append(value)
+			while sheet.charms.size() > charms_allowed(sheet.level):
+				sheet.charms.remove_at(0)  # the oldest crumbles
+	refit(i, sheet, heroes)
+	return true
+
+
 # --- Camp ---
 
 ## A long rest: each Wasteland Goblin's mutation changes. After a chosen one it's rolled; after a
@@ -1057,8 +1365,20 @@ static func rested(heroes: Array) -> Array[String]:
 	var said: Array[String] = []
 	for i in Run.party.size():
 		var member: Dictionary = Run.party[i]
+		if not member.get("alive", true):
+			continue
+		var here: Fighter = heroes[i] if i < heroes.size() and is_instance_valid(heroes[i]) else null
+		if trait_in(member.data, "Glutton") and here:
+			here.temp_hp = maxf(here.temp_hp, int(member.data.get("level", 1)) * HeroKits.HP_SCALE)  # a full meal
+		if trait_in(member.data, "Honey-Keeper"):
+			if Run.journey != null and Run.journey.supplies > 0:
+				Run.journey.supplies -= 1
+			member.spent["honey"] = 1
+			if here:
+				here.spent["honey"] = 1
+			said.append("%s puts up a pot of honey." % member.data.name)
 		var sheet: Dictionary = member.data.get("sheet", {})
-		if not member.get("alive", true) or not "Beneficial Mutation" in names_of(String(sheet.get("heritage", ""))):
+		if not member.get("alive", true) or not "Beneficial Mutation" in names_of(String(sheet.get("heritage", "")), String(sheet.get("hybrid", ""))):
 			continue
 		if sheet.get("mutation_rolled", false) and not sheet.get("mutation_owed", false):
 			sheet.mutation_owed = true  # the sheet in the data is what the camp menu reads
@@ -1109,7 +1429,7 @@ static func forms_owed() -> Array[int]:
 	var out: Array[int] = []
 	for i in Run.party.size():
 		var sheet: Dictionary = Run.party[i].data.get("sheet", {})
-		if Run.party[i].get("alive", true) and "Natural Adaptation" in names_of(String(sheet.get("heritage", ""))) \
+		if Run.party[i].get("alive", true) and "Natural Adaptation" in names_of(String(sheet.get("heritage", "")), String(sheet.get("hybrid", ""))) \
 				and Array(sheet.get("forms", [])).size() < forms_allowed(int(sheet.get("level", 1))):
 			out.append(i)
 	return out

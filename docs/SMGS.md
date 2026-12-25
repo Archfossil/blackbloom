@@ -16,6 +16,14 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Heroes:** players create their own. Four-player co-op in dungeons is the goal; AI fills empty places until then.
 - **Presentation:** 3D everywhere. Journey cards appear between places, and every landmark on a card is a small 3D area to walk around and interact with.
 
+## Goals to build toward (2026-12-25)
+
+- **As diegetic as possible.** The menus are stopgaps. Pause is to be the only meta button. A hero manages their gear by opening their backpack in the world. Camp shows the heroes around the fire at camp work (setting up cauldrons, chopping food, polishing swords and armour), and the choices made at camp move into that scene. New menus keep their rules apart from the screen so they can move.
+- **Every skill has a purpose.** A skill that nothing tests is a gap to fill.
+- **Everything is easy to read.** A later pass will go over all the text on screen so people can take it in.
+- **Appearances matter.** Proper character customization, with the hero shown as they're being made, so each choice can be seen before creation is over.
+- **Every piece of gear has a model.** Every armour and weapon that makes sense to see gets one. Bows clip through the arms now; that needs a look.
+
 ## Rulings (2026-12-21)
 
 **We are adapting, not recreating one to one.** Dice, turns and rounds are tabletop abstractions. The game has real clocks, so it uses timers, conditions and animation states instead.
@@ -598,6 +606,22 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
   - Words for now: Refraction's halved spell, Bone Crusher's Broken on a critical, Refined Void's Black mana, Pixie Wings' flight, and the moves and senses the game has no place for (Small and Swift, Squeeze, Levitation, Infravision, swimming and so on).
   - Balance: the companions' heritages gain little here (Ironclad Constitution, Silvery Sight); 24 runs of four won 20, none stuck.
 
+## Rulings (2026-12-25, heritage traits, batch 3)
+
+1. Hybrids: a hero of a lineage that isn't recessive may take a second parent lineage at creation. They keep their heritage's traits and gain only the traits every heritage of the other lineage shares. Size goes with the lineage most of whose heritages are Small. Recessive lineages (Cragmaw, Painted Elf, Axial, Kudzu, Avis Natare, Jotunn, Magnis, Scrofa, Stark, Gnomish, Hob Goblin) can't cross.
+2. Advantage on a check outside a fight is a second roll, keep the better: Old World Memory at waystones, Light Fingers cheating at dice, Diplomat and Polished Finish haggling, Friend to All Creatures soothing a beast, Star Navigator on a night's tangled trail (and a failure only holds you up, rather than losing the way).
+3. Parley: Borderlander warms a pack by 10 once; Velvet Glove makes a broken pack more afraid.
+4. Camp supplies: Slow Metabolism eats half (5), Glutton eats double and wakes with level ×8 temporary health, Photosynthesis eats 2 less after a sunlit day, Harvest Hands saves 1 for a party of two or more. A Ferix's Carrion Stomach rests even on a hungry night.
+5. Short rests heal at a place secured: Overgrowth and Huddle (with two or more up) level ×8, Tinker mends a point of corrosion.
+6. Choices made at camp: Many Masks (the mask's skill +1), Lingering Essence (Mirage's element), Sworn (who the Sworn is fearless beside), Warding Charm (5 coin of materials, +1 Armor Rating for the wearer, 1 charm plus 1 every 5 levels, the oldest drops).
+7. The road: Forest Walker takes no exhaustion from a Forest card; Stone Speaker reads one more card ahead once a day; Survivor can't be surprised in a forest, and half the time elsewhere.
+8. Made at a rest: Honey-Keeper turns a supply into a pot of honey, eaten as a button for 1d6 + level ×8 health.
+9. Snatch takes 1d6 coin from a foe that dodges or blocks you, once between places secured; not beasts, the undead or Nemeses.
+10. Counsel gives a friend advantage on a CHA or WIS check, once between camps; Seize the Day rerolls a failed check once between camps.
+- **Waiting:** Lucky Break (Luck), Grove Rites and Moonlit Rite (Ritualist), Dead Drops (the Inquisitor lifestyle), Born in the Saddle and Mounted Raider (mounts), Bear Hug (grappling), Patchwork Frame (Hit Dice at rests), Moon Pestle (alchemy).
+- **Calls made in building:** Survivor's forest is a Forest card on the road; Seize the Day rerolls by itself on a failure; Counsel is spent from the party, on the road and in town.
+- **Also built:** heroes can be deleted from the roster, from the hero picker, with a confirmation.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -657,7 +681,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - Resistances that magic gets round are imported (`resists_mundane`) but not used. Players don't spend Omen dice. Elite sections that need a monster not in the game yet.
 - Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class), Luck, Elemental Savant, Ritualist and Hybrid Class. Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Divine rituals; a fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
-- Creation doesn't yet offer hybrids. Heritage traits: the camp, road, town and parley traits (batch 3) are still words on the sheet, tagged "not in yet".
+- Heritage traits still tagged "not in yet": those waiting on Luck, the Ritualist, the Inquisitor lifestyle, mounts, grappling, Hit Dice at rests and alchemy.
 - Nemesis rituals from scrolls, and the Ritualist talent. The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
 - Town: Quarters between Terms, Promotions at Work, a Temple's Caretaker for Recovery, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.

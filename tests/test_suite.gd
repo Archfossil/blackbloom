@@ -48,7 +48,7 @@ const PARTS := {
 	"wizard": ["_test_wizard_sheet", "_test_wizard_duel", "_test_wizard_paths_sheet", "_test_wizard_paths_duel", "_test_mana_on_screen"],
 	"talents": ["_test_talents_sheet", "_test_talents_duel", "_test_talent_swap_sheet", "_test_talent_swap_screen"],
 	"talents2": ["_test_more_talents_sheet", "_test_more_talents_duel"],
-	"heritage": ["_test_heritage_sheet", "_test_heritage_duel", "_test_heritage_camp", "_test_heritage_more_sheet", "_test_heritage_more_duel", "_test_heritage_more_buttons"],
+	"heritage": ["_test_heritage_sheet", "_test_heritage_duel", "_test_heritage_camp", "_test_heritage_more_sheet", "_test_heritage_more_duel", "_test_heritage_more_buttons", "_test_heritage_hybrids", "_test_heritage_road", "_test_heritage_more_camp"],
 	"buttons": ["_test_buttons_sheet", "_test_buttons_screen"],
 	"crew": ["_test_crew_rules", "_test_crew_checkpoint", "_test_crew_town"],
 	"followers": ["_test_followers_rules", "_test_followers_level"],
@@ -1453,6 +1453,38 @@ func _test_party_size() -> void:
 	await ticks(3)
 	check(Run.party.size() == 1 and main._ui.get_child(0) is MapScreen, "a run of one")
 	main._party_size = HeroKits.PARTY_SIZE
+	main.queue_free()
+	await ticks(2)
+	# Deleting characters you've made.
+	var gone := _paladin()
+	gone.name = "Delia Gone"
+	gone.id = "delete-test-gone"
+	var stays := _paladin()
+	stays.name = "Stan Stays"
+	stays.id = "delete-test-stays"
+	Roster.add(gone)
+	Roster.add(stays)
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.choose_hero()
+	await ticks(1)
+	screen = main._ui.get_child(-1)
+	var delete: Array = screen.buttons.filter(func(b: Array) -> bool: return str(b[0]) == "Delete a character")
+	check(delete.size() == 1, "the hero picker offers to delete a character")
+	delete[0][1].call()
+	await ticks(1)
+	screen = main._ui.get_child(-1)
+	var names: Array = screen.buttons.map(func(b: Array) -> String: return str(b[0]))
+	check(names.any(func(n: String) -> bool: return n.begins_with("Delia Gone")) and not names.any(func(n: String) -> bool: return n.begins_with(HeroKits.companions()[0].name)), "it lists your own heroes, not the companions")
+	screen.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Delia Gone"))[0][1].call()
+	await ticks(1)
+	screen = main._ui.get_child(-1)
+	check(Roster.has("delete-test-gone") and screen.heading == "Delete Delia Gone?", "and asks first")
+	screen.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Delete Delia"))[0][1].call()
+	await ticks(1)
+	check(not Roster.has("delete-test-gone") and Roster.has("delete-test-stays"), "deleted, and only them")
+	Roster.remove("delete-test-stays")
 	main.queue_free()
 	await ticks(2)
 
@@ -4439,7 +4471,7 @@ func _test_journey_rules() -> void:
 	check(j.stuck() == 2.0, "the third would cost two more")
 	j.profile = 4
 	var night := j.camp()
-	check(j.supplies == 130 and j.profile == 3, "camp: seven mouths eat 70, and the Profile drops by 1")
+	check(j.supplies == 200 - j.needed(Journey.SUPPLIES_EACH) and j.needed(Journey.SUPPLIES_EACH) == 65 and j.profile == 3, "camp: seven mouths eat 65 (Mott's Slow Metabolism eats 5), and the Profile drops by 1")
 	check(night.has("found") and night.roll >= 1 and night.roll <= 4, "and the Profile Die decides if anyone finds you")
 	j.rest()
 	check(j.legs == 0, "after a rest the legs start again")
@@ -6777,7 +6809,7 @@ func _test_cleric_camp() -> void:
 	j.profile = 3
 	j.low = 2
 	var plain := j.camp()
-	check(j.profile == 2 and 500 - j.supplies == j.mouths() * j.eats(), "a plain camp: the Profile to the floor, 10 each")
+	check(j.profile == 2 and 500 - j.supplies == j.needed(j.eats()), "a plain camp: the Profile to the floor, 10 each (5 for Mott)")
 	j.profile = 3
 	j.supplies = 500
 	var kept := j.camp(false, true, true)
@@ -8044,7 +8076,7 @@ func _test_heritage_sheet() -> void:
 	var laid := HeroKits.buttons(dragon, null)
 	check("draconic_breath" in laid.abilities or "draconic_breath" in laid.specials or "draconic_breath" in laid.get("book", []), "it finds a button on the bar")
 	# Words.
-	check(Heritage.tag("Darkvision") == "in play" and Heritage.tag("Trance") == "words only" and Heritage.tag("Diplomat") == "not in yet", "the creator tags each trait")
+	check(Heritage.tag("Darkvision") == "in play" and Heritage.tag("Trance") == "words only" and Heritage.tag("Lucky Break") == "not in yet", "the creator tags each trait")
 	for heritage: String in Rulebook.heritages():
 		for t: Array in Rulebook.heritages()[heritage].traits:
 			if String(t[0]) in Heritage.IN_PLAY and String(t[0]) in Heritage.WORDS:
@@ -8230,7 +8262,7 @@ func _test_heritage_more_sheet() -> void:
 	for pair: Array in [["Leonis", "roar"], ["Ferix", "bite"], ["Scrofa", "tusks"], ["Maaw Raask", "jaws"], ["Maaw Raask", "death_roll"],
 			["Dhampir", "fangs"], ["Kappa", "shell"], ["Ash Elf", "darkfire"], ["Painted Elf", "mirage"], ["Kasogo", "storm_trumpet"]]:
 		check(pair[1] in HeroKits.gear_moves(_of(pair[0])), "%s: %s" % pair)
-	check(Heritage.tag("Mirage") == "in play" and Heritage.tag("Levitation") == "words only" and Heritage.tag("Diplomat") == "not in yet", "the creator's tags")
+	check(Heritage.tag("Mirage") == "in play" and Heritage.tag("Levitation") == "words only" and Heritage.tag("Lucky Break") == "not in yet", "the creator's tags")
 	for id: String in Heritage.ONCE:
 		check(Abilities.DATA.has(id), "%s has a button" % id)
 
@@ -8578,6 +8610,163 @@ func _test_heritage_camp() -> void:
 	sheet.forms.append("equine")
 	Heritage.refit(1, sheet, [])
 	check(Heritage.forms_owed().is_empty() and "shift_form" in (Array(Run.party[1].data.abilities) + Array(Run.party[1].data.specials) + Array(Run.party[1].data.get("book", []))), "chosen, and Shift is a button")
+
+
+func _test_heritage_hybrids() -> void:
+	section("heritage traits: hybrids")
+	var half := _of("Amber Elf")
+	half.hybrid = "Dwarf"
+	half.tidy()
+	var traits := half.traits()
+	check(half.lineage() == "Dwarf" and "Darkvision" in traits and "Dwarven Toughness" in traits and "Forest Walker" in traits and "Dead Drops" in traits, "an Amber Elf of a dwarf parent: dwarven lineage traits, and the heritage's own (%s)" % ", ".join(traits))
+	check(not "Trance" in traits and not "Heightened Senses" in traits, "and not the elven ones")
+	check(half.hit_dice().size() == _of("Amber Elf").hit_dice().size() + 1, "Dwarven Toughness follows the lineage")
+	check(HeroKits.fighter_data(half).traits == traits, "the hero has them in a fight")
+	var back := CharacterSheet.from_dict(half.to_dict())
+	check(back.hybrid == "Dwarf", "a hybrid is saved")
+	var recessive := _of("Cragmaw")
+	recessive.hybrid = "Elf"
+	recessive.tidy()
+	check(recessive.hybrid.is_empty(), "a Recessive heritage can't be a hybrid")
+	var own := _of("Amber Elf")
+	own.hybrid = "Elf"
+	own.tidy()
+	check(own.hybrid.is_empty(), "nor can a heritage be half its own lineage")
+	var tall := _of("Tamirn")
+	tall.hybrid = "Human"
+	tall.tidy()
+	check(tall.size() == "Medium" and _of("Tamirn").size() == "Small" and Heritage.usual_size("Goblin") == "Small", "the body's size follows the lineage")
+	var screen := CreatorScreen.new()
+	screen.sheet = _of("Amber Elf")
+	var ask := screen.choice("Hybrid")
+	check(not ask.is_empty() and "None" in ask.options and not "Elf" in ask.options, "the creator asks about a hybrid")
+	ask.set.call("Orc")
+	check(screen.sheet.hybrid == "Orc" and "Relentless" in screen.sheet.traits(), "and takes it")
+	screen.sheet = _of("Cragmaw")
+	check(screen.choice("Hybrid").is_empty(), "not for a Recessive heritage")
+	screen.free()
+
+
+func _test_heritage_road() -> void:
+	section("heritage traits: camp, road and town")
+	var party: Array[CharacterSheet] = [_of("Sanctuary Human"), _of("Wasteland Goblin"), _of("Scrofa"), _of("Apollo")]
+	Run.start_party(party, 7)
+	var each := Journey.SUPPLIES_EACH
+	check(Heritage.eats(Run.party[1].data, each, false) == Heritage.SUPPLIES_SLOW and Heritage.eats(Run.party[2].data, each, false) == each + Heritage.GLUTTON_EATS, "Slow Metabolism eats 5, a Glutton 2 more")
+	check(Heritage.eats(HeroKits.fighter_data(_of("Alpine")), each, true) == each - Heritage.SUNLIT_SAVES and Heritage.eats(HeroKits.fighter_data(_of("Alpine")), each, false) == each, "Photosynthesis: 2 less after a day in the sun")
+	var j := Journey.out_to("barrow", 5)
+	Run.journey = j
+	check(j.needed(each) == j.crew * each + each + Heritage.SUPPLIES_SLOW + each + Heritage.GLUTTON_EATS + each - 1, "the camp counts each hero's own, and Harvest Hands saves one")
+	# Masks.
+	var masked := CharacterSheet.from_dict(Run.party[0].data.sheet)
+	check(masked.mask == "iron" and masked.skill_tier("STR (Athletics)") == _of("Tiriande Human").skill_tier("STR (Athletics)") + 1, "Many Masks: the Mask of Iron trains Athletics")
+	var choices := Heritage.camp_choices(0)
+	check(choices.size() == 1 and choices[0].field == "mask", "the camp offers a mask")
+	Heritage.take_camp_choice(0, "mask", "silver", [])
+	check(String(Run.party[0].data.sheet.mask) == "silver", "and it's changed")
+	# Counsel and Seize the Day.
+	var sagax := _of("Sagax")
+	var voidkin := _of("Voidkin")
+	Run.start_party([_of("Tiriande Human"), sagax, voidkin] as Array[CharacterSheet], 7)
+	j = Journey.out_to("barrow", 5)
+	Run.journey = j
+	check(Heritage.counsel(0, "CHA (Oration)") and Run.party[1].spent.has("counsel") and not Heritage.counsel(0, "CHA (Oration)"), "Counsel: a Sagax's word, once between camps")
+	check(not Heritage.counsel(0, "STR (Athletics)"), "on CHA and WIS tests only")
+	var tests := j.pending.size()
+	var result := j.hero_test(2, "STR (Athletics)", 99)
+	check(not result[0] and j.pending.size() == tests + 2 and Run.party[2].spent.has("seize_the_day"), "Seize the Day: a failed test rolled again")
+	tests = j.pending.size()
+	j.hero_test(2, "STR (Athletics)", 99)
+	check(j.pending.size() == tests + 1, "once between camps")
+	# The road.
+	Run.start_party([_of("Amber Elf"), _of("Tiriande Human"), _of("Cragmaw")] as Array[CharacterSheet], 7)
+	j = Journey.out_to("barrow", 5)
+	Run.journey = j
+	j.deck.assign(["deadfall", "wolf_pack", "deadfall"])
+	j.legs = 2
+	j.known = 0
+	j.draw()
+	check(float(Run.party[0].exhaustion) < float(Run.party[1].exhaustion), "Forest Walker: a Forest leg costs them no Exhaustion")
+	check(j.known == 1 and j.stone_day == Run.day(), "Stone Speaker: a stone shows the next card")
+	j.draw()
+	check(j.known == 0, "once a day")
+	Run.journey = null
+	# Honey and the Glutton's meal.
+	get_tree().paused = false
+	var arena := _arena()
+	Run.start_party([_of("Hive Nomad Ursus"), _of("Scrofa")] as Array[CharacterSheet], 7)
+	var heroes: Array = []
+	for i in 2:
+		var hero := Fighter.spawn("warrior", Run.party[i].data, Fighter.Faction.PARTY)
+		arena.add_child(hero)
+		hero.global_position = Vector3(i * 3, 0.02, 0)
+		heroes.append(hero)
+	await ticks(2)
+	Heritage.rested(heroes)
+	check(heroes[0].spent.has("honey") and heroes[1].temp_hp == HeroKits.HP_SCALE, "Honey-Keeper puts up honey; a Glutton wakes full")
+	heroes[0].hp = heroes[0].max_hp * 0.5
+	var hp: float = heroes[0].hp
+	check(Heritage.use(heroes[0], "eat_honey").is_empty() and heroes[0].hp > hp and not Heritage.has_left(heroes[0], "eat_honey"), "and eats it")
+	arena.queue_free()
+
+
+func _test_heritage_more_camp() -> void:
+	section("heritage traits: places secured, charms and essences")
+	get_tree().paused = false
+	var arena := _arena()
+	var named: Array[CharacterSheet] = []
+	for heritage: String in ["Corvus", "Tiriande Human", "Kudzu", "Gnomish", "Avis Natare"]:
+		var sheet := _of(heritage)
+		sheet.name = "%s Hero" % heritage
+		named.append(sheet)
+	Run.start_party(named, 7)
+	var heroes: Array[Fighter] = []
+	for i in Run.party.size():
+		var hero := Fighter.spawn("warrior", Run.party[i].data, Fighter.Faction.PARTY)
+		arena.add_child(hero)
+		hero.global_position = Vector3(i * 2, 0.02, 0)
+		heroes.append(hero)
+	await ticks(2)
+	Run.coins = 7
+	check(Heritage.take_camp_choice(0, "charms", String(Run.party[1].data.name), heroes) and Run.coins == 2, "Warding Charm: made for 5 coin")
+	check(Heritage.charmed(heroes[1]) and not Heritage.charmed(heroes[2]) and Heritage.armour(heroes[1]) == HeroKits.ARMOUR_PER_DEFENSE, "the friend carrying it is harder to hit")
+	check(not Heritage.take_camp_choice(0, "charms", String(Run.party[2].data.name), heroes), "no coin, no charm")
+	for hero in heroes:
+		hero.hp = hero.max_hp * 0.5
+	heroes[1].corroded = 2
+	var before := heroes.map(func(h: Fighter) -> float: return h.hp)
+	for hero in heroes:
+		Heritage.secured(hero)
+	check(is_equal_approx(heroes[2].hp, before[2] + 2.0 * HeroKits.HP_SCALE), "Overgrowth and Huddle: a little back at a place secured")
+	check(is_equal_approx(heroes[1].hp, before[1] + HeroKits.HP_SCALE), "Huddle warms everyone")
+	check(heroes[1].corroded == 1, "Tinker mends a step of corrosion")
+	# Snatch.
+	var bird := _hero_of(arena, "Cardinalis", Vector3(0, 0, 6))
+	var orc := _dummy(arena, Vector3(0, 0, 7.5))
+	await ticks(1)
+	var coins := Run.coins
+	Heritage.foiled(orc, bird, Attack.from_weapon(orc.weapon, Dir.TOP, false), 10.0)
+	check(Run.coins > coins and bird.spent.has("snatch"), "Snatch: coin from whoever swings at them")
+	coins = Run.coins
+	Heritage.foiled(orc, bird, Attack.from_weapon(orc.weapon, Dir.TOP, false), 10.0)
+	check(Run.coins == coins, "once between places secured")
+	# Mirage's essences.
+	var painted := _hero_of(arena, "Painted Elf", Vector3(10, 0, 0))
+	await ticks(1)
+	painted.data.essence = "desert"
+	Heritage.use(painted, "mirage")
+	check(painted.has_effect("desert_fire"), "Desert: their blows burn after a Mirage")
+	var far := _dummy(arena, Vector3(20, 0, -12))
+	painted.global_position = Vector3(20, 0.02, -2)
+	painted.look_at(far.global_position, Vector3.UP)
+	painted.rotation.x = 0.0
+	painted.spent.erase("mirage")
+	painted.data.essence = "windwalker"
+	await ticks(1)
+	var was := painted.global_position
+	Heritage.use(painted, "mirage")
+	check(painted.has_effect("windwalk") and Heritage.fall_share(painted, 30.0) == 0.0 and painted.global_position.distance_to(was) > Heritage.BLINK_REACH, "Windwalker: further, and no harm from the fall")
+	arena.queue_free()
 
 
 func _test_mana_on_screen() -> void:

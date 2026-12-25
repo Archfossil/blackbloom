@@ -654,9 +654,9 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	if sheet.trained("DEX (Sleight of Hand)"):
 		var deft := 0.75 * (Exploits.SKILLED if "DEX (Sleight of Hand)" in sheet.specialties else 1.0)
 		out.disarm = out.disarm.map(func(seconds: float) -> float: return seconds * deft)
-	out.look.merge(LOOKS[sheet.people().lineage], true)
+	out.look.merge(LOOKS[sheet.lineage()], true)
 	out.look.calling = sheet.job  # what they wear: the Paladin's tabard, the Wizard's hat
-	if sheet.people().size == "Small":
+	if sheet.size() == "Small":
 		out.look.scale = minf(out.look.scale, SMALL)
 		out.small = true
 	out.features = features(sheet)
@@ -696,14 +696,17 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	if sheet.has_talent("dungeon_dweller"):
 		out.spot_traps *= Talents.DWELLER_SIGHT
 		out.disarm = out.disarm.map(func(seconds: float) -> float: return seconds * Talents.DWELLER_DISARM)
-	out.last_stand = maxf(LAST_STAND.get(sheet.job, 0.0), LINEAGE_STAND.get(sheet.people().lineage, 0.0))
+	out.last_stand = maxf(LAST_STAND.get(sheet.job, 0.0), LINEAGE_STAND.get(sheet.lineage(), 0.0))
 	# Heritage traits (Heritage): their names, and the choices inside them.
-	out.traits = Heritage.names_of(sheet.heritage)
+	out.traits = sheet.traits()
 	out.mutation = sheet.mutation
 	out.forms = sheet.forms.duplicate()
 	out.breath = sheet.breath if not sheet.breath.is_empty() else String(Heritage.BREATH_OF.get(sheet.heritage, "Heat"))
 	out.con_value = sheet.value("CON")
 	out.dex_value = sheet.value("DEX")  # Raptor Pounce
+	out.essence = sheet.essence  # Lingering Essence
+	out.sworn = sheet.sworn
+	out.charms = sheet.charms.duplicate()  # Warding Charm
 	out.feet = int(sheet.people().speed)
 	if "Compound Eyes" in out.traits:
 		out.spot_traps *= Talents.DWELLER_SIGHT

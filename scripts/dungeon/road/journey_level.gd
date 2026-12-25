@@ -309,10 +309,14 @@ func camp_problem() -> String:
 
 
 ## A night's Long Rest, on the heroes in front of you: wounds and Exhaustion go, the fallen get up.
-func rest_party() -> void:
-	for hero in heroes:
-		if hero.state == Fighter.State.DEAD:
+## Everyone rests, or only those `only` (party index -> bool) lets. Returns how many did.
+func rest_party(only := Callable()) -> int:
+	var rested := 0
+	for i in heroes.size():
+		var hero: Fighter = heroes[i]
+		if hero.state == Fighter.State.DEAD or only.is_valid() and not only.call(i):
 			continue
+		rested += 1
 		if hero.state == Fighter.State.DOWNED:
 			hero.revive()
 		hero.win_back()
@@ -322,11 +326,14 @@ func rest_party() -> void:
 		hero.stood = false
 		hero.spent = {}
 		hero.mana_tapped = 0
+	if only.is_valid():
+		return rested  # a few slept well; the party didn't camp
 	Talents.camped(heroes)  # Inspiring Leader
 	for line in Heritage.rested(heroes):  # a Wasteland Goblin's mutation
 		Events.say(line, Color("9fc08a"))
 	rest_beasts()
 	Run.rests += 1
+	return rested
 
 
 ## Eight hours lost on the spot still wear you down.
