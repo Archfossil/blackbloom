@@ -113,9 +113,11 @@ static func blow_mult(source: Fighter, victim: Fighter) -> float:
 	if source.has_effect("tide"):
 		source.effects.erase("tide")
 		mult *= Feats.TIDE
-	if source.feature("champion") > 0.0 and source.rng.randf() < Feats.CRIT_CHANCE:
+	var chance := (Feats.CRIT_CHANCE if source.feature("champion") > 0.0 else 0.0) + Talents.crit_chance(source)  # Critical Training
+	if chance > 0.0 and source.rng.randf() < chance:
 		Events.feature_used.emit(source, victim, "CRITICAL", WAR)
 		mult *= 2.0
+		Talents.critical(source)  # Heavy Weapon Mastery
 	return mult
 
 

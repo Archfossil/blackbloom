@@ -412,6 +412,8 @@ static func gear_moves(sheet: CharacterSheet, main: Variant = null) -> Array[Str
 		out.append(Thrown.ready_move(e))
 	if Catalog.has_quality(e, "Thrown"):
 		out.append("throw_weapon")
+	if sheet.has_talent("chef"):
+		out.append("eat_treat")  # not gear, but a button the same way
 	return out
 
 
@@ -684,6 +686,10 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	out.talents = sheet.talents.duplicate()
 	out.arsenal_pbv = Rulebook.TRAINED * sheet.gear_tier("arsenal")
 	out.inspiration = Talents.inspiration(sheet)  # Inspiring Leader
+	out.str_value = sheet.value("STR")  # Hand-to-Hand
+	if sheet.has_talent("chef"):
+		out.treats = Talents.TREATS
+		out.treat_hp = Rulebook.TRAINED * maxi(sheet.skill_tier("INT (Crafting)"), 1)
 	if sheet.has_talent("skulker"):
 		out.noise *= Talents.SKULKER_NOISE
 	if sheet.has_talent("dungeon_dweller"):

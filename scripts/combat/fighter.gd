@@ -358,7 +358,7 @@ func lasting() -> float:
 
 ## How worn down this fighter is, 0 to MAX_STRAIN.
 func strain() -> float:
-	return minf(exhaustion + dread, MAX_STRAIN)
+	return minf(maxf(exhaustion - Talents.shrugged_exhaustion(self), 0.0) + dread, MAX_STRAIN)  # Horizon Walker
 
 
 ## 1 when fresh. Damage dealt and every skill scale with it.
@@ -544,6 +544,8 @@ func add_dread_meter(amount: float) -> void:
 		amount *= Spells.HEARTH_DREAD  # Hearthguard
 	if amount > 0.0 and feature("steel_will") > 0.0:
 		amount *= RangerPaths.STEEL_WILL  # Steel Will
+	if amount > 0.0:
+		amount *= Talents.resilient(self, "dread")  # Resilience of the mind
 	dread_meter += amount
 	while dread_meter >= 1.0:
 		dread_meter -= 1.0
@@ -681,7 +683,7 @@ func begin_attack(heavy: bool) -> void:
 	if _chain > 1 and not really_heavy:
 		next.windup *= 0.88
 	if twin_damage > 0.0 and not really_heavy and not ranged_mode and _chain % 2 == 0:
-		next.damage += twin_damage  # Two-Weapon Fighting: the off hand's blow
+		next.damage += twin_damage * Talents.twin(self)  # Two-Weapon Fighting: the off hand's blow; Dual Wielder
 	if _chain > MAX_CHAIN:
 		next.windup *= 0.9  # Multi-Attack, Rain of Blows: the extra swings come quicker...
 		if _chain > MAX_CHAIN + int(feature("multi_attack")):
@@ -690,6 +692,9 @@ func begin_attack(heavy: bool) -> void:
 		next.knockback = maxf(next.knockback, Feats.TIDE_PUSH)
 	next.knockback = maxf(next.knockback, float(data.get("push", 0.0)))  # the Stone Warden's Slam
 	next.damage *= MonsterMoves.led(self)  # a leader standing: ATK +1
+	if has_effect("follow_through") and not ranged_mode:
+		effects.erase("follow_through")
+		next.windup *= Talents.FOLLOW_THROUGH  # Heavy Weapon Mastery, after a critical
 	if not ranged_mode:
 		next.damage *= MonsterMoves.corroded_share(self)
 	if data.get("vow", false) and brain is EnemyBrain and target != null and target == (brain as EnemyBrain).sworn:
@@ -1341,6 +1346,8 @@ func _drain(source: Fighter, swing: Attack, lost: float) -> void:
 	var how: Dictionary = source.data.drains
 	if how.has("dir") and how.dir != swing.dir:
 		return
+	if how.get("word", "") == "BLIGHTED" and Talents.shrugs(self, "blighted"):
+		return  # Spiritual Fortitude
 	drain(lost if how.amount == 1.0 else float(how.amount))
 	Events.feature_used.emit(source, self, how.word, Color("b98ad9"))
 
@@ -1443,6 +1450,10 @@ func heal(amount: float) -> void:
 
 
 func add_effect(effect: String, seconds: float) -> void:
+	if effect != "grabbed":  # holds: MonsterMoves.hold
+		if not has_effect(effect) and Talents.shrugs(self, effect):
+			return  # Physical or Spiritual Fortitude
+		seconds *= Talents.resilient(self, effect)  # Resilience
 	if _quarry_touch > 0.0 and effect in Spells.HARMFUL:
 		seconds *= 0.5  # Supernatural Defense: the quarry's doing
 	if effect in ["root", "rooted", "held", "grabbed"] and not has_effect(effect) and Exploits.escapes(self):

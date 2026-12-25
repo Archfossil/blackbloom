@@ -432,7 +432,7 @@ func trained(skill: String) -> bool:
 
 ## 0 untrained, 1 Trained, 2 Adept, 3 Expert: Skill Advances step a skill up from wherever it was.
 func skill_tier(skill: String) -> int:
-	return (1 if skill in skills() else 0) + advances.count(skill)
+	return (1 if skill in skills() else 0) + advances.count(skill) + int(skill.begins_with("PER") and has_talent("scrutinous"))
 
 
 ## The highest tier a skill can reach at this level.
@@ -683,7 +683,7 @@ func phase() -> int:
 
 
 func inventory_slots() -> int:
-	return score("STR")
+	return score("STR") + (Talents.DRILL_STR if has_talent("drill_routine") else 0)  # Drill Routine
 
 
 func follower_capacity() -> int:

@@ -1352,7 +1352,8 @@ func _spend_omen(pack: Pack) -> void:
 			if prey == null:
 				continue
 			member.global_position = prey.global_position + prey.forward() * 1.2 + Vector3.UP * 2.5
-			prey.stagger(MonsterMoves.DROP_DAZE)
+			if not Talents.has(prey, "aware"):
+				prey.stagger(MonsterMoves.DROP_DAZE)
 		pack.omen_spent = true
 		Run.omen -= 1
 		if RangerPaths.breaks_omen(member):
@@ -1488,6 +1489,7 @@ func _check_secured() -> void:
 		RangerPaths.secured(hero)  # Starfall, Spellbreaking Shot
 		ArcanePaths.secured(hero)  # Bladesong
 		Thrown.secured(hero, _piles)  # thrown weapons found again
+		Talents.secured(hero)  # Drill Routine
 	Materials.secured(heroes)  # Living Bark
 	squad.stand_easy()
 	phase_changed.emit(phase)

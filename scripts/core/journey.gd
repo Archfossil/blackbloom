@@ -275,7 +275,7 @@ func draw() -> String:
 	known = maxi(known - 1, 0)
 	helped = share_road
 	share_road = false
-	var cost := _leg()
+	var cost := maxf(_leg() - Talents.road_spared(Run.party), 0.0)  # Horizon Walker
 	for member in Run.party:
 		if member.alive:
 			member.exhaustion = minf(float(member.exhaustion) + cost, Fighter.MAX_STRAIN)

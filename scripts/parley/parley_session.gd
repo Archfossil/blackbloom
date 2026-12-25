@@ -29,6 +29,7 @@ var new_words: Array[String] = []
 
 var _rng: RandomNumberGenerator
 var _recent: Array[String] = []
+var _answered := false           ## a good answer has landed already (Actor)
 
 
 ## A RemoteParley builds one with nothing: it only shows what the host sends.
@@ -85,7 +86,7 @@ func grasp() -> float:
 
 ## You can read their mood once you follow about half of what they said. Wits fill gaps.
 func mood_is_clear() -> bool:
-	return hero.has_effect("tongues") or grasp() + float(hero.data.wits) * 0.04 >= 0.5
+	return hero.has_effect("tongues") or grasp() + Talents.grasp_bonus(hero) + float(hero.data.wits) * 0.04 >= 0.5
 
 
 ## How well your words come across: the language barrier working in the other direction.
@@ -201,6 +202,8 @@ func _react(kind: String) -> void:
 	if change > 0.0:
 		change = change * clarity() + (float(hero.data.charisma) - 2.0) * 2.0
 		change *= float(ParleyLines.STUBBORN.get(race, 1.0))
+		change *= Talents.parley_mult(hero, race, not _answered)  # Actor, Personality Mimic
+		_answered = true
 	elif kind != "threaten":
 		change *= 1.3 - clarity() * 0.5  # a bad idea, badly phrased
 	disposition = clampf(disposition + change, -100.0, 100.0)

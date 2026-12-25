@@ -207,6 +207,8 @@ const DATA := {
 		"desc": "Spikes at your feet slow and nick foes who cross them. Uses one up."},
 	"throw_dagger": {"name": "Throw Dagger", "cooldown": 2.0, "stamina": 8.0, "cast": 0.2,
 		"desc": "Throw a spare dagger. You find it again once the node is secured."},
+	"eat_treat": {"name": "Eat a Treat", "cooldown": 3.0, "stamina": 0.0, "cast": 0.5,
+		"desc": "Chef: one of the treats cooked at camp, for temporary HP."},
 	"throw_weapon": {"name": "Throw", "cooldown": 1.5, "stamina": 8.0, "cast": 0.2,
 		"desc": "Throw the Thrown weapon in hand: a spare from the pack first, then the one you hold. Pick it up, or find it once the node is secured."},
 	"draw_sling": {"name": "Ready Sling", "cooldown": 0.5, "stamina": 0.0, "cast": 0.22, "stance": true,

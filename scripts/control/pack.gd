@@ -190,6 +190,7 @@ func turn_hostile(hero: Fighter) -> void:
 			member.brain.engage(hero)
 	if first:
 		_cry()
+		Talents.fight_starts(level.party_fighters())  # Covert
 		Grit.howl(self)
 		Events.pack_alerted.emit(self)
 

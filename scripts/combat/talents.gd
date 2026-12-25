@@ -1,9 +1,10 @@
 class_name Talents
 ## Talents: what a hero picks up besides their class, chosen at the level 4 Improvement.
 ## A sheet keeps each as "id" or "id:choice" (CharacterSheet.talents): the choice is a weapon, a
-## colour, a damage type, a class, or the attribute it raised. Passive, every one: no button.
+## colour, a damage type, a class, or the attribute it raised. Passive, all but Chef's treats.
 
 ## list: General, Magic, Martial or Technical. level and scores: what it takes. casts: Spellcasting.
+## scores_any: one of these is enough. tongues: languages known (Talents.tongues).
 ## choice: what's picked with it. raise: the attributes it can raise by 1 (all of them for "both").
 ## again: it can be taken more than once.
 const DATA := {
@@ -15,6 +16,8 @@ const DATA := {
 		"text": "Simple weapons, shields and armour of another class. Again for the same class: a step further."},
 	"durable": {"name": "Durable", "list": "General",
 		"text": "Fallen, you bleed out a third more slowly."},
+	"resilience": {"name": "Resilience", "list": "General", "level": 4, "raise": Rulebook.ATTRIBUTES,
+		"text": "+1 to an attribute. Conditions of its kind (body, mind or spirit) last a quarter less on you."},
 	"arcanist": {"name": "Arcanist", "list": "Magic", "casts": true,
 		"text": "One more die in your Mana Pool."},
 	"combat_casting": {"name": "Combat Casting", "list": "Magic",
@@ -25,6 +28,12 @@ const DATA := {
 		"text": "Draw on one more colour of mana, and its spells roll 1 higher on the Mana Roll."},
 	"elemental_adept": {"name": "Elemental Adept", "list": "Magic", "casts": true, "choice": "type", "again": true,
 		"text": "Your spells of one damage type ignore resistance to it."},
+	"spell_duelist": {"name": "Spell Duelist", "list": "Magic", "casts": true,
+		"text": "Spells you shoot reach twice as far, and spells of touch reach 4.5m."},
+	"spell_sniper": {"name": "Spell Sniper", "list": "Magic", "level": 4, "casts": true, "scores_any": {"WIS": 13, "ATT": 13}, "raise": ["WIS", "ATT"],
+		"text": "+1 WIS or ATT. Spells you shoot reach 15m further."},
+	"spiritual_fortitude": {"name": "Spiritual Fortitude", "list": "Magic",
+		"text": "Once a minute, chains, a curse or Blight that lands on you is shrugged off at once."},
 	"armor_expert": {"name": "Armor Expert", "list": "Martial", "scores": {"STR": 13},
 		"text": "+1 Defense in Medium or Heavy armour, and blows push you back half as far."},
 	"shield_mastery": {"name": "Shield Mastery", "list": "Martial", "level": 4,
@@ -41,6 +50,26 @@ const DATA := {
 		"text": "+1 STR or CON. Your Crush hits knock the foe back a step, every few seconds."},
 	"furious_charge": {"name": "Furious Charge", "list": "Martial",
 		"text": "Sprint into a blow with a weapon that isn't Light: it hits harder and drives the foe back."},
+	"physical_fortitude": {"name": "Physical Fortitude", "list": "Martial",
+		"text": "Once a minute, a hold, a slow, poison or bleeding that lands on you is shrugged off at once. Blows push you back half as far."},
+	"critical_training": {"name": "Critical Training", "list": "Martial",
+		"text": "One melee blow in twenty is a critical: double damage."},
+	"heavy_weapon_mastery": {"name": "Heavy Weapon Mastery", "list": "Martial", "level": 4,
+		"text": "With a Heavy weapon: a critical makes your next swing come twice as fast, and every few seconds a heavy blow goes through resistance."},
+	"opportunist": {"name": "Opportunist", "list": "Martial",
+		"text": "Your blows on a staggered foe do 15% more."},
+	"sentry": {"name": "Sentry", "list": "Martial", "level": 4, "raise": ["STR", "DEX", "PER"],
+		"text": "+1 STR, DEX or PER. A foe you hit while it attacks someone else is rooted a moment."},
+	"vanguard_tactics": {"name": "Vanguard Tactics", "list": "Martial",
+		"text": "A foe winding up at someone else is open to you: your blow adds your Arsenal PB and slows it."},
+	"dual_wielder": {"name": "Dual Wielder", "list": "Martial", "level": 4, "scores": {"STR": 13, "DEX": 13}, "raise": ["STR", "DEX"],
+		"text": "+1 STR or DEX. The off hand's blow with two weapons is half as strong again."},
+	"hand_to_hand": {"name": "Hand-to-Hand", "list": "Martial",
+		"text": "Whatever holds you takes your STR in Crush each second, and you wriggle free twice as fast."},
+	"mage_slayer": {"name": "Mage Slayer", "list": "Martial", "level": 4, "raise": ["STR"],
+		"text": "+1 STR. Any blow of yours spoils a monster's wind-up, and you hit anything that casts a little harder."},
+	"drill_routine": {"name": "Drill Routine", "list": "Martial",
+		"text": "Your pack is sized as if your STR were 5 higher, and once between camps a secured place takes off a point of Exhaustion."},
 	"field_medic": {"name": "Field Medic", "list": "Technical",
 		"text": "You stabilize a fallen friend twice as fast, and First Aid takes half the time."},
 	"inspiring_leader": {"name": "Inspiring Leader", "list": "Technical", "level": 4, "scores": {"INT": 13, "CHA": 13}, "raise": ["INT", "CHA"],
@@ -53,6 +82,22 @@ const DATA := {
 		"text": "+1 DEX or CON, and you move a tenth faster in anything."},
 	"skulker": {"name": "Skulker", "list": "Technical", "level": 4, "scores": {"DEX": 13}, "raise": ["DEX", "PER"],
 		"text": "+1 DEX or PER. You move more quietly, and in the dark you see traps close by as if by torchlight."},
+	"actor": {"name": "Actor", "list": "Technical", "raise": ["CHA"],
+		"text": "+1 CHA. Your first good answer in a parley lands half as well again."},
+	"personality_mimic": {"name": "Personality Mimic", "list": "Technical", "tongues": 3,
+		"text": "Good answers in a parley land a quarter better, half again in their own tongue, and you half-follow words you don't know."},
+	"scrutinous": {"name": "Scrutinous", "list": "Technical", "level": 4, "scores_any": {"INT": 13, "PER": 13},
+		"text": "Every PER skill goes up a tier."},
+	"horizon_walker": {"name": "Horizon Walker", "list": "Technical",
+		"text": "Your first point of Exhaustion doesn't touch you, and the road tires the party a point less a leg."},
+	"aware": {"name": "Aware", "list": "Technical",
+		"text": "Nothing catches you off guard: a spider dropping on you doesn't daze you."},
+	"covert": {"name": "Covert", "list": "Technical",
+		"text": "As a fight breaks out, a smoke pellet: you vanish for 3s. Once every half minute."},
+	"comrade": {"name": "Comrade", "list": "Technical",
+		"text": "A foe you hit takes 15% more from a friend's next blow, for 4s."},
+	"chef": {"name": "Chef", "list": "Technical", "raise": ["CON"],
+		"text": "+1 CON. Every camp you cook two treats: eat one for temporary HP of your Crafting PB."},
 }
 
 const MARTIAL: Array[String] = ["Fighter", "Paladin", "Ranger", "Rogue"]
@@ -91,6 +136,39 @@ const DWELLER_DISARM := 0.75
 const DWELLER_HURT := 0.5
 const QUICK := 1.1
 const SKULKER_NOISE := 0.8
+# The second batch
+## Conditions by what withstands them: the body, the mind or the spirit (Resilience, the Fortitudes).
+const KINDS := {
+	"body": ["slowed", "root", "rooted", "grabbed", "poison", "bleed", "hobbled", "slashed", "webbed"],
+	"mind": ["frightened", "muddled", "blinded", "dread"],
+	"spirit": ["chained", "festering", "blighted", "cursed"],
+}
+const KIND_OF := {"STR": "body", "DEX": "body", "CON": "body", "INT": "mind", "PER": "mind", "CHA": "mind",
+	"ATT": "spirit", "ESS": "spirit", "WIS": "spirit"}
+const FORTITUDE := {"physical_fortitude": "body", "spiritual_fortitude": "spirit"}
+const SHRUG_EVERY := 60.0
+const RESILIENT := 0.75
+const CRIT_TRAINED := 0.05
+const FOLLOW_THROUGH := 0.5         ## Heavy Weapon Mastery: the next swing's wind-up after a critical
+const MASTERY_EVERY := 6.0
+const OPPORTUNIST := 1.15
+const VANGUARD_SLOW := 2.0
+const SENTRY_ROOT := 1.0
+const TWIN := 1.5
+const MAGE_SLAYER := 1.0            ## damage, before HeroKits.HP_SCALE
+const DRILL_STR := 5
+const ACTOR := 1.5
+const MIMIC := 1.25
+const MIMIC_OWN_TONGUE := 1.5
+const MIMIC_GRASP := 0.25
+const COVERT := 3.0
+const COVERT_EVERY := 30.0
+const COMRADE := 1.15
+const COMRADE_FOR := 4.0
+const SPELL_TOUCH := 4.5            ## Spell Duelist: a touch spell's reach...
+const TOUCH_UNDER := 2.4            ## ...for any this short
+const SNIPER_REACH := 15.0
+const TREATS := 2
 
 
 static func title(id: String) -> String:
@@ -145,6 +223,11 @@ static func unmet(sheet: CharacterSheet, id: String) -> String:
 	for attribute: String in t.get("scores", {}):
 		if sheet.score(attribute) < int(t.scores[attribute]):
 			return "takes %s %d" % [attribute, int(t.scores[attribute])]
+	var any: Dictionary = t.get("scores_any", {})
+	if not any.is_empty() and not any.keys().any(func(a: String) -> bool: return sheet.score(a) >= int(any[a])):
+		return "takes %s" % " or ".join(any.keys().map(func(a: String) -> String: return "%s %d" % [a, int(any[a])]))
+	if tongues(sheet) < int(t.get("tongues", 0)):
+		return "takes %d languages" % int(t.tongues)
 	if t.get("casts", false) and not sheet.casts():
 		return "takes Spellcasting"
 	return ""
@@ -204,6 +287,11 @@ static func raises(sheet: CharacterSheet, id: String) -> Array[String]:
 	return out
 
 
+## Languages a hero knows: Madaic, their people's own, and Skritt once the party follows half of it.
+static func tongues(sheet: CharacterSheet) -> int:
+	return 1 + int(sheet.language != "Madaic") + int(Run.lexicon != null and Run.lexicon.fluency("goblin") >= 0.5)
+
+
 ## The temporary HP an Inspiring Leader gives at camp, before HeroKits.HP_SCALE.
 static func inspiration(sheet: CharacterSheet) -> int:
 	for entry in sheet.talents:
@@ -250,7 +338,7 @@ static func mana_bonus(f: Fighter, colour: String) -> int:
 
 ## Elemental Adept: the source's spells go through resistance to this type.
 static func pierces(source: Fighter, type: String) -> bool:
-	return source != null and count(source, "elemental_adept", type) > 0
+	return source != null and (count(source, "elemental_adept", type) > 0 or source.has_effect("mastered"))  # and Heavy Weapon Mastery
 
 
 ## Defensive Duelist: the parry window with a Finesse weapon.
@@ -258,9 +346,10 @@ static func parry_window(f: Fighter) -> float:
 	return DUELIST if has(f, "defensive_duelist") and f.gear_tags.get("finesse", false) else 1.0
 
 
-## Armor Expert: how far blows push this hero.
+## Armor Expert and Physical Fortitude: how far blows push this hero.
 static func knockback(f: Fighter) -> float:
-	return 0.5 if has(f, "armor_expert") and String(f.gear_tags.get("armour", "None")) in ["Medium", "Heavy"] else 1.0
+	var out := 0.5 if has(f, "armor_expert") and String(f.gear_tags.get("armour", "None")) in ["Medium", "Heavy"] else 1.0
+	return out * (0.5 if has(f, "physical_fortitude") else 1.0)
 
 
 ## Quick and Speedy.
@@ -292,10 +381,11 @@ static func shield_shove(f: Fighter, source: Fighter) -> void:
 	Events.feature_used.emit(f, source, "SHIELD SHOVE", Color("c8c0a8"))
 
 
-## Extra damage on a blow that lands: Impaler and Furious Charge.
+## Extra damage on a blow that lands: Impaler, Furious Charge, and the openings and marks of the second batch.
 static func extra(source: Fighter, foe: Fighter, swing: Attack, damage: float) -> float:
 	if source == null:
 		return damage
+	damage = _openings(source, foe, swing, damage)
 	if has(source, "impaler") and swing.type == "Pierce":
 		damage *= IMPALED
 	if has(source, "furious_charge") and source.has_effect("charging") and not swing.ranged and not source.gear_tags.get("light", false):
@@ -306,10 +396,13 @@ static func extra(source: Fighter, foe: Fighter, swing: Attack, damage: float) -
 	return damage
 
 
-## After the blow: Slasher and Bludgeoner.
+## After the blow: Slasher, Bludgeoner and Mage Slayer.
 static func landed(source: Fighter, foe: Fighter, swing: Attack) -> void:
 	if source == null or not foe.is_up():
 		return
+	if has(source, "mage_slayer") and foe.state == Fighter.State.CAST and source.is_hostile_to(foe):
+		foe.stagger(0.3)  # the wind-up is spoiled
+		Events.feature_used.emit(source, foe, "SPOILED", Color("c8c0a8"))
 	if has(source, "slasher") and swing.type == "Slash":
 		foe.add_effect("slashed", SLASHED_FOR)
 	if has(source, "bludgeoner") and swing.type == "Crush" and WarPaths.ready(source, "bludgeon", BLUDGEON_EVERY):
@@ -342,3 +435,182 @@ static func camped(heroes: Array) -> void:
 		if hero.is_up():
 			hero.temp_hp = maxf(hero.temp_hp, most)
 	Events.say("A few words by the fire: the party takes heart.", Color("e0913a"))
+
+
+# --- The second batch ---
+
+## Which of body, mind and spirit withstands this condition, or "".
+static func kind_of(effect: String) -> String:
+	for kind: String in KINDS:
+		if effect in KINDS[kind]:
+			return kind
+	return ""
+
+
+## The Fortitudes: once a minute a condition of their kind doesn't take. True if it's shrugged off.
+static func shrugs(f: Fighter, effect: String) -> bool:
+	var kind := kind_of(effect)
+	if kind.is_empty() or f.faction != Fighter.Faction.PARTY:
+		return false
+	for id: String in FORTITUDE:
+		if FORTITUDE[id] == kind and has(f, id) and WarPaths.ready(f, id, SHRUG_EVERY):
+			Events.feature_used.emit(f, f, "SHRUGGED OFF", Color("c8c0a8"))
+			return true
+	return false
+
+
+## Resilience: conditions of the raised attribute's kind last a quarter less.
+static func resilient(f: Fighter, effect: String) -> float:
+	var kind := kind_of(effect)
+	if kind.is_empty():
+		return 1.0
+	for entry: String in f.data.get("talents", []):
+		if id_of(entry) == "resilience" and KIND_OF.get(choice_of(entry), "") == kind:
+			return RESILIENT
+	return 1.0
+
+
+## Critical Training: the chance a melee blow is a critical, on top of a Champion's.
+static func crit_chance(f: Fighter) -> float:
+	return CRIT_TRAINED if has(f, "critical_training") else 0.0
+
+
+## A critical landed. Heavy Weapon Mastery: the next swing comes twice as fast.
+static func critical(f: Fighter) -> void:
+	if has(f, "heavy_weapon_mastery") and f.gear_tags.get("heavy_weapon", false):
+		f.add_effect("follow_through", 2.0)
+
+
+## Does something that casts: spells, or a monster's move with a wind-up.
+static func casts(f: Fighter) -> bool:
+	if not Array(f.data.get("mana", [])).is_empty():
+		return true
+	for flag: String in MonsterMoves.FLAGS:
+		if f.data.get(flag, false):
+			return true
+	return false
+
+
+## Openings: a foe busy with someone else, or staggered; a friend's mark; a mage; mastery of a Heavy weapon.
+static func _openings(source: Fighter, foe: Fighter, swing: Attack, damage: float) -> float:
+	if not source.is_hostile_to(foe):
+		return damage
+	var elsewhere := not swing.ranged and foe.state == Fighter.State.WINDUP and is_instance_valid(foe.target) and foe.target != source
+	if elsewhere and has(source, "vanguard_tactics"):
+		damage += float(source.data.get("arsenal_pbv", Rulebook.TRAINED)) * HeroKits.HP_SCALE
+		foe.add_effect("slowed", VANGUARD_SLOW)
+		Events.feature_used.emit(source, foe, "VANGUARD", Color("e0913a"))
+	if elsewhere and has(source, "sentry"):
+		foe.add_effect("rooted", SENTRY_ROOT)
+	if has(source, "opportunist") and foe.state == Fighter.State.STAGGER:
+		damage *= OPPORTUNIST
+	if has(source, "mage_slayer") and casts(foe):
+		damage += MAGE_SLAYER * HeroKits.HP_SCALE
+	if foe.has_effect("comraded") and foe.get_meta("comrade_by", null) != source:
+		foe.effects.erase("comraded")
+		damage *= COMRADE
+	if has(source, "comrade") and source.faction == Fighter.Faction.PARTY:
+		foe.add_effect("comraded", COMRADE_FOR)
+		foe.set_meta("comrade_by", source)
+	if has(source, "heavy_weapon_mastery") and swing.heavy and not swing.ranged and source.gear_tags.get("heavy_weapon", false) \
+			and swing.type in foe.data.get("resists", []) and WarPaths.ready(source, "mastery", MASTERY_EVERY):
+		source.add_effect("mastered", 0.2)  # this blow goes through resistance (pierces)
+		Events.feature_used.emit(source, foe, "MASTERY", Color("e0913a"))
+	return damage
+
+
+## Dual Wielder: the off hand's blow.
+static func twin(f: Fighter) -> float:
+	return TWIN if has(f, "dual_wielder") else 1.0
+
+
+## Horizon Walker: Exhaustion that doesn't touch this hero.
+static func shrugged_exhaustion(f: Fighter) -> float:
+	return 1.0 if has(f, "horizon_walker") else 0.0
+
+
+## Horizon Walker in the party: what the road takes off each leg's Exhaustion.
+static func road_spared(party: Array) -> float:
+	for member: Dictionary in party:
+		if member.get("alive", false) and Array(member.data.get("talents", [])).any(func(e: String) -> bool: return id_of(e) == "horizon_walker"):
+			return 1.0
+	return 0.0
+
+
+## A place secured. Drill Routine: a point of Exhaustion off, once between camps.
+static func secured(f: Fighter) -> void:
+	if has(f, "drill_routine") and not f.spent.has("drill") and f.exhaustion > f.lasting():
+		f.spent["drill"] = 1.0
+		f.exhaustion = maxf(f.exhaustion - 1.0, f.lasting())
+		Events.feature_used.emit(f, f, "DRILL ROUTINE", Color("9fc08a"))
+
+
+## Covert: a fight breaks out, and every Covert hero vanishes in smoke.
+static func fight_starts(heroes: Array) -> void:
+	for hero: Fighter in heroes:
+		if hero.is_up() and has(hero, "covert") and WarPaths.ready(hero, "covert", COVERT_EVERY):
+			hero.add_effect("vanish", COVERT)
+			hero.add_effect("smoked", COVERT)
+			Events.feature_used.emit(hero, hero, "SMOKE PELLET", Color("9a9a9a"))
+
+
+## Hand-to-Hand: each second held, the holder takes the hero's STR in Crush.
+static func tick_held(victim: Fighter, delta: float) -> void:
+	var holder := victim.held_by
+	if holder == null or not has(victim, "hand_to_hand"):
+		return
+	var t := float(victim.get_meta("hand_to_hand", 0.0)) + delta
+	if t >= 1.0:
+		t -= 1.0
+		holder.take_damage(maxf(float(victim.data.get("str_value", 1)), 1.0) * HeroKits.HP_SCALE, victim, "Crush")
+	victim.set_meta("hand_to_hand", t)
+
+
+## Hand-to-Hand: how much a wriggle counts.
+static func wriggle(f: Fighter) -> float:
+	return 2.0 if has(f, "hand_to_hand") else 1.0
+
+
+## Spell Duelist and Spell Sniper: how far a spell you shoot goes.
+static func shot_reach(f: Fighter, reach: float) -> float:
+	if has(f, "spell_duelist"):
+		reach *= 2.0
+	if has(f, "spell_sniper"):
+		reach += SNIPER_REACH
+	return reach
+
+
+## Spell Duelist: a spell of touch reaches further. Returns the spell as this caster casts it.
+static func as_cast(f: Fighter, spell: Dictionary) -> Dictionary:
+	var reach := float(spell.get("range", 0.0))
+	if has(f, "spell_duelist") and reach > 0.0 and reach < TOUCH_UNDER:
+		var out := spell.duplicate()
+		out.range = SPELL_TOUCH
+		return out
+	return spell
+
+
+## Actor and Personality Mimic: how well a good answer lands. first: the speaker's first good one.
+static func parley_mult(hero: Fighter, race: String, first: bool) -> float:
+	var out := 1.0
+	if first and has(hero, "actor"):
+		out *= ACTOR
+	if has(hero, "personality_mimic"):
+		out *= MIMIC_OWN_TONGUE if Lexicon.TONGUE.has(race) else MIMIC
+	return out
+
+
+## Personality Mimic: unknown words half followed.
+static func grasp_bonus(hero: Fighter) -> float:
+	return MIMIC_GRASP if has(hero, "personality_mimic") else 0.0
+
+
+## Chef: a treat from the pack. "" if it was eaten, or why not.
+static func eat_treat(f: Fighter) -> String:
+	var left := int(f.data.get("treats", 0)) - int(f.spent.get("treats", 0))
+	if left <= 0:
+		return "No treats left until camp"
+	f.spent["treats"] = float(f.spent.get("treats", 0)) + 1.0
+	f.temp_hp = maxf(f.temp_hp, float(f.data.get("treat_hp", Rulebook.TRAINED)) * HeroKits.HP_SCALE)
+	Events.feature_used.emit(f, f, "A TREAT (%d LEFT)" % (left - 1), Color("e0913a"))
+	return ""

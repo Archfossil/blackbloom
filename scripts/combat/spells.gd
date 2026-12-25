@@ -469,7 +469,7 @@ static func cast(f: Fighter, id: String) -> String:
 static func _cast(f: Fighter, id: String) -> String:
 	if not affordable(f, id):
 		return "Not enough mana for %s" % spell_name(id)
-	var spell: Dictionary = DIVINE[id]
+	var spell: Dictionary = Talents.as_cast(f, DIVINE[id])  # Spell Duelist
 	if spell.get("calm", false) and watched(f):
 		return "%s needs a quiet moment" % spell_name(id)
 	if spell.get("camp", false):
@@ -906,7 +906,7 @@ static func _bolt(f: Fighter, id: String, dice: float, type: String, color: Colo
 	a.damage = (dice + roll) * HeroKits.HP_SCALE * f.vigour()
 	a.type = type
 	a.stagger = 0.4
-	a.reach = float(DIVINE[id].range)
+	a.reach = Talents.shot_reach(f, float(DIVINE[id].range))  # Spell Duelist, Spell Sniper
 	a.special_name = spell_name(id)
 	a.shot = {"speed": 24.0, "range": a.reach, "noise": 6.0, "color": color, "effects": effects, "magic": true, "spell": id}
 	a.shot.merge(extra)

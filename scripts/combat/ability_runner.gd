@@ -14,6 +14,8 @@ static func fire(f: Fighter, id: String) -> void:
 					foe.brain.taunt(f, 8.0)
 		"challenge":
 			_or_refund(f, id, ClassFeatures.challenge(f))
+		"eat_treat":
+			_or_refund(f, id, Talents.eat_treat(f))
 		"lay_on_hands":
 			_or_refund(f, id, ClassFeatures.lay_on_hands(f))
 		"quarry":

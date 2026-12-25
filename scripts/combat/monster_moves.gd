@@ -124,7 +124,10 @@ static func _in_reach(f: Fighter, target: Fighter, id: String) -> bool:
 static func hold(victim: Fighter, holder: Fighter, seconds: float, kind: String) -> void:
 	if victim.has_effect("grabbed"):
 		release(victim)
-	victim.add_effect("grabbed", seconds)
+	var felt := "chained" if kind == "chained" else ("webbed" if kind == "webbed" else "grabbed")
+	if Talents.shrugs(victim, felt):
+		return  # Physical or Spiritual Fortitude
+	victim.add_effect("grabbed", seconds * Talents.resilient(victim, felt))
 	if not victim.has_effect("grabbed"):
 		return  # Sudden Escape
 	victim.held_by = holder
@@ -143,7 +146,7 @@ static func release(victim: Fighter) -> void:
 
 ## A dodge press while held: wriggling. Strong arms get out sooner.
 static func struggle(victim: Fighter) -> void:
-	victim.effects["grabbed"] = float(victim.effects.get("grabbed", 0.0)) - STRUGGLE - STRUGGLE_PER_MIGHT * float(victim.data.get("might", 0))
+	victim.effects["grabbed"] = float(victim.effects.get("grabbed", 0.0)) - (STRUGGLE + STRUGGLE_PER_MIGHT * float(victim.data.get("might", 0))) * Talents.wriggle(victim)
 	if float(victim.effects.grabbed) <= 0.0:
 		release(victim)
 
@@ -160,6 +163,7 @@ static func tick_hold(victim: Fighter, delta: float) -> void:
 		if not is_instance_valid(holder) or not holder.is_up() or holder.state == Fighter.State.STAGGER or victim.flat_distance(holder) > 3.0:
 			release(victim)
 			return
+		Talents.tick_held(victim, delta)  # Hand-to-Hand
 	match victim.hold_kind:
 		"engulfed":
 			victim.hold_burn += delta

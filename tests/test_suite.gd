@@ -47,6 +47,7 @@ const PARTS := {
 	"ranger": ["_test_ranger_sheet", "_test_ranger_duel", "_test_ranger_paths_sheet", "_test_ranger_paths_duel"],
 	"wizard": ["_test_wizard_sheet", "_test_wizard_duel", "_test_wizard_paths_sheet", "_test_wizard_paths_duel"],
 	"talents": ["_test_talents_sheet", "_test_talents_duel", "_test_talent_swap_sheet", "_test_talent_swap_screen"],
+	"talents2": ["_test_more_talents_sheet", "_test_more_talents_duel"],
 	"buttons": ["_test_buttons_sheet", "_test_buttons_screen"],
 	"crew": ["_test_crew_rules", "_test_crew_checkpoint", "_test_crew_town"],
 	"followers": ["_test_followers_rules", "_test_followers_level"],
@@ -7866,6 +7867,166 @@ func _test_talents_duel() -> void:
 	friend.temp_hp = 0.0
 	Talents.camped([hero, friend])
 	check(friend.temp_hp == 6.0 * HeroKits.HP_SCALE, "Inspiring Leader: temporary HP for the party at camp")
+	hero.retire()
+	friend.retire()
+	orc.retire()
+
+
+func _test_more_talents_sheet() -> void:
+	section("the second batch of Talents, on paper")
+	for id: String in ["resilience", "spell_duelist", "spell_sniper", "spiritual_fortitude", "physical_fortitude", "critical_training",
+			"heavy_weapon_mastery", "opportunist", "sentry", "vanguard_tactics", "dual_wielder", "hand_to_hand", "mage_slayer", "drill_routine",
+			"actor", "personality_mimic", "scrutinous", "horizon_walker", "aware", "covert", "comrade", "chef"]:
+		check(Talents.DATA.has(id), "%s is a Talent" % id)
+	for id: String in ["keen_mind", "mental_fortitude", "psycanist", "telekinetic", "telepathic", "mind_tendrils", "ventriloquist", "bountiful_luck", "hybrid_class"]:
+		check(not Talents.DATA.has(id), "%s waits" % id)
+	var paladin := _unimproved(_paladin(3))
+	var open := Talents.open_for(paladin)
+	check("physical_fortitude" in open and "spiritual_fortitude" in open and "comrade" in open and not Talents.refusal(_paladin(3), "sentry").is_empty(), "a Paladin sees both lists' new ones; some take level 4")
+	var wizard := _unimproved(_wizard(3))
+	check("spell_duelist" in Talents.open_for(wizard) and not "critical_training" in Talents.open_for(wizard), "a Wizard sees Magic, not Martial")
+	var four := _paladin(4)
+	four.bonus["WIS"] = 0
+	four.bonus["ATT"] = 0
+	var why := Talents.unmet(four, "scrutinous")
+	check(why.is_empty() == (four.score("INT") >= 13 or four.score("PER") >= 13), "Scrutinous: INT or PER 13, either will do (%s)" % why)
+	var per := four.skill_tier("PER (Awareness)")
+	four.take_talent("scrutinous")
+	check(four.skill_tier("PER (Awareness)") == per + 1 and four.skill_tier("STR (Athletics)") == _paladin(4).skill_tier("STR (Athletics)"), "and every PER skill goes up a tier")
+	var slots := four.inventory_slots()
+	four.take_talent("drill_routine")
+	check(four.inventory_slots() == slots + Talents.DRILL_STR and HeroKits.fighter_data(four).case_cols >= Backpack.cols_for(slots), "Drill Routine: a pack for STR 5 higher")
+	var esse := four.score("ESS")
+	four.take_talent("resilience", "", "ESS")
+	check(four.score("ESS") == mini(esse + 1, 20) and "resilience:ESS" in four.talents, "Resilience: +1 to any attribute")
+	var cook := _paladin(4)
+	cook.take_talent("chef", "", "CON")
+	var data := HeroKits.fighter_data(cook)
+	check(data.treats == Talents.TREATS and data.treat_hp >= Rulebook.TRAINED and "eat_treat" in HeroKits.buttons(cook, null).get("abilities", []) + HeroKits.buttons(cook, null).get("book", []),
+		"Chef: two treats a camp, and a button to eat one")
+	check(Talents.tongues(cook) >= 1 and (Talents.unmet(cook, "personality_mimic").is_empty() == (Talents.tongues(cook) >= 3)), "Personality Mimic takes three languages")
+
+
+func _test_more_talents_duel() -> void:
+	section("the second batch of Talents, in a fight")
+	get_tree().paused = false
+	var arena := _arena()
+	var data := HeroKits.fighter_data(_paladin(1))
+	data.talents = ["physical_fortitude", "spiritual_fortitude", "resilience:CON", "critical_training", "heavy_weapon_mastery", "opportunist",
+		"sentry:STR", "vanguard_tactics", "dual_wielder:DEX", "hand_to_hand", "mage_slayer:STR", "drill_routine", "horizon_walker", "aware",
+		"covert", "comrade", "spell_duelist", "spell_sniper:WIS", "actor", "personality_mimic"]
+	data.str_value = 3
+	data.treats = 2
+	data.treat_hp = 4
+	var hero := Fighter.spawn("warrior", data, Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	hero.global_position = Vector3(0, 0.02, 0)
+	var friend := Fighter.spawn("warrior", HeroKits.fighter_data(_paladin(1)), Fighter.Faction.PARTY)
+	arena.add_child(friend)
+	friend.global_position = Vector3(1.5, 0.02, 0)
+	var orc := _dummy(arena, Vector3(0, 0, -1.8))
+	await ticks(2)
+	# Fortitudes and Resilience
+	hero.add_effect("slowed", 3.0)
+	check(not hero.has_effect("slowed"), "Physical Fortitude: a slow shrugged off")
+	hero.add_effect("rooted", 2.0)
+	check(is_equal_approx(float(hero.effects.get("rooted", 0.0)), 2.0 * Talents.RESILIENT), "once a minute; then Resilience (CON) cuts a body condition by a quarter")
+	hero.effects.erase("rooted")
+	hero.add_effect("frightened", 2.0)
+	check(is_equal_approx(float(hero.effects.frightened), 2.0), "but not one of the mind")
+	hero.effects.erase("frightened")
+	MonsterMoves.hold(hero, null, 2.0, "chained")
+	check(not hero.has_effect("grabbed"), "Spiritual Fortitude: chains of light shrugged off")
+	check(Talents.knockback(hero) == 0.5, "and blows push you half as far")
+	# Criticals
+	check(is_equal_approx(Talents.crit_chance(hero), Talents.CRIT_TRAINED) and Talents.crit_chance(friend) == 0.0, "Critical Training: one in twenty")
+	hero.gear_tags.heavy_weapon = true
+	Talents.critical(hero)
+	check(hero.has_effect("follow_through"), "Heavy Weapon Mastery: a critical, and the next swing comes quick")
+	hero.state = Fighter.State.FREE
+	hero.ranged_mode = false
+	hero.begin_attack(false)
+	var quick := hero.attack.windup
+	hero.state = Fighter.State.FREE
+	hero.begin_attack(false)
+	check(quick < hero.attack.windup * 0.7 and not hero.has_effect("follow_through"), "twice as fast, once (%.2f to %.2f)" % [quick, hero.attack.windup])
+	hero.state = Fighter.State.FREE
+	var heavy := Attack.from_weapon(hero.weapon, Dir.TOP, true)
+	heavy.type = "Slash"
+	orc.data = orc.data.duplicate(true)
+	orc.data.resists = ["Slash"]
+	Talents.extra(hero, orc, heavy, 10.0)
+	check(Talents.pierces(hero, "Slash"), "and a heavy blow goes through resistance")
+	hero.effects.erase("mastered")
+	Talents.extra(hero, orc, heavy, 10.0)
+	check(not Talents.pierces(hero, "Slash"), "every few seconds, not every blow")
+	# Openings
+	var swing := Attack.from_weapon(hero.weapon, Dir.TOP, false)
+	swing.type = "Crush"
+	orc.target = friend
+	orc.state = Fighter.State.WINDUP
+	var hit := Talents.extra(hero, orc, swing, 10.0)
+	check(hit >= 10.0 + Rulebook.TRAINED * HeroKits.HP_SCALE and orc.has_effect("slowed") and orc.has_effect("rooted"), "Vanguard Tactics and Sentry: a foe swinging at a friend is open")
+	orc.state = Fighter.State.FREE
+	orc.effects.erase("comraded")
+	orc.state = Fighter.State.STAGGER
+	check(is_equal_approx(Talents.extra(hero, orc, swing, 10.0), 10.0 * Talents.OPPORTUNIST), "Opportunist: more on a staggered foe")
+	orc.state = Fighter.State.FREE
+	check(is_equal_approx(Talents.extra(friend, orc, swing, 10.0), 10.0 * Talents.COMRADE), "Comrade: the friend's next blow lands harder")
+	check(is_equal_approx(Talents.extra(friend, orc, swing, 10.0), 10.0), "once")
+	orc.effects.erase("comraded")
+	var witch := Fighter.spawn("zombie", Enemies.data("zombie"), Fighter.Faction.DENIZEN)
+	arena.add_child(witch)
+	witch.global_position = Vector3(3, 0.02, -2)
+	await ticks(1)
+	check(Talents.casts(witch) and not Talents.casts(orc), "a zombie's Grab is a move with a wind-up; an orc has none")
+	check(Talents.extra(hero, witch, swing, 10.0) > 10.0, "Mage Slayer: a little more on anything that casts")
+	witch.state = Fighter.State.CAST
+	Talents.landed(hero, witch, swing)
+	check(witch.state == Fighter.State.STAGGER, "and any blow spoils its wind-up")
+	witch.retire()
+	# Dual Wielder, Hand-to-Hand
+	check(Talents.twin(hero) == Talents.TWIN and Talents.twin(friend) == 1.0, "Dual Wielder: the off hand half as strong again")
+	var zombie := Fighter.spawn("zombie", Enemies.data("zombie"), Fighter.Faction.DENIZEN)
+	arena.add_child(zombie)
+	zombie.global_position = Vector3(0, 0.02, 1.2)
+	await ticks(1)
+	hero.effects.erase("grabbed")
+	hero.war_waits.erase("physical_fortitude")
+	hero.war_waits["physical_fortitude"] = 999.0
+	MonsterMoves.hold(hero, zombie, 3.0, "grabbed")
+	var zhp := zombie.hp
+	for i in 70:
+		MonsterMoves.tick_hold(hero, 1.0 / 60.0)
+	check(hero.hold_kind == "grabbed" and zombie.hp < zhp, "Hand-to-Hand: whatever holds you takes Crush")
+	var left: float = hero.effects.grabbed
+	MonsterMoves.struggle(hero)
+	check(left - float(hero.effects.get("grabbed", 0.0)) >= 2.0 * MonsterMoves.STRUGGLE - 0.01, "and you wriggle twice as hard")
+	MonsterMoves.release(hero)
+	zombie.retire()
+	# Horizon Walker, Drill Routine, Aware, Covert
+	hero.exhaustion = 1.0
+	friend.exhaustion = 1.0
+	check(hero.strain() == 0.0 and friend.strain() == 1.0, "Horizon Walker: the first point of Exhaustion doesn't touch you")
+	check(Talents.road_spared([{"alive": true, "data": {"talents": ["horizon_walker"]}}]) == 1.0 and Talents.road_spared([{"alive": true, "data": {}}]) == 0.0, "and the road tires the party a point less")
+	hero.exhaustion = 3.0
+	Talents.secured(hero)
+	var once := hero.exhaustion
+	Talents.secured(hero)
+	check(once == 2.0 and hero.exhaustion == 2.0, "Drill Routine: a point off at a secured place, once between camps")
+	Talents.fight_starts([hero, friend])
+	check(hero.has_effect("vanish") and not friend.has_effect("vanish"), "Covert: a smoke pellet as the fight breaks out")
+	# Spells
+	check(Talents.shot_reach(hero, 18.0) == 36.0 + Talents.SNIPER_REACH and Talents.shot_reach(friend, 18.0) == 18.0, "Spell Duelist and Sniper: spells reach further")
+	check(Talents.as_cast(hero, {"range": 2.2}).range == Talents.SPELL_TOUCH and Talents.as_cast(hero, {"range": 9.0}).range == 9.0, "and touch spells reach 4.5m")
+	# Talk
+	check(Talents.parley_mult(hero, "goblin", true) == Talents.ACTOR * Talents.MIMIC_OWN_TONGUE and Talents.parley_mult(hero, "bandit", false) == Talents.MIMIC,
+		"Actor and Personality Mimic: good answers land better")
+	# Chef
+	hero.temp_hp = 0.0
+	check(Talents.eat_treat(hero).is_empty() and hero.temp_hp == 4.0 * HeroKits.HP_SCALE, "Chef: a treat for temporary HP")
+	Talents.eat_treat(hero)
+	check(not Talents.eat_treat(hero).is_empty(), "two a camp")
 	hero.retire()
 	friend.retire()
 	orc.retire()

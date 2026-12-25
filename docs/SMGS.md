@@ -516,6 +516,27 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
   - Corrosion only comes from melee blows, and the outfitter charges 5 coin a point. Rests in town don't mend it.
   - Balance: 17 of 24 endless runs won (18 of 24 on the same seeds without this), none stuck; the barrow 10 of 12.
 
+## Rulings (2026-12-24, the second batch of Talents)
+
+1. Fortitudes and Resilience: conditions sort into body, mind and spirit. Physical and Spiritual Fortitude shrug off one condition of their kind a minute; Physical also halves knockback. Resilience gives +1 to an attribute, and conditions of its kind last a quarter less. Their Luck halves wait.
+2. Criticals for everyone: Critical Training, 5% of melee blows double. Heavy Weapon Mastery: after a critical with a two-handed weapon the next swing comes twice as fast, and every 6 s a heavy blow ignores resistance.
+3. Opportunity attacks become openings: Vanguard Tactics (+Arsenal PB ×8 and slowed 2 s on a foe winding up at someone else), Sentry (+1 STR, DEX or PER; that foe rooted 1 s), Opportunist (15% more on a staggered foe).
+4. Martial: Dual Wielder (+1 STR or DEX, the off hand's blow half as strong again), Hand-to-Hand (the holder takes STR Mod ×8 Crush a second, struggles count double), Mage Slayer (+1 STR, any blow spoils a monster's wind-up, +8 on casters), Drill Routine (pack as if STR were 5 higher, a point of Exhaustion off once a camp at a secured place).
+5. Magic: Spell Duelist (shot spells reach twice as far, touch spells 4.5 m), Spell Sniper (+1 WIS or ATT, +15 m). Elemental Savant and Ritualist wait.
+6. **Psychic Talents wait** for a possible Psychic class: Keen Mind, Mental Fortitude, Mind Tendrils, Psycanist, Telekinetic, Telepathic and Ventriloquist.
+7. Talk and the road: Actor, Personality Mimic, Scrutinous, Horizon Walker, Aware, Covert, Comrade, Chef.
+8. Luck Talents and Hybrid Class wait.
+9. AI companions keep their picks.
+10. Tests and a playthrough.
+- **As built:**
+  - Body: slowed, rooted, held, poisoned, bleeding, hobbled, slashed, webbed. Mind: frightened, muddled, blinded, Dread. Spirit: chains, festering, Blight, curses. Physical Fortitude also shrugs off a grab, Spiritual Fortitude chains of light and Blight.
+  - Keen Mind and Mental Fortitude are on the wiki's Psychic list, so they wait with the rest.
+  - "Casts" for Mage Slayer: a spellcaster, or any monster with a move it winds up (grab, engulf, web, quake, Penance, Snuff).
+  - Personality Mimic's three languages: Madaic, the hero's own if it isn't Madaic, and Skritt once the party follows half of it.
+  - Chef's treats are a button, "Eat a Treat", with two uses a camp: the game has no food to carry in the pack.
+  - Aware's only surprise to answer in the game is a spider dropping on you: no daze.
+  - Balance: companions don't take these, so the playthrough only shows nothing broke: 19 of 24, none stuck.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -530,7 +551,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 10. **Levelling and gear.** Heroes carry over and die for good, Experience capped per node, training at the inn up to level 5, a dice tray for rolls outside combat, every class catalogue at the outfitter, worn gear setting a hero's defence and blows, the shield guard, and gear sold back at the market: *in, tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
 11. **A name in town.** Limelight and Influence per hero and town, ill repute, prices and the stall's offers that follow your name, favours, and shut doors: *in, tested headless*. Then dice in the back room, theft and the watch: *in, tested headless*.
 12. **Class features, one class at a time.** *The Fighter is in*: Calling, Last Stand, Feats, Superiority Die, Battle Stamina, Action Surge and Multi-Attack, replacing the Warrior's old powers. *The Paladin is in*: mana, Refocus, Divine Smite, Divine spells, Fighting Style, the Aura of Protection and the Oath of the Avenger. *The Cleric is in*: prepared spells, Channel Divinity (Destroy the Profane, Warmth of Home), Sacred Strike, the Hearth Domain, and a short rest at every node secured. *The Rogue is in*: Sneak Attack, Specialist, Cunning Action, Exploits and Exploit Dice, Uncanny Dodge, Evasion, Rogue's Cant, the kit's buttons and the Thief. *The Ranger is in*: Favoured Quarry, Wilderness Explorer, Fighting Style, Primordial spells, Primeval Awareness, Multi-Attack and the Monster Slayer. *The Wizard is in*: colours, a spellbook and prepared Arcane spells, the Light Crossbow, Arcane Recovery, Scholar, Source Adept and the Evoker. Next: subclasses and Talents.
-13. **Subclasses and Talents, one class at a time.** *The Fighter's are in*: Warmonger, Champion, Guardian, Exalted and Kensei. *The Paladin's are in*: the Avenger, Glory, the Aegis, Virtue and the Blade. *The Cleric's are in*: the Hearth, Life, War, Solar and the Forge. *The Rogue's are in*: the Thief, Assassin, Scout, Chirurgeon and Saboteur. *The Ranger's are in*: the Monster Slayer, Hunter, Stargazer, Witch Hunter and Bounty Hunter. *The Wizard's are in*: the Evoker, Abjurer and Bladesinger. *Talents are in*: a first batch of 23, chosen at the level 4 Improvement. *Buttons at a rest are in,* and swapping a Talent at a rest.
+13. **Subclasses and Talents, one class at a time.** *The Fighter's are in*: Warmonger, Champion, Guardian, Exalted and Kensei. *The Paladin's are in*: the Avenger, Glory, the Aegis, Virtue and the Blade. *The Cleric's are in*: the Hearth, Life, War, Solar and the Forge. *The Rogue's are in*: the Thief, Assassin, Scout, Chirurgeon and Saboteur. *The Ranger's are in*: the Monster Slayer, Hunter, Stargazer, Witch Hunter and Bounty Hunter. *The Wizard's are in*: the Evoker, Abjurer and Bladesinger. *Talents are in*: 43, chosen at the level 4 Improvement. *Buttons at a rest are in,* and swapping a Talent at a rest.
 
 ## How characters work
 
@@ -573,7 +594,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 ## Not in yet
 
 - Resistances that magic gets round are imported (`resists_mundane`) but not used. Players don't spend Omen dice. Elite sections that need a monster not in the game yet.
-- Levelling past 5, new class features at each level. The subclasses past the first five a class, and the Talents past the first 23. Elite weapons (none written yet). Ammunition. Companions throwing their weapons. A guest's own hero isn't saved after an online run.
+- Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class), Luck, Elemental Savant, Ritualist and Hybrid Class. Elite weapons (none written yet). Ammunition. Companions throwing their weapons. A guest's own hero isn't saved after an online run.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Divine rituals; a fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet. Mana on a guest's screen online.
 - Creation doesn't yet offer: hybrids, spells and subclasses, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).
 - Nemesis rituals from scrolls, and the Ritualist talent. The Stone Warden doesn't leave holes in the walls it comes through.
