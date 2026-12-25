@@ -45,10 +45,10 @@ const PARTS := {
 	"cleric": ["_test_cleric_sheet", "_test_cleric_duel", "_test_cleric_camp", "_test_domains_sheet", "_test_domains_duel"],
 	"rogue": ["_test_rogue_sheet", "_test_rogue_duel", "_test_rogue_kit", "_test_rogue_cant", "_test_rogue_paths_sheet", "_test_rogue_paths_duel"],
 	"ranger": ["_test_ranger_sheet", "_test_ranger_duel", "_test_ranger_paths_sheet", "_test_ranger_paths_duel"],
-	"wizard": ["_test_wizard_sheet", "_test_wizard_duel", "_test_wizard_paths_sheet", "_test_wizard_paths_duel"],
+	"wizard": ["_test_wizard_sheet", "_test_wizard_duel", "_test_wizard_paths_sheet", "_test_wizard_paths_duel", "_test_mana_on_screen"],
 	"talents": ["_test_talents_sheet", "_test_talents_duel", "_test_talent_swap_sheet", "_test_talent_swap_screen"],
 	"talents2": ["_test_more_talents_sheet", "_test_more_talents_duel"],
-	"heritage": ["_test_heritage_sheet", "_test_heritage_duel", "_test_heritage_camp"],
+	"heritage": ["_test_heritage_sheet", "_test_heritage_duel", "_test_heritage_camp", "_test_heritage_more_sheet", "_test_heritage_more_duel", "_test_heritage_more_buttons"],
 	"buttons": ["_test_buttons_sheet", "_test_buttons_screen"],
 	"crew": ["_test_crew_rules", "_test_crew_checkpoint", "_test_crew_town"],
 	"followers": ["_test_followers_rules", "_test_followers_level"],
@@ -8044,7 +8044,7 @@ func _test_heritage_sheet() -> void:
 	var laid := HeroKits.buttons(dragon, null)
 	check("draconic_breath" in laid.abilities or "draconic_breath" in laid.specials or "draconic_breath" in laid.get("book", []), "it finds a button on the bar")
 	# Words.
-	check(Heritage.tag("Darkvision") == "in play" and Heritage.tag("Trance") == "words only" and Heritage.tag("Mirage") == "not in yet", "the creator tags each trait")
+	check(Heritage.tag("Darkvision") == "in play" and Heritage.tag("Trance") == "words only" and Heritage.tag("Diplomat") == "not in yet", "the creator tags each trait")
 	for heritage: String in Rulebook.heritages():
 		for t: Array in Rulebook.heritages()[heritage].traits:
 			if String(t[0]) in Heritage.IN_PLAY and String(t[0]) in Heritage.WORDS:
@@ -8092,7 +8092,7 @@ func _test_heritage_duel() -> void:
 	check(is_equal_approx(human.effects.frightened, 4.0), "but not from across the hall")
 	human.effects.erase("frightened")
 	# The dark.
-	var dwarf := _hero_of(arena, "Apollo", Vector3(-3, 0, 0))
+	var dwarf := _hero_of(arena, "Cragmaw", Vector3(-3, 0, 0))
 	await ticks(1)
 	var light_was := Run.light
 	Run.light = Run.Light.DARK
@@ -8213,6 +8213,346 @@ func _test_heritage_duel() -> void:
 	arena.queue_free()
 
 
+func _test_heritage_more_sheet() -> void:
+	section("heritage traits, batch 2: the sheet")
+	var pixie := _of("Pixie")
+	check(pixie.inventory_slots() == maxi(floori(pixie.score("STR") / 2.0), 1), "Pixie Wings: half the pack")
+	var lithos := _of("Lithos")
+	check(lithos.defense([]).dice == [lithos.value("CON") * 2], "Stone Body: the CON die unarmoured")
+	check(_of("Scarab").defense([]).flat == _of("Tiriande Human").defense([]).flat + 1, "Shell Wings: +1 Armor Rating unarmoured")
+	check(_of("Magnis").defense().flat == _of("Tiriande Human").defense().flat + 1, "Self-Tempering: +1 Armor Rating")
+	var gem := _wizard(1)
+	gem.heritage = "Gempalm"
+	gem.tidy()
+	check(gem.mana_pool()[1] == mini(maxi(gem.value("ESS") * 2, 4) + 2, 12), "Palm Stones: mana dice a size larger")
+	check("glimmer" in HeroKits.gear_moves(_of("Gempalm")) and not "glimmer" in HeroKits.gear_moves(gem), "and Glimmer without a Mana Pool")
+	check("guidance" in HeroKits.gear_moves(_of("Lotus")) and "glimmer" in HeroKits.gear_moves(_of("Averi")), "Fey-Touched Bloom's Guidance, Lightbender's Glimmer")
+	for pair: Array in [["Leonis", "roar"], ["Ferix", "bite"], ["Scrofa", "tusks"], ["Maaw Raask", "jaws"], ["Maaw Raask", "death_roll"],
+			["Dhampir", "fangs"], ["Kappa", "shell"], ["Ash Elf", "darkfire"], ["Painted Elf", "mirage"], ["Kasogo", "storm_trumpet"]]:
+		check(pair[1] in HeroKits.gear_moves(_of(pair[0])), "%s: %s" % pair)
+	check(Heritage.tag("Mirage") == "in play" and Heritage.tag("Levitation") == "words only" and Heritage.tag("Diplomat") == "not in yet", "the creator's tags")
+	for id: String in Heritage.ONCE:
+		check(Abilities.DATA.has(id), "%s has a button" % id)
+
+
+func _test_heritage_more_duel() -> void:
+	section("heritage traits, batch 2: in a fight")
+	get_tree().paused = false
+	var arena := _arena()
+	var human := _hero_of(arena, "Tiriande Human", Vector3(0, 0, 10))
+	await ticks(2)
+	var grace := _hero_of(arena, "Thein Diyo", Vector3(3, 0, 10))
+	var air := _hero_of(arena, "Aetheri", Vector3(6, 0, 10))
+	var iron := _hero_of(arena, "Ironheart", Vector3(9, 0, 10))
+	var gnome := _hero_of(arena, "Gnomish", Vector3(12, 0, 10))
+	var tamirn := _hero_of(arena, "Tamirn", Vector3(15, 0, 10))
+	var rabbit := _hero_of(arena, "Huptus", Vector3(18, 0, 10))
+	await ticks(1)
+	check(grace._taken_from("Cold", null) == 0.5 and grace._taken_from("Radiant", null) == 0.5 and human._taken_from("Cold", null) == 1.0, "Frozen Grace: Cold and Radiant halved")
+	air.add_effect("bleed", 4.0)
+	iron.add_effect("exposed", 4.0)
+	check(not air.has_effect("bleed") and not iron.has_effect("exposed"), "Air-Born can't bleed; Ironclad can't be Exposed")
+	gnome.add_effect("muddled", 4.0)
+	tamirn.add_effect("rooted", 4.0)
+	check(is_equal_approx(gnome.effects.muddled, 3.0) and is_equal_approx(tamirn.effects.rooted, 3.0), "Small Folk and Branch Runner: a quarter shorter")
+	check(Heritage.dread_share(rabbit) == Heritage.SHORTER and Heritage.dread_share(human) == 1.0, "Unbothered: the Howl's dread a quarter less")
+	check(Heritage.fall_share(tamirn, 5.0) == 0.0 and Heritage.fall_share(tamirn, 8.0) == 1.0, "Branch Runner: no harm from 20 ft or less")
+	check(Heritage.fall_share(_hero_of(arena, "Jat Kittag Goblin", Vector3(21, 0, 10)), 8.0) == 0.5 and Heritage.fall_share(air, 30.0) == 0.0, "Daredevil halves a fall; One with the Winds takes none")
+	var stark := _hero_of(arena, "Stark", Vector3(24, 0, 10))
+	var lithos := _hero_of(arena, "Lithos", Vector3(27, 0, 10))
+	await ticks(1)
+	check(Heritage.dr(stark, "Slash") == 1.0 and Heritage.dr(lithos, "Crush") == 1.0 and Heritage.dr(lithos, "Slash") == 0.0, "Iron Hide and Stone Body: 1 off a blow")
+	var apollo := _hero_of(arena, "Apollo", Vector3(0, 0, 13))
+	var ash := _hero_of(arena, "Ash Elf", Vector3(3, 0, 13))
+	await ticks(1)
+	check(not Heritage.sees_in_dark(apollo) and apollo._taken_from("Radiant", null) == 0.5, "Sunlit: no Darkvision, Radiant halved")
+	check(Heritage.dark_fill(ash) == 0.0, "Superior Darkvision: the dark adds no dread")
+	check(Heritage.senses(_hero_of(arena, "Cragmaw", Vector3(6, 0, 13))) == Heritage.SENSE_REACH and Heritage.senses(_hero_of(arena, "Verculo", Vector3(9, 0, 13))) == Heritage.ECHO_REACH, "Seismic Sense and Echolocation")
+	check(Heritage.unsurprised(_hero_of(arena, "Jaga", Vector3(12, 0, 13))), "Great Ears: can't be surprised")
+	var paxiu := _hero_of(arena, "Paxiu", Vector3(15, 0, 13))
+	await ticks(1)
+	paxiu.stagger(2.0)
+	check(is_equal_approx(paxiu._stagger_length, 1.0), "Moon-Leap: up from a knockdown in half the time")
+	check(Heritage.carry_share(_hero_of(arena, "Borustus", Vector3(18, 0, 13)), Fighter.CARRY_SPEED) == 1.0 and Heritage.wades_freely(_hero_of(arena, "Marshlands", Vector3(21, 0, 13))), "Rescuer carries at full pace; Rooted in Mud wades freely")
+	var jotunn := _hero_of(arena, "Jotunn", Vector3(24, 0, 13))
+	await ticks(1)
+	jotunn.gear_tags.heavy_weapon = true
+	check(Heritage.one_hands_heavy(jotunn) and not Heritage.one_hands_heavy(human), "Giant Stock: a Heavy weapon in one hand")
+	# Blows.
+	var orc := _dummy(arena, Vector3(0, 0, 18))
+	var swing := Attack.from_weapon(human.weapon, Dir.TOP, false)
+	var vorax := _hero_of(arena, "Vorax", Vector3(1, 0, 18))
+	var lynix := _hero_of(arena, "Lynix", Vector3(-1, 0, 18))
+	await ticks(1)
+	check(Heritage.extra(vorax, orc, swing, 10.0) == 10.0, "Blood in the Water: nothing on a foe that isn't bleeding")
+	orc.add_effect("bleed", 3.0)
+	check(is_equal_approx(Heritage.extra(vorax, orc, swing, 10.0), 10.0 * Heritage.ADVANTAGE), "a bleeding one, harder")
+	orc.effects.erase("bleed")
+	check(is_equal_approx(Heritage.extra(lynix, orc, swing, 10.0), 10.0 * Heritage.ADVANTAGE), "Ambusher: early on, a foe that hasn't swung")
+	orc.swung = true
+	check(Heritage.extra(lynix, orc, swing, 10.0) == 10.0, "not once it has")
+	var polis := _hero_of(arena, "Polis Ursus", Vector3(0, 0, 19.5))
+	await ticks(1)
+	polis.spent["still"] = 2.0
+	Heritage.swung(polis)
+	check(is_equal_approx(Heritage.extra(polis, orc, swing, 10.0), 10.0 * Heritage.ADVANTAGE) and Heritage.extra(polis, orc, swing, 10.0) == 10.0, "Patient Hunter: the first blow after standing still")
+	var verculo := _hero_of(arena, "Verculo", Vector3(-1, 0, 19.5))
+	await ticks(1)
+	var point := Heritage.POINT * verculo.damage_mult * verculo.vigour()
+	check(Heritage.extra(verculo, orc, swing, 10.0) == 10.0, "Leviathan Hunter: nothing on a small foe")
+	orc.data["nemesis"] = "test"
+	check(is_equal_approx(Heritage.extra(verculo, orc, swing, 10.0), 10.0 + 3.5 * point) and Heritage.extra(verculo, orc, swing, 10.0) == 10.0, "1d6 more on a Nemesis, once a round")
+	orc.data.erase("nemesis")
+	var zour := _hero_of(arena, "Zourlands Human", Vector3(1, 0, 19.5))
+	await ticks(1)
+	orc.data["race"] = "undead"
+	check(is_equal_approx(Heritage.extra(zour, orc, swing, 10.0), 10.0 + 2.5 * Heritage.POINT * zour.damage_mult * zour.vigour()), "Grave-Wary: 1d4 more on the undead")
+	orc.data.erase("race")
+	var swarm := _hero_of(arena, "Synoeca", Vector3(2, 0, 19.5))
+	await ticks(1)
+	check(Heritage.extra(swarm, orc, swing, 10.0) == 10.0, "Swarm Fighter: nothing alone")
+	orc.set_meta("struck", {human.get_instance_id(): Time.get_ticks_msec()})
+	check(Heritage.extra(swarm, orc, swing, 10.0) > 10.0, "1d4 more when a friend struck it this round")
+	var hob := _hero_of(arena, "Hob Goblin", Vector3(-2, 0, 19.5))
+	await ticks(1)
+	check(Heritage.extra(hob, orc, swing, 10.0) > 10.0 and hob.spent.has("savage_blow") and Heritage.extra(hob, orc, swing, 10.0) == 10.0, "Savage Blow: once between places secured")
+	var caste := _hero_of(arena, "Dragonborn", Vector3(3, 0, 20))
+	var friend := _hero_of(arena, "Tiriande Human", Vector3(4, 0, 21))
+	await ticks(1)
+	friend._fall()
+	check(caste.has_effect("warrior_caste") and Heritage.extra(caste, orc, swing, 10.0) > 10.0 and not caste.has_effect("warrior_caste"), "Warrior Caste: a friend falls, and the next blow does 1d6 more")
+	# Riders.
+	var wolf := _hero_of(arena, "Lupos", Vector3(-3, 0, 18))
+	await ticks(1)
+	Heritage.landed(wolf, orc, Attack.from_weapon(wolf.weapon, Dir.TOP, true), 10.0)
+	check(orc.state == Fighter.State.STAGGER and is_equal_approx(orc._stagger_length, Heritage.KNOCKDOWN), "Drag Down: a heavy blow knocks it down")
+	orc._enter(Fighter.State.FREE)
+	var snake := _hero_of(arena, "V'Siar Raask", Vector3(-3, 0, 19))
+	await ticks(1)
+	var hp := orc.hp
+	Heritage.landed(snake, orc, swing, 10.0)
+	check(orc.has_effect("poison") and orc.hp < hp and snake.spent.has("venom"), "Venom: poisoned, and 1d6 Toxic")
+	var gempalm := _hero_of(arena, "Gempalm", Vector3(-4, 0, 19))
+	await ticks(1)
+	hp = orc.hp
+	Heritage.landed(gempalm, orc, swing, 10.0)
+	check(orc.hp < hp and orc.last_type == Heritage.gem_for(orc), "Gemstone Strike: 1d8 of an element it doesn't resist (%s)" % orc.last_type)
+	var akvi := _hero_of(arena, "Akvi Raask", Vector3(-5, 0, 19))
+	var dhampir := _hero_of(arena, "Dhampir", Vector3(-6, 0, 19))
+	await ticks(1)
+	var bite := Attack.from_special(Abilities.DATA.bite.attack, Dir.TOP)
+	bite.feat = "bite"
+	Heritage.landed(akvi, orc, bite, 10.0)
+	check(akvi.temp_hp == HeroKits.HP_SCALE, "Hungry Jaws: health over their own")
+	dhampir.hp = dhampir.max_hp - 20.0
+	var fangs := Attack.from_special(Abilities.DATA.fangs.attack, Dir.TOP)
+	fangs.feat = "fangs"
+	Heritage.landed(dhampir, orc, fangs, 12.0)
+	check(is_equal_approx(dhampir.hp, dhampir.max_hp - 8.0), "Vampiric Bite: back what it did")
+	var jaga := _hero_of(arena, "Jaga", Vector3(-7, 0, 19))
+	await ticks(1)
+	jaga.sprinting = true
+	Heritage.tick(jaga, 0.1)
+	jaga.sprinting = false
+	Heritage.landed(jaga, orc, swing, 10.0)
+	check(orc.state == Fighter.State.STAGGER and not jaga.has_effect("charging"), "Trample: straight after a sprint, knocked down")
+	orc._enter(Fighter.State.FREE)
+	var gore := _hero_of(arena, "Stark", Vector3(-8, 0, 19))
+	await ticks(1)
+	gore.sprinting = true
+	Heritage.tick(gore, 0.1)
+	gore.sprinting = false
+	var horn := Attack.from_special(Abilities.DATA.horn.attack, Dir.LOW)
+	horn.feat = "horn"
+	Heritage.extra(gore, orc, horn, 10.0)
+	check(orc.has_effect("bleed"), "Gore: a Horn Charge leaves it bleeding")
+	# Reactions.
+	var geode := _hero_of(arena, "Geode", Vector3(0, 0, 23))
+	var iachar := _hero_of(arena, "Iachar", Vector3(2, 0, 23))
+	await ticks(1)
+	var claw := Attack.from_weapon(orc.weapon, Dir.TOP, false)
+	Heritage.landed(orc, geode, claw, 5.0)
+	check(orc.has_effect("blinded") and geode.spent.has("crystal_flash"), "Crystal Flash: what hit them is blinded")
+	Heritage.landed(orc, iachar, claw, 5.0)
+	hp = orc.hp
+	Heritage.swung(orc)
+	check(orc.hp < hp and not orc.has_effect("ringed"), "Infernal Wrath: it burns when it next swings")
+	var khadrill := _hero_of(arena, "Khadrill", Vector3(0, 0, 25))
+	await ticks(1)
+	orc.global_position = Vector3(0, 0.02, 27)
+	check(Heritage.use(khadrill, "warning_colours").is_empty() and orc.has_effect("warned"), "Warning Colours")
+	check(Heritage.foiled(orc, human, claw, 100.0) == 75.0 and Heritage.foiled(orc, khadrill, claw, 100.0) == 100.0, "its blows at anyone else land softer")
+	orc.effects.erase("warned")
+	var frill := _hero_of(arena, "Tricera", Vector3(10, 0, 26))
+	var guarded := _hero_of(arena, "Tiriande Human", Vector3(11, 0, 26))
+	await ticks(1)
+	check(Heritage.foiled(orc, guarded, claw, 100.0) == 75.0 and Heritage.foiled(orc, guarded, claw, 100.0) == 100.0, "Shield-Frill: once a round, a friend's blow softer")
+	var bear := _hero_of(arena, "Grizzled Ursus", Vector3(-10, 0, 26))
+	var weak := _hero_of(arena, "Tiriande Human", Vector3(-11, 0, 26))
+	await ticks(1)
+	weak.hp = weak.max_hp * 0.3
+	hp = bear.hp
+	check(Heritage.foiled(orc, weak, claw, 20.0) == 0.0 and bear.hp < hp, "Loyal Beyond Doubt: the Ursus takes it instead")
+	# Staying up.
+	var jakali := _hero_of(arena, "Jakali", Vector3(15, 0, 23))
+	await ticks(1)
+	jakali.take_damage(jakali.max_hp * 5.0, orc, "Slash")
+	check(jakali.is_up() and jakali.hp == HeroKits.HP_SCALE, "Hard to Kill: once at 1 instead of down")
+	jakali.take_damage(jakali.max_hp * 5.0, orc, "Slash")
+	check(not jakali.is_up(), "once between camps")
+	var alpine := _hero_of(arena, "Alpine", Vector3(18, 0, 23))
+	await ticks(1)
+	alpine.take_damage(alpine.max_hp * 5.0, orc, "Slash")
+	check(alpine.is_up() and alpine.has_effect("slowed"), "Winter Sleep: up, and slowed")
+	var vigil := _hero_of(arena, "Thein Diyo", Vector3(21, 0, 23))
+	var saved := _hero_of(arena, "Tiriande Human", Vector3(24, 0, 23))
+	await ticks(1)
+	saved.take_damage(saved.max_hp * 5.0, orc, "Slash")
+	check(saved.is_up() and vigil.spent.has("last_vigil"), "Last Vigil: a friend in sight stays up")
+	# Shell.
+	var kappa := _hero_of(arena, "Kappa", Vector3(-15, 0, 23))
+	await ticks(1)
+	check(Heritage.use(kappa, "shell").is_empty() and kappa.has_effect("shell") and Heritage.shelled(kappa) == 0.5 and Heritage.knockback(kappa) == 0.0, "Shell: half damage, nothing knocks them about")
+	kappa.stagger(1.0)
+	check(kappa.state != Fighter.State.STAGGER and not kappa.use_ability("draconic_breath"), "they can't be staggered, or do anything but come out")
+	Heritage.use(kappa, "shell")
+	check(not kappa.has_effect("shell"), "and out again")
+	arena.queue_free()
+
+
+func _test_heritage_more_buttons() -> void:
+	section("heritage traits, batch 2: buttons")
+	get_tree().paused = false
+	var arena := _arena()
+	var leonis := _hero_of(arena, "Leonis")
+	var orc := _dummy(arena, Vector3(0, 0, -2))
+	await ticks(2)
+	check(Heritage.use(leonis, "roar").is_empty() and orc.has_effect("frightened") and orc.commanded_by == leonis, "Roar: frightened of you")
+	check(not Heritage.use(leonis, "roar").is_empty() and not Heritage.has_left(leonis, "roar"), "once")
+	Heritage.secured(leonis)
+	check(Heritage.has_left(leonis, "roar"), "until a place is secured")
+	orc.effects.erase("frightened")
+	var star := _hero_of(arena, "Starchild", Vector3(1, 0, 0))
+	await ticks(1)
+	star.target = orc
+	check(Heritage.use(star, "mind_grip").is_empty() and orc.has_effect("rooted"), "Mind Grip: held where it stands")
+	orc.effects.erase("rooted")
+	var lotus := _hero_of(arena, "Lotus", Vector3(-1, 0, 0))
+	await ticks(1)
+	check(Heritage.use(lotus, "heady_scent").is_empty() and orc.has_effect("calmed"), "Heady Scent: it holds back")
+	orc.take_damage(1.0, lotus, "Slash")
+	check(not orc.has_effect("calmed"), "until it's hurt")
+	var dust := _hero_of(arena, "Pixie", Vector3(0, 0, -1))
+	await ticks(1)
+	dust.target = orc
+	check(Heritage.use(dust, "pixie_dust").is_empty() and orc.has_effect("rooted") and orc.has_effect("dropped") and dust.spent.has("pixie_dust"), "Pixie Dust: it floats, helpless")
+	Heritage.secured(dust)
+	check(not Heritage.has_left(dust, "pixie_dust"), "once between camps")
+	var roller := _hero_of(arena, "Maaw Raask", Vector3(0.5, 0, -1))
+	await ticks(1)
+	var hp := orc.hp
+	check(Heritage.use(roller, "death_roll").is_empty() and orc.hp < hp and orc.state == Fighter.State.STAGGER, "Death Roll: on a foe held fast")
+	orc._enter(Fighter.State.FREE)
+	orc.effects.erase("rooted")
+	# Friends.
+	var howl := _hero_of(arena, "Glammettle", Vector3(10, 0, 0))
+	var near := _hero_of(arena, "Tiriande Human", Vector3(11, 0, 0))
+	await ticks(1)
+	check(Heritage.use(howl, "war_howl").is_empty() and howl.temp_hp == HeroKits.HP_SCALE and near.temp_hp == HeroKits.HP_SCALE, "War Howl: health over their own, for everyone near")
+	var surgeon := _hero_of(arena, "Hebiisha", Vector3(10, 0, 1.5))
+	await ticks(1)
+	check(not Heritage.use(surgeon, "field_surgeon").is_empty() and not surgeon.spent.has("field_surgeon"), "Field Surgeon: nobody hurt, nothing spent")
+	near.hp = near.max_hp * 0.4
+	near.add_effect("bleed", 4.0)
+	hp = near.hp
+	check(Heritage.use(surgeon, "field_surgeon").is_empty() and near.hp > hp and not near.has_effect("bleed"), "a friend beside them healed, the bleeding stopped")
+	var bird := _hero_of(arena, "Cyanocitta", Vector3(14, 0, 0))
+	await ticks(1)
+	near.add_effect("sleep", 10.0)
+	check(Heritage.use(bird, "alarm_call").is_empty() and not near.has_effect("sleep") and Heritage.unsurprised(near), "Alarm Call: awake, and can't be surprised")
+	var chant := _hero_of(arena, "Khahara", Vector3(12, 0, 2))
+	await ticks(1)
+	Heritage.use(chant, "chant")
+	near.add_effect("slowed", 4.0)
+	check(is_equal_approx(near.effects.slowed, 3.0), "Chant of the Dunes: conditions a quarter shorter")
+	# Breath and lightning.
+	var dragon := _hero_of(arena, "Dragonborn", Vector3(-10, 0, 0))
+	var far := _dummy(arena, Vector3(-10, 0, -7))
+	var trumpeter := _hero_of(arena, "Kasogo", Vector3(-20, 0, 0))
+	var close := _dummy(arena, Vector3(-20, 0, -2))
+	await ticks(2)
+	for pair: Array in [[dragon, far], [trumpeter, close]]:
+		(pair[0] as Fighter).look_at((pair[1] as Fighter).global_position, Vector3.UP)
+		(pair[0] as Fighter).rotation.x = 0.0
+	dragon.target = far
+	check(Heritage.use(trumpeter, "storm_trumpet").is_empty() and Heritage.breathe(dragon).is_empty(), "Storm Trumpet, and Draconic Breath")
+	await get_tree().create_timer(Spells.GLOW + 0.3).timeout
+	check(close.hp < 1000.0 and close.last_type == "Shock", "lightning in a cone")
+	check(far.hp < 1000.0, "Draconic Line: the breath reaches a foe 30 ft off")
+	# Shadow and light.
+	var ash := _hero_of(arena, "Ash Elf", Vector3(20, 0, 0))
+	var lit := _dummy(arena, Vector3(20, 0, -4))
+	await ticks(1)
+	ash.target = lit
+	check(Heritage.has_left(ash, "darkfire") and Heritage.use(ash, "darkfire").is_empty() and lit.has_effect("exposed"), "Darkfire: for a mana die, it's Exposed")
+	check(not Heritage.has_left(ash, "darkfire"), "and the Cloister's one die is gone")
+	lit.global_position = Vector3(20, 0.02, -1.5)
+	await ticks(1)
+	check(Heritage.use(ash, "cloud_of_darkness").is_empty() and lit.has_effect("blinded"), "Cloud of Darkness: it can't see out")
+	var shade := _hero_of(arena, "Shadow Elf", Vector3(-20, 0, 10))
+	await ticks(1)
+	var was := shade.global_position
+	check(Heritage.use(shade, "shadow_step").is_empty() and shade.global_position.distance_to(was) > 3.0, "Shadow Step, from dark to dark")
+	var painted := _hero_of(arena, "Painted Elf", Vector3(-10, 0, 10))
+	await ticks(1)
+	was = painted.global_position
+	check(Heritage.use(painted, "mirage").is_empty() and painted.global_position.distance_to(was) > 3.0 and not Heritage.has_left(painted, "mirage"), "Mirage: away, their level's worth between camps")
+	var glazier := _hero_of(arena, "Glazier", Vector3(0, 0, 10))
+	await ticks(1)
+	Heritage.use(glazier, "prismatic")
+	check(Heritage.light_for_dread(glazier, 0.0) == Fighter.HALF_LIGHT, "Prismatic: their glow is dim light")
+	var marsh := _hero_of(arena, "Marshlands", Vector3(5, 0, 10))
+	var mover := _dummy(arena, Vector3(5, 0, 9))
+	await ticks(1)
+	mover.velocity = Vector3(2, 0, 0)
+	Heritage.tick(marsh, 0.016)
+	check(mover.has_effect("rooted") and marsh.spent.has("mire_grip"), "Mire Grip: a foe moving beside them is caught")
+	var raptor := _hero_of(arena, "Ayrari Raask", Vector3(10, 0, 10))
+	var prey := _dummy(arena, Vector3(10, 0, 7.5))
+	await ticks(1)
+	raptor.target = prey
+	check(Heritage.use(raptor, "raptor_pounce").is_empty() and raptor.flat_distance(prey) < 1.5 and prey.hp < 1000.0, "Raptor Pounce: a leap, a bite and a blow")
+	# Mana.
+	var skeg := _wizard(1)
+	skeg.heritage = "Skeg"
+	skeg.tidy()
+	var troll := Fighter.spawn("warrior", HeroKits.fighter_data(skeg), Fighter.Faction.PARTY)
+	arena.add_child(troll)
+	troll.global_position = Vector3(25, 0.02, 10)
+	await ticks(1)
+	troll.mana_sides = 2
+	Spells.spend(troll, 1)
+	check(Spells.corrupt(troll) == 1, "Sour Mana: a 2 corrupts too")
+	troll.mana_sides = 6
+	var seed_rng := RandomNumberGenerator.new()
+	seed_rng.state = troll.rng.state
+	var churn := seed_rng.randi_range(1, 6)
+	var rolled := seed_rng.randi_range(1, 6)
+	var total := Spells.spend(troll, 1)
+	check(churn == 1 or total == rolled + Heritage.SOUR, "and a Corrupt die that churns adds 2 (%d, %d)" % [total, rolled])
+	var dynamo := _wizard(1)
+	dynamo.heritage = "Dynamo"
+	dynamo.tidy()
+	var conduit := Fighter.spawn("warrior", HeroKits.fighter_data(dynamo), Fighter.Faction.PARTY)
+	arena.add_child(conduit)
+	conduit.global_position = Vector3(27, 0.02, 10)
+	await ticks(1)
+	conduit.mana_sides = 1
+	Spells.spend(conduit, 1)
+	check(conduit.spent.has("void_conduit"), "Void Conduit: a 1 is rolled again, once between camps")
+	arena.queue_free()
+
+
 func _test_heritage_camp() -> void:
 	section("heritage traits at camp")
 	var party: Array[CharacterSheet] = [_of("Wasteland Goblin"), _of("Shifter", 5)]
@@ -8238,6 +8578,50 @@ func _test_heritage_camp() -> void:
 	sheet.forms.append("equine")
 	Heritage.refit(1, sheet, [])
 	check(Heritage.forms_owed().is_empty() and "shift_form" in (Array(Run.party[1].data.abilities) + Array(Run.party[1].data.specials) + Array(Run.party[1].data.get("book", []))), "chosen, and Shift is a button")
+
+
+func _test_mana_on_screen() -> void:
+	section("mana dice on screen")
+	get_tree().paused = false
+	var arena := _arena()
+	var hero := Fighter.spawn("warrior", HeroKits.fighter_data(_wizard(1)), Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	await ticks(2)
+	var heard: Array = []
+	var listen := func(caster: Node3D, roll: Dictionary) -> void: heard.append([caster, roll])
+	Events.mana_rolled.connect(listen)
+	var ready := Spells.ready_dice(hero)
+	var cantrip := ""
+	for id: String in Spells.DIVINE:
+		if int(Spells.DIVINE[id].get("level", 0)) >= 1 and Spells.cost(id) >= 1 and String(Spells.DIVINE[id].get("colour", "")).contains("Red") and not Spells.DIVINE[id].get("camp", false) and not Spells.DIVINE[id].get("calm", false):
+			cantrip = id
+			break
+	hero.mana_sides = 6
+	var problem := Spells.cast(hero, cantrip)
+	check(problem.is_empty() and heard.size() == 1 and heard[0][0] == hero, "casting %s rolls its mana dice for the screen" % cantrip)
+	var roll: Dictionary = heard[0][1] if not heard.is_empty() else {}
+	check(roll.get("what", "") == Spells.spell_name(cantrip) and Array(roll.get("rolls", [])).size() == Spells.cost(cantrip) and int(roll.get("sides", 0)) == 6, "named, with a face for each die")
+	check(int(roll.get("ready", -1)) == Spells.ready_dice(hero) and Spells.ready_dice(hero) < ready, "and what's left Ready")
+	heard.clear()
+	hero.mana_tapped = 0
+	hero.mana_sides = 1  # every die a 1
+	Spells.spend(hero, 1)
+	check(heard.size() == 1 and int(heard[0][1].soured) == 1 and int(heard[0][1].corrupt) == 1 and heard[0][1].what == "Mana", "a 1 turns Corrupt, and it's said")
+	heard.clear()
+	Spells.spend(hero, 1)
+	check(heard.size() == 1 and Array(heard[0][1].burns).size() == 1, "a Corrupt die that burns is said too")
+	# The HUD: the caster's own pane shows the dice and says so.
+	var hud := Hud.new()
+	var pc := PlayerController.new()
+	pc.fighter = hero
+	hud.player = pc
+	hud._on_mana(hero, {"what": "Fire Bolt", "rolls": [3, 1], "sides": 6, "total": 4, "soured": 1, "corrupt": 1, "ready": 2, "burns": [12]})
+	check(hud._mana_time > 0.0 and Array(hud._mana.rolls) == [3, 1], "the caster's HUD puts the dice at the top")
+	check(hud._toasts.size() == 3 and hud._toasts[1].text.contains("Corrupt") and hud._toasts[2].text.contains("Mana Burn"), "with a line for the spend, the Corrupt die and the burn")
+	Events.mana_rolled.disconnect(listen)
+	hud.free()
+	pc.free()
+	arena.queue_free()
 
 
 func _test_more_talents_duel() -> void:

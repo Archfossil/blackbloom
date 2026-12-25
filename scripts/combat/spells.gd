@@ -356,34 +356,59 @@ static func affordable(f: Fighter, id: String) -> bool:
 static func spend(f: Fighter, dice: int) -> int:
 	if dice <= 0:
 		return 0
+	var burns: Array[int] = []
+	var total := _specialised
+	var sour := Heritage.has(f, "Sour Mana")
 	for i in corrupt(f):
 		if f.rng.randi_range(1, f.mana_sides) == 1:
-			_burn(f)
-	var total := _specialised
+			burns.append(_burn(f))
+		elif sour:
+			total += Heritage.SOUR  # Sour Mana: a Corrupt die that churns adds to the roll
 	var soured := 0
+	var rolls: Array[int] = []
 	for i in mini(dice, ready_dice(f)):
 		var roll := f.rng.randi_range(1, f.mana_sides)
+		if roll == 1 and Heritage.has(f, "Void Conduit") and not f.spent.has("void_conduit"):
+			f.spent["void_conduit"] = 1  # once between camps, before it corrupts
+			roll = f.rng.randi_range(1, f.mana_sides)
+			Events.feature_used.emit(f, f, "VOID CONDUIT", MANA)
+		rolls.append(roll)
 		total += roll
 		if _overcharge and roll == f.mana_sides:
 			total += f.rng.randi_range(1, f.mana_sides)  # the Evoker's Overcharge: once, and it can't sour
-		if roll == 1:
+		if roll <= (Heritage.SOUR if sour else 1):
 			soured += 1
 			f.spent["mana_corrupt"] = corrupt(f) + 1
 		else:
 			f.mana_tapped += 1
 	f.calm = 0.0
 	Events.feature_used.emit(f, f, "MANA %d%s" % [total, " (CORRUPT)" if soured else ""], Color("b98ad9") if soured else MANA)
+	_tell(f, _spell if not _spell.is_empty() else "Mana", rolls, total, soured, burns)
 	return total
 
 
+## The spell being cast, for the dice on screen. Set by `cast`.
+static var _spell := ""
+
+
+## Mana dice on screen: the caster's HUD shows the roll, and everyone hears of Corrupt dice and burns.
+static func _tell(f: Fighter, what: String, rolls: Array[int], total: int, soured: int, burns: Array[int]) -> void:
+	Events.mana_rolled.emit(f, {"what": what, "rolls": rolls, "sides": f.mana_sides, "total": total, "soured": soured,
+		"corrupt": corrupt(f), "ready": ready_dice(f), "burns": burns})
+
+
 ## A Corrupt die burns: 2d10 + 10 - ESS, past armour and resistance, and it's gone until camp.
-static func _burn(f: Fighter) -> void:
+## Returns what it did, in tabletop points.
+static func _burn(f: Fighter) -> int:
 	f.spent["mana_corrupt"] = maxi(corrupt(f) - 1, 0)
 	f.spent["mana_burned"] = burned(f) + 1
 	var hurt := maxi(f.rng.randi_range(1, 10) + f.rng.randi_range(1, 10) + 10 - int(f.data.get("ess", 10)), 0)
+	if Heritage.has(f, "Burn-Proof"):
+		hurt = floori(hurt / 2.0)
 	Events.feature_used.emit(f, f, "MANA BURN", Color("e0402c"))
 	if hurt > 0:
 		f.take_pure(hurt * HeroKits.HP_SCALE)
+	return hurt
 
 
 ## Refocus: an ESS die's worth of spent dice back, or, with none spent, one Corrupt die cleaned.
@@ -395,7 +420,7 @@ static func refocus(f: Fighter) -> String:
 		return ""
 	if corrupt(f) > 0:
 		if f.rng.randi_range(1, f.mana_sides) == 1:
-			_burn(f)
+			_tell(f, "Refocus", [] as Array[int], 0, 0, [_burn(f)] as Array[int])
 		else:
 			f.spent["mana_corrupt"] = corrupt(f) - 1
 			f.mana_tapped += 1
@@ -457,9 +482,11 @@ static var _specialised := 0
 static func cast(f: Fighter, id: String) -> String:
 	_overcharge = f.feature("overcharge") > 0.0 and String(DIVINE[id].colour).contains("Red")
 	_specialised = Talents.mana_bonus(f, String(DIVINE[id].get("colour", "")))
+	_spell = spell_name(id)
 	var problem := _cast(f, id)
 	_overcharge = false
 	_specialised = 0
+	_spell = ""
 	if problem.is_empty():
 		Sfx.play(Sfx.cast_for(String(DIVINE[id].get("colour", ""))), f, -8.0)
 		ArcanePaths.on_cast(f, id)  # Arcane Ward

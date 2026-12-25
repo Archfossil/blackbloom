@@ -678,7 +678,34 @@ func _use_heritage(foe: Fighter) -> bool:
 	if known.call("acid_spit") and distance < Heritage.ACID_REACH and rng.randf() < 0.3:
 		_try("acid_spit")
 		return true
-	for id: String in ["horn", "claws", "natural_weapons", "mutant_claws"]:
+	var near := AbilityRunner.foes_within(fighter, Heritage.PARTY_REACH).size()
+	if known.call("storm_trumpet") and Spells.caught(fighter, fighter.global_position, Heritage.BREATH_REACH, true).filter(
+			func(other: Fighter) -> bool: return fighter.is_hostile_to(other)).size() >= 2:
+		_try("storm_trumpet")
+		return true
+	for id: String in ["roar", "warning_colours", "calming_presence", "heady_scent"]:
+		if known.call(id) and near >= 2:
+			_try(id)
+			return true
+	if known.call("war_howl") and near >= 1 and fighter.hp < fighter.max_hp * 0.6:
+		_try("war_howl")
+		return true
+	if known.call("field_surgeon") and AbilityRunner.friends_within(fighter, Heritage.BESIDE + 0.7).any(
+			func(friend: Fighter) -> bool: return friend.is_up() and friend.hp < friend.max_hp * 0.5):
+		_try("field_surgeon")
+		return true
+	var worthy: bool = foe.data.get("elite", false) or foe.data.has("nemesis") or foe.data.get("boss", false)
+	for id: String in ["mind_grip", "darkfire"]:
+		if known.call(id) and worthy and distance < Heritage.FAR_REACH and fighter.can_see(foe.chest()):
+			_try(id)
+			return true
+	if known.call("death_roll") and distance < 2.2 and foe.has_effect("rooted"):
+		_try("death_roll")
+		return true
+	if known.call("raptor_pounce") and distance > 1.8 and distance < Heritage.POUNCE_REACH + 1.0 and rng.randf() < 0.3:
+		_try("raptor_pounce")
+		return true
+	for id: String in ["horn", "claws", "natural_weapons", "mutant_claws", "bite", "tusks", "jaws", "fangs"]:
 		if known.call(id) and distance < 2.0 and rng.randf() < 0.25:
 			_try(id)
 			return true

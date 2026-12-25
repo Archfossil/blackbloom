@@ -23,6 +23,15 @@ var _result_color := Color.WHITE
 var _result_time := 0.0
 var _result_at := Vector3.ZERO
 var _t := 0.0
+## The last mana roll for this pane's hero (Events.mana_rolled), and how long it stays up.
+var _mana := {}
+var _mana_time := 0.0
+
+const MANA_SHOWN := 3.5             ## seconds the dice stay at the top of the screen
+const MANA_ROLLING := 0.45          ## seconds they tumble before they land
+const DIE := 34.0                   ## pixels a side
+const CORRUPT := Color("a24bd6")
+const BURN := Color("e0402c")
 
 
 func _ready() -> void:
@@ -34,6 +43,7 @@ func _ready() -> void:
 	Events.words_learned.connect(_on_words)
 	Events.feature_used.connect(_on_feature)
 	Events.hit_resolved.connect(_on_hit)
+	Events.mana_rolled.connect(_on_mana)
 	Tension.changed.connect(_on_tension)
 	level.phase_changed.connect(_on_phase)
 
@@ -44,6 +54,7 @@ func _process(delta: float) -> void:
 	_tension_note_time -= delta
 	_banner_time -= delta
 	_result_time -= delta
+	_mana_time -= delta
 	for toast in _toasts:
 		toast.left -= delta
 	_toasts = _toasts.filter(func(t: Dictionary) -> bool: return t.left > 0.0)
@@ -78,6 +89,7 @@ func _draw() -> void:
 	_draw_phase()
 	_draw_party(me)
 	_draw_abilities(me)
+	_draw_mana()
 	_draw_prompt()
 	_draw_toasts()
 
@@ -551,6 +563,44 @@ func _draw_prompt() -> void:
 		draw_rect(Rect2(at.x - w / 2, at.y + 12, w * _p().hold_progress, 4), Color("d8b65a"))
 
 
+## The last mana roll, at the top of the screen: the dice tumble, then land. A 1 turns Corrupt
+## (purple); a Corrupt die that burned shows red.
+func _draw_mana() -> void:
+	if _mana_time <= 0.0 or _mana.is_empty():
+		return
+	var alpha := clampf(_mana_time / 0.6, 0.0, 1.0)
+	var rolls: Array = _mana.get("rolls", [])
+	var burns: Array = _mana.get("burns", [])
+	var sides := int(_mana.get("sides", 4))
+	var count := rolls.size() + burns.size()
+	var gap := 8.0
+	var width := count * DIE + maxi(count - 1, 0) * gap
+	var y := 150.0
+	var x := size.x / 2.0 - width / 2.0
+	var landed := MANA_SHOWN - _mana_time >= MANA_ROLLING
+	Ui.text(self, Vector2(size.x / 2.0, y - 12.0), "%s   d%d" % [String(_mana.get("what", "Mana")).to_upper(), sides], 17, Color(Spells.MANA, alpha), Ui.CENTER)
+	draw_rect(Rect2(x - 12.0, y - 6.0, width + 24.0, DIE + 12.0), Color(0, 0, 0, 0.55 * alpha))
+	for k in rolls.size():
+		var face := int(rolls[k])
+		var shown := face if landed else 1 + int(absi(hash([_t * 20.0, k])) % sides)
+		var color := CORRUPT if landed and face == 1 else Spells.MANA
+		_die(Vector2(x, y), str(shown), color, alpha, landed and face == 1)
+		x += DIE + gap
+	for k in burns.size():
+		_die(Vector2(x, y), "BURN" if not landed else str(int(burns[k])), BURN, alpha, true)
+		x += DIE + gap
+	if landed and not rolls.is_empty():
+		Ui.text(self, Vector2(size.x / 2.0, y + DIE + 26.0), "Mana Roll %d   %d Ready   %d Corrupt" % [int(_mana.get("total", 0)), int(_mana.get("ready", 0)),
+			int(_mana.get("corrupt", 0))], 16, Color(Ui.BONE, 0.85 * alpha), Ui.CENTER)
+
+
+func _die(at: Vector2, face: String, color: Color, alpha: float, filled: bool) -> void:
+	var rect := Rect2(at, Vector2(DIE, DIE))
+	draw_rect(rect, Color(color, (0.85 if filled else 0.18) * alpha))
+	draw_rect(rect, Color(color, alpha), false, 2.0)
+	Ui.text(self, at + Vector2(DIE / 2.0, DIE * 0.72), face, 20 if face.length() < 3 else 12, Color(Ui.BONE if filled else color, alpha), Ui.CENTER)
+
+
 func _draw_toasts() -> void:
 	var y := size.y * 0.42
 	for toast in _toasts:
@@ -567,6 +617,32 @@ func _on_toast(text: String, color: Color) -> void:
 	_toasts.append({"text": text, "color": color, "left": 4.5})
 	if _toasts.size() > 7:
 		_toasts.pop_front()
+
+
+## Mana spent, turned Corrupt or burned. This pane's hero: the dice at the top and a line each.
+## A companion's: only Corrupt dice and burns, which are worth knowing.
+func _on_mana(caster: Node3D, roll: Dictionary) -> void:
+	var hero := caster as Fighter
+	if hero == null or hero.faction != Fighter.Faction.PARTY:
+		return
+	var mine := _p() != null and hero == _p().fighter
+	var soured := int(roll.get("soured", 0))
+	var burns: Array = roll.get("burns", [])
+	var rolls: Array = roll.get("rolls", [])
+	if mine:
+		_mana = roll
+		_mana_time = MANA_SHOWN
+		if not rolls.is_empty():
+			_on_toast("%s: %d mana di%s spent, Mana Roll %d. %d Ready left." % [roll.get("what", "Mana"), rolls.size(), "e" if rolls.size() == 1 else "ce",
+				int(roll.get("total", 0)), int(roll.get("ready", 0))], Spells.MANA)
+	elif level.driver(hero) != null:
+		return  # another player's: their own pane tells them
+	var who := "" if mine else hero.display_name + ": "
+	if soured > 0:
+		_on_toast("%s%d mana di%s rolled a 1 and turned Corrupt (%d Corrupt). Each may burn when %s next cast." % [who, soured, "e" if soured == 1 else "ce",
+			int(roll.get("corrupt", 0)), "you" if mine else "they"], CORRUPT)
+	for hurt: Variant in burns:
+		_on_toast("%sMana Burn! A Corrupt die burned for %d, and it's gone until camp." % [who, int(hurt)], BURN)
 
 
 func _on_words(race: String, words: Array) -> void:

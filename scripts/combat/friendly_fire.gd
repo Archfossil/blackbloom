@@ -12,7 +12,7 @@ const LEEWAY := 0.2              ## metres added when predicting: attackers step
 enum Risk { NONE, IN_REACH, COMING }
 
 ## Abilities that hit everyone round the caster.
-const BURST := {"earthshaker": 5.0, "frost_ring": 5.0, "draconic_breath": Heritage.BREATH_REACH}
+const BURST := {"earthshaker": 5.0, "frost_ring": 5.0, "draconic_breath": Heritage.BREATH_REACH, "storm_trumpet": Heritage.BREATH_REACH}
 ## Abilities that throw something, and how wide it bursts.
 const THROWN := {"hand_axe": 0.0, "throwing_knife": 0.0, "sleep_dart": 0.0, "fireball": 3.0, "barbed_arrow": 0.0, "pinning_shot": 0.0,
 	"psychic_lance": 0.0, "acid_spit": 0.0}

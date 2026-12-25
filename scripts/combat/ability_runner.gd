@@ -24,6 +24,10 @@ static func fire(f: Fighter, id: String) -> void:
 			_or_refund(f, id, Heritage.spit(f))
 		"shift_form":
 			_or_refund(f, id, Heritage.shift(f))
+		"warning_colours", "roar", "mind_grip", "heady_scent", "calming_presence", "pixie_dust", "war_howl", "chant", \
+				"alarm_call", "field_surgeon", "storm_trumpet", "firebox", "shadow_step", "death_roll", "darkfire", \
+				"cloud_of_darkness", "echo_voice", "mirage", "raptor_pounce", "shell", "prismatic":
+			_or_refund(f, id, Heritage.use(f, id))
 		"lay_on_hands":
 			_or_refund(f, id, ClassFeatures.lay_on_hands(f))
 		"quarry":

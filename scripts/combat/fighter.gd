@@ -670,6 +670,8 @@ func _consume_buffer() -> void:
 
 
 func begin_attack(heavy: bool) -> void:
+	if has_effect("shell"):
+		return  # pulled in: no swinging
 	_prey = null
 	if ranged_mode and not in_stance():
 		guard = Dir.TOP
@@ -759,6 +761,8 @@ func finish_off(victim: Fighter) -> void:
 func use_ability(ability: String) -> bool:
 	if ability.is_empty():
 		return false  # a button left empty
+	if has_effect("shell") and ability != "shell":
+		return false  # pulled in: only coming out
 	if ability in Thrown.READY and not can_shoot():
 		if brain is AllyBrain and not brain.active:
 			Events.say("Nothing in hand to shoot with")
@@ -811,7 +815,8 @@ func use_ability(ability: String) -> bool:
 func _start(next: Attack) -> void:
 	attack = next
 	swung = true
-	if hand_on_torch():
+	Heritage.swung(self)  # Infernal Wrath, Patient Hunter
+	if hand_on_torch() and not Heritage.one_hands_heavy(self):  # Giant Stock
 		attack.damage *= float(weapon.one_handed.damage)
 	if not attack.ranged:
 		attack.reach += Heritage.reach(self)  # Long Limbs
@@ -1051,6 +1056,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	damage += Beasts.bite(source, self, swing.heavy)  # a bonded beast on its Ranger's quarry
 	damage = Talents.extra(source, self, swing, damage)  # Impaler, Furious Charge
 	damage = Heritage.extra(source, self, swing, damage)  # Pack Tactics, Passionate Strength, Horn Charge
+	damage = Heritage.foiled(source, self, swing, damage)  # Dazzle, Shield-Frill, Loyal Beyond Doubt
 	damage *= ClassFeatures.enmity(source, self)
 	damage = Spells.protect(source, self, damage)
 	if is_hostile_to(source):
@@ -1063,10 +1069,11 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	RangerPaths.was_hit(self, source)  # Hard to Pin
 	Materials.struck(self, source, swing)  # Stormglass
 	Talents.landed(source, self, swing)  # Slasher, Bludgeoner
+	Heritage.landed(source, self, swing, before - hp)  # knockdowns, Venom, bites; Crystal Flash, Infernal Wrath
 	Beasts.coordinated(source, self)  # Coordinated Hunt
 	if source.data.has("drains") and faction == Faction.PARTY:
 		_drain(source, swing, before - hp)
-	if data.get("corrodes", false) and source.faction == Faction.PARTY and not swing.ranged:
+	if data.get("corrodes", false) and source.faction == Faction.PARTY and not swing.ranged and not Heritage.has(source, "Living Metal"):
 		MonsterMoves.corrode(source)
 	Sfx.play(Sfx.hit_for(swing.type), self, -4.0 if swing.heavy else -8.0)
 	ClassFeatures.wronged(source, self)
@@ -1225,7 +1232,7 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 	if not is_up():
 		return
 	last_type = type
-	Heritage.hurt(self, type)  # Heat stops a troll's Regeneration
+	Heritage.hurt(self, type, source)  # Heat stops a troll's Regeneration; a calmed foe comes on
 	if source and has_effect("frightened"):
 		effects.erase("frightened")  # Destroy the Profane ends when it's hurt
 	if source and source == singled_out and feature("supernatural_defense") > 0.0:
@@ -1288,6 +1295,8 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 		hp = 1.0
 		add_effect("last_stand", data.last_stand)
 		Events.say("%s won't go down yet!" % display_name, Color("e0913a"))
+	elif Heritage.spared(self):
+		pass  # Hard to Kill, Winter Sleep, Last Vigil
 	else:
 		_fall()
 
@@ -1297,7 +1306,7 @@ func _soaked(amount: float, source: Fighter, type: String) -> float:
 	if source and amount >= MINION_HURT and data.get("minion", false):
 		amount = max_hp * 5.0
 	var armour := maxf(float(data.get("armor", 0.0)) - armor_lost + Spells.armour_bonus(self) + RangerPaths.pinned(self, source) + MonsterMoves.shield_wall(self) + Heritage.armour(self), 0.0)
-	amount *= hurt_mult * (1.0 - armour) * (1.0 + strain() * STRAIN_COST)
+	amount *= hurt_mult * (1.0 - armour) * (1.0 + strain() * STRAIN_COST) * Heritage.shelled(self)
 	if source and feature("dr") > 0.0:
 		amount = maxf(amount - feature("dr"), amount * 0.25)  # Ironclad Protector
 	if has_effect("stalwart"):
@@ -1400,6 +1409,7 @@ func _fall() -> void:
 	_enter(State.DOWNED)
 	Sfx.play("knockdown", self, -6.0)
 	Events.fighter_downed.emit(self)
+	Heritage.fallen(self)  # Warrior Caste
 
 
 ## Someone works on this hero for a moment. True once they're stable.
@@ -1436,7 +1446,8 @@ func put_down() -> void:
 
 
 func stagger(seconds: float) -> void:
-	if not is_up():
+	seconds *= Heritage.stagger_share(self, seconds)  # Moon-Leap, Shell
+	if not is_up() or seconds <= 0.0:
 		return
 	put_down()
 	_stagger_length = seconds
@@ -1639,7 +1650,7 @@ func _move(delta: float) -> void:
 				speed = minf(speed, WALK_SPEED * SHIELD_SPEED)
 				sprinting = false
 			if carrying:
-				speed *= CARRY_SPEED
+				speed *= Heritage.carry_share(self, CARRY_SPEED)  # Rescuer
 			wish = intent.move.limit_length() * speed * float(data.speed)
 			if has_effect("hobbled"):
 				wish *= Feats.HOBBLED
@@ -1667,11 +1678,11 @@ func _move(delta: float) -> void:
 			wish = intent.move.limit_length() * CRAWL_SPEED
 	if has_effect("slowed"):
 		wish *= 0.5
-	if has_effect("wading"):
+	if has_effect("wading") and not Heritage.wades_freely(self):  # Rooted in Mud
 		wish *= Terrain.WADE  # shallow water: Difficult Terrain
 	if has_effect("slashed"):
 		wish *= Talents.SLASHED  # Slasher
-	if has_effect("root") or has_effect("sleep"):
+	if has_effect("root") or has_effect("sleep") or has_effect("shell"):
 		wish = Vector3.ZERO
 	if is_up():
 		wish += _separation()
@@ -1706,8 +1717,8 @@ func _mind_the_drop(delta: float) -> void:
 			Falls.plunge(self, drop)
 	if Falls.dice(drop) > 0 and is_up():
 		Sfx.play("fall", self, -4.0)
-		if Heritage.fall_share(self) > 0.0:  # Glassy Wings, the Avian form
-			take_damage(Falls.damage(drop) * Heritage.fall_share(self), null, "Crush")
+		if Heritage.fall_share(self, drop) > 0.0:  # Glassy Wings, the Avian form, Branch Runner
+			take_damage(Falls.damage(drop) * Heritage.fall_share(self, drop), null, "Crush")
 
 
 func _turn(delta: float) -> void:

@@ -776,7 +776,8 @@ func phase() -> int:
 
 func inventory_slots() -> int:
 	var slots := score("STR") + (Talents.DRILL_STR if has_talent("drill_routine") else 0)  # Drill Routine
-	return slots * (2 if "equine" in forms else 1)  # the Shifter's Equine form
+	slots *= 2 if "equine" in forms else 1  # the Shifter's Equine form
+	return maxi(floori(slots / 2.0), 1) if heritage == "Pixie" else slots  # Pixie Wings
 
 
 func follower_capacity() -> int:
@@ -799,6 +800,8 @@ func class_mana_dice() -> int:
 func mana_pool() -> Array[int]:
 	var bonus := (1 if people().lineage in ["Elf", "Sliverkin"] else 0) + (1 if heritage == "Ash Elf" else 0) + (1 if has_talent("arcanist") else 0)  # Magic Ancestry, Living Mana
 	var sides := maxi(value("ESS") * 2, 4)
+	if heritage == "Gempalm":
+		sides = mini(sides + 2, 12)  # Palm Stones
 	var out: Array[int] = []
 	if casts():
 		out = [maxi(value("ESS") + class_mana_dice() + bonus, 1), sides]
@@ -841,12 +844,14 @@ func defense(on: Variant = null) -> Dictionary:
 		"Medium":
 			dice = [mini(value("DEX") * 2, 6), mini(value("CON") * 2, 6)]
 		_:
-			dice = [value("DEX") * 2]
+			dice = [value("CON" if heritage == "Lithos" and worn.armour == "None" else "DEX") * 2]  # Stone Body: as Heavy armour does
 	if heritage == "Ironheart" and worn.armour in ["Medium", "Heavy"]:
 		dice.append(4)
 	var flat := int(worn.ar) + (1 if people().lineage == "Raask" else 0)  # Scales
-	if people().lineage == "Vifaru" and not worn.armour in ["Medium", "Heavy"]:
-		flat += 1  # Thick Hide
+	if (people().lineage == "Vifaru" or heritage == "Scarab") and not worn.armour in ["Medium", "Heavy"]:
+		flat += 1  # Thick Hide, Shell Wings
+	if heritage == "Magnis":
+		flat += 1  # Self-Tempering, each camp
 	for item: String in (gear() if on == null else on):
 		flat += int(Catalog.entry(item, job).get("shield", 0))
 	return {"dice": dice.filter(func(d: int) -> bool: return d != 0), "flat": flat}

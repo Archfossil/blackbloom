@@ -567,6 +567,37 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
   - The Ambitious Talent leaves out the Attribute Score Increase; it stays the Ambitious one through a swap at a rest, and goes if the heritage changes. Tiriande heroes saved before get one.
   - Balance: the companions' traits are all small gains (Long Limbs, Passionate Strength, Darkvision, Heightened Senses); two batches of 24 won 16 and 23 (19 before), and one run in 48 stalled with no foes left and a path to the exit; it didn't repeat.
 
+## Rulings (2026-12-25, heritage traits, batch 2)
+
+1. Advantage on an attack is a blow 15% harder: Ambusher (the first 6 s of a fight, at a foe that hasn't swung), Blood in the Water (a bleeding foe), Patient Hunter (the first blow after standing still 1 s, once every 6 s).
+2. A foe's disadvantage makes that blow land a quarter softer: Dazzle, Shield-Frill, Warning Colours.
+3. Extra dice on a hit come at a light blow's rate: Gemstone Strike 1d8, Leviathan Hunter 1d6, Swarm Fighter 1d4, Jaguar Pounce 1d8, Grave-Wary 1d4, Warrior Caste 1d6. Once-per-rest riders fire by themselves on the first melee hit that qualifies: Gemstone Strike (an element the foe doesn't resist), Savage Blow (roll twice, keep the better), Venom, Hungry Jaws, Vampiric Bite.
+4. Foes make no saves. Elites, bosses and Nemeses take controls for less, as with spells.
+5. Roar frightens for 6 s; Mind Grip and Mire Grip hold for 6 s; Crystal Flash blinds for 6 s; Heady Scent and Calming Presence keep foes from attacking for 6 s unless they're hurt; Pixie Dust floats a foe helpless for 6 s; Warning Colours turns foes on you for 6 s; Darkfire Exposes for 6 s for a mana die; Infernal Wrath burns the attacker for 1d10 + level ×8 Heat when it next swings within 6 s.
+6. Drag Down, Trample, Avalanche and Scrapper knock a foe down for 1.4 s. Drag Down is once every 6 s, on a heavy hit; Scrapper rides the claws.
+7. Monsters have no sizes: "Large or larger" means a Nemesis, "no larger than you" everything else.
+8. Shadow Step and Mirage blink you where you aim (Shadow Step 30 ft, dark to dark; Mirage twice your speed, foes lose you, level uses a camp). Raptor Pounce is a 10-ft leap, a bite and a blow.
+9. Hard to Kill and Winter Sleep (slowed for 6 s) drop you to 1 health instead of 0, once between camps; Last Vigil does it for a friend within 30 ft. Relentless keeps its last stand.
+10. Shell is a button: half damage, nothing knocks you about, no moving or swinging; press again to come out.
+11. Loyal Beyond Doubt takes a blow for a friend within 5 ft who has less health, by itself, once every 6 s.
+12. Firebox's steam is the Smoke Bomb's cloud. Cloud of Darkness: foes in it can't see out. Prismatic is on and off: your glow is dim light for Dread, and foes can see it.
+13. War Howl: health over your own of level ×8 within 15 ft. Chant of the Dunes: conditions a quarter shorter for 6 s within 15 ft. Field Surgeon: 1d6 + level ×8 and the bleeding stops. Alarm Call: friends within 30 ft wake and steady, and can't be surprised for 6 s. Echo Voice: a noise where you aim.
+14. Fey-Touched Bloom gives Guidance, Lightbender and Palm Stones (with no Mana Pool) Glimmer. Palm Stones with a pool: dice a size larger.
+15. Draconic Line goes out as a 30-ft line at a locked foe beyond the cone, otherwise a cone.
+16. Advantage against fear makes the Howl's Dread a quarter smaller: Sacred Plumage, Grave-Wary, Warrior Caste, Unbothered, Noble Presence.
+17. Drawbacks count: Pixie Wings halves the pack, Sunlit takes away Darkvision, Sour Mana corrupts on 1 or 2.
+18. Checks, parley, camp supplies, journeys, mounts, disguise and theft wait for batch 3; senses the game lacks are words.
+- **As built (batch 2):**
+  - Resistances: Sacred Plumage, Sunlit, Sun Roller and Refraction (Radiant); Firebox (Heat); Evergreen, Ice-Hardened, Winter-Born, Frostblood, Snow Coat, Wool Coat and Big Frame (Cold); Air-Born, Grounded and Living Metal (Shock); Frozen Grace (Cold, Radiant); Refined Void (Eldritch); Deathless Nature (Curse); Sting-Proof (Toxic).
+  - Can't take: Ironclad Constitution (Exposed, Charmed), Air-Born (bleeding), Gas-Breather (poison). A quarter shorter: Plague-Proof (poison), Small Folk and Second Self (Charmed, muddled), Branch Runner (held).
+  - DR: Iron Hide (physical), Rough Shell (physical, unarmoured), Stone Body (Crush, and the CON die unarmoured). +1 Armor Rating: Shell Wings (no Medium or Heavy armour), Self-Tempering.
+  - Senses: Seismic Sense and Sinkhole Senses 15 ft, Echolocation 10 ft; Superior Darkvision (the dark adds no Dread), Deathless Nature and Silvery Sight see in the dark; Great Ears can't be surprised.
+  - Falls: Branch Runner none from 20 ft or less, Daredevil half (and half the knockback), One with the Winds none. Mountain Guardian halves the knockback on a friend beside them; Moon-Leap halves knockdowns; Rescuer carries at full pace and stabilizes with 1 more health; Rooted in Mud wades freely; Giant Stock swings a Heavy weapon one-handed beside a torch.
+  - Bites: Bite 1d6 (Bone Crusher, Hungry Jaws), Tusks 1d8, Jaws 1d8 (Death Roll's, which holds the foe for 3 s so the Death Roll button can follow: 2d6 Rend and a knockdown), Fangs 1d4 (Vampiric Bite). Gore: a Horn Charge leaves the foe bleeding.
+  - Mana: Void Conduit rerolls a 1 once a camp; Burn-Proof halves Mana Burn; Sour Mana adds 2 to the roll for each Corrupt die that churns without burning.
+  - Words for now: Refraction's halved spell, Bone Crusher's Broken on a critical, Refined Void's Black mana, Pixie Wings' flight, and the moves and senses the game has no place for (Small and Swift, Squeeze, Levitation, Infravision, swimming and so on).
+  - Balance: the companions' heritages gain little here (Ironclad Constitution, Silvery Sight); 24 runs of four won 20, none stuck.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -626,7 +657,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - Resistances that magic gets round are imported (`resists_mundane`) but not used. Players don't spend Omen dice. Elite sections that need a monster not in the game yet.
 - Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class), Luck, Elemental Savant, Ritualist and Hybrid Class. Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Divine rituals; a fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
-- Creation doesn't yet offer hybrids. Heritage traits: each heritage's own fight traits (batch 2) and the camp, road, town and parley traits (batch 3) are still words on the sheet, tagged "not in yet".
+- Creation doesn't yet offer hybrids. Heritage traits: the camp, road, town and parley traits (batch 3) are still words on the sheet, tagged "not in yet".
 - Nemesis rituals from scrolls, and the Ritualist talent. The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
 - Town: Quarters between Terms, Promotions at Work, a Temple's Caretaker for Recovery, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.

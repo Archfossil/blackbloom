@@ -84,6 +84,9 @@ func _ready() -> void:
 	Events.feature_used.connect(func(user: Node3D, victim: Node3D, text: String, color: Color) -> void:
 		if _relaying():
 			_feature.rpc(_id_of(user), _id_of(victim), text, color))
+	Events.mana_rolled.connect(func(caster: Node3D, roll: Dictionary) -> void:
+		if _relaying():
+			_mana.rpc(_id_of(caster), roll))
 	Events.hit_resolved.connect(func(attacker: Node3D, victim: Node3D, result: int, at: Vector3) -> void:
 		if _relaying():
 			_hit.rpc(_id_of(attacker), _id_of(victim), result, at))
@@ -880,6 +883,12 @@ func _words(race: String, words: Array) -> void:
 func _feature(user: int, victim: int, text: String, color: Color) -> void:
 	if fighter(user) and fighter(victim):
 		Events.feature_used.emit(fighter(user), fighter(victim), text, color)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _mana(caster: int, roll: Dictionary) -> void:
+	if fighter(caster):
+		Events.mana_rolled.emit(fighter(caster), roll)
 
 
 @rpc("authority", "call_remote", "unreliable")

@@ -703,6 +703,7 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	out.forms = sheet.forms.duplicate()
 	out.breath = sheet.breath if not sheet.breath.is_empty() else String(Heritage.BREATH_OF.get(sheet.heritage, "Heat"))
 	out.con_value = sheet.value("CON")
+	out.dex_value = sheet.value("DEX")  # Raptor Pounce
 	out.feet = int(sheet.people().speed)
 	if "Compound Eyes" in out.traits:
 		out.spot_traps *= Talents.DWELLER_SIGHT
@@ -778,7 +779,8 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 			"sneaky": Catalog.has_quality(main, "Finesse") or Catalog.has_quality(main, "Precision") or Catalog.has_quality(main, "Ranged"),
 			"polearm": group in ["Polearm", "Spear"] or Catalog.has_quality(main, "Reach"), "dex": sheet.score("DEX"), "kensei": kensei,
 			"armour": weight, "heavy_weapon": Catalog.has_quality(main, "Heavy") or Catalog.bulky(main),
-			"main": String(hands.main), "light": Catalog.has_quality(main, "Light"), "materials": materials},
+			"main": String(hands.main), "light": Catalog.has_quality(main, "Light"), "materials": materials,
+			"dice": String(main.get("damage", ""))},
 	}
 
 

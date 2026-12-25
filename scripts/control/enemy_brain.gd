@@ -93,6 +93,11 @@ func _physics_process(delta: float) -> void:
 		fighter.intent.move = away.normalized()
 		fighter.intent.sprint = true
 		return
+	if fighter.has_effect("calmed"):
+		# Heady Scent, Calming Presence: it holds back until someone hurts it.
+		fighter.target = null
+		fighter.intent.move = Vector3.ZERO
+		return
 	if fighter.has_effect("eating"):
 		# A thrown treat (Beasts.toss): nothing else matters for a few seconds.
 		fighter.target = null
@@ -501,7 +506,7 @@ func _howl(gap: float) -> void:
 	Sfx.play("alarm", fighter, -4.0)
 	for hero in level.party_fighters():
 		if hero.is_up() and hero.flat_distance(fighter) < Nemeses.HOWL_REACH:
-			hero.add_dread_meter(maxf(Nemeses.HOWL - 0.1 * float(hero.data.get("wits", 0)), 0.2))
+			hero.add_dread_meter(maxf(Nemeses.HOWL - 0.1 * float(hero.data.get("wits", 0)), 0.2) * Heritage.dread_share(hero))  # advantage against fear
 
 
 func _pick_target(delta: float) -> Fighter:
