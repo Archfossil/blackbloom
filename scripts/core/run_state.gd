@@ -137,6 +137,8 @@ var light := Light.LANTERN
 var light_left: Array[float] = BURN.duplicate()
 ## Who holds the torch, as an index into the party. Everyone has a lantern on their belt.
 var bearer := 0
+## Dark on purpose: what was doused, so a hold of the light button lights it again, and finding a light doesn't.
+var doused := Light.DARK
 ## Counts down only while the party is somewhere dangerous.
 var patrol_in := PATROL_EVERY
 ## Soldiers and Followers: the support crew behind the party.
@@ -204,6 +206,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	lexicon.load_from(LEXICON_PATH)
 	boons.clear()
 	omen = 0
+	doused = Light.DARK
 	light = Light.LANTERN if purse < 0 else Light.DARK
 	bearer = 0
 	light_left = BURN.duplicate()
@@ -771,15 +774,43 @@ func spare(kind: Light) -> int:
 	return total
 
 
-## Torch to lantern and back. What you put away keeps what it had left. who: takes the torch in hand.
+## A tap of the light button: torch to lantern and back. With nothing to swap to, it douses the light, or lights
+## it again. What you put away keeps what it had left. who: takes the torch in hand.
 func switch_light(who := lead) -> void:
-	var other := Light.TORCH if light == Light.LANTERN else Light.LANTERN
-	if light == Light.DARK and not has_light(other):
-		other = Light.TORCH
-	if not has_light(other):
-		Events.say("You have no %s" % ("torches left" if other == Light.TORCH else "oil left"))
+	if light == Light.DARK:
+		douse_or_relight(who)
 		return
-	light = other
+	var other := Light.TORCH if light == Light.LANTERN else Light.LANTERN
+	if has_light(other):
+		_take_up(other, who)
+	else:
+		douse()
+
+
+## A hold of the light button: dark at once, or the light you doused back again (else the lantern, else a torch).
+func douse_or_relight(who := lead) -> void:
+	if light != Light.DARK:
+		douse()
+		return
+	for kind: Light in [doused, Light.LANTERN, Light.TORCH]:
+		if kind != Light.DARK and has_light(kind):
+			_take_up(kind, who)
+			return
+	Events.say("You have no light left")
+
+
+## Put the light out on purpose. It keeps what it had left.
+func douse() -> void:
+	if light == Light.DARK:
+		return
+	doused = light
+	light = Light.DARK
+	Events.say("You douse the torch" if doused == Light.TORCH else "You shutter the lanterns", Color("9a8a70"))
+
+
+func _take_up(kind: Light, who: int) -> void:
+	light = kind
+	doused = Light.DARK
 	bearer = who
 	if light_left[light] <= 0.0:
 		_refill(light)
@@ -794,7 +825,7 @@ func switch_light(who := lead) -> void:
 func find_light(kind: Light, who := lead) -> bool:
 	if not give({"kind": "torch" if kind == Light.TORCH else "oil"}, who):
 		return false
-	if light == Light.DARK and has_light(kind):
+	if light == Light.DARK and doused == Light.DARK and has_light(kind):
 		light = kind
 		bearer = lead
 		if light_left[kind] <= 0.0:

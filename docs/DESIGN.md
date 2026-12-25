@@ -231,7 +231,7 @@ The Scout's Deft Hands does it instantly from up to 10 m.
 
 How far off a hero notices a trap depends on PER, their light, their conditions and their pace: sprinting cuts it to 35% (`SPRINT_SIGHT`). A tripwire also gives the dungeon 1 Omen.
 
-**Light** (`run_state.gd`). Lanterns or one torch, burning in real time while you're in a level. G swaps, or LB + R3.
+**Light** (`run_state.gd`). Lanterns or one torch, burning in real time while you're in a level. G, or LB + R3: a tap swaps torch and lantern, or with only one of them douses it and lights it again; a 0.4 s hold douses whatever is lit, or lights again what was doused (`Run.douse_or_relight`, `Run.doused`). Doused light keeps its time, and a torch found while dark on purpose isn't lit.
 
 | | Lasts | Spare at the start | Reach | Spotting traps | Stealth | Hands |
 |---|---|---|---|---|---|---|

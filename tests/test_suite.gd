@@ -3024,6 +3024,23 @@ func _test_torch_hand() -> void:
 	Run.switch_light()
 	await ticks(2)
 	check(not level.heroes.any(func(h: Fighter) -> bool: return h.holds_torch), "lanterns leave everyone's hands free")
+	Run.switch_light()
+	check(Run.light == Run.Light.TORCH, "a tap more: the torch again")
+	var left := Run.light_left[Run.Light.TORCH]
+	Run.douse_or_relight()
+	await ticks(2)
+	check(Run.light == Run.Light.DARK and not level.heroes.any(func(h: Fighter) -> bool: return h.holds_torch), "a hold douses the torch: both hands free")
+	check(is_equal_approx(Run.light_left[Run.Light.TORCH], left), "and it keeps what it had left")
+	Run.find_light(Run.Light.TORCH)
+	check(Run.light == Run.Light.DARK, "dark on purpose: finding a torch doesn't light it")
+	Run.douse_or_relight()
+	check(Run.light == Run.Light.TORCH, "a hold again: the same torch, lit")
+	for member: Dictionary in Run.party:
+		member.case.lantern = false
+	Run.switch_light()
+	check(Run.light == Run.Light.DARK, "no lantern: a tap douses the torch")
+	Run.switch_light()
+	check(Run.light == Run.Light.TORCH, "and lights it again")
 	level.free()
 	var arena := _arena()
 	for row: Array in [["warrior", "shield_bash"], ["mage", "channel"], ["ranger", "volley"]]:

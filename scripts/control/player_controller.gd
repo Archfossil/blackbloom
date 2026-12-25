@@ -280,11 +280,25 @@ func _crawl(delta: float) -> void:
 			level.give_in()
 
 
+## Seconds the light button is held to douse the light, or light it again.
+const DOUSE_HOLD := 0.4
+var _light_held := -1.0
+
+
 func _move() -> void:
 	var stick := seat.move_vector()
 	var move := Vector3(stick.x, 0, stick.y).rotated(Vector3.UP, camera.heading())
 	if seat.just_pressed("light_swap") or (seat.just_pressed("crouch") and seat.pressed("modifier")):
-		Run.switch_light(level.heroes.find(fighter))
+		_light_held = 0.0  # a tap switches the light on letting go; a hold douses it or lights it again
+	elif _light_held >= 0.0:
+		if seat.pressed("light_swap") or (seat.pressed("crouch") and seat.pressed("modifier")):
+			_light_held += get_physics_process_delta_time()
+			if _light_held >= DOUSE_HOLD:
+				_light_held = -1.0
+				Run.douse_or_relight(level.heroes.find(fighter))
+		else:
+			_light_held = -1.0
+			Run.switch_light(level.heroes.find(fighter))
 	elif seat.just_pressed("crouch"):
 		crouching = not crouching
 		sprinting = false

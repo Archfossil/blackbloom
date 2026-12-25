@@ -758,7 +758,7 @@ func use_ability(ability: String) -> bool:
 		return false
 	if not hands_free_for(ability):
 		if brain is AllyBrain and not brain.active:
-			Events.say("That takes both hands. Put the torch away with [%s]" % Controls.label("light_swap"))
+			Events.say("That takes both hands. Hold [%s] to douse the torch" % Controls.label("light_swap"))
 		return false
 	var spec: Dictionary = Abilities.DATA[ability]
 	var quick := ArcanePaths.quick_cantrip(self, ability)  # the Bladesinger's Extra Attack

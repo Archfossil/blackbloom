@@ -341,7 +341,7 @@ func _draw_phase() -> void:
 	if kind == Run.Light.TORCH and level.heroes[Run.bearer] != _p().fighter:
 		fuel += ", held by %s" % level.heroes[Run.bearer].display_name
 	Ui.text(self, Vector2(size.x - 40, 76), fuel, 18, Color("e0913a") if kind == Run.Light.DARK or Run.light_left[kind] < 60.0 else Color(Ui.BONE, 0.9), Ui.RIGHT)
-	Ui.text(self, Vector2(size.x - 40, 100), "%d spare torch%s   %d oil   [%s] switch" % [Run.spare(Run.Light.TORCH), "" if Run.spare(Run.Light.TORCH) == 1 else "es",
+	Ui.text(self, Vector2(size.x - 40, 100), "%d spare torch%s   %d oil   [%s] switch, hold to douse" % [Run.spare(Run.Light.TORCH), "" if Run.spare(Run.Light.TORCH) == 1 else "es",
 		Run.spare(Run.Light.LANTERN), _p().seat.label("light_swap")], 16, Color(Ui.BONE, 0.6), Ui.RIGHT)
 	if _banner_time > 0.0:
 		var a := clampf(_banner_time, 0.0, 1.0)

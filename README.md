@@ -46,7 +46,7 @@ Their ring is on them, yours is on you: light the same side. **Flanks:** while l
 
 **Fallen friends:** hold interact to stabilize them, press it to carry them, and take them to the entrance, where porters wait. If you go down yourself you can crawl, or swap to another hero. With nobody standing, denizens finish off the fallen.
 
-**Light:** G (LB + R3) swaps lantern and torch. A torch is much brighter, but takes up a hand and shows you to everyone. Both burn down. The dark fills your dread meter, and light empties it.
+**Light:** G (LB + R3) swaps lantern and torch; hold it to douse your light, and again to light it. A torch is much brighter, but takes up a hand and shows you to everyone. Both burn down. The dark fills your dread meter, and light empties it.
 
 ## A run
 
