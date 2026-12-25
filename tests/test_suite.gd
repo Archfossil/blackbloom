@@ -48,7 +48,7 @@ const PARTS := {
 	"wizard": ["_test_wizard_sheet", "_test_wizard_duel", "_test_wizard_paths_sheet", "_test_wizard_paths_duel", "_test_mana_on_screen"],
 	"talents": ["_test_talents_sheet", "_test_talents_duel", "_test_talent_swap_sheet", "_test_talent_swap_screen"],
 	"talents2": ["_test_more_talents_sheet", "_test_more_talents_duel"],
-	"heritage": ["_test_heritage_sheet", "_test_heritage_duel", "_test_heritage_camp", "_test_heritage_more_sheet", "_test_heritage_more_duel", "_test_heritage_more_buttons", "_test_heritage_hybrids", "_test_heritage_road", "_test_heritage_more_camp", "_test_hit_dice", "_test_luck"],
+	"heritage": ["_test_heritage_sheet", "_test_heritage_duel", "_test_heritage_camp", "_test_heritage_more_sheet", "_test_heritage_more_duel", "_test_heritage_more_buttons", "_test_heritage_hybrids", "_test_heritage_road", "_test_heritage_more_camp", "_test_hit_dice", "_test_luck", "_test_grapple"],
 	"buttons": ["_test_buttons_sheet", "_test_buttons_screen"],
 	"crew": ["_test_crew_rules", "_test_crew_checkpoint", "_test_crew_town"],
 	"followers": ["_test_followers_rules", "_test_followers_level", "_test_elemental_savant"],
@@ -8201,7 +8201,7 @@ func _test_heritage_sheet() -> void:
 	var laid := HeroKits.buttons(dragon, null)
 	check("draconic_breath" in laid.abilities or "draconic_breath" in laid.specials or "draconic_breath" in laid.get("book", []), "it finds a button on the bar")
 	# Words.
-	check(Heritage.tag("Darkvision") == "in play" and Heritage.tag("Trance") == "words only" and Heritage.tag("Bear Hug") == "not in yet", "the creator tags each trait")
+	check(Heritage.tag("Darkvision") == "in play" and Heritage.tag("Trance") == "words only" and Heritage.tag("Born in the Saddle") == "not in yet", "the creator tags each trait")
 	for heritage: String in Rulebook.heritages():
 		for t: Array in Rulebook.heritages()[heritage].traits:
 			if String(t[0]) in Heritage.IN_PLAY and String(t[0]) in Heritage.WORDS:
@@ -8388,7 +8388,7 @@ func _test_heritage_more_sheet() -> void:
 	for pair: Array in [["Leonis", "roar"], ["Ferix", "bite"], ["Scrofa", "tusks"], ["Maaw Raask", "jaws"], ["Maaw Raask", "death_roll"],
 			["Dhampir", "fangs"], ["Kappa", "shell"], ["Ash Elf", "darkfire"], ["Painted Elf", "mirage"], ["Kasogo", "storm_trumpet"]]:
 		check(pair[1] in HeroKits.gear_moves(_of(pair[0])), "%s: %s" % pair)
-	check(Heritage.tag("Mirage") == "in play" and Heritage.tag("Levitation") == "words only" and Heritage.tag("Bear Hug") == "not in yet", "the creator's tags")
+	check(Heritage.tag("Mirage") == "in play" and Heritage.tag("Levitation") == "words only" and Heritage.tag("Born in the Saddle") == "not in yet", "the creator's tags")
 	for id: String in Heritage.ONCE:
 		check(Abilities.DATA.has(id), "%s has a button" % id)
 
@@ -9058,6 +9058,65 @@ func _test_luck() -> void:
 	arena.queue_free()
 
 
+func _test_grapple() -> void:
+	section("grappling")
+	get_tree().paused = false
+	var plain := HeroKits.buttons(_paladin(2), null)
+	var bear := HeroKits.buttons(_of("Grizzled Ursus", 2), null)
+	check("grapple" in plain.book and not "grapple" in plain.abilities, "everyone knows Grapple; it waits in the book for most")
+	check("grapple" in bear.abilities, "on the bar by itself for a Bear Hug")
+	var arena := _arena()
+	var hero := _hero_of(arena, "Tiriande Human")
+	var foe := _dummy(arena, Vector3(0, 0, -1.5))
+	await ticks(2)
+	hero.look_at(foe.global_position, Vector3.UP)
+	hero.rotation.x = 0.0
+	hero.target = foe
+	check(Grapple.press(hero) == "" and Grapple.grappled(foe) and foe.held_by == hero, "Grapple: the foe in front is held")
+	var left := float(foe.effects.grabbed)
+	check(left > 0.0 and left <= Grapple.HOLD + 0.01, "for 3s, as its standing allows")
+	foe.begin_attack(false)
+	check(foe.attack == null or foe.state != Fighter.State.WINDUP, "held, it can't swing")
+	check(not foe.use_ability("war_cry"), "nor use a move")
+	hero.data.athletics = 0
+	check(is_zero_approx(Grapple.speed(hero)), "the one holding stands still without Trained Athletics")
+	hero.data.athletics = 1
+	check(is_equal_approx(Grapple.speed(hero), Grapple.DRAG), "with it, they drag it at half pace")
+	var other := _dummy(arena, Vector3(2, 0, 0))
+	await ticks(1)
+	hero.take_damage(5.0, other, "Slash")
+	check(Grapple.grappled(foe), "a light blow on the holder doesn't shake it loose")
+	check(Grapple.press(hero) == "" and not Grapple.grappled(foe), "pressed again: let go")
+	check(Grapple.press(hero) == "Not yet", "once every 6s")
+	hero.war_waits["grapple"] = 0.0
+	Grapple.press(hero)
+	hero.stagger(0.5)
+	await ticks(2)
+	check(not Grapple.grappled(foe), "a stagger shakes it loose")
+	# Nothing to hold: a Nemesis, an ooze.
+	foe.data["nemesis"] = true
+	hero.war_waits["grapple"] = 0.0
+	check(Grapple.press(hero) == "Nothing to get hold of" and not Grapple.grappled(foe), "no grappling a Nemesis")
+	foe.data.erase("nemesis")
+	# Bear Hug: a squeeze, and longer.
+	var ursus := _hero_of(arena, "Grizzled Ursus", Vector3(6, 0, 0))
+	var prey := _dummy(arena, Vector3(6, 0, -1.5))
+	await ticks(2)
+	ursus.look_at(prey.global_position, Vector3.UP)
+	ursus.rotation.x = 0.0
+	ursus.target = prey
+	var hp := prey.hp
+	Grapple.press(ursus)
+	check(prey.hp < hp and float(prey.effects.grabbed) > Grapple.HOLD, "Bear Hug: a squeeze, held half as long again")
+	# Hand-to-Hand: it crushes what it holds.
+	ursus.data.talents = ["hand_to_hand"]
+	hp = prey.hp
+	for k in 70:
+		Grapple.tick(ursus, 1.0 / 60.0)
+	check(prey.hp < hp, "Hand-to-Hand: STR in Crush each second to the foe held")
+	arena.queue_free()
+
+
 func _test_mana_on_screen() -> void:
 	section("mana dice on screen")
 	get_tree().paused = false
@@ -9233,7 +9292,7 @@ func _test_buttons_sheet() -> void:
 	section("buttons on the sheet")
 	var sheet := _fighter(5)
 	var plain := HeroKits.fighter_moves(sheet)
-	check(plain.specials.size() == 2 and plain.abilities.size() <= HeroKits.BAR and Array(plain.book).is_empty(), "the class's own layout to start")
+	check(plain.specials.size() == 2 and plain.abilities.size() <= HeroKits.BAR and Array(plain.book) == ["grapple"], "the class's own layout to start, Grapple waiting in the book")
 	var x: String = plain.specials[0]
 	var first: String = plain.abilities[0]
 	var known: Array = Array(plain.specials) + Array(plain.abilities)
@@ -9244,10 +9303,10 @@ func _test_buttons_sheet() -> void:
 	bar[1] = ""
 	sheet.layout.bar = bar
 	moved = HeroKits.fighter_moves(sheet)
-	check(moved.abilities[1] == "" and Array(moved.book) == [plain.abilities[1]], "a button left empty: its move waits in the book")
+	check(moved.abilities[1] == "" and Array(moved.book) == [plain.abilities[1], "grapple"], "a button left empty: its move waits in the book")
 	sheet.layout.seen = known.filter(func(id: String) -> bool: return id != plain.abilities[1])
 	moved = HeroKits.fighter_moves(sheet)
-	check(moved.abilities[1] == plain.abilities[1] and Array(moved.book).is_empty(), "a move learned since takes the first empty button")
+	check(moved.abilities[1] == plain.abilities[1] and Array(moved.book) == ["grapple"], "a move learned since takes the first empty button")
 	sheet.layout.seen = known
 	bar[1] = "forgotten_move"
 	sheet.layout.bar = bar

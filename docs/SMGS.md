@@ -680,6 +680,21 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 10. A hungry night is already a short rest; a raid on one changes nothing more. It now gives back what a node secured does too, not only Hit Dice.
 - **Not in:** raids while lingering (the Profile Die isn't rolled again for the extra hours).
 
+## Rulings (2026-12-25, grappling)
+
+1. Every hero knows Grapple, a button laid out at a rest; it starts on the bar only for Bear Hug or Hand-to-Hand. A quick lunge at the locked foe, or the nearest in front.
+2. Foes make no saves: it lands on any foe in reach that can be held, for 3 s × the control share (elites and bosses less).
+3. Not a Nemesis (the game's "Large or larger"), nor an ooze. Ghosts, wraiths and elementals aren't in the game yet.
+4. A grappled foe only struggles: no moving, swinging, moves or casting. It's free when the time runs out or the hero is staggered; a light blow on the hero doesn't do it. Once every 6 s a hero.
+5. The one holding swings a one-handed or natural weapon, not a Heavy one or a bow. Grapple again or a dodge lets go. Without Trained Athletics they stand still; with it they drag the foe at half pace.
+6. Bear Hug: the grapple comes with a squeeze (a d4 of Crush) and holds half as long again.
+7. Hand-to-Hand: holds half as long again, and the foe takes the hero's STR in Crush each second.
+8. The Raask's Jaws grapple; Death Roll follows from it.
+9. Companions grapple only with Bear Hug or Hand-to-Hand, a foe going for a hurt or fallen friend.
+10. Escaping a foe's hold is unchanged.
+11. "GRAPPLED" over the foe, and a line when it breaks free.
+12. Out: the Shifter forms the game lacks and shield shoves. Won't Let Go isn't in the imported heritages, so it has nothing to attach to yet.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -739,7 +754,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - Resistances that magic gets round are imported (`resists_mundane`) but not used. Players don't spend Omen dice. Elite sections that need a monster not in the game yet.
 - Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class), Ritualist (with rituals) and Hybrid Class (with levels past 5). Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Divine rituals; a fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
-- Heritage traits still tagged "not in yet": those waiting on the Ritualist, the Inquisitor lifestyle, mounts, grappling and alchemy.
+- Heritage traits still tagged "not in yet": those waiting on the Ritualist, the Inquisitor lifestyle, mounts and alchemy.
 - Nemesis rituals from scrolls, and the Ritualist talent. The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
 - Town: Quarters between Terms, Promotions at Work, a Temple's Caretaker for Recovery, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.

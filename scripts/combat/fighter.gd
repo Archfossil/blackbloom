@@ -297,6 +297,7 @@ func _physics_process(delta: float) -> void:
 	MonsterMoves.tick_hold(self, delta)
 	Heritage.tick(self, delta)  # Regeneration, Horn Charge
 	Luck.tick(self)  # the Fortitudes' Luck
+	Grapple.tick(self, delta)  # dragging what they hold, Hand-to-Hand's grip
 	state_time += delta
 	if is_up():
 		_read_intent()
@@ -443,6 +444,8 @@ func casting() -> String:
 
 ## A monster winds up one of its moves (MonsterMoves): you can see it coming, and a stagger spoils it.
 func monster_cast(id: String, at: Fighter) -> void:
+	if Grapple.grappled(self):
+		return  # held by a hero: only struggling
 	_casting = id
 	move_target = at
 	cooldowns[id] = float(MonsterMoves.MOVES[id].cooldown)
@@ -674,6 +677,8 @@ func _consume_buffer() -> void:
 func begin_attack(heavy: bool) -> void:
 	if has_effect("shell"):
 		return  # pulled in: no swinging
+	if Grapple.grappled(self) or Grapple.hands_full(self):
+		return  # held, it can only struggle; holding, no two-handed swing
 	_prey = null
 	if ranged_mode and not in_stance():
 		guard = Dir.TOP
@@ -765,6 +770,8 @@ func use_ability(ability: String) -> bool:
 		return false  # a button left empty
 	if has_effect("shell") and ability != "shell":
 		return false  # pulled in: only coming out
+	if Grapple.grappled(self):
+		return false  # held by a hero: only struggling
 	if ability in Thrown.READY and not can_shoot():
 		if brain is AllyBrain and not brain.active:
 			Events.say("Nothing in hand to shoot with")
@@ -855,6 +862,7 @@ func _start(next: Attack) -> void:
 
 
 func _begin_dodge() -> void:
+	Grapple.let_go(self)  # a dodge lets go of whatever this hero holds
 	if has_effect("grabbed"):
 		MonsterMoves.struggle(self)  # held: a dodge is a wriggle
 		return
@@ -1669,7 +1677,7 @@ func _move(delta: float) -> void:
 				wish *= Feats.HOBBLED
 			if has_effect("quickened"):
 				wish *= Spells.QUICK_STEPS
-			wish *= Oaths.alacrity(self) * RoguePaths.speed(self) * ArcanePaths.speed(self) * Talents.speed(self) * Materials.speed(self) * Heritage.speed(self)
+			wish *= Oaths.alacrity(self) * RoguePaths.speed(self) * ArcanePaths.speed(self) * Talents.speed(self) * Materials.speed(self) * Heritage.speed(self) * Grapple.speed(self)
 			Talents.tick(self)  # Furious Charge
 			if has_effect("rooted") or has_effect("grabbed"):
 				wish = Vector3.ZERO

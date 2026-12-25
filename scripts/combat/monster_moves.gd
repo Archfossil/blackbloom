@@ -156,6 +156,8 @@ static func tick_hold(victim: Fighter, delta: float) -> void:
 	if victim.hold_kind.is_empty():
 		return
 	if not victim.has_effect("grabbed") or not victim.is_up():
+		if victim.hold_kind == "grappled" and victim.is_up():
+			Events.say("%s breaks free" % victim.display_name, Color("c8c0a8"))
 		release(victim)
 		return
 	if victim.held_by != null:
@@ -179,6 +181,8 @@ static func tick_hold(victim: Fighter, delta: float) -> void:
 
 ## Someone else's blow on whatever is holding a friend: it lets go.
 static func struck(holder: Fighter, source: Fighter) -> void:
+	if holder.faction == Fighter.Faction.PARTY:
+		return  # a hero's grapple: only a stagger shakes it loose (tick_hold)
 	if is_instance_valid(holder.holding) and source and source != holder.holding and not source.is_hostile_to(holder.holding):
 		var freed := holder.holding
 		release(freed)

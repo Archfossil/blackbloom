@@ -154,7 +154,7 @@ const IN_PLAY: Array[String] = [
 	"Old World Memory", "Diplomat", "Polished Finish", "Light Fingers", "Friend to All Creatures", "Counsel", "Seize the Day",
 	"Borderlander", "Velvet Glove", "Slow Metabolism", "Glutton", "Photosynthesis", "Harvest Hands", "Carrion Stomach",
 	"Huddle", "Overgrowth", "Many Masks", "Sworn", "Warding Charm", "Lingering Essence", "Forest Walker", "Star Navigator",
-	"Stone Speaker", "Survivor", "Honey-Keeper", "Tinker", "Snatch", "Patchwork Frame", "Lucky Break",
+	"Stone Speaker", "Survivor", "Honey-Keeper", "Tinker", "Snatch", "Patchwork Frame", "Lucky Break", "Bear Hug",
 ]
 const WORDS: Array[String] = [
 	"Climber", "Mimicry", "Green Speech", "Trance", "Word-Bound", "Trunk", "Long Memory", "Swimmer",
@@ -658,7 +658,7 @@ static func _rider(source: Fighter, foe: Fighter, swing: Attack, dealt: float) -
 	if source.has_effect("desert_fire") and foe.is_up():
 		foe.take_damage(3.5 * point, source, "Heat")  # Lingering Essence: Desert
 	if swing.feat == "jaws" and not large and foe.is_up():
-		foe.add_effect("rooted", ROUND * 0.5 * Spells.control_share(foe))  # grappled: Death Roll can follow
+		Grapple.seize(source, foe, ROUND * 0.5)  # grappled in the jaws: Death Roll can follow
 
 
 ## Gemstone Strike's element: the first of Heat, Cold, Shock and Radiant the foe doesn't resist.
@@ -1090,7 +1090,7 @@ static func _use(f: Fighter, id: String) -> String:
 			f.global_position = spot
 		"death_roll":
 			for foe in AbilityRunner.foes_within(f, 2.2):
-				if foe.has_effect("rooted"):
+				if foe.has_effect("rooted") or Grapple.grappled(foe) and foe.held_by == f:
 					foe.take_damage(7.0 * POINT * f.damage_mult * f.vigour(), f, "Rend")
 					knock_down(f, foe, "ROLLED")
 					return ""

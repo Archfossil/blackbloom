@@ -702,7 +702,12 @@ func _use_heritage(foe: Fighter) -> bool:
 		if known.call(id) and worthy and distance < Heritage.FAR_REACH and fighter.can_see(foe.chest()):
 			_try(id)
 			return true
-	if known.call("death_roll") and distance < 2.2 and foe.has_effect("rooted"):
+	if known.call("grapple") and distance < Grapple.REACH and Grapple.can_hold(foe) and not Grapple.grappled(foe) \
+			and float(fighter.war_waits.get("grapple", 0.0)) <= 0.0 and foe.target is Fighter and foe.target != fighter \
+			and (not (foe.target as Fighter).is_up() or (foe.target as Fighter).hp < (foe.target as Fighter).max_hp * 0.5):
+		_try("grapple")  # a foe going for a hurt or fallen friend
+		return true
+	if known.call("death_roll") and distance < 2.2 and (foe.has_effect("rooted") or Grapple.grappled(foe)):
 		_try("death_roll")
 		return true
 	if known.call("raptor_pounce") and distance > 1.8 and distance < Heritage.POUNCE_REACH + 1.0 and rng.randf() < 0.3:

@@ -537,6 +537,12 @@ Not yet: a playtest on two real machines.
 - **`HitDice.short_rest(f)`** spends them while the hero is missing at least `average` (an average roll plus CON, ×8), heals each through `Fighter.heal` (so a stable fallen hero gets up), rerolls 1s for Patchwork Frame, sets `kneeling` for `KNEEL` seconds, and emits `Events.hit_dice_rolled`. Called last in `NodeLevel._check_secured` (after the traits that heal) and on a hungry night in `Main` for everyone but the Carrion Stomachs.
 - **On screen:** the HUD shares the mana tray (`_mana` with `kind` "hit", `HitDice.COLOR`), adds a line for every hero, and draws the dice left as pips right of the health bar.
 
+## Grappling: `scripts/combat/grapple.gd`
+
+- **The button:** `grapple` (an `Abilities.DATA` entry, run by `AbilityRunner`) is in every hero's `gear_moves`; `lay_out` keeps it in `book` (`quiet`) unless `Grapple.is_grappler` (Bear Hug, Hand-to-Hand), so it reaches the bar only when set there at a rest. `press` seizes `Heritage._foe_ahead`, or lets go.
+- **The hold** is `MonsterMoves.hold` with the hero as holder and kind "grappled", so `tick_hold` ends it when the time runs out or the holder is staggered, falls or moves off; `struck` leaves a hero's grapple alone. `Grapple.grappled(f)` gates `Fighter.begin_attack`, `use_ability` and `monster_cast`; "grabbed" already stops it walking. A grappled foe's dodge is still a wriggle.
+- **The one holding:** `speed` (0, or `DRAG` with `data.athletics`, the STR (Athletics) tier), `hands_full` (no Heavy weapon or bow), `tick` (dragging the foe ahead, Hand-to-Hand's Crush), and `Fighter._begin_dodge` lets go. Bear Hug's squeeze is in `press`; `seize` makes holds longer. The Raask's Jaws call `seize`, and Death Roll looks for a foe this hero holds. `AllyBrain._use_heritage` grapples for a hurt friend.
+
 ## Elemental Savant: `Talents.savant`
 
 - In `Fighter._soaked`, just before resistances: a party fighter's blow from a foe or a trap, of a type, worth a die (`SAVANT_BLOW` of the health, or the last of it), turns into a Savant's chosen type when that lets more of it off (`Fighter.type_share`, the silent half of `_taken_from`). The Savant is any hero of `NodeLevel.heroes` within `SAVANT_REACH` with a Ready die and the `savant` clock run down (`WarPaths.ready`, `SAVANT_EVERY`); the die goes through `Spells.spend`, named for the tray.
@@ -709,6 +715,7 @@ Not yet: a playtest on two real machines.
 ## Buttons at a rest: `HeroKits.lay_out`, the buttons section of `scripts/main.gd`
 
 - **On the sheet:** `layout` is {x, y, bar (eight ids, "" for an empty button), seen}; empty means the class's own. `fighter_moves`, `rogue_moves` and `caster_moves` list everything a hero knows, and `lay_out` puts it on buttons: stored places first (if still known; never Y for a caster), then anything not in `seen` into the first empty button; the rest goes in `book`.
+- **Grapple** is known to everyone but held back in `book` for heroes who aren't grapplers (`lay_out`'s `quiet`).
 - **Empty buttons:** `specials` and `abilities` can hold "". `use_ability("")` does nothing, the HUD skips it, `has_move("")` is false, and a shield's bash takes an empty X. The AI finds its moves by id, and draws its bow or crossbow by name, not by X.
 - **Screens:** `_buttons_who`, `_buttons`, `_button_pick`, `_bind_button`, reached from the training yard, `_on_camped` and the road's `_camp`. `_moves_of` reads a Rogue's kit from their pack; `_bind_button` saves the whole layout and updates the hero in front of you (`_set_spells`, and `Exploits.refit` for a Rogue).
 

@@ -415,6 +415,7 @@ static func gear_moves(sheet: CharacterSheet, main: Variant = null) -> Array[Str
 	if sheet.has_talent("chef"):
 		out.append("eat_treat")  # not gear, but a button the same way
 	out.append_array(Heritage.moves(sheet))  # breath, claws, horn, a mutation's
+	out.append("grapple")  # everyone's; on the bar by itself only for a grappler (lay_out)
 	return out
 
 
@@ -457,6 +458,9 @@ static func lay_out(sheet: CharacterSheet, moves: Dictionary) -> Dictionary:
 	for id: String in Array(moves.specials) + Array(moves.abilities):
 		if not id in known:
 			known.append(id)
+	var quiet: Array[String] = []  # known, but waits in the book unless set on a button at a rest
+	if not Grapple.is_grappler(sheet):
+		quiet.append("grapple")
 	var slots: Array[String] = []  # X, Y, then the bar
 	slots.resize(2 + BAR)
 	slots.fill("")
@@ -464,7 +468,7 @@ static func lay_out(sheet: CharacterSheet, moves: Dictionary) -> Dictionary:
 		var specials: Array = Array(moves.specials).slice(0, 1 if caster else 2)
 		for k in specials.size():
 			slots[k] = specials[k]
-		var rest := known.filter(func(id: String) -> bool: return not id in specials)
+		var rest := known.filter(func(id: String) -> bool: return not id in specials and not id in quiet)
 		for k in mini(rest.size(), BAR):
 			slots[2 + k] = rest[k]
 	else:
@@ -475,7 +479,7 @@ static func lay_out(sheet: CharacterSheet, moves: Dictionary) -> Dictionary:
 				slots[k] = id
 		var seen: Array = sheet.layout.get("seen", [])
 		for id in known:
-			if id in slots or id in seen:
+			if id in slots or id in seen or id in quiet:
 				continue
 			for k in slots.size():
 				if slots[k].is_empty() and not (k == 1 and caster):
@@ -688,6 +692,7 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	out.arsenal_pbv = Rulebook.TRAINED * sheet.gear_tier("arsenal")
 	out.inspiration = Talents.inspiration(sheet)  # Inspiring Leader
 	out.str_value = sheet.value("STR")  # Hand-to-Hand
+	out.athletics = sheet.skill_tier("STR (Athletics)")  # Grapple: Trained drags what it holds
 	if sheet.has_talent("chef"):
 		out.treats = Talents.TREATS
 		out.treat_hp = Rulebook.TRAINED * maxi(sheet.skill_tier("INT (Crafting)"), 1)
