@@ -561,6 +561,7 @@ func enter_node(id: int) -> void:
 	_level.shrine_requested.connect(_on_shrine)
 	_level.camped.connect(func() -> void:
 		_sent_out = 0
+		_rites.clear()
 		_on_camped())
 	_level.rout_requested.connect(_on_rout)
 	_level.stranded.connect(_on_stranded)
@@ -882,10 +883,11 @@ func _on_shrine(shrine: Shrine, hero: Fighter) -> void:
 	var shapes: Array[String] = []
 	if feeding:
 		shapes.append(str(Run.nemesis.shape))
-	elif Nemeses.ritualist_here():
-		shapes.assign(Nemeses.open_shapes())
 	else:
 		shapes.append(shrine.shape)
+		for id in Nemeses.known_shapes():
+			if not id in shapes:
+				shapes.append(id)  # a ritual someone knows: the shrine is only the place
 	var who := _level.heroes.find(hero)
 	if not Run.nemesis_charges().is_empty():
 		lines.append("")
@@ -894,7 +896,7 @@ func _on_shrine(shrine: Shrine, hero: Fighter) -> void:
 		elif shapes.size() == 1:
 			lines.append("Or pour the dungeon's Tension into one hunter: %s. %s The dungeon calms, but it will find you, and it can't be killed for good." % [Nemeses.SHAPES[shapes[0]].name, Nemeses.SHAPES[shapes[0]].text])
 		else:
-			lines.append("Or pour the dungeon's Tension into one hunter. Your Cleric or Wizard knows every ritual: choose its shape. The dungeon calms, but it will find you, and it can't be killed for good.")
+			lines.append("Or pour the dungeon's Tension into one hunter. The shrine offers one ritual, and the others are ones you know: choose its shape. The dungeon calms, but it will find you, and it can't be killed for good.")
 			for id in shapes:
 				lines.append("%s | %s" % [Nemeses.SHAPES[id].name, Nemeses.SHAPES[id].text])
 		lines.append("The ritual takes ten minutes of your light, and 10 coin a point of Charge.")
@@ -1098,6 +1100,7 @@ const CAMP_WORK_TEXT := {
 	"Forage": "INT (Survival): Camp Supplies, the roll rounded down to tens (snares add more). A Quartermaster forages a d6 x 10 for each of their levels instead.",
 	"Scout ahead": "INT (Survival) against 15: see the next card of road before you draw it.",
 	"Repair": "INT (Crafting) against 15: the wagon's Armor up by 1, to 5 at most.",
+	"Call Back the Fallen": "The ritual, all night: 500 coin, 5 Hit Dice from the party and INT (Medicine) against 15. On a success the dead hero is back with 1 health and 3 Exhaustion.",
 }
 
 ## What happens when the road home ends: the pay, or the sale.
@@ -1204,6 +1207,8 @@ func _next_leg() -> void:
 		lines.append("%s: %s (%s, Rank %d)" % ["Next" if i == 0 else "Then", card.name, card.suit, card.rank])
 	if j.known == 0 and not j.deck.is_empty() and j.land_read == j.deck[0] and j.land_read_on == Run.day():
 		lines.append("Next: a %s card. The land says so." % JourneyCards.DATA[j.deck[0]].suit)
+	if j.known == 0 and not j.deck.is_empty() and j.augury == j.deck[0]:
+		lines.append("Next: %s. The moon said so%s." % [Rituals.omen_of(j.augury), ": %s" % JourneyCards.DATA[j.augury].name if j.augury_named else ""])
 	if j.legs > 0:
 		lines.append("Another leg before camp costs everyone %d Exhaustion." % j.next_cost())
 	var entries: Array = [["Take the road", func() -> void: _show_card(j.draw())]]
@@ -1277,6 +1282,8 @@ func _enter_road(id: String) -> void:
 	_axle_checked = false
 	_grove_rest = false
 	_welcome = -1
+	_rites.clear()
+	_calling_back = -1
 	_webs_seen = false
 	var level := JourneyLevel.open_leg(id)
 	level.finished.connect(func(_secured: bool) -> void: _next_leg.call_deferred())
@@ -1563,6 +1570,7 @@ func _camp() -> void:
 	entries.append_array(_forge_entry(_camp))
 	entries.append_array(_ranger_entries(_camp))
 	entries.append_array(_heritage_entries(_camp))
+	entries.append_array(_ritual_entries(_camp))
 	entries.append(["Buttons", _buttons_who.bind(_camp)])
 	if _any_talents():
 		entries.append(["Talents", _talents_who.bind(_camp)])
@@ -1592,6 +1600,9 @@ func _choose_work(key: int) -> void:
 			"Repair":
 				bonus = " (%s)" % Journey.bonus_text(Run.party[i].data, "INT (Crafting)")
 		entries.append(["%s%s%s" % [task, bonus, "  (now)" if _work.get(key, "") == task else ""], func() -> void:
+			if _work.get(key, "") == CALL_BACK_TASK:
+				_calling_back = -1  # the ritual is off
+				_rites.erase("call_back_the_fallen")
 			_work[key] = task
 			_camp.call_deferred(), "[color=#d8b65a]%s[/color]\n%s" % [task, CAMP_WORK_TEXT[task]]])
 	_ask("What does %s do tonight?" % name, ["One task before sleeping."] as Array[String], entries, _camp)
@@ -1662,10 +1673,10 @@ func _sleep() -> void:
 	var j := Run.journey
 	j.done.append("camped")
 	Run.earn(Run.EXP_DAY, "road:%d" % Run.day())
-	var night := j.camp(_grove_rest, _keeper() >= 0, _welcome >= 0)
+	var night := j.camp(_grove_rest, _keeper() >= 0, _welcome >= 0, _rites.has("moonlit_vigil") or _rites.has("grove_sanctuary"))
 	_night = night
 	if night.found:
-		var watched := _work.values().has("Keep watch")
+		var watched := _work.values().has("Keep watch") or _rites.has("alarm_ward")
 		_night["broken"] = not watched  # nobody watching: the raid breaks the rest (a Partial Rest)
 		(_level as JourneyLevel).raid(watched)
 		_tell("In the night", ["Something finds the camp in the %s hour (the Profile Die rolled %d)." % [_ordinal(night.hour), night.roll],
@@ -1728,6 +1739,10 @@ func _after_the_night() -> void:
 		var scavengers := level.rest_party(func(i: int) -> bool: return Heritage.trait_in(Run.party[i].data, "Carrion Stomach"))
 		if scavengers > 0:
 			lines.append("Except a Ferix: carrion will do, and they sleep well.")
+		if _rites.has("moonlit_vigil"):
+			for hero in level.heroes:
+				hero.spent["hit_dice"] = maxi(int(hero.spent.get("hit_dice", 0)) - 1, 0)  # the moon's circle: 1 Hit Die back
+			lines.append("The Moonlit Vigil gives everyone a Hit Die back.")
 		level.short_rest()  # Hit Dice and the like; the Ferix rested already, with nothing left to spend
 		lines.append("A short rest all the same: Hit Dice for the wounds.")
 	elif _night.get("broken", false):
@@ -1742,6 +1757,10 @@ func _after_the_night() -> void:
 	else:
 		level.rest_party()
 		lines.append("Everyone sleeps: wounds and Exhaustion are gone.")
+	for key: int in _work:
+		if _work[key] == CALL_BACK_TASK and key < KEEPER_TASK:
+			lines.append(_call_back(key, j))
+			break
 	j.rest()
 	lines.append("Dawn. Profile %d. %d Camp Supplies left." % [j.profile, j.supplies])
 	_ask("Morning", lines, [["Go on", func() -> void: pass], ["Stay another 8 hours (%d Camp Supplies, Profile -1)" % j.needed(j.eats()), _linger]])
@@ -2909,11 +2928,72 @@ func _outfitter(note := "") -> void:
 		if Run.party[i].alive:
 			var sheet := CharacterSheet.from_dict(Run.party[i].data.sheet)
 			entries.append(["Arms and armour for %s (%s)" % [sheet.name, sheet.job], _arms.bind(i, "")])
+	entries.append(["Ritual scrolls", _scroll_shop.bind("")])
+	for i in Run.party.size():
+		if Run.party[i].alive and Run.party[i].data.has("sheet") and not Rituals.for_sale(Run.party[i].data.sheet).is_empty():
+			entries.append(["Ritual books for %s (Ritualist)" % Run.party[i].data.name, _ritual_books.bind(i, "")])
 	var pitted := _corroded()
 	if pitted > 0:
 		entries.append(["Scour the ooze's acid off your weapons (%d coin)" % (_cost(SHOP.scour) * pitted), _scour])
 	entries.append(["That's all", func() -> void: pass])
 	_ask("The outfitter", lines, entries)
+
+
+## Scrolls of every ritual that's in: anyone reads one once, at a camp's fire.
+func _scroll_shop(note: String) -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("A scroll holds one ritual. Anyone can perform it once, in half the time, and it crumbles. The components are still paid at the fire. You have %d coin." % Run.coins)
+	var entries: Array = []
+	for id: String in Rituals.DATA:
+		var r: Dictionary = Rituals.DATA[id]
+		var price := _cost(int(r.market))
+		entries.append(["%s (%d coin)" % [r.name, price], func() -> void:
+			if Run.coins < price:
+				_scroll_shop.call_deferred("You can't pay for that.")
+				return
+			var who := _spread(Rituals.scroll(id))
+			if who < 0:
+				_scroll_shop.call_deferred("There's no room for it in anyone's pack.")
+				return
+			Run.coins -= price
+			Sfx.play("coin")
+			_scroll_shop.call_deferred("Bought: a scroll of %s, in %s's pack." % [r.name, Run.party[who].data.name]),
+			"[color=#d8b65a]%s[/color]  (level %d, %s)\n%s\nAt a %s camp. %d coin of components." % [r.name, r.level, ", ".join(r.sources), r.text,
+				{"road": "road", "dungeon": "dungeon", "any": "road or dungeon"}[r.where], r.coin]])
+	entries.append(["Back", _outfitter.bind("")])
+	_ask("Ritual scrolls", lines, entries, _outfitter.bind(""))
+
+
+## The Ritualist buys a ritual book and masters what's in it.
+func _ritual_books(i: int, note: String) -> void:
+	var sheet := _sheet_of(i)
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("%s can master any %s ritual of level %d or lower from a book, for its Market Price. You have %d coin." % [sheet.name,
+		Spells.SOURCES[sheet.job], Rituals.highest(sheet.job, sheet.level), Run.coins])
+	var known := Rituals.known(Run.party[i].data)
+	var entries: Array = []
+	for id in Rituals.for_sale(sheet.to_dict()):
+		if id in known:
+			continue
+		var r: Dictionary = Rituals.DATA[id]
+		var price := _cost(int(r.market))
+		entries.append(["%s (%d coin)" % [r.name, price], func() -> void:
+			if Run.coins < price:
+				_ritual_books.call_deferred(i, "You can't pay for that.")
+				return
+			Run.coins -= price
+			sheet.mastered.append(id)
+			_set_sheet(i, sheet)
+			Sfx.play("coin")
+			_ritual_books.call_deferred(i, "%s masters %s." % [sheet.name, r.name]), "[color=#d8b65a]%s[/color]  (level %d)\n%s" % [r.name, r.level, r.text]])
+	if entries.is_empty():
+		lines.append("%s knows every one already." % sheet.name)
+	entries.append(["Back", _outfitter.bind("")])
+	_ask("Ritual books", lines, entries, _outfitter.bind(""))
 
 
 ## Points of corrosion (MonsterMoves.corrode) on the party's weapons.
@@ -3909,6 +3989,20 @@ func _caster_growth(i: int) -> void:
 		_ask("%s: a new %s" % [sheet.name, "cantrip" if cantrips else "spell"], ["Choose a %s. Known: %s." % [kind,
 			", ".join(sheet.spells.map(Spells.spell_name)) if not sheet.spells.is_empty() else "none yet"]] as Array[String], entries)
 		return
+	if sheet.rituals.size() < Rituals.known_count(sheet.job, sheet.level):
+		var rites: Array = []
+		for id in Rituals.choosable(sheet.job, sheet.level):
+			if id in sheet.rituals:
+				continue
+			rites.append(["%s: %s" % [Rituals.ritual_name(id), Rituals.DATA[id].text], func() -> void:
+				sheet.rituals.append(id)
+				_set_sheet(i, sheet)
+				_trained_lines.append("%s masters %s." % [sheet.name, Rituals.ritual_name(id)])
+				_caster_growth.call_deferred(i)])
+		if not rites.is_empty():
+			_ask("%s: a new ritual" % sheet.name, ["Choose a ritual of level %d or lower. Known: %s." % [Rituals.highest(sheet.job, sheet.level),
+				", ".join(sheet.rituals.map(Rituals.ritual_name)) if not sheet.rituals.is_empty() else "none yet"]] as Array[String], rites)
+			return
 	var before := sheet.spells.duplicate()
 	sheet.tidy_spells()
 	for id in sheet.spells:
@@ -4317,11 +4411,255 @@ func _on_camped() -> void:
 	entries.append_array(_forge_entry(_on_camped))
 	entries.append_array(_ranger_entries(_on_camped))
 	entries.append_array(_heritage_entries(_on_camped))
+	entries.append_array(_ritual_entries(_on_camped))
 	entries.append(["Buttons", _buttons_who.bind(_on_camped)])
 	if _any_talents():
 		entries.append(["Talents", _talents_who.bind(_on_camped)])
 	entries.append(["Go on", func() -> void: pass])
 	_ask("The camp", ["The fire is low. Before you go on, a Cleric can pray over other spells, a Wizard study their spellbook, and anyone can change which move is on which button."] as Array[String], entries, func() -> void: pass)
+
+
+# --- Rituals, at a camp's fire ---
+
+## Rituals performed at this camp: id -> who. A road camp's last until the next card; a dungeon camp's until the next.
+var _rites := {}
+## The dead hero Call Back the Fallen is for tonight, or -1.
+var _calling_back := -1
+const CALL_BACK_TASK := "Call Back the Fallen"
+
+
+func _ritual_place() -> String:
+	return "road" if _level is JourneyLevel else "dungeon"
+
+
+## The fire's Rituals entry, when anyone here knows a ritual for this kind of camp or carries a scroll of one.
+func _ritual_entries(back: Callable) -> Array:
+	if _ritual_options().is_empty():
+		return []
+	return [["Rituals", _rituals.bind(back, "")]]
+
+
+## Everything that could be performed here: [who, ritual id, the scroll or {}]. Known Nemesis rituals are
+## the shrine's business; their scrolls work at any dungeon camp.
+func _ritual_options() -> Array:
+	var place := _ritual_place()
+	var out: Array = []
+	for i in mini(_level.heroes.size(), Run.party.size()):
+		if not Run.party[i].alive or _level.heroes[i].state == Fighter.State.DEAD:
+			continue
+		for id in Rituals.known(Run.party[i].data):
+			if Rituals.fits(id, place) and not Rituals.is_nemesis(id):
+				out.append([i, id, {}])
+	for pair: Array in Rituals.scrolls():
+		var i: int = pair[0]
+		if i < _level.heroes.size() and _level.heroes[i].state != Fighter.State.DEAD and Rituals.fits(String(pair[1].ritual), place):
+			out.append([i, String(pair[1].ritual), pair[1]])
+	return out
+
+
+func _rituals(back: Callable, note: String) -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("Rituals cost no mana: only time, and coin for the components. Anyone can read a scroll, once. You have %d coin." % Run.coins)
+	var entries: Array = []
+	for option: Array in _ritual_options():
+		var who: int = option[0]
+		var id: String = option[1]
+		var scroll: Dictionary = option[2]
+		var r: Dictionary = Rituals.DATA[id]
+		var why := _ritual_blocked(who, id, scroll)
+		var label := "%s%s: %s%s" % [Run.party[who].data.name, " reads a scroll" if not scroll.is_empty() else "", r.name,
+			" (%d coin)" % r.coin if int(r.coin) > 0 else ""]
+		var about := "[color=#d8b65a]%s[/color]  (level %d, %s)\n%s\n%s" % [r.name, r.level, ", ".join(r.sources), r.text,
+			"Key Skill: %s." % Rituals.best_skill(id, Run.party[who].data)]
+		if why:
+			entries.append(["%s  (%s)" % [label, why], _rituals.bind(back, why), about])
+		else:
+			entries.append([label, _begin_ritual.bind(who, id, scroll, back), about])
+	entries.append(["Back", back])
+	_ask("Rituals", lines, entries, back)
+
+
+## Why this can't be performed now, or "".
+func _ritual_blocked(who: int, id: String, scroll: Dictionary) -> String:
+	var r: Dictionary = Rituals.DATA[id]
+	if Run.coins < int(r.coin):
+		return "not enough coin"
+	if _rites.has(id) and not id in ["tongues_of_ink"]:
+		return "done here already"
+	match id:
+		"lunar_augury":
+			if Run.journey == null or Run.journey.deck.is_empty():
+				return "no road left to read"
+		"preserve_the_fallen":
+			if Run.party.all(func(m: Dictionary) -> bool: return not m.alive or Rituals.preserved(m)):
+				return "everyone is made ready already"
+		"speak_with_the_departed":
+			if _untold().is_empty():
+				return "nothing left to ask about"
+		"call_back_the_fallen":
+			if _fallen().is_empty():
+				return "nobody to call back"
+			if _party_hit_dice() < Rituals.CALL_BACK_DICE:
+				return "the party has fewer than %d Hit Dice left" % Rituals.CALL_BACK_DICE
+	if Rituals.is_nemesis(id):
+		var shape := String(r.nemesis)
+		if Run.nemesis.is_empty() and not shape in Nemeses.open_shapes():
+			return "too strong for you yet"
+		if Run.nemesis_charges().is_empty():
+			return "too little Tension, or coin"
+	return ""
+
+
+func _begin_ritual(who: int, id: String, scroll: Dictionary, back: Callable) -> void:
+	if Rituals.is_nemesis(id):
+		var entries: Array = []
+		for charge in Run.nemesis_charges():
+			entries.append(["Charge %d (Tension -%d, %d coin)" % [charge, roundi(charge * Nemeses.PER_CHARGE), charge * Nemeses.COIN_PER_CHARGE], func() -> void:
+				if not scroll.is_empty():
+					Run.remove_find(scroll)
+				var feeding := not Run.nemesis.is_empty()
+				Run.call_nemesis(String(Rituals.DATA[id].nemesis), charge, who)
+				Sfx.play("alarm", null, -8.0)
+				var hunter: String = Nemeses.SHAPES[Run.nemesis.shape].name
+				Events.say(("%s grows stronger. Charge %d." if feeding else "Somewhere below, %s wakes. Charge %d.") % [hunter, Run.nemesis.charge], Lexicon.COLOR.nemesis)
+				_rituals.call_deferred(back, "%s reads the scroll, and it crumbles. %s %s." % [Run.party[who].data.name, hunter, "grows" if feeding else "wakes"])])
+		entries.append(["Back", _rituals.bind(back, "")])
+		_ask(Rituals.ritual_name(id), [Rituals.DATA[id].text, "Choose the Charge: the Tension it takes, and 10 coin a point."] as Array[String], entries, _rituals.bind(back, ""))
+		return
+	if id == "call_back_the_fallen":
+		var entries: Array = []
+		for dead in _fallen():
+			entries.append([Run.party[dead].data.name, func() -> void:
+				_calling_back = dead
+				_rites[id] = who
+				_work[who] = CALL_BACK_TASK
+				if not scroll.is_empty():
+					Run.remove_find(scroll)
+				_rituals.call_deferred(back, "Tonight %s works to call %s back: the night's task. The coin and Hit Dice are spent at dawn." % [
+					Run.party[who].data.name, Run.party[dead].data.name])])
+		entries.append(["Back", _rituals.bind(back, "")])
+		_ask(Rituals.ritual_name(id), ["Whose body?"] as Array[String], entries, _rituals.bind(back, ""))
+		return
+	_perform(who, id, scroll, back)
+
+
+func _perform(who: int, id: String, scroll: Dictionary, back: Callable) -> void:
+	var r: Dictionary = Rituals.DATA[id]
+	var name: String = Run.party[who].data.name
+	if not scroll.is_empty():
+		Run.remove_find(scroll)
+	Run.coins -= int(r.coin)
+	_rites[id] = who
+	if _ritual_place() == "dungeon":
+		Run.pass_time(float(r.minutes) * 60.0 * (0.5 if not scroll.is_empty() else 1.0))  # a scroll takes half the time
+	var result := [true, 0]
+	if r.get("check", false):
+		var skill := Rituals.best_skill(id, Run.party[who].data)
+		result = _roller().hero_test(who, skill, int(r.get("dc", 0)), Rituals.helped(who, skill))
+	var said := ""
+	match id:
+		"alarm_ward":
+			said = "A line of salt rings the camp. Tonight counts as watched."
+		"moonlit_vigil":
+			said = "A circle of silver-dusted earth. No beast will find the camp tonight."
+		"grove_sanctuary":
+			said = "Roots and marks ring the camp. Nothing will find you tonight."
+		"lunar_augury":
+			var j := Run.journey
+			j.augury = j.deck[0]
+			j.augury_named = int(result[1]) >= Rituals.AUGURY_NAMES
+			var card: Dictionary = JourneyCards.DATA[j.augury]
+			said = "The smoke shows %s (%d)%s." % [Rituals.omen_of(j.augury), result[1], ": %s, %s" % [card.name, card.suit] if j.augury_named else ""]
+		"tongues_of_ink":
+			Run.party[who]["tongues"] = Rituals.TONGUES_SECONDS
+			_level.heroes[who].effects["tongues"] = Rituals.TONGUES_SECONDS
+			said = "%s understands every tongue for an hour." % name
+		"preserve_the_fallen":
+			for member: Dictionary in Run.party:
+				member["preserved"] = Run.day() + Rituals.PRESERVED_DAYS
+			said = "Oils and wrappings, ready for any of you. For %d days, nobody rises in the Hollow King's court." % Rituals.PRESERVED_DAYS
+		"speak_with_the_departed":
+			var told: Array[String] = []
+			for node: Dictionary in _untold().slice(0, int(result[1]) / Rituals.DEPARTED_PER):
+				node["told"] = true
+				told.append(str(node.name))
+			said = "The dead answer %d question%s (%d)%s" % [told.size(), "" if told.size() == 1 else "s", result[1],
+				": %s. Their traps and hidden doors will show when you go in." % ", ".join(told) if not told.is_empty() else ", and say nothing of use."]
+	Events.say("%s performs %s." % [name, r.name], Rituals.COLOR)
+	_rituals.call_deferred(back, "%s%s performs %s. %s" % [name, " reads the scroll, and it crumbles:" if not scroll.is_empty() else "", r.name, said])
+
+
+## Whoever rolls the checks here: the road's dice on the road, the town's hidden ones elsewhere.
+func _roller() -> Journey:
+	return Run.journey if Run.journey else _dice
+
+
+## Rooms on the chart you haven't been to and the dead haven't told you of, nearest layers first.
+func _untold() -> Array:
+	if Run.map == null:
+		return []
+	var out: Array = Run.map.nodes.filter(func(n: Dictionary) -> bool:
+		return n.status == DungeonMap.Status.UNKNOWN and not n.get("told", false) and not n.has("memory"))
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.layer) < int(b.layer))
+	return out
+
+
+## The party's dead who could be called back: a body, and not past raising.
+func _fallen() -> Array[int]:
+	var out: Array[int] = []
+	for i in Run.party.size():
+		if not Run.party[i].alive and not Run.party[i].lost and int(Run.party[i].deaths) < Run.RAISE_LIMIT:
+			out.append(i)
+	return out
+
+
+## Hit Dice left among the living, here and now.
+func _party_hit_dice() -> int:
+	var out := 0
+	for hero in _level.heroes:
+		if hero.state != Fighter.State.DEAD:
+			out += HitDice.left(hero)
+	return out
+
+
+## The night's work of Call Back the Fallen: the coin and 5 Hit Dice, from those with the most left, and the check.
+func _call_back(who: int, j: Journey) -> String:
+	var dead := _calling_back
+	_calling_back = -1
+	_work[who] = CAMP_WORK[0]
+	var r: Dictionary = Rituals.DATA["call_back_the_fallen"]
+	var name: String = Run.party[who].data.name
+	if dead < 0 or Run.party[dead].alive or Run.coins < int(r.coin) or _party_hit_dice() < Rituals.CALL_BACK_DICE:
+		return "%s can't finish the ritual: the coin or the Hit Dice aren't there." % name
+	Run.coins -= int(r.coin)
+	for d in Rituals.CALL_BACK_DICE:
+		var giver: Fighter = null
+		for hero in _level.heroes:
+			if hero.state != Fighter.State.DEAD and HitDice.left(hero) > 0 and (giver == null or HitDice.left(hero) > HitDice.left(giver)):
+				giver = hero
+		giver.spent["hit_dice"] = int(giver.spent.get("hit_dice", 0)) + 1
+	var skill := Rituals.best_skill("call_back_the_fallen", Run.party[who].data)
+	var result := j.hero_test(who, skill, int(r.dc), Rituals.helped(who, skill))
+	var back_name: String = Run.party[dead].data.name
+	if not result[0]:
+		return "%s works all night to call %s back (%d against %d). The heart doesn't start." % [name, back_name, result[1], r.dc]
+	var member: Dictionary = Run.party[dead]
+	member.alive = true
+	member.hp = Rituals.CALL_BACK_HEALTH
+	member.exhaustion = maxf(float(member.exhaustion), Rituals.CALL_BACK_EXHAUSTION)
+	member.dread = 0.0
+	member.dread_meter = 0.0
+	if dead < _level.heroes.size():
+		var hero := _level.heroes[dead]
+		hero.visible = true
+		hero.process_mode = Node.PROCESS_MODE_INHERIT
+		hero.rise(Rituals.CALL_BACK_HEALTH)
+		hero.exhaustion = member.exhaustion
+	Events.say("%s breathes again" % back_name, Rituals.COLOR)
+	return "%s works all night (%d against %d), and before dawn %s's heart starts: back with 1 health and %d Exhaustion." % [
+		name, result[1], r.dc, back_name, int(Rituals.CALL_BACK_EXHAUSTION)]
 
 
 # --- Heritage choices at the fire ---

@@ -105,6 +105,11 @@ var essence := ""                    ## Lingering Essence: how Mirage works (Her
 var sworn := ""                      ## Sworn: the friend's name, "" for the first other hero
 var charms: Array[String] = []       ## Warding Charm: who carries one
 var luck := 0                        ## Luck (0 to 5), carried between runs
+## Rituals (Rituals.DATA): a Cleric's or Wizard's class rituals, chosen up to Rituals Known; those the
+## Ritualist bought; and the Source a Grove Rites Elf chose at their first fire ("" until then).
+var rituals: Array[String] = []
+var mastered: Array[String] = []
+var grove := ""
 
 
 # --- Choices ---
@@ -332,6 +337,7 @@ func _ambition_default() -> String:
 func tidy_feats() -> void:
 	if not Spells.casts_spells(job):
 		spells.clear()
+		rituals.clear()
 	if Spells.styles(job).is_empty():
 		style = ""
 	if job != "Wizard":
@@ -427,6 +433,22 @@ func tidy_spells() -> void:
 		if not id in ordered:
 			ordered.append(id)
 	spells = ordered
+	tidy_rituals()
+
+
+## Class rituals up to the table's Rituals Known, keeping what was chosen.
+func tidy_rituals() -> void:
+	var open := Rituals.choosable(job, level)
+	var kept: Array[String] = []
+	for id in rituals:
+		if id in open and not id in kept and kept.size() < Rituals.known_count(job, level):
+			kept.append(id)
+	for id in open:
+		if kept.size() >= Rituals.known_count(job, level):
+			break
+		if not id in kept:
+			kept.append(id)
+	rituals = kept
 
 
 ## The colours a caster draws on beyond their class's own: the Wizard's second, and from level 3
@@ -909,7 +931,7 @@ func to_dict() -> Dictionary:
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
 		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout, "shopped": shopped, "bought": bought, "waiting": waiting, "debts": debts, "injuries": injuries, "crafting": crafting, "beast": beast, "kennel": kennel,
 		"mutation": mutation, "mutation_rolled": mutation_rolled, "mutation_owed": mutation_owed, "forms": forms, "breath": breath, "ambition": ambition, "hybrid": hybrid,
-		"mask": mask, "essence": essence, "sworn": sworn, "charms": charms, "luck": luck}
+		"mask": mask, "essence": essence, "sworn": sworn, "charms": charms, "luck": luck, "rituals": rituals, "mastered": mastered, "grove": grove}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -972,6 +994,9 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.essence = str(from.get("essence", ""))
 	sheet.sworn = str(from.get("sworn", ""))
 	sheet.luck = clampi(int(from.get("luck", 0)), 0, Luck.MOST)
+	sheet.rituals.assign(from.get("rituals", []))
+	sheet.mastered.assign(from.get("mastered", []))
+	sheet.grove = String(from.get("grove", ""))
 	sheet.charms.assign(Array(from.get("charms", [])).map(func(n: Variant) -> String: return str(n)))
 	var bench: Dictionary = from.get("crafting", {})
 	if not bench.is_empty():
@@ -988,6 +1013,8 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 			or sheet.job == "Rogue" and sheet.specialties.is_empty():
 		sheet.tidy_feats()  # saved before Fighters had Feats, casters an Oath or Domain, or Rogues Specialist
 	sheet.tidy_heritage()  # saved before heritage traits were in
+	if not from.has("rituals"):
+		sheet.tidy_rituals()  # saved before rituals were in
 	return sheet
 
 

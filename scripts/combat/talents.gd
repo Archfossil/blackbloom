@@ -34,6 +34,8 @@ const DATA := {
 		"text": "+1 WIS or ATT. Spells you shoot reach 15m further."},
 	"elemental_savant": {"name": "Elemental Savant", "list": "Magic", "casts": true, "choice": "type", "again": true,
 		"text": "When a heavy blow lands on you or a friend within 18m, a mana die turns its damage into your type, if they resist that and not the blow's own. Once every 6s."},
+	"ritualist": {"name": "Ritualist", "list": "Magic", "casts": true,
+		"text": "Buy any ritual of your Source, no higher than you cast, at a town's outfitter for its Market Price: you know it from then on."},
 	"spiritual_fortitude": {"name": "Spiritual Fortitude", "list": "Magic",
 		"text": "Once a minute, chains, a curse or Blight that lands on you is shrugged off at once. Under one of them, 1 Luck every 6s."},
 	"armor_expert": {"name": "Armor Expert", "list": "Martial", "scores": {"STR": 13},

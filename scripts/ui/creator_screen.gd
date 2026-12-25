@@ -310,6 +310,10 @@ func _calling_choices() -> Array[Dictionary]:
 					var now := sheet.chosen_spells(cantrips)
 					sheet.spells[sheet.spells.find(now[k])] = v,
 				"about": _about_spell, "name": Spells.spell_name})
+	for k in sheet.rituals.size():
+		out.append({"title": "Ritual %d" % (k + 1), "get": func() -> String: return sheet.rituals[k] if k < sheet.rituals.size() else "",
+			"options": Rituals.choosable(sheet.job, sheet.level).filter(func(id: String) -> bool: return id == sheet.rituals[k] or not id in sheet.rituals),
+			"set": func(v: String) -> void: sheet.rituals[k] = v, "about": _about_ritual, "name": Rituals.ritual_name})
 	if sheet.job == "Fighter":
 		for k in sheet.feats.size():
 			out.append({"title": "Feat %d" % (k + 1), "get": func() -> String: return sheet.feats[k],
@@ -803,6 +807,11 @@ func _about_faction_of(faction: String) -> String:
 		if f.faction == faction:
 			return "[color=%s]%s[/color] (%s)\nPays double for %s, half for %s. Won't touch %s." % [GOLD, f.faction, f.colour, f.favours, f.reduced, f.rejects]
 	return ""
+
+
+func _about_ritual(id: String) -> String:
+	var r: Dictionary = Rituals.DATA[id]
+	return "[color=%s]%s[/color]  (ritual, level %d, %s)\n%s\n%d coin of components, %d minutes, at a camp's fire." % [GOLD, r.name, r.level, ", ".join(r.sources), r.text, r.coin, r.minutes]
 
 
 func _about_spell(id: String) -> String:

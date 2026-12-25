@@ -29,7 +29,7 @@ const SHAPES := {
 		"look": {"form": "hound", "model": "hound", "body": Color("161417"), "trim": Color("3a2a1c"), "skin": Color("231d1a"), "scale": 1.0, "eyes": Color("d9472b")},
 	},
 	"king": {
-		"name": "The Hollow King", "ritual": "Call the Hollow King",
+		"name": "The Hollow King", "ritual": "Raise the Hollow King",
 		"text": "A crowned corpse on a throne of its own court, which walks.",
 		"weapon": "barrow_sword", "attack_type": "Slash", "speed": 0.8, "stamina": 200.0,
 		"court": true,              ## a zombie a point of Charge walks with it, and falls with it
@@ -41,7 +41,7 @@ const SHAPES := {
 			"people": "dead", "cloak": 1.1, "model": "king"},
 	},
 	"warden": {
-		"name": "The Stone Warden", "ritual": "Call the Stone Warden",
+		"name": "The Stone Warden", "ritual": "Wake the Stone Warden",
 		"text": "The dungeon's own walls, stood up and walking.",
 		"weapon": "war_maul", "attack_type": "Crush", "speed": 0.7, "stamina": 260.0,
 		"scent": -1,                ## Slow to Wake
@@ -54,7 +54,7 @@ const SHAPES := {
 			"stone": true, "hunch": 0.15, "arms": 1.15, "model": "warden"},
 	},
 	"saint": {
-		"name": "The Fallen Saint", "ritual": "Call the Fallen Saint",
+		"name": "The Fallen Saint", "ritual": "Name the Fallen Saint",
 		"text": "A knight in blackened armour, weeping light, sworn to one of you.",
 		"weapon": "barrow_sword", "attack_type": "Radiant", "speed": 1.05, "stamina": 220.0,
 		"vow": true, "halo": true, "penance": true,
@@ -64,7 +64,7 @@ const SHAPES := {
 			"cloak": 1.0, "model": "saint"},
 	},
 	"eater": {
-		"name": "The Lantern-Eater", "ritual": "Call the Lantern-Eater",
+		"name": "The Lantern-Eater", "ritual": "Feed the Lantern-Eater",
 		"text": "A hole in the dark the shape of something hungry.",
 		"weapon": "ghoul_claws", "attack_type": "Eldritch", "speed": 0.95, "stamina": 200.0,
 		"eats_light": true, "shadow_body": true, "snuffs": true, "howls": true, "howl_word": "whispers",
@@ -159,6 +159,24 @@ static func open_shapes() -> Array[String]:
 ## Someone in the party who knows every Nemesis ritual.
 static func ritualist_here() -> bool:
 	return Run.party.any(func(m: Dictionary) -> bool: return m.alive and not m.lost and m.data.get("job", "") in RITUALISTS)
+
+
+## The shapes the living party knows the rituals of (Rituals.known), of those open to it now.
+static func known_shapes() -> Array[String]:
+	var open := open_shapes()
+	var out: Array[String] = []
+	for member: Dictionary in Run.party:
+		if not member.alive or member.lost:
+			continue
+		for id in Rituals.known(member.data):
+			var shape := String(Rituals.DATA[id].get("nemesis", ""))
+			if shape in open and not shape in out:
+				out.append(shape)
+	var ordered: Array[String] = []
+	for id in ORDER:
+		if id in out:
+			ordered.append(id)
+	return ordered
 
 
 ## The Nemesis standing near a point with a flag set (crown, halo, eats_light), or null.

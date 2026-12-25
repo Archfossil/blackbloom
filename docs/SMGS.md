@@ -138,7 +138,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Sacred Strike** (level 3): 1d6 Radiant on a weapon hit, once every 4 seconds. **Divine Healer** adds the Divine Source bonus to every spell that heals; more at level 5.
 - **The Hearth Domain** now, the rest later. Keeper of the Hearth: a road camp lowers the Profile 1 more, past the Caravan's floor, and the Cleric takes a second camp task (for Tend); the home part waits for the campaign. Hearthguard (level 4): Cold resistance, and friends within 3 m fill with dread 20% slower.
 - **New spells:** Prayer of Mending (only with no foe aware of you, up to six friends within 9 m); Hearth's Welcome (a road camp choice: 5 Camp Supplies each, nothing that finds you gets in, the Profile 1 lower); Guardian Spirits (4.5 m around you, slowed and burned on coming in and every 4 seconds, half if dodging; Concentration, 5 minutes); Searing Daylight (daylight from you for the rest of the level: light for dread and sight, and the undead in it hit 20% softer); Wall of Hearthfire (10 m across your way, 30 seconds: foes in it burn, friends heal; Concentration). Return the Kissed and the Black spells are out.
-- **Rituals Known** wait for rituals. **Trained in CON (Concentration),** only going down or a broken guard ends Concentration.
+- **Rituals Known:** Divine rituals, chosen at creation and in training (see the rituals rulings). **Trained in CON (Concentration),** only going down or a broken guard ends Concentration.
 
 ## Rulings (2026-12-22, the Rogue)
 
@@ -171,7 +171,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Level 1:** Arcane Darts (three, seeking, past every defence), Burning Fan, Grip of Shadow (rooted), Lull (the weakest foes where you aim fall asleep), Thunder Clap (pushed back) and Ward (5% less a point of the Mana Roll for 4 s, 60% at most). Feather Step is out.
 - **Level 2:** Blink Step (9 m), Hushing Word (muddled: half as long again to swing; held), Mirror Self (three copies, each blow half a chance to take one), Scorching Rays, Shatter Note and Starless Shroud (darkness around you; held). **Level 3:** Dispelling Touch (ends harm on a friend and unmakes wards near you), Fireburst and Quickening (a quarter quicker for 30 s, held, then a stagger).
 - **Red area spells hurt friends**, with the usual friendly-fire share.
-- **Arcane Recovery:** when a node is secured, a Burned die comes back, two at level 5, once between camps. **Scholar** (level 2): glyphs are disarmed in half the time, and Use Magic Device rolls with advantage. **Source Adept** (level 5): a fifth less time to dodge your spells. Rituals wait.
+- **Arcane Recovery:** when a node is secured, a Burned die comes back, two at level 5, once between camps. **Scholar** (level 2): glyphs are disarmed in half the time, and Use Magic Device rolls with advantage. **Source Adept** (level 5): a fifth less time to dodge your spells. **Ritual Caster** (level 2): Arcane rituals, as many as the table says; performing any in the spellbook waits for ritual books.
 - **The Evoker** at level 3, the other schools later: gain Red, or Black if you had Red. Sculpt Spells: your area spells spare friends. Potent Cantrip: a dodged Spark Lance still does half. Overcharge (level 5): a Red spell's die that rolls its highest rolls again, once. Evocation Savant waits for spell copying.
 
 ## Rulings (2026-12-22, caster buttons)
@@ -618,7 +618,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 8. Made at a rest: Honey-Keeper turns a supply into a pot of honey, eaten as a button for 1d6 + level ×8 health.
 9. Snatch takes 1d6 coin from a foe that dodges or blocks you, once between places secured; not beasts, the undead or Nemeses.
 10. Counsel gives a friend advantage on a CHA or WIS check, once between camps; Seize the Day rerolls a failed check once between camps.
-- **Waiting:** Lucky Break (Luck), Grove Rites and Moonlit Rite (Ritualist), Dead Drops (the Inquisitor lifestyle), Born in the Saddle and Mounted Raider (mounts), Bear Hug (grappling), Moon Pestle (alchemy). Patchwork Frame came in with Hit Dice.
+- **Waiting:** Dead Drops (the Inquisitor lifestyle), Born in the Saddle and Mounted Raider (mounts), Moon Pestle (alchemy). Patchwork Frame came in with Hit Dice, Lucky Break with Luck, Bear Hug with grappling, Grove Rites and Moonlit Rite with rituals.
 - **Calls made in building:** Survivor's forest is a Forest card on the road; Seize the Day rerolls by itself on a failure; Counsel is spent from the party, on the road and in town.
 - **Also built:** heroes can be deleted from the roster, from the hero picker, with a confirmation.
 
@@ -695,6 +695,20 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 11. "GRAPPLED" over the foe, and a line when it breaks free.
 12. Out: the Shifter forms the game lacks and shield shoves. Won't Let Go isn't in the imported heritages, so it has nothing to attach to yet.
 
+## Rulings (2026-12-25, rituals)
+
+1. In now, adapted: Alarm Ward (a road camp counts as watched), Moonlit Vigil (no beast finds a road camp; a hungry night gives everyone a Hit Die back), Lunar Augury (the next road card read as weal or woe, named at 20), Tongues of Ink (every tongue in parleys for an hour of the clock, carried node to node), Preserve the Fallen (for 10 days nobody in the party rises in the Hollow King's court), Grove Sanctuary (nothing finds a road camp), Speak with the Departed (a dungeon camp: the check ÷ 5 rooms on the chart told of, whose traps and hidden doors show when you go in), Call Back the Fallen (a road camp's night task: 500 coin, 5 Hit Dice from the living, DC 15 Medicine with Luck; back with 1 health and 3 Exhaustion). Every hero counts as Voidkissed.
+2. The five Nemesis rituals take the wiki's names and stay the shrine's. The shrine offers its own shape and every one someone living knows; Clerics and Wizards know all five without counting them.
+3. Out for now: Beast Messenger, Skyreading, Disenchant Magic Item, Leyline Passage. Brew Potion waits for alchemy; Stone Speaker stays the Dwarf's trait.
+4. Clerics choose Divine rituals (1, 1, 2, 2, 3), Wizards Arcane ones from level 2 (1, 2, 2, 3), at creation and in training, no higher than they cast.
+5. The Ritualist buys a ritual of their Source, no higher than they cast, at a town's outfitter for its Market Price, and knows it at once. No book items.
+6. Grove Rites: a Noble Elf chooses Primordial or Divine at their first fire, for good, and knows every level 1 ritual of it. Moonlit Rite: a Moonlit Ursus knows Moonlit Vigil and Lunar Augury, casting or not.
+7. Performed from "Rituals" at the fire, road camp or dungeon camp, out of a fight. Components are coin at the wiki's prices; there are no kinds. Ten minutes is a dungeon turn of light; an hour or more is a road camp's alone. The Key Skill is the hero's best, with advantage if another living hero is trained in it. Each once a camp.
+8. Scrolls: the outfitter sells one of every ritual that's in for its Market Price. One square in the pack; anyone reads it once, in half the time, components still paid. A Nemesis scroll works at any dungeon camp.
+9. AI companions don't perform rituals; the player picks for any hero.
+10. In play: the Ritualist talent, Grove Rites and Moonlit Rite.
+- **Builds:** Moonlit Vigil's extra Hit Die was for a broken night's Partial Rest, but the vigil keeps every raid away, so it's on a hungry night instead. Preserve the Fallen is made ready beforehand, for the party, since bodies rise the moment they fall. Call Back the Fallen is settled after the night's rest, so the 1 health, 3 Exhaustion and the spent Hit Dice carry into the day.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -752,10 +766,10 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 ## Not in yet
 
 - Resistances that magic gets round are imported (`resists_mundane`) but not used. Players don't spend Omen dice. Elite sections that need a monster not in the game yet.
-- Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class), Ritualist (with rituals) and Hybrid Class (with levels past 5). Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
-- Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Divine rituals; a fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
-- Heritage traits still tagged "not in yet": those waiting on the Ritualist, the Inquisitor lifestyle, mounts and alchemy.
-- Nemesis rituals from scrolls, and the Ritualist talent. The Stone Warden doesn't leave holes in the walls it comes through.
+- Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class) and Hybrid Class (with levels past 5). Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
+- Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. A fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
+- Heritage traits still tagged "not in yet": those waiting on the Inquisitor lifestyle, mounts and alchemy.
+- Rituals: Beast Messenger, Skyreading, Disenchant Magic Item, Leyline Passage, Brew Potion (with alchemy), ritual books (a Wizard performing from the spellbook; the Ritualist buys a ritual outright). The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
 - Town: Quarters between Terms, Promotions at Work, a Temple's Caretaker for Recovery, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.
 - The Journey: the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf, The Thing in the Wolfswood and the Unicorn, the Grove's mana for druids, a Negotiator recruiting travellers as crew, Wayfarers turning hostile, Officers who are Followers, upgrades, Convoys, crew loss, and the biome decks beyond the River Road's three cards. Tend isn't a camp task yet: a night's rest heals everyone anyway.

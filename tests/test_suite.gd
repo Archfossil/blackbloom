@@ -35,6 +35,7 @@ const PARTS := {
 	"secrets": ["_test_secrets"],
 	"ground": ["_test_room_doors", "_test_reclaim", "_test_water"],
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_partial_rest", "_test_cellar"],
+	"rituals": ["_test_rituals_sheet", "_test_rituals_camp"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
 	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade", "_test_buying_gear", "_test_masterwork", "_test_workshops"],
@@ -7658,6 +7659,169 @@ func _test_ranger_duel() -> void:
 	# Archery.
 	check(is_equal_approx(ranger.shot_mult, Spells.ARCHERY), "Archery: shots do 10% more")
 	arena.queue_free()
+
+
+# --- Rituals ---
+
+func _test_rituals_sheet() -> void:
+	section("rituals on paper")
+	var c1 := _cleric()
+	check(c1.rituals.size() == 1 and Rituals.DATA[c1.rituals[0]].sources.has("Divine") and int(Rituals.DATA[c1.rituals[0]].level) == 1, "a level 1 Cleric knows one level 1 Divine ritual (%s)" % str(c1.rituals))
+	var c5 := _cleric(5)
+	check(c5.rituals.size() == 3 and c5.rituals.all(func(id: String) -> bool: return not Rituals.is_nemesis(id)), "level 5: three, none of them a Nemesis ritual (%s)" % str(c5.rituals))
+	check("call_back_the_fallen" in Rituals.choosable("Cleric", 5) and not "call_back_the_fallen" in Rituals.choosable("Cleric", 4), "Call Back the Fallen opens with level 3 spells")
+	check(_wizard().rituals.is_empty() and _wizard(2).rituals.size() == 1, "a Wizard's come with Ritual Caster, at level 2")
+	check(_wizard(5).rituals.size() == Rituals.choosable("Wizard", 5).size(), "and never more than there are to know")
+	check(_paladin(5).rituals.is_empty(), "a Paladin has none of their own")
+	var data := HeroKits.fighter_data(c1)
+	var known := Rituals.known(data)
+	check(known.filter(Rituals.is_nemesis).size() == 5 and c1.rituals[0] in known, "a Cleric knows every Nemesis ritual besides")
+	var copy := CharacterSheet.from_dict(c5.to_dict())
+	check(copy.rituals == c5.rituals, "kept on the sheet")
+	var old := c1.to_dict()
+	old.erase("rituals")
+	check(CharacterSheet.from_dict(old).rituals.size() == 1, "an older save gets its rituals")
+	# Heritage
+	var ursus := _of("Moonlit Ursus")
+	check(Rituals.known(HeroKits.fighter_data(ursus)) == Rituals.MOONLIT, "a Moonlit Ursus knows the Vigil and the Augury without casting (%s)" % str(Rituals.known(HeroKits.fighter_data(ursus))))
+	var elf := _of("Noble Elf")
+	Run.start_party([elf] as Array[CharacterSheet], 5)
+	check(Rituals.known(Run.party[0].data).filter(func(id: String) -> bool: return not Rituals.is_nemesis(id)).is_empty(), "a Noble Elf hasn't chosen a Source yet")
+	var asked := Heritage.camp_choices(0).filter(func(c: Dictionary) -> bool: return c.field == "grove")
+	check(asked.size() == 1 and asked[0].options.size() == 2, "the fire asks: Primordial or Divine")
+	Heritage.take_camp_choice(0, "grove", "Primordial", [])
+	var grove := Rituals.known(Run.party[0].data)
+	check("moonlit_vigil" in grove and "call_the_hound_below" in grove and not "grove_sanctuary" in grove and not "tongues_of_ink" in grove, "every level 1 Primordial ritual, the Hound's too (%s)" % str(grove))
+	Heritage.take_camp_choice(0, "grove", "Divine", [])
+	check(String(Run.party[0].data.sheet.grove) == "Primordial" and Heritage.camp_choices(0).filter(func(c: Dictionary) -> bool: return c.field == "grove").is_empty(), "and it stays chosen")
+	check("Grove Rites" in Heritage.IN_PLAY and "Moonlit Rite" in Heritage.IN_PLAY, "both traits in play")
+	# The Ritualist
+	var pal := _paladin(4)
+	check(Rituals.for_sale(pal.to_dict()).is_empty(), "no Ritualist, no books")
+	pal.talents.append(Rituals.RITUALIST)
+	var books := Rituals.for_sale(pal.to_dict())
+	check(not books.is_empty() and books.all(func(id: String) -> bool: return "Divine" in Rituals.DATA[id].sources and int(Rituals.DATA[id].level) <= 1), "a Ritualist Paladin's books: level 1 Divine (%s)" % str(books))
+	pal.mastered.append("tongues_of_ink")
+	check("tongues_of_ink" in Rituals.known(HeroKits.fighter_data(pal)), "bought and known")
+	check(Talents.DATA.has("ritualist") and Talents.DATA.ritualist.get("casts", false), "the Ritualist talent, for casters")
+	check(Nemeses.SHAPES.king.ritual == "Raise the Hollow King" and Rituals.of_shape("warden") == "wake_the_stone_warden", "the wiki's names for the Nemesis rituals")
+	var scroll := Rituals.scroll("alarm_ward")
+	check(Items.shape(scroll) == Items.SQUARE and Items.describe(scroll).contains("salt"), "a scroll is one square")
+	check(Rituals.omen_of("wolf_pack") == "woe" and Rituals.fits("tongues_of_ink", "dungeon") and not Rituals.fits("alarm_ward", "dungeon"), "omens, and where each can be done")
+	Run.start("warrior", 5)
+
+
+func _test_rituals_camp() -> void:
+	section("rituals at the fire")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 21, false)
+	await ticks(2)
+	var j := Run.journey
+	main.resume()
+	main._enter_road("camp")
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var level: JourneyLevel = main._level
+	var back := func() -> void: pass
+	Run.coins = 5000
+	check(main._ritual_options().any(func(o: Array) -> bool: return o[0] == 0 and not Rituals.is_nemesis(o[1])), "the Cleric has a ritual for the road camp")
+	check(not main._ritual_options().any(func(o: Array) -> bool: return Rituals.is_nemesis(o[1])), "Nemesis rituals stay the shrine's")
+	# A scroll, read once.
+	var scroll := Rituals.scroll("alarm_ward")
+	Run.give(scroll, 1)
+	check(main._ritual_options().any(func(o: Array) -> bool: return o[0] == 1 and o[2] == scroll), "anyone can read a scroll")
+	main._perform(1, "alarm_ward", scroll, back)
+	await ticks(1)
+	main.resume()
+	check(Rituals.scrolls().is_empty() and Run.coins == 4990 and main._rites.has("alarm_ward"), "the scroll crumbles and the components are paid")
+	check(main._ritual_blocked(0, "alarm_ward", {}) != "", "once a camp")
+	j.die = 1
+	j.profile = 10
+	main._sleep()
+	await ticks(1)
+	main.resume()
+	check(not main._night.get("broken", true), "the ward cries out: a raid doesn't break the night, with nobody on watch")
+	# Wards
+	j.profile = 10
+	check(not j.camp(false, false, false, true).found, "under the Vigil or the Sanctuary nothing finds the camp")
+	# Lunar Augury
+	main._rites.clear()
+	if not j.deck.is_empty():
+		main._perform(0, "lunar_augury", {}, back)
+		await ticks(1)
+		main.resume()
+		check(j.augury == j.deck[0], "the Augury reads the next card")
+	# Tongues of Ink
+	main._perform(0, "tongues_of_ink", {}, back)
+	await ticks(1)
+	main.resume()
+	var hero := level.heroes[0]
+	check(hero.has_effect("tongues") and is_equal_approx(float(Run.party[0].tongues), Rituals.TONGUES_SECONDS), "Tongues of Ink: every tongue for an hour")
+	hero.effects["tongues"] = 120.0
+	Rituals.carry_out(hero, Run.party[0])
+	hero.effects.erase("tongues")
+	Rituals.carry_in(hero, Run.party[0])
+	check(is_equal_approx(float(hero.effects.get("tongues", 0.0)), 120.0), "and it carries from place to place")
+	# Preserve the Fallen
+	main._perform(0, "preserve_the_fallen", {}, back)
+	await ticks(1)
+	main.resume()
+	check(Run.party.all(Rituals.preserved), "Preserve the Fallen: the whole party made ready")
+	Run.party[2].preserved = Run.day() - 1
+	check(not Rituals.preserved(Run.party[2]), "for ten days")
+	# Speak with the Departed
+	Run.map = DungeonMap.generate(7, 1)
+	var told := 0
+	for attempt in 8:
+		main._rites.clear()
+		main._perform(0, "speak_with_the_departed", {}, back)
+		await ticks(1)
+		main.resume()
+		told = Run.map.nodes.filter(func(n: Dictionary) -> bool: return n.get("told", false)).size()
+		if told > 0:
+			break
+	check(told > 0 and Run.map.nodes.filter(func(n: Dictionary) -> bool: return n.get("told", false)).all(func(n: Dictionary) -> bool: return n.status == DungeonMap.Status.UNKNOWN), "the dead tell of rooms you haven't been to (%d)" % told)
+	# Call Back the Fallen
+	for h in level.heroes:
+		h.data.level = 5
+	var dead := level.heroes[3]
+	dead.take_damage(dead.max_hp * 10.0, null)
+	dead.state = Fighter.State.DEAD
+	dead.visible = false
+	dead.process_mode = Node.PROCESS_MODE_DISABLED
+	Run.party[3].alive = false
+	check(Array(main._fallen()) == [3], "a body to call back")
+	var risen := false
+	var paid := true
+	for attempt in 12:
+		for h in level.heroes:
+			h.spent["hit_dice"] = 0
+		Run.coins = 1000
+		main._calling_back = 3
+		main._work[0] = main.CALL_BACK_TASK
+		var said: String = main._call_back(0, j)
+		var spent := 0
+		for h in level.heroes:
+			spent += int(h.spent.get("hit_dice", 0))
+		paid = paid and Run.coins == 500 and spent == Rituals.CALL_BACK_DICE
+		if Run.party[3].alive:
+			risen = true
+			break
+	check(paid, "every try costs 500 coin and 5 Hit Dice from the living")
+	check(risen and dead.is_up() and is_equal_approx(dead.hp, Rituals.CALL_BACK_HEALTH) and Run.party[3].exhaustion >= Rituals.CALL_BACK_EXHAUSTION, "and the heart starts: 1 health and 3 Exhaustion")
+	check(main._work[0] == main.CAMP_WORK[0] and main._calling_back < 0, "the task is done with")
+	# The outfitter's scrolls
+	main._scroll_shop("")
+	await ticks(1)
+	var screen: MenuScreen = main._ui.get_children().filter(func(n: Node) -> bool: return n is MenuScreen)[-1]
+	check(screen.heading == "Ritual scrolls" and screen.buttons.size() == Rituals.DATA.size() + 1, "a scroll of every ritual at the outfitter")
+	main.resume()
+	main.free()
+	Run.map = null
+	Run.start("warrior", 5)
 
 
 # --- The Wizard ---

@@ -4,6 +4,7 @@ class_name Items
 ##   {kind: "gear", name}                       a piece of a class kit, worn or packed
 ##   {kind: "torch"} and {kind: "oil"}          spare light, kept in their own compartments
 ##   {kind: "lantern"}                          hangs under the pack and holds the oil
+##   {kind: "scroll", name, ritual}             a ritual anyone can read once (Rituals.scroll)
 ## A shape is the squares it covers, from its top-left corner, before turning.
 
 const SQUARE: Array[Vector2i] = [Vector2i(0, 0)]
@@ -186,6 +187,8 @@ static func describe(item: Dictionary) -> String:
 			return "Half an hour of lantern light. Goes in the lantern"
 		"lantern":
 			return "A poor light that leaves your hands free. Hangs under the pack"
+		"scroll":
+			return "A ritual anyone can perform once, at a camp's fire: %s It crumbles after" % Rituals.DATA[item.ritual].text
 	return ""
 
 
@@ -201,6 +204,8 @@ static func color(item: Dictionary) -> Color:
 			return Color("d8a440")
 		"lantern":
 			return Color("b08a50")
+		"scroll":
+			return Color("cbbd96")
 	return Color.GRAY
 
 

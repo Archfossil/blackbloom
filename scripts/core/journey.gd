@@ -180,6 +180,9 @@ const EXPLORER_POSTS: Array[String] = ["guide", "quartermaster", "warden"]
 ## Primeval Awareness on the road: the day it was used, and the card it read.
 var land_read_on := -1
 var land_read := ""
+## Lunar Augury: the card it read, and whether the omens named it.
+var augury := ""
+var augury_named := false
 
 
 ## Is this hero a Ranger? They forage and scout ahead with advantage.
@@ -330,7 +333,8 @@ func next_cost() -> int:
 ## grove: a rest in the Grove: the Profile drops by 3 whatever the Caravan's, and nothing finds you.
 ## keeper: a Hearth Cleric's camp, the Profile 1 lower again, past the Caravan's floor.
 ## welcome: Hearth's Welcome, 5 Camp Supplies each, nothing gets in, and the Profile 1 lower again.
-func camp(grove := false, keeper := false, welcome := false) -> Dictionary:
+## warded: Moonlit Vigil or Grove Sanctuary, so nothing finds the camp.
+func camp(grove := false, keeper := false, welcome := false, warded := false) -> Dictionary:
 	var each := mini(eats(), WELCOME_EATS) if welcome else eats()
 	var need := needed(each)
 	var hungry := supplies < need
@@ -340,7 +344,7 @@ func camp(grove := false, keeper := false, welcome := false) -> Dictionary:
 	now = time
 	now_day = Run.day()
 	var roll := rng.randi_range(1, die)
-	var found := not grove and not welcome and roll < profile - level_of("warden")
+	var found := not grove and not welcome and not warded and roll < profile - level_of("warden")
 	Run.pass_watch()
 	time = Run.hour()
 	return {"found": found, "hungry": hungry, "roll": roll, "hour": rng.randi_range(1, 8), "need": need, "each": each}

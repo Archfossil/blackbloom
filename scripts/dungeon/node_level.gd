@@ -171,6 +171,8 @@ func _ready() -> void:
 	if not mirror and not self is JourneyLevel:
 		Run.crew.new_scene()
 		_read_ahead()
+		if info.get("told", false):
+			read_around(_door_in, {"seer": INF, "scholar": INF}, "What the dead told you")  # Speak with the Departed
 		if info.has("assault"):
 			send_patrol(int(info.assault), true)
 			info.erase("assault")
@@ -706,7 +708,8 @@ func _read_ahead() -> void:
 
 ## The Seer marks traps, and the Scholar finds hidden doors, within their reach of a spot.
 ## sight: {seer: metres, scholar: metres}, -1 for nobody.
-func read_around(at: Vector3, sight: Dictionary) -> int:
+## told: who did the telling, for the line.
+func read_around(at: Vector3, sight: Dictionary, told := "The Officers' reading") -> int:
 	var found := 0
 	for trap: Trap in _traps:
 		if trap.armed and not trap.spotted and trap.global_position.distance_to(at) < float(sight.get("seer", -1.0)):
@@ -717,7 +720,7 @@ func read_around(at: Vector3, sight: Dictionary) -> int:
 			door.reveal(null, false)
 			found += 1
 	if found:
-		Events.say("The Officers' reading turns up %d hidden thing%s" % [found, "" if found == 1 else "s"], Color("b98ad9"))
+		Events.say("%s turns up %d hidden thing%s" % [told, found, "" if found == 1 else "s"], Color("b98ad9"))
 	return found
 
 
@@ -1195,6 +1198,7 @@ func _pack_up() -> void:
 			if member.spent.has(key) and not hero.spent.has(key):
 				hero.spent[key] = member.spent[key]  # used up by a check while here, on the member
 		member.spent = hero.spent
+		Rituals.carry_out(hero, member)  # Tongues of Ink
 		member.corroded = hero.corroded
 		if member.alive:
 			member.drained = hero.drained
@@ -1565,7 +1569,9 @@ func _on_fighter_died(fighter: Fighter) -> void:
 	if fighter.has_meta("body"):
 		_lay_down(fighter)
 	var king := Nemeses.near(get_tree(), fighter.global_position, "rises", Nemeses.CROWN_REACH)
-	if king and not fighter.has_meta("court") and fighter.carried_by == null:
+	var preserved := fighter.faction == Fighter.Faction.PARTY and heroes.has(fighter) and heroes.find(fighter) < Run.party.size() \
+		and Rituals.preserved(Run.party[heroes.find(fighter)])  # Preserve the Fallen
+	if king and not fighter.has_meta("court") and fighter.carried_by == null and not preserved:
 		_rise_in_court.call_deferred(fighter, king)
 	if fighter.has_meta("court"):
 		for pack in packs:
@@ -1919,6 +1925,7 @@ func _spawn_heroes() -> void:
 		hero.stood = member.stood
 		hero.spent = member.spent.duplicate()
 		hero.luck_box = member  # Luck: the same in a fight and a check
+		Rituals.carry_in(hero, member)  # Tongues of Ink
 		if member.alive:
 			_bless(hero)
 		hero.brain = AllyBrain.new(hero, self)

@@ -155,6 +155,7 @@ const IN_PLAY: Array[String] = [
 	"Borderlander", "Velvet Glove", "Slow Metabolism", "Glutton", "Photosynthesis", "Harvest Hands", "Carrion Stomach",
 	"Huddle", "Overgrowth", "Many Masks", "Sworn", "Warding Charm", "Lingering Essence", "Forest Walker", "Star Navigator",
 	"Stone Speaker", "Survivor", "Honey-Keeper", "Tinker", "Snatch", "Patchwork Frame", "Lucky Break", "Bear Hug",
+	"Grove Rites", "Moonlit Rite",
 ]
 const WORDS: Array[String] = [
 	"Climber", "Mimicry", "Green Speech", "Trance", "Word-Bound", "Trunk", "Long Memory", "Swimmer",
@@ -1326,6 +1327,10 @@ static func camp_choices(i: int) -> Array[Dictionary]:
 	if trait_in(data, "Sworn") and not others.is_empty():
 		out.append({"field": "sworn", "title": "Sworn to", "options": others.map(func(n: String) -> Array:
 			return [n, n, "Side by side, you and %s shake off fear: it lasts a quarter less, and the Howl's dread too." % n])})
+	if trait_in(data, "Grove Rites") and String(data.get("sheet", {}).get("grove", "")).is_empty():
+		out.append({"field": "grove", "title": "Grove Rites", "options": Rituals.GROVE_SOURCES.map(func(s: String) -> Array:
+			return [s, s, "Every level 1 %s ritual, for good: %s." % [s, ", ".join(Rituals.DATA.keys().filter(func(id: String) -> bool:
+				return s in Rituals.DATA[id].sources and int(Rituals.DATA[id].level) == 1).map(Rituals.ritual_name))]])})
 	if trait_in(data, "Warding Charm"):
 		var friends := others.duplicate()
 		friends.push_front(String(data.name))
@@ -1348,6 +1353,9 @@ static func take_camp_choice(i: int, field: String, value: String, heroes: Array
 			sheet.essence = value
 		"sworn":
 			sheet.sworn = value
+		"grove":
+			if sheet.grove.is_empty():
+				sheet.grove = value  # Grove Rites: chosen once
 		"charms":
 			if value in sheet.charms:
 				return true

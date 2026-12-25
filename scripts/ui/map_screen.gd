@@ -267,6 +267,9 @@ func _draw_panel() -> void:
 		if _offers_shrine(n):
 			Ui.text(self, Vector2(x, y), "A shrine stands here.", 18, Color("b98ad9"))
 			y += 25
+		if n.get("told", false) and n.status == DungeonMap.Status.UNKNOWN:
+			Ui.text(self, Vector2(x, y), "The dead told you of it: traps and hidden doors.", 18, Rituals.COLOR)
+			y += 25
 		if n.status == DungeonMap.Status.SECURED:
 			Ui.text(self, Vector2(x, y + 8), "Secured. Safe to cross and rest.", 18, Color("9fc08a"))
 		else:
