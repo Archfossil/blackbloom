@@ -110,6 +110,8 @@ var luck := 0                        ## Luck (0 to 5), carried between runs
 var rituals: Array[String] = []
 var mastered: Array[String] = []
 var grove := ""
+## Their horse (Mounts), ridden on the road: {kind, name}. Empty: none, or it died.
+var mount := {}
 
 
 # --- Choices ---
@@ -931,7 +933,7 @@ func to_dict() -> Dictionary:
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
 		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout, "shopped": shopped, "bought": bought, "waiting": waiting, "debts": debts, "injuries": injuries, "crafting": crafting, "beast": beast, "kennel": kennel,
 		"mutation": mutation, "mutation_rolled": mutation_rolled, "mutation_owed": mutation_owed, "forms": forms, "breath": breath, "ambition": ambition, "hybrid": hybrid,
-		"mask": mask, "essence": essence, "sworn": sworn, "charms": charms, "luck": luck, "rituals": rituals, "mastered": mastered, "grove": grove}
+		"mask": mask, "essence": essence, "sworn": sworn, "charms": charms, "luck": luck, "rituals": rituals, "mastered": mastered, "grove": grove, "mount": mount}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -997,6 +999,9 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.rituals.assign(from.get("rituals", []))
 	sheet.mastered.assign(from.get("mastered", []))
 	sheet.grove = String(from.get("grove", ""))
+	var horse: Dictionary = from.get("mount", {})
+	if not horse.is_empty() and Mounts.KINDS.has(String(horse.get("kind", ""))):
+		sheet.mount = {"kind": String(horse.kind), "name": String(horse.get("name", "Bramble"))}
 	sheet.charms.assign(Array(from.get("charms", [])).map(func(n: Variant) -> String: return str(n)))
 	var bench: Dictionary = from.get("crafting", {})
 	if not bench.is_empty():

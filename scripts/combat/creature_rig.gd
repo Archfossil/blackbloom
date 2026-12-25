@@ -22,6 +22,9 @@ func setup(look: Dictionary, _weapon_id: String) -> void:
 		_build_wolf(look)
 	elif _form == "spider":
 		_build_spider(look)
+	elif _form == "horse":
+		_build_model(look.model)  # tools/models/horse.py
+		_recolour(look)
 	else:
 		_build_rat(look)
 
@@ -206,6 +209,21 @@ func pose(f: Fighter, delta: float) -> void:
 			var lift := maxf(0.0, cos(phase)) * stride * 1.4
 			_knees[i].rotation.x = (-0.7 - lift * 0.5) if hind else -lift
 	_tail.rotation.y = sin(_walk * 0.5 + Time.get_ticks_msec() * 0.002) * 0.4
+
+
+## A horse's coat and mane, from its look: the model's Coat and Mane materials take them.
+func _recolour(look: Dictionary) -> void:
+	for mesh: MeshInstance3D in _meshes:
+		for s in mesh.get_surface_override_material_count():
+			var mat := mesh.mesh.surface_get_material(s)
+			if mat == null:
+				continue
+			var key := String(mat.resource_name)
+			if key.begins_with("Coat") or key.begins_with("Mane"):
+				var own := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+				var base: Color = look.body if key.begins_with("Coat") else look.skin
+				own.albedo_color = base.darkened(0.15) if key.ends_with("Dark") else base
+				mesh.set_surface_override_material(s, own)
 
 
 ## A body built in Blender (tools/models): its joints are named HipLF, HipLB, HipRF, HipRB (each with

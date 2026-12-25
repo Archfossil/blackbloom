@@ -182,6 +182,8 @@ var land_read_on := -1
 var land_read := ""
 ## Lunar Augury: the card it read, and whether the omens named it.
 var augury := ""
+## The Outrider's ride ahead: the day they last did it.
+var outrider_day := -1
 var augury_named := false
 
 
@@ -216,6 +218,7 @@ func needed(each: int) -> int:
 		total += Heritage.eats(member.data, each, sunlit)
 	if heroes.size() > 1 and heroes.any(func(m: Dictionary) -> bool: return Heritage.trait_in(m.data, "Harvest Hands")):
 		total -= 1  # one ally eats one less
+	total += Mounts.eats(String(JourneyCards.DATA.get(current(), {}).get("biome", "")))  # the heroes' horses, where they can't graze
 	return maxi(total, 0)
 
 

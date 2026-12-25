@@ -112,6 +112,13 @@ var war_waits := {}               ## the Fighter subclasses' every-few-seconds c
 var rival: Fighter               ## in a duel of honour: the only one this fighter will strike or be struck by
 var master: Fighter              ## a bonded beast's Ranger (Beasts)
 var beast: Fighter               ## a Master of Hounds' beast, walking with them
+var horse: Fighter               ## a hero's own horse on the road (Mounts)
+var mount: Fighter               ## the horse they're riding now
+var ridden_by: Fighter           ## a horse's rider now
+var galloping := false
+var charge_run := 0.0            ## metres ridden straight on: the Lance
+var charge_dir := Vector3.ZERO
+var moved_recent := 0.0          ## metres in about the last second: Mounted Raider
 ## A Follower who fights (Followers): their entry in Run.crew.followers, shared, so Loyalty lands there. {} for anyone else.
 var follower := {}
 var lurking := false             ## looks like a stain on the floor. Nobody can see it, so nobody can aim at it.
@@ -292,6 +299,11 @@ func _physics_process(delta: float) -> void:
 		return
 	if hitstop > 0.0:
 		hitstop -= delta
+		return
+	if is_instance_valid(ridden_by):
+		Mounts.carry(self)  # under its rider
+		_tick_timers(delta)
+		rig.pose(self, delta)
 		return
 	_tick_timers(delta)
 	MonsterMoves.tick_hold(self, delta)
@@ -708,6 +720,7 @@ func begin_attack(heavy: bool) -> void:
 		next.knockback = maxf(next.knockback, Feats.TIDE_PUSH)
 	next.knockback = maxf(next.knockback, float(data.get("push", 0.0)))  # the Stone Warden's Slam
 	next.damage *= MonsterMoves.led(self)  # a leader standing: ATK +1
+	next.damage = Mounts.blow(self, next.damage, ranged_mode)  # from the saddle; the Lance
 	if has_effect("follow_through") and not ranged_mode:
 		effects.erase("follow_through")
 		next.windup *= Talents.FOLLOW_THROUGH  # Heavy Weapon Mastery, after a critical
@@ -1005,6 +1018,9 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		return Result.DODGED
 	if state == State.DODGE and is_hostile_to(source) and not true_strike and Exploits.slips(self):
 		return Result.DODGED  # Slip Away
+	var under := Mounts.takes_blow(self, source)
+	if under:
+		return under.receive_attack(source, swing)  # from in front or behind, the horse is in the way
 	var guard := WarPaths.interposer(self, source)
 	if guard:
 		WarPaths.interpose(guard, source, swing)  # the Guardian steps in
@@ -1094,6 +1110,8 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		stagger(swing.stagger * part)
 	if swing.knockback > 0.0 and not WarPaths.steadfast(self) and not Materials.steady(self):
 		velocity += source.global_position.direction_to(global_position) * swing.knockback * part * Talents.knockback(self)
+		if swing.knockback * part >= Mounts.HARD_PUSH:
+			Mounts.shaken(self)  # a hard shove may unseat a rider
 	return Result.HIT
 
 
@@ -1250,6 +1268,8 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 		_quarry_touch = 0.3
 	if source:
 		MonsterMoves.struck(self, source)  # a friend's blow frees whoever this one holds
+	if source and data.has("kind") and Mounts.KINDS.has(String(data.kind)):
+		Mounts.hurt(self)  # a Riding Horse panics
 	if _pure:
 		_pure = false
 	else:
@@ -1316,7 +1336,7 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 func _soaked(amount: float, source: Fighter, type: String) -> float:
 	if source and amount >= MINION_HURT and data.get("minion", false):
 		amount = max_hp * 5.0
-	var armour := maxf(float(data.get("armor", 0.0)) - armor_lost + Spells.armour_bonus(self) + RangerPaths.pinned(self, source) + MonsterMoves.shield_wall(self) + Heritage.armour(self), 0.0)
+	var armour := maxf(float(data.get("armor", 0.0)) - armor_lost + Spells.armour_bonus(self) + RangerPaths.pinned(self, source) + MonsterMoves.shield_wall(self) + Heritage.armour(self) - Mounts.armour_lost(self), 0.0)
 	amount *= hurt_mult * (1.0 - armour) * (1.0 + strain() * STRAIN_COST) * Heritage.shelled(self)
 	if source and feature("dr") > 0.0:
 		amount = maxf(amount - feature("dr"), amount * 0.25)  # Ironclad Protector
@@ -1450,6 +1470,8 @@ func stabilize() -> void:
 
 
 func pick_up(friend: Fighter) -> void:
+	if Mounts.riding(self):
+		Mounts.dismount(self)  # nobody carries a body from the saddle
 	if carrying or not friend.carriable():
 		return
 	carrying = friend
@@ -1470,6 +1492,8 @@ func stagger(seconds: float) -> void:
 	if not is_up() or seconds <= 0.0:
 		return
 	put_down()
+	if seconds >= Heritage.KNOCKDOWN * 0.75:
+		Mounts.shaken(self)  # knocked down: a rider may be thrown
 	_stagger_length = seconds
 	_chain = 0
 	_buffer = ""
@@ -1672,12 +1696,17 @@ func _move(delta: float) -> void:
 				sprinting = false
 			if carrying:
 				speed *= Heritage.carry_share(self, CARRY_SPEED)  # Rescuer
-			wish = intent.move.limit_length() * speed * float(data.speed)
-			if has_effect("hobbled"):
-				wish *= Feats.HOBBLED
-			if has_effect("quickened"):
-				wish *= Spells.QUICK_STEPS
-			wish *= Oaths.alacrity(self) * RoguePaths.speed(self) * ArcanePaths.speed(self) * Talents.speed(self) * Materials.speed(self) * Heritage.speed(self) * Grapple.speed(self)
+			galloping = false
+			if Mounts.riding(self):
+				var steer := intent.move.limit_length() if not Mounts.bolting(self) else forward()  # a bolting horse goes where it likes
+				wish = steer * Mounts.pace(self, SPRINT_SPEED if intent.sprint else WALK_SPEED, intent.sprint, delta)
+			else:
+				wish = intent.move.limit_length() * speed * float(data.speed)
+				if has_effect("hobbled"):
+					wish *= Feats.HOBBLED
+				if has_effect("quickened"):
+					wish *= Spells.QUICK_STEPS
+				wish *= Oaths.alacrity(self) * RoguePaths.speed(self) * ArcanePaths.speed(self) * Talents.speed(self) * Materials.speed(self) * Heritage.speed(self) * Grapple.speed(self)
 			Talents.tick(self)  # Furious Charge
 			if has_effect("rooted") or has_effect("grabbed"):
 				wish = Vector3.ZERO
@@ -1713,6 +1742,9 @@ func _move(delta: float) -> void:
 	velocity.z = move_toward(velocity.z, wish.z, accel * delta)
 	velocity.y = -0.5 if is_on_floor() else velocity.y - 20.0 * delta
 	move_and_slide()
+	if Mounts.riding(self):
+		Mounts.track(self, delta)
+		Mounts.trample(self)
 	_mind_the_drop(delta)
 	if is_up():
 		_turn(delta)

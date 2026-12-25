@@ -618,7 +618,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 8. Made at a rest: Honey-Keeper turns a supply into a pot of honey, eaten as a button for 1d6 + level ×8 health.
 9. Snatch takes 1d6 coin from a foe that dodges or blocks you, once between places secured; not beasts, the undead or Nemeses.
 10. Counsel gives a friend advantage on a CHA or WIS check, once between camps; Seize the Day rerolls a failed check once between camps.
-- **Waiting:** Dead Drops (the Inquisitor lifestyle), Born in the Saddle and Mounted Raider (mounts), Moon Pestle (alchemy). Patchwork Frame came in with Hit Dice, Lucky Break with Luck, Bear Hug with grappling, Grove Rites and Moonlit Rite with rituals.
+- **Waiting:** Dead Drops (the Inquisitor lifestyle), Moon Pestle (alchemy). Patchwork Frame came in with Hit Dice, Lucky Break with Luck, Bear Hug with grappling, Grove Rites and Moonlit Rite with rituals, Born in the Saddle and Mounted Raider with mounts.
 - **Calls made in building:** Survivor's forest is a Forest card on the road; Seize the Day rerolls by itself on a failure; Counsel is spent from the party, on the road and in town.
 - **Also built:** heroes can be deleted from the roster, from the hero picker, with a confirmation.
 
@@ -709,6 +709,23 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 10. In play: the Ritualist talent, Grove Rites and Moonlit Rite.
 - **Builds:** Moonlit Vigil's extra Hit Die was for a broken night's Partial Rest, but the vigil keeps every raid away, so it's on a hungry night instead. Preserve the Fallen is made ready beforehand, for the party, since bodies rise the moment they fall. Call Back the Fallen is settled after the night's rest, so the 1 health, 3 Exhaustion and the spent Hit Dice carry into the day.
 
+## Rulings (2026-12-25, mounts)
+
+1. Horses are only in the road's 3D areas: road cards, Threat fights and camp raids. None in dungeons; in a town they wait at the stable.
+2. One horse a hero, bought at the stable behind either town's market, which now always opens: a Riding Horse for 50 coin, or a Warhorse for 200 (more health, never panics, Trample). It's kept on the sheet; if it dies it's gone. Each horse eats 20 Camp Supplies a camp, except in Forest, Grasslands or Tropic.
+3. Heroes start each road area mounted. Holding interact (1 s) beside your own horse gets you up or down.
+4. A rider moves at the horse's pace. Sprinting is a gallop, half again as fast, on the horse's stamina. Dodge is a sidestep. Riders swing, shoot and cast.
+5. Without Animal Handling, rider and horse deal 15% less damage and have 3 less Defence.
+6. A blow lands on whichever of rider and horse it meets first. A knockdown or a hard push asks DEX against DC 10 to stay up. A thrown rider lands beside the horse; a riderless horse runs to the wagon.
+7. A Riding Horse bolts for 2 s the first time it's hurt.
+8. A ridden horse doesn't fight, except the Warhorse's Trample, galloping through a foe. A riderless horse keeps out of fights, and gets back up when the fight is over.
+9. Lance: +d12 (×8) after 6 m in a straight line; weaker on foot against a close foe.
+10. Born in the Saddle: a sixth faster, never thrown by a blow that doesn't drop them, and the horse never panics. Mounted Raider: a sixth faster, and +d4 (×8) melee within a second of the horse moving 3 m.
+11. Outrider: a Caravan post for a hero with a horse. Before each day's travel they see the suits and ranks of the next three cards, but not which is which, and may set one aside.
+12. AI companions ride horses the player buys them.
+13. Left out: other saddles and gear, mounted bandits, flying mounts, and Equine Shifter or centaur riders.
+- **Builds:** The horse's health carries from area to area until a night's rest heals it. The Outrider's look happens once a day, on the day's first leg.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -768,7 +785,8 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - Resistances that magic gets round are imported (`resists_mundane`) but not used. Players don't spend Omen dice. Elite sections that need a monster not in the game yet.
 - Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class) and Hybrid Class (with levels past 5). Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. A fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
-- Heritage traits still tagged "not in yet": those waiting on the Inquisitor lifestyle, mounts and alchemy.
+- Heritage traits still tagged "not in yet": those waiting on the Inquisitor lifestyle and alchemy.
+- Mounts: saddles and other gear, mounted foes, flying mounts, Equine Shifter or centaur riders, and horses in dungeons (left out on purpose).
 - Rituals: Beast Messenger, Skyreading, Disenchant Magic Item, Leyline Passage, Brew Potion (with alchemy), ritual books (a Wizard performing from the spellbook; the Ritualist buys a ritual outright). The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
 - Town: Quarters between Terms, Promotions at Work, a Temple's Caretaker for Recovery, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.

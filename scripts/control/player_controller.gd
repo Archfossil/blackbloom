@@ -502,6 +502,8 @@ func _interact(delta: float) -> void:
 		if pressed:
 			level.start_parley(pack, fighter)
 		return
+	if _ride_prompt(key, delta):
+		return
 	if not dying and fighter.carrying == null and _beast_prompt(key, pressed, delta):
 		return
 	if locked:
@@ -552,6 +554,38 @@ func _interact(delta: float) -> void:
 			hold_progress = 0.0
 		return
 	hold_progress = 0.0
+
+
+## Horses (Mounts): hold beside your own to get up, and hold in the saddle to get down. Anything else in
+## reach is used from the saddle instead.
+func _ride_prompt(key: String, delta: float) -> bool:
+	if Mounts.riding(fighter):
+		if _nearest_interactable() != null:
+			return false
+		_claimed = true
+		prompt = "[%s] Hold to get down from %s" % [key, fighter.mount.display_name]
+		return _ride_hold(delta, func() -> void: Mounts.dismount(fighter))
+	var horse := fighter.horse
+	if not is_instance_valid(horse) or not horse.is_up() or fighter.carrying != null or not fighter.is_up() \
+			or fighter.flat_distance(horse) > Mounts.MOUNT_REACH:
+		return false
+	_claimed = true
+	prompt = "[%s] Hold to get up on %s" % [key, horse.display_name]
+	return _ride_hold(delta, func() -> void: Mounts.mount_up(fighter, horse))
+
+
+func _ride_hold(delta: float, done: Callable) -> bool:
+	if fighter.state == Fighter.State.STAGGER:
+		hold_progress = 0.0
+	elif seat.pressed("interact") and not _used_hold:
+		hold_progress += delta / Mounts.MOUNT_SECONDS
+		if hold_progress >= 1.0:
+			hold_progress = 0.0
+			_used_hold = true
+			done.call()
+	else:
+		hold_progress = 0.0
+	return true
 
 
 ## Beasts and treats (Beasts): a Ranger holds to soothe a pack, a Master of Hounds bonds with one that

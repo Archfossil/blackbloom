@@ -550,6 +550,15 @@ Not yet: a playtest on two real machines.
 - **Where the effects land:** `_sleep` (Alarm Ward watches; Vigil and Sanctuary pass `warded` to `Journey.camp`), `_after_the_night` (the Vigil's Hit Die on a hungry night; Call Back's `_call_back` after the rest), `Journey.augury` in `_next_leg`, `member.tongues` (`Rituals.carry_in`/`carry_out` beside `spent`), `member.preserved` (checked before `_rise_in_court`), `node.told` (`NodeLevel.read_around` on entering; a line on the chart).
 - **Scrolls** are `{kind: "scroll", name, ritual}` items, one square, sold by `_scroll_shop`.
 
+## Mounts: `scripts/combat/mounts.gd`, `scripts/control/horse_brain.gd`
+
+- **Owning one:** `sheet.mount` (`{kind, name}`), bought in `Main._stable`. `JourneyLevel._spawn_horses` puts each owner's horse beside them and calls `Mounts.mount_up`; `_horses_out` (from `NodeLevel._pack_up`) keeps its health in `member.horse_hp`, or takes the mount off the sheet if it died. `rest_party` heals it. Dungeons and `FixedLevel` never spawn one. `Journey.needed` adds `Mounts.eats`.
+- **Riding:** `mount_up` makes the horse a passenger: no collision, out of "fighters", effects "ridden" and "riding". A ridden horse's `_physics_process` only runs `Mounts.carry` (follow the rider; throw them if it falls). `Fighter._move` takes `Mounts.pace` (gallop on the horse's stamina, `track`, `trample`). `PlayerController._ride_prompt` is the hold to get up or down.
+- **Blows:** `Fighter.receive_attack` passes a blow to the horse when `Mounts.takes_blow`; `knockback` and `stagger` call `Mounts.shaken`; `take_damage` calls `Mounts.hurt` (bolting). `Mounts.blow` in `begin_attack` (untrained, Raider, Lance) and `armour_lost` in `_soaked`.
+- **Riderless:** `HorseBrain` follows its rider at 3 m, runs to the wagon when a foe is near or the rider is down, and gets up at 1 health once the fight is over.
+- **Art:** `models/horse.glb` (`tools/models/horse.py`), coat-coloured by `CreatureRig._recolour`; `Rig` seats the rider at `Mounts.SADDLE` with legs astride. `tests/shots_horse.tscn` shows it.
+- **Outrider:** `Main._ride_ahead`, from `_next_leg` on a day's first leg.
+
 ## Elemental Savant: `Talents.savant`
 
 - In `Fighter._soaked`, just before resistances: a party fighter's blow from a foe or a trap, of a type, worth a die (`SAVANT_BLOW` of the health, or the last of it), turns into a Savant's chosen type when that lets more of it off (`Fighter.type_share`, the silent half of `_taken_from`). The Savant is any hero of `NodeLevel.heroes` within `SAVANT_REACH` with a Ready die and the `savant` clock run down (`WarPaths.ready`, `SAVANT_EVERY`); the die goes through `Spells.spend`, named for the tray.

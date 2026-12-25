@@ -51,6 +51,7 @@ var clock := 0.0
 var heroes: Array[Fighter] = []
 ## Masters of Hounds' beasts (Beasts): on the party's side, but not heroes, so not in `heroes`.
 var beasts: Array[Fighter] = []
+var horses: Array[Fighter] = []      ## heroes' horses, on the road (JourneyLevel)
 ## Followers who fight (Followers): at the party's side, or Officers standing with you when a patrol broke
 ## through the Checkpoint. On the party's side, carried like heroes, but not heroes.
 var followers: Array[Fighter] = []
@@ -1206,6 +1207,7 @@ func _pack_up() -> void:
 		if is_instance_valid(hero.beast) and hero.beast.state != Fighter.State.DEAD:
 			member.beast_hp = hero.beast.hp if hero.beast.is_up() else 0.0
 	_followers_out()
+	_horses_out()
 	if not Run.party[Run.lead].alive and Run.anyone_alive():
 		Run.lead = Run.party.find_custom(func(m: Dictionary) -> bool: return m.alive)
 	Run.lose_packs()
@@ -1955,6 +1957,11 @@ func _spawn_heroes() -> void:
 
 
 # --- Beasts ---
+
+## Horses: only the road has them (JourneyLevel).
+func _horses_out() -> void:
+	pass
+
 
 ## A Master of Hounds' beast, by their side. Hurt at the last node, it keeps its wounds; fallen there, it
 ## limps in on 1. Null if they have none.

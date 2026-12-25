@@ -693,6 +693,8 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	out.inspiration = Talents.inspiration(sheet)  # Inspiring Leader
 	out.str_value = sheet.value("STR")  # Hand-to-Hand
 	out.athletics = sheet.skill_tier("STR (Athletics)")  # Grapple: Trained drags what it holds
+	out.riding = sheet.skill_tier("INT (Animal Handling)")  # Mounts: untrained riders fight worse
+	out.dex_value = sheet.value("DEX")  # Mounts: staying in the saddle
 	if sheet.has_talent("chef"):
 		out.treats = Talents.TREATS
 		out.treat_hp = Rulebook.TRAINED * maxi(sheet.skill_tier("INT (Crafting)"), 1)

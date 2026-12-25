@@ -36,6 +36,7 @@ const PARTS := {
 	"ground": ["_test_room_doors", "_test_reclaim", "_test_water"],
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_partial_rest", "_test_cellar"],
 	"rituals": ["_test_rituals_sheet", "_test_rituals_camp"],
+	"mounts": ["_test_mounts_duel", "_test_mounts_road"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
 	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade", "_test_buying_gear", "_test_masterwork", "_test_workshops"],
@@ -5044,7 +5045,7 @@ func _test_wolfswood() -> void:
 	main.begin_with(HeroKits.companions()[0], 21, false)
 	await ticks(2)
 	var screen: MenuScreen = main._ui.get_child(-1)
-	check(screen.heading == "The wagon" and screen.buttons.size() == 6, "the reeve's wagon, with a Quartermaster's post")
+	check(screen.heading == "The wagon" and screen.buttons.size() == 7, "the reeve's wagon, with a Quartermaster's post and an Outrider's")
 	var j := Run.journey
 	j.supplies = 100
 	j.now = Journey.Hour.DAY
@@ -7661,6 +7662,153 @@ func _test_ranger_duel() -> void:
 	arena.queue_free()
 
 
+# --- Mounts ---
+
+func _horse(arena: Node3D, kind := "horse", at := Vector3.ZERO) -> Fighter:
+	var horse := Fighter.spawn(kind, Mounts.data_for({"kind": kind, "name": "Moss"}), Fighter.Faction.PARTY)
+	arena.add_child(horse)
+	horse.global_position = at + Vector3(0, 0.02, 0)
+	return horse
+
+
+func _test_mounts_duel() -> void:
+	section("riding")
+	get_tree().paused = false
+	var arena := _arena()
+	var hero := _hero_of(arena, "Tiriande Human")
+	var horse := _horse(arena)
+	await ticks(2)
+	check(is_equal_approx(horse.max_hp, float(Enemies.data("horse").hp)) and horse.data.look.form == "horse", "a Riding Horse on the wiki's Horse (%d health)" % horse.max_hp)
+	Mounts.mount_up(hero, horse)
+	check(Mounts.riding(hero) and horse.ridden_by == hero and not horse.is_in_group("fighters") and hero.has_effect("riding"), "up in the saddle: the horse leaves the fight's reckoning")
+	hero.intent.move = Vector3(0, 0, -1)
+	hero.intent.sprint = true
+	var stamina := horse.stamina
+	for i in 30:
+		hero.intent.move = Vector3(0, 0, -1)
+		hero.intent.sprint = true
+		await get_tree().physics_frame
+	var pace := Vector2(hero.velocity.x, hero.velocity.z).length()
+	check(pace > Fighter.SPRINT_SPEED * 1.2 and horse.stamina < stamina, "a gallop: faster than a sprint, on the horse's stamina (%.1f m/s)" % pace)
+	check(horse.global_position.distance_to(hero.global_position) < 0.2, "the horse goes where its rider goes")
+	hero.intent.clear()
+	var ahead := _dummy(arena, hero.global_position + hero.forward() * 1.5)
+	var beside := _dummy(arena, hero.global_position + hero.global_basis.x * 1.5)
+	await ticks(1)
+	check(Mounts.takes_blow(hero, ahead) == horse and Mounts.takes_blow(hero, beside) == null, "a blow from in front lands on the horse; from the side, on the rider")
+	hero.data.riding = 0
+	check(is_equal_approx(Mounts.blow(hero, 100.0, false), 100.0 * Mounts.UNTRAINED_BLOW) and Mounts.armour_lost(hero) > 0.0 and Mounts.armour_lost(horse) > 0.0, "untrained: weaker blows, and both defend worse")
+	hero.data.riding = 1
+	check(is_equal_approx(Mounts.blow(hero, 100.0, false), 100.0) and is_zero_approx(Mounts.armour_lost(hero)), "trained in Animal Handling: no penalty")
+	hero.gear_tags["main"] = "Lance"
+	hero.charge_run = Mounts.LANCE_RUN + 1.0
+	check(Mounts.blow(hero, 100.0, false) > 100.0, "the Lance, after a straight run")
+	# Skittish
+	horse.take_damage(5.0, ahead, "Crush")
+	check(horse.has_effect("bolting") and Mounts.bolting(hero), "a Riding Horse panics the first time it's hurt")
+	horse.effects.erase("bolting")
+	horse.take_damage(5.0, ahead, "Crush")
+	check(not horse.has_effect("bolting"), "only the first time")
+	# Thrown
+	hero.data.dex_value = -100
+	Mounts.shaken(hero)
+	check(not Mounts.riding(hero) and horse.is_in_group("fighters") and horse.ridden_by == null, "a poor seat: thrown by a knockdown")
+	await ticks(2)
+	hero.target = ahead
+	hero.global_position = ahead.global_position + Vector3(0, 0, 1.0)
+	check(Mounts.blow(hero, 100.0, false) < 100.0, "the Lance on foot, against a foe close in, is weaker")
+	hero.gear_tags["main"] = ""
+	# Born in the Saddle
+	var filux := _hero_of(arena, "Filux", Vector3(8, 0, 0))
+	var mare := _horse(arena, "horse", Vector3(8, 0, 0))
+	await ticks(2)
+	Mounts.mount_up(filux, mare)
+	filux.data.dex_value = -100
+	Mounts.shaken(filux)
+	mare.take_damage(5.0, ahead, "Crush")
+	check(Mounts.riding(filux) and not mare.has_effect("bolting"), "Born in the Saddle: never thrown, and the horse stays calm")
+	check(is_equal_approx(Mounts.pace(filux, 1.0, false, 0.0), Mounts.RAIDER_PACE), "and a sixth faster")
+	# Mounted Raider
+	var raider := _hero_of(arena, "Tamagun", Vector3(14, 0, 0))
+	var steed := _horse(arena, "horse", Vector3(14, 0, 0))
+	await ticks(2)
+	Mounts.mount_up(raider, steed)
+	raider.data.riding = 1
+	raider.moved_recent = Mounts.RAIDER_MOVED + 1.0
+	check(Mounts.blow(raider, 100.0, false) > 100.0, "Mounted Raider: a blow on the move hits harder")
+	raider.moved_recent = 0.0
+	check(is_equal_approx(Mounts.blow(raider, 100.0, false), 100.0), "standing still, it doesn't")
+	# A Warhorse tramples, and doesn't panic.
+	var knight := _hero_of(arena, "Tiriande Human", Vector3(-10, 0, 0))
+	var charger := _horse(arena, "warhorse", Vector3(-10, 0, 0))
+	await ticks(2)
+	check(charger.max_hp > horse.max_hp, "a Warhorse has more health")
+	Mounts.mount_up(knight, charger)
+	var under := _dummy(arena, knight.global_position + Vector3(0.5, 0, 0))
+	await ticks(1)
+	var hp := under.hp
+	knight.velocity = Vector3(0, 0, -8.0)
+	Mounts.trample(knight)
+	check(under.hp < hp and under.state == Fighter.State.STAGGER, "galloping through a foe tramples it")
+	charger.take_damage(5.0, ahead, "Crush")
+	check(not charger.has_effect("bolting"), "and doesn't panic")
+	# The horse falls: its rider is thrown.
+	charger.take_damage(charger.max_hp * 10.0, ahead, "Crush")
+	await ticks(2)
+	check(not Mounts.riding(knight), "a horse that falls throws its rider")
+	arena.queue_free()
+
+
+func _test_mounts_road() -> void:
+	section("horses on the road")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 21, false)
+	await ticks(2)
+	var j := Run.journey
+	main.resume()
+	Run.party[0].data.sheet["mount"] = {"kind": "horse", "name": "Moss"}
+	check(CharacterSheet.from_dict(Run.party[0].data.sheet).mount.name == "Moss", "a horse is kept on the sheet")
+	check(Mounts.eats("Road") == Mounts.EATS and Mounts.eats("Forest") == 0, "it eats at camp, unless it can graze")
+	main._enter_road("camp")
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var level: JourneyLevel = main._level
+	check(level.horses.size() == 1 and Mounts.riding(level.heroes[0]) and level.heroes[0].horse == level.horses[0], "on the road, the hero starts in the saddle")
+	check(not Mounts.riding(level.heroes[1]), "a hero without a horse walks")
+	# A horse that dies is gone.
+	var horse := level.horses[0]
+	horse.take_damage(horse.max_hp * 10.0, null)
+	horse.state = Fighter.State.DEAD
+	level._horses_out()
+	check(Run.party[0].data.sheet.mount.is_empty(), "a dead horse is gone for good")
+	# The stable
+	Run.coins = 1000
+	main._buy_horse(1, "warhorse")
+	await ticks(1)
+	check(Run.party[1].data.sheet.mount.kind == "warhorse" and Run.coins == 1000 - main._cost(Mounts.price("warhorse")), "the stable sells a Warhorse")
+	# The Outrider
+	j.posts["outrider"] = 1
+	j.legs = 0
+	j.outrider_day = -1
+	if j.deck.size() >= 2:
+		check(main._outrider() == 1, "the Outrider rides ahead before the day's travel")
+		var before := j.deck.size()
+		main._ride_ahead()
+		await ticks(1)
+		var screen: MenuScreen = main._ui.get_children().filter(func(n: Node) -> bool: return n is MenuScreen)[-1]
+		check(screen.heading == "The Outrider" and screen.buttons.size() == mini(3, before) + 1, "the next cards' suits and ranks, one to set aside")
+		screen.buttons[0][1].call()
+		await ticks(2)
+		check(j.deck.size() == before - 1 and main._outrider() < 0, "set aside, and once a day")
+	check("Born in the Saddle" in Heritage.IN_PLAY and "Mounted Raider" in Heritage.IN_PLAY, "both traits in play")
+	main.resume()
+	main.free()
+	Run.start("warrior", 5)
+
+
 # --- Rituals ---
 
 func _test_rituals_sheet() -> void:
@@ -8365,7 +8513,7 @@ func _test_heritage_sheet() -> void:
 	var laid := HeroKits.buttons(dragon, null)
 	check("draconic_breath" in laid.abilities or "draconic_breath" in laid.specials or "draconic_breath" in laid.get("book", []), "it finds a button on the bar")
 	# Words.
-	check(Heritage.tag("Darkvision") == "in play" and Heritage.tag("Trance") == "words only" and Heritage.tag("Born in the Saddle") == "not in yet", "the creator tags each trait")
+	check(Heritage.tag("Darkvision") == "in play" and Heritage.tag("Trance") == "words only" and Heritage.tag("Dead Drops") == "not in yet", "the creator tags each trait")
 	for heritage: String in Rulebook.heritages():
 		for t: Array in Rulebook.heritages()[heritage].traits:
 			if String(t[0]) in Heritage.IN_PLAY and String(t[0]) in Heritage.WORDS:
@@ -8552,7 +8700,7 @@ func _test_heritage_more_sheet() -> void:
 	for pair: Array in [["Leonis", "roar"], ["Ferix", "bite"], ["Scrofa", "tusks"], ["Maaw Raask", "jaws"], ["Maaw Raask", "death_roll"],
 			["Dhampir", "fangs"], ["Kappa", "shell"], ["Ash Elf", "darkfire"], ["Painted Elf", "mirage"], ["Kasogo", "storm_trumpet"]]:
 		check(pair[1] in HeroKits.gear_moves(_of(pair[0])), "%s: %s" % pair)
-	check(Heritage.tag("Mirage") == "in play" and Heritage.tag("Levitation") == "words only" and Heritage.tag("Born in the Saddle") == "not in yet", "the creator's tags")
+	check(Heritage.tag("Mirage") == "in play" and Heritage.tag("Levitation") == "words only" and Heritage.tag("Dead Drops") == "not in yet", "the creator's tags")
 	for id: String in Heritage.ONCE:
 		check(Abilities.DATA.has(id), "%s has a button" % id)
 

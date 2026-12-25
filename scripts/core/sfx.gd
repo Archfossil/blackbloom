@@ -25,7 +25,7 @@ const PHYSICAL := {"Slash": "hit_slash", "Pierce": "hit_pierce", "Crush": "hit_c
 ## Who cries how, by race, then by body.
 const VOICE_OF := {"goblin": "goblin", "hobgoblin": "hobgoblin", "orc": "orc", "bandit": "bandit", "watch": "bandit",
 	"undead": "dead", "wight": "dead", "keeper": "dead", "dead": "dead",
-	"wolf": "beast", "hound": "beast", "rat": "vermin", "spider": "vermin", "ooze": "vermin"}
+	"wolf": "beast", "hound": "beast", "horse": "beast", "rat": "vermin", "spider": "vermin", "ooze": "vermin"}
 const HURT_AGAIN := 1.2   ## seconds before the same denizen cries out again
 const STEP_DB := -20.0
 const DRONE_DB := Vector2(-34.0, -14.0)   ## the dungeon's drone at no Tension and at full

@@ -385,7 +385,8 @@ func _pose_body(f: Fighter, delta: float, lean: float) -> void:
 	rotation.x = lerp_angle(rotation.x - _last_recoil.x, lean, k) + _recoil.x
 	rotation.z = lerp_angle(rotation.z - _last_recoil.y, 0.0, k) + _recoil.y
 	_last_recoil = _recoil
-	position.y = lerpf(position.y, 0.0, k)
+	var riding := f.has_effect("riding")
+	position.y = lerpf(position.y, Mounts.SADDLE if riding else 0.0, k)
 	var speed := Vector2(f.velocity.x, f.velocity.z).length()
 	_walk += speed * delta * 3.4
 	if speed > 0.6 and floori(_walk / PI) != _footfall:
@@ -394,7 +395,13 @@ func _pose_body(f: Fighter, delta: float, lean: float) -> void:
 	var stride := sin(_walk) * clampf(speed * 0.2, 0.0, 0.75)
 	var low := f.crouched or f.has_effect("kneeling")
 	var amp := clampf(speed * 0.2, 0.0, 0.75)
-	if low:
+	for i in 2:  # astride, the legs part round the horse
+		_legs[i].rotation.z = lerp_angle(_legs[i].rotation.z, (0.42 if i == 0 else -0.42) if riding else 0.0, k)
+	if riding:
+		for i in 2:
+			_legs[i].rotation.x = lerp_angle(_legs[i].rotation.x, 1.15, k)
+			_knees[i].rotation.x = lerp_angle(_knees[i].rotation.x, -1.45, k)
+	elif low:
 		# One knee down, one foot forward; a crouched walk still steps.
 		_legs[0].rotation.x = lerp_angle(_legs[0].rotation.x, 1.25 + stride * 0.5, k)
 		_knees[0].rotation.x = lerp_angle(_knees[0].rotation.x, -1.35, k)
@@ -406,7 +413,7 @@ func _pose_body(f: Fighter, delta: float, lean: float) -> void:
 			_legs[i].rotation.x = sin(phase) * amp
 			# The knee bends as the leg comes through, and straightens to land.
 			_knees[i].rotation.x = -maxf(0.0, cos(phase)) * amp * 1.3 - 0.05
-	var drop := -0.36 if low else -absf(sin(_walk)) * 0.03 * minf(speed, 3.0)
+	var drop := -0.36 if low else (0.0 if riding else -absf(sin(_walk)) * 0.03 * minf(speed, 3.0))
 	_body.position.y = lerpf(_body.position.y, drop, k)
 	# The spine keeps its hunch, bows lower when crouched, and breathes at rest.
 	var breath := sin(Time.get_ticks_msec() * 0.0025) * 0.015 * (1.0 if speed < 0.3 else 0.0)

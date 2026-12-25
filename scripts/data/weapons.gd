@@ -192,6 +192,11 @@ const DATA := {
 		"light": {"damage": 14.0, "windup": 0.5, "recover": 0.5, "stamina": 8.0},
 		"heavy": {"damage": 20.0, "windup": 0.8, "recover": 0.7, "stamina": 14.0},
 	},
+	"horse_hooves": {
+		"name": "Hooves", "reach": 1.6, "side_space": 0.5, "low": "thrust", "block_cost": 1.0, "type": "Crush",
+		"light": {"damage": 14.0, "windup": 0.5, "recover": 0.5, "stamina": 8.0},
+		"heavy": {"damage": 20.0, "windup": 0.8, "recover": 0.7, "stamina": 14.0},
+	},
 	"wolf_teeth": {
 		"name": "Teeth", "reach": 1.8, "side_space": 0.4, "low": "thrust", "block_cost": 1.0, "type": "Pierce",
 		"light": {"damage": 14.0, "windup": 0.45, "recover": 0.45, "stamina": 8.0},

@@ -155,7 +155,7 @@ const IN_PLAY: Array[String] = [
 	"Borderlander", "Velvet Glove", "Slow Metabolism", "Glutton", "Photosynthesis", "Harvest Hands", "Carrion Stomach",
 	"Huddle", "Overgrowth", "Many Masks", "Sworn", "Warding Charm", "Lingering Essence", "Forest Walker", "Star Navigator",
 	"Stone Speaker", "Survivor", "Honey-Keeper", "Tinker", "Snatch", "Patchwork Frame", "Lucky Break", "Bear Hug",
-	"Grove Rites", "Moonlit Rite",
+	"Grove Rites", "Moonlit Rite", "Born in the Saddle", "Mounted Raider",
 ]
 const WORDS: Array[String] = [
 	"Climber", "Mimicry", "Green Speech", "Trance", "Word-Bound", "Trunk", "Long Memory", "Swimmer",

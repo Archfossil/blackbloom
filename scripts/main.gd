@@ -1093,7 +1093,8 @@ func _on_extract() -> void:
 ## Each post works at its holder's level: a Ranger counts two higher as Guide, Quartermaster or Warden.
 const POSTS := {"guide": "Guide: their level on Mobility, and you can't get lost", "warden": "Warden: the camp is harder to find, by their level",
 	"wainwright": "Wainwright: mends the wagon each night",
-	"quartermaster": "Quartermaster: everyone eats half, and they forage a d6 for each level"}
+	"quartermaster": "Quartermaster: everyone eats half, and they forage a d6 for each level",
+	"outrider": "Outrider: a hero on their own horse. Before each day's travel, they learn the suits and ranks of the next three cards, not which is which, and can set one of them aside"}
 const CAMP_WORK: Array[String] = ["Keep watch", "Forage", "Scout ahead", "Repair"]
 const CAMP_WORK_TEXT := {
 	"Keep watch": "If something finds the camp in the night, the watch sees it coming and you're on your feet. With nobody watching, it's at the fire before you wake.",
@@ -1169,6 +1170,8 @@ func _choose_post(post: String) -> void:
 		if not Run.party[i].alive:
 			continue
 		var data: Dictionary = Run.party[i].data
+		if post == "outrider" and data.get("sheet", {}).get("mount", {}).is_empty():
+			continue  # the Outrider rides their own horse
 		var now := ""
 		for other: String in j.posts:
 			if j.posts[other] == i:
@@ -1211,6 +1214,9 @@ func _next_leg() -> void:
 		lines.append("Next: %s. The moon said so%s." % [Rituals.omen_of(j.augury), ": %s" % JourneyCards.DATA[j.augury].name if j.augury_named else ""])
 	if j.legs > 0:
 		lines.append("Another leg before camp costs everyone %d Exhaustion." % j.next_cost())
+	if _outrider() >= 0:
+		_ride_ahead()
+		return
 	var entries: Array = [["Take the road", func() -> void: _show_card(j.draw())]]
 	var reader := _land_reader()
 	if reader >= 0:
@@ -1227,6 +1233,42 @@ func _next_leg() -> void:
 
 func _road_end(j: Journey) -> String:
 	return str(Run.CONTRACTS[j.to].town)
+
+
+## The Outrider, if they'd ride ahead now: the first leg of a day, still on their horse. Else -1.
+func _outrider() -> int:
+	var j := Run.journey
+	var who := int(j.posts.get("outrider", -1))
+	if who < 0 or j.legs > 0 or j.deck.is_empty() or j.outrider_day == Run.day() or not Run.party[who].alive \
+			or Run.party[who].data.get("sheet", {}).get("mount", {}).is_empty():
+		return -1
+	return who
+
+
+## Before the day's travel: the next three cards' suits and ranks, in no order, and one set aside if you like.
+func _ride_ahead() -> void:
+	var j := Run.journey
+	j.outrider_day = Run.day()
+	var ahead: Array = range(mini(3, j.deck.size()))
+	for k in range(ahead.size() - 1, 0, -1):  # shuffled: which is which stays hidden
+		var swap := j.rng.randi_range(0, k)
+		var held: int = ahead[k]
+		ahead[k] = ahead[swap]
+		ahead[swap] = held
+	var name: String = Run.party[int(j.posts.outrider)].data.name
+	var lines: Array[String] = ["%s rides ahead before the day's travel. Somewhere in the next %d cards:" % [name, ahead.size()]]
+	var entries: Array = []
+	for at: int in ahead:
+		var card: Dictionary = JourneyCards.DATA[j.deck[at]]
+		lines.append("  a %s card, Rank %d" % [card.suit, card.rank])
+		var id: String = j.deck[at]
+		entries.append(["Set aside the %s, Rank %d" % [card.suit, card.rank], func() -> void:
+			j.deck.erase(id)
+			j.known = 0
+			Events.say("%s finds a way round it: the %s card is set aside." % [name, card.suit], Mounts.COLOR)
+			_next_leg.call_deferred()])
+	entries.append(["Leave the road as it is", func() -> void: _next_leg.call_deferred()])
+	_ui.add_child(MenuScreen.create("The Outrider", lines, entries))
 
 
 ## A Ranger of level 3 who could read the land now, or -1: once a day, with the next card unknown.
@@ -2698,8 +2740,7 @@ func _trade(buyer: String, note := "") -> void:
 	if buyer == Factions.MARKET and claimed:
 		lines.append(claim + " Your own gear is yours to sell.")
 		var short: Array = [["Sell gear", _sell_gear.bind("")], ["Buy treats for beasts", _treats.bind("")]]
-		if _masters().any(func(i: int) -> bool: return not _sheet_of(i).kennel.is_empty()):
-			short.append(["The stable behind the market", _stable.bind("")])
+		short.append(["The stable behind the market", _stable.bind("")])
 		short.append(["That's all", func() -> void: pass])
 		_ask(where, lines, short)
 		return
@@ -2729,8 +2770,7 @@ func _trade(buyer: String, note := "") -> void:
 	if buyer == Factions.MARKET:
 		entries.append(["Sell gear", _sell_gear.bind("")])
 		entries.append(["Buy treats for beasts", _treats.bind("")])
-		if _masters().any(func(i: int) -> bool: return not _sheet_of(i).kennel.is_empty()):
-			entries.append(["The stable behind the market", _stable.bind("")])
+		entries.append(["The stable behind the market", _stable.bind("")])
 		var purse := _dice.rng.randi_range(2, 6) * 5
 		entries.append(["Lift a purse from the stall's till (%s)" % _steal_line(), _steal.bind("a purse from the till", purse, func() -> String:
 			Run.coins += purse
@@ -2799,8 +2839,36 @@ func _stable(note: String) -> void:
 		for k in sheet.kennel.size():
 			var kept: Dictionary = sheet.kennel[k]
 			entries.append(["%s takes %s the %s" % [sheet.name, kept.name, _beast_kind(kept)], _swap_beast.bind(i, k)])
+	lines.append("Horses for the road, saddled. No horse will go into the Bloom: they wait with the wagon at a dungeon, and here in town. Each eats %d Camp Supplies a camp, unless it can graze (forest, grassland, jungle). You have %d coin." % [Mounts.EATS, Run.coins])
+	for i in Run.party.size():
+		if not Run.party[i].alive or Run.party[i].lost or not Run.party[i].data.has("sheet"):
+			continue
+		var rider := _sheet_of(i)
+		if not rider.mount.is_empty():
+			lines.append("%s rides %s, a %s." % [rider.name, rider.mount.name, Mounts.KINDS[rider.mount.kind].name.to_lower()])
+		for kind: String in Mounts.KINDS:
+			if rider.mount.get("kind", "") == kind:
+				continue
+			var price := _cost(Mounts.price(kind))
+			entries.append(["A %s for %s (%d coin)%s" % [Mounts.KINDS[kind].name.to_lower(), rider.name, price, ", instead of %s" % rider.mount.name if not rider.mount.is_empty() else ""],
+				_buy_horse.bind(i, kind), "[color=#d8b65a]%s[/color]\n%s" % [Mounts.KINDS[kind].name, Mounts.KINDS[kind].text]])
 	entries.append(["Back", _trade.bind(Factions.MARKET, "")])
 	_ask("The stable", lines, entries)
+
+
+## A horse for one hero: the one they had, if any, is sold back for nothing.
+func _buy_horse(i: int, kind: String) -> void:
+	var price := _cost(Mounts.price(kind))
+	if Run.coins < price:
+		_stable.call_deferred("You can't pay for that.")
+		return
+	Run.coins -= price
+	var kept: Dictionary = Run.party[i].data.sheet
+	var name := Mounts.name_for(String(kept.name) + kind + str(Run.day()), [String(kept.get("mount", {}).get("name", ""))])
+	kept["mount"] = {"kind": kind, "name": name}
+	Run.party[i].erase("horse_hp")
+	Sfx.play("coin")
+	_stable.call_deferred("%s buys %s, a %s." % [kept.name, name, Mounts.KINDS[kind].name.to_lower()])
 
 
 func _beast_kind(bond: Dictionary) -> String:

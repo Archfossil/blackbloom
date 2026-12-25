@@ -138,6 +138,7 @@ func _spawn_props() -> void:
 	var wagon := CaravanWagon.new()
 	add_child(wagon)
 	wagon.global_transform = tiles[0].node.spot("Wagon")
+	_spawn_horses()
 	match card:
 		"waystone":
 			_mark("Stone", "read", "Hold to read the marks on the stone")
@@ -165,6 +166,49 @@ func _spawn_props() -> void:
 			_mark("Trails", "trails", "Hold to decide which way to go")
 		"collectors":
 			_mark("Stone", "collectors", "Hold to face the riders at the waystone")
+
+
+# --- Horses (Mounts): the road only, never a town or a dungeon ---
+
+## Each hero's own horse, saddled, with them on its back. Hurt in the last area, it keeps its wounds.
+func _spawn_horses() -> void:
+	if mirror:
+		return  # a guest's copy gets them from the host
+	var wagon := tiles[0].node.spot("Wagon").origin
+	for i in mini(heroes.size(), Run.party.size()):
+		var member := Run.party[i]
+		var hero := heroes[i]
+		var own: Dictionary = member.data.get("sheet", {}).get("mount", {})
+		if own.is_empty() or not member.alive or hero.state == Fighter.State.DEAD:
+			continue
+		var horse := Fighter.spawn(String(own.get("kind", "horse")), Mounts.data_for(own), Fighter.Faction.PARTY)
+		add_child(horse)
+		horse.global_position = hero.global_position
+		horse.rotation.y = hero.rotation.y
+		horse.hp = clampf(float(member.get("horse_hp", horse.max_hp)), 1.0, horse.max_hp)
+		var brain := HorseBrain.new(horse, self, hero)
+		brain.wagon = wagon
+		horse.brain = brain
+		horse.add_child(brain)
+		hero.horse = horse
+		horses.append(horse)
+		if hero.is_up():
+			Mounts.mount_up(hero, horse)
+
+
+## Leaving: each horse's wounds go with it, and one that died is gone for good.
+func _horses_out() -> void:
+	for i in mini(heroes.size(), Run.party.size()):
+		var horse := heroes[i].horse
+		if not is_instance_valid(horse):
+			continue
+		if horse.state == Fighter.State.DEAD:
+			var sheet: Dictionary = Run.party[i].data.get("sheet", {})
+			Events.say("%s is dead" % horse.display_name, Mounts.COLOR)
+			sheet["mount"] = {}
+			Run.party[i].erase("horse_hp")
+		else:
+			Run.party[i]["horse_hp"] = horse.hp if horse.is_up() else 1.0
 
 
 func _mark(spot: String, what: String, words: String, fire := false, shift := Vector3.ZERO) -> RoadMark:
@@ -336,6 +380,13 @@ func rest_party(only := Callable()) -> int:
 	for line in Heritage.rested(heroes):  # a Wasteland Goblin's mutation
 		Events.say(line, Color("9fc08a"))
 	rest_beasts()
+	for horse in horses:
+		if horse.state != Fighter.State.DEAD:
+			if horse.state == Fighter.State.DOWNED:
+				horse.revive()
+			horse.hp = horse.max_hp  # a night's grazing
+	for member: Dictionary in Run.party:
+		member.erase("horse_hp")
 	Run.rests += 1
 	return rested
 

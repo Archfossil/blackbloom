@@ -118,6 +118,19 @@ const DATA := {
 		"omen_move": {"text": "A howl, and more wolves answer it", "brings": ["wolf"], "roll": 4, "delay": 6.0},
 		"look": {"form": "wolf", "body": Color("5a5650"), "skin": Color("3a3632"), "scale": 0.85, "eyes": Color("e8c040")},
 	},
+	# A hero's horse, on the road (Mounts). Never met as a foe. A Warhorse is the wiki's level 2.
+	"horse": {
+		"name": "Riding Horse", "monster": "Horse", "attack": "Hooves", "race": "horse", "stamina": 220.0, "speed": 1.0, "weapon": "horse_hooves",
+		"block": 0.0, "parry": 0.0, "react": 0.3, "heavy": 0.3, "rest": [0.8, 1.6], "cost": 1, "noise": 0.6,
+		"dirs": [1.0, 1.0, 1.0, 1.0], "courage": 0.2,
+		"look": {"form": "horse", "model": "horse", "body": Color("6b4a30"), "skin": Color("2a1e18"), "scale": 1.0, "eyes": Color("1a1410")},
+	},
+	"warhorse": {
+		"name": "Warhorse", "monster": "Horse", "attack": "Hooves", "race": "horse", "stamina": 260.0, "speed": 1.0, "weapon": "horse_hooves",
+		"block": 0.0, "parry": 0.0, "react": 0.3, "heavy": 0.3, "rest": [0.8, 1.6], "cost": 1, "noise": 0.6,
+		"dirs": [1.0, 1.0, 1.0, 1.0], "courage": 0.6, "elite_stats": {"hp": 20, "def": 13, "atk": 15},
+		"look": {"form": "horse", "model": "horse", "body": Color("3a2a20"), "skin": Color("1a1410"), "scale": 1.06, "eyes": Color("1a1410")},
+	},
 	# A Master of Hounds' hound (Beasts). Never met as a foe.
 	"hound": {
 		"monster": "Hound", "attack": "Bite", "race": "hound", "stamina": 80.0, "speed": 1.2, "weapon": "wolf_teeth",
@@ -198,7 +211,7 @@ const LEADER := {"goblin": "goblin_boss", "bandit": "bandit_captain", "orc": "or
 ## What a group of them is called.
 const PEOPLE := {"goblin": "goblins", "bandit": "bandits", "orc": "orcs",
 	"rat": "rats", "undead": "dead", "ooze": "Bloom ooze", "wight": "barrow-king", "nemesis": "Nemesis",
-	"wolf": "wolves", "hound": "hounds", "spider": "giant spiders", "keeper": "seed-keeper's household", "watch": "the watch"}
+	"wolf": "wolves", "hound": "hounds", "horse": "horses", "spider": "giant spiders", "keeper": "seed-keeper's household", "watch": "the watch"}
 ## The Bloom made these orcs. They can't speak, so they can't be talked to. (Free orcs are a playable people.)
 ## Nor can beasts, slime or most of the dead. A wight keeps his wits.
 ## The watch speaks, but not to bargain: you pay, serve or fight, at the moment they come for you.
