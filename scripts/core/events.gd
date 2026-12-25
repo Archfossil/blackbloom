@@ -18,6 +18,7 @@ signal words_learned(race: String, words: Array)
 ## corrupt, ready, burns}: the faces, how many turned Corrupt, Corrupt and Ready after, and what each
 ## Mana Burn did (tabletop points).
 signal mana_rolled(caster: Node3D, roll: Dictionary)
+signal hit_dice_rolled(hero: Node3D, roll: Dictionary)  ## HitDice.short_rest: the dice at the top of the screen
 ## item: see Items. The level finds it a pack, or leaves it on the floor.
 signal item_found(item: Dictionary, finder: Node3D, at: Vector3)
 @warning_ignore_restore("unused_signal")

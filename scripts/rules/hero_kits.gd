@@ -703,6 +703,7 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	out.forms = sheet.forms.duplicate()
 	out.breath = sheet.breath if not sheet.breath.is_empty() else String(Heritage.BREATH_OF.get(sheet.heritage, "Heat"))
 	out.con_value = sheet.value("CON")
+	out.hit_die = int(sheet.calling().hit_die)  # HitDice
 	out.dex_value = sheet.value("DEX")  # Raptor Pounce
 	out.essence = sheet.essence  # Lingering Essence
 	out.sworn = sheet.sworn

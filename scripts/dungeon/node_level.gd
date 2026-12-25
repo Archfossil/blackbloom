@@ -1491,6 +1491,7 @@ func _check_secured() -> void:
 		Thrown.secured(hero, _piles)  # thrown weapons found again
 		Talents.secured(hero)  # Drill Routine
 		Heritage.secured(hero)  # Draconic Breath, Quick Escape
+		HitDice.short_rest(hero)  # wounds bound, after the traits that heal
 	Materials.secured(heroes)  # Living Bark
 	squad.stand_easy()
 	phase_changed.emit(phase)

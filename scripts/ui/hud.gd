@@ -44,6 +44,7 @@ func _ready() -> void:
 	Events.feature_used.connect(_on_feature)
 	Events.hit_resolved.connect(_on_hit)
 	Events.mana_rolled.connect(_on_mana)
+	Events.hit_dice_rolled.connect(_on_hit_dice)
 	Tension.changed.connect(_on_tension)
 	level.phase_changed.connect(_on_phase)
 
@@ -408,6 +409,12 @@ func _draw_party(me: Fighter) -> void:
 				# Over the health bar's right end, clear of the name.
 				draw_rect(Rect2(at + Vector2(w - (hero.mana_dice - k) * 14 + 4, -18), Vector2(10, 10)), color)
 			Ui.text(self, at + Vector2(w - hero.mana_dice * 14 - 26, -8), "d%d" % hero.mana_sides, 14, Color("9fb4ff"))
+		# Hit Dice: left bright, spent dim, under the health bar's right end.
+		var hit_dice := HitDice.total(hero)
+		if mine and hit_dice > 0 and hero.state != Fighter.State.DEAD:
+			var hd_left := HitDice.left(hero)
+			for k in hit_dice:
+				draw_rect(Rect2(at + Vector2(w + 18 + k * 12, 2), Vector2(8, 8)), HitDice.COLOR if k < hd_left else Color(HitDice.COLOR, 0.25))
 		# Exploit Dice: left bright, spent dim, in the Rogue's red.
 		var exploit_dice := int(hero.feature("exploit_dice"))
 		if mine and exploit_dice > 0 and hero.is_up():
@@ -572,24 +579,31 @@ func _draw_mana() -> void:
 	var rolls: Array = _mana.get("rolls", [])
 	var burns: Array = _mana.get("burns", [])
 	var sides := int(_mana.get("sides", 4))
+	var hit: bool = _mana.get("kind", "") == "hit"  # Hit Dice share the tray
+	var tint := HitDice.COLOR if hit else Spells.MANA
 	var count := rolls.size() + burns.size()
 	var gap := 8.0
 	var width := count * DIE + maxi(count - 1, 0) * gap
 	var y := 150.0
 	var x := size.x / 2.0 - width / 2.0
 	var landed := MANA_SHOWN - _mana_time >= MANA_ROLLING
-	Ui.text(self, Vector2(size.x / 2.0, y - 12.0), "%s   d%d" % [String(_mana.get("what", "Mana")).to_upper(), sides], 17, Color(Spells.MANA, alpha), Ui.CENTER)
+	var heading := "HIT DICE   d%d %+d each" % [sides, int(_mana.get("con", 0))] if hit else "%s   d%d" % [String(_mana.get("what", "Mana")).to_upper(), sides]
+	Ui.text(self, Vector2(size.x / 2.0, y - 12.0), heading, 17, Color(tint, alpha), Ui.CENTER)
 	draw_rect(Rect2(x - 12.0, y - 6.0, width + 24.0, DIE + 12.0), Color(0, 0, 0, 0.55 * alpha))
 	for k in rolls.size():
 		var face := int(rolls[k])
 		var shown := face if landed else 1 + int(absi(hash([_t * 20.0, k])) % sides)
-		var color := CORRUPT if landed and face == 1 else Spells.MANA
-		_die(Vector2(x, y), str(shown), color, alpha, landed and face == 1)
+		var color := CORRUPT if landed and face == 1 and not hit else tint
+		_die(Vector2(x, y), str(shown), color, alpha, hit or landed and face == 1)
 		x += DIE + gap
 	for k in burns.size():
 		_die(Vector2(x, y), "BURN" if not landed else str(int(burns[k])), BURN, alpha, true)
 		x += DIE + gap
-	if landed and not rolls.is_empty():
+	if landed and hit:
+		var patched := int(_mana.get("rerolled", 0))
+		Ui.text(self, Vector2(size.x / 2.0, y + DIE + 26.0), "Healed %d   %d left%s" % [int(_mana.get("healed", 0)), int(_mana.get("left", 0)),
+			"   %d rerolled (Patchwork Frame)" % patched if patched else ""], 16, Color(Ui.BONE, 0.85 * alpha), Ui.CENTER)
+	elif landed and not rolls.is_empty():
 		Ui.text(self, Vector2(size.x / 2.0, y + DIE + 26.0), "Mana Roll %d   %d Ready   %d Corrupt" % [int(_mana.get("total", 0)), int(_mana.get("ready", 0)),
 			int(_mana.get("corrupt", 0))], 16, Color(Ui.BONE, 0.85 * alpha), Ui.CENTER)
 
@@ -643,6 +657,23 @@ func _on_mana(caster: Node3D, roll: Dictionary) -> void:
 			int(roll.get("corrupt", 0)), "you" if mine else "they"], CORRUPT)
 	for hurt: Variant in burns:
 		_on_toast("%sMana Burn! A Corrupt die burned for %d, and it's gone until camp." % [who, int(hurt)], BURN)
+
+
+## Hit Dice spent at a short rest: this pane's hero gets the dice at the top and a line; a companion, a line.
+func _on_hit_dice(who: Node3D, roll: Dictionary) -> void:
+	var hero := who as Fighter
+	if hero == null:
+		return
+	var mine := _p() != null and hero == _p().fighter
+	if not mine and level.driver(hero) != null:
+		return  # another player's: their own pane tells them
+	var rolls: Array = roll.get("rolls", [])
+	if mine:
+		_mana = roll.duplicate()
+		_mana["kind"] = "hit"
+		_mana_time = MANA_SHOWN
+	_on_toast("%s binds their wounds: %d Hit Di%s, %d health back, %d left." % [hero.display_name, rolls.size(), "e" if rolls.size() == 1 else "ce",
+		int(roll.get("healed", 0)), int(roll.get("left", 0))], HitDice.COLOR)
 
 
 func _on_words(race: String, words: Array) -> void:

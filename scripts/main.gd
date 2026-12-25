@@ -1727,6 +1727,12 @@ func _after_the_night() -> void:
 		var scavengers := level.rest_party(func(i: int) -> bool: return Heritage.trait_in(Run.party[i].data, "Carrion Stomach"))
 		if scavengers > 0:
 			lines.append("Except a Ferix: carrion will do, and they sleep well.")
+		var bound := 0
+		for i in level.heroes.size():
+			if not Heritage.trait_in(Run.party[i].data, "Carrion Stomach") and HitDice.short_rest(level.heroes[i]) > 0.0:
+				bound += 1
+		if bound > 0:
+			lines.append("A short rest all the same: %s spent Hit Dice on their wounds." % ("one hero" if bound == 1 else "%d heroes" % bound))
 	else:
 		level.rest_party()
 		lines.append("Everyone sleeps: wounds and Exhaustion are gone.")

@@ -154,7 +154,7 @@ const IN_PLAY: Array[String] = [
 	"Old World Memory", "Diplomat", "Polished Finish", "Light Fingers", "Friend to All Creatures", "Counsel", "Seize the Day",
 	"Borderlander", "Velvet Glove", "Slow Metabolism", "Glutton", "Photosynthesis", "Harvest Hands", "Carrion Stomach",
 	"Huddle", "Overgrowth", "Many Masks", "Sworn", "Warding Charm", "Lingering Essence", "Forest Walker", "Star Navigator",
-	"Stone Speaker", "Survivor", "Honey-Keeper", "Tinker", "Snatch",
+	"Stone Speaker", "Survivor", "Honey-Keeper", "Tinker", "Snatch", "Patchwork Frame",
 ]
 const WORDS: Array[String] = [
 	"Climber", "Mimicry", "Green Speech", "Trance", "Word-Bound", "Trunk", "Long Memory", "Swimmer",

@@ -48,7 +48,7 @@ const PARTS := {
 	"wizard": ["_test_wizard_sheet", "_test_wizard_duel", "_test_wizard_paths_sheet", "_test_wizard_paths_duel", "_test_mana_on_screen"],
 	"talents": ["_test_talents_sheet", "_test_talents_duel", "_test_talent_swap_sheet", "_test_talent_swap_screen"],
 	"talents2": ["_test_more_talents_sheet", "_test_more_talents_duel"],
-	"heritage": ["_test_heritage_sheet", "_test_heritage_duel", "_test_heritage_camp", "_test_heritage_more_sheet", "_test_heritage_more_duel", "_test_heritage_more_buttons", "_test_heritage_hybrids", "_test_heritage_road", "_test_heritage_more_camp"],
+	"heritage": ["_test_heritage_sheet", "_test_heritage_duel", "_test_heritage_camp", "_test_heritage_more_sheet", "_test_heritage_more_duel", "_test_heritage_more_buttons", "_test_heritage_hybrids", "_test_heritage_road", "_test_heritage_more_camp", "_test_hit_dice"],
 	"buttons": ["_test_buttons_sheet", "_test_buttons_screen"],
 	"crew": ["_test_crew_rules", "_test_crew_checkpoint", "_test_crew_town"],
 	"followers": ["_test_followers_rules", "_test_followers_level"],
@@ -8766,6 +8766,71 @@ func _test_heritage_more_camp() -> void:
 	var was := painted.global_position
 	Heritage.use(painted, "mirage")
 	check(painted.has_effect("windwalk") and Heritage.fall_share(painted, 30.0) == 0.0 and painted.global_position.distance_to(was) > Heritage.BLINK_REACH, "Windwalker: further, and no harm from the fall")
+	arena.queue_free()
+
+
+func _test_hit_dice() -> void:
+	section("Hit Dice at a short rest")
+	get_tree().paused = false
+	var arena := _arena()
+	var hero := Fighter.spawn("warrior", HeroKits.fighter_data(_paladin(4)), Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	await ticks(2)
+	var con := int(hero.data.con_value)
+	check(HitDice.sides(hero) == int(_paladin(4).calling().hit_die) and HitDice.total(hero) == 4 and HitDice.left(hero) == 4, "one Hit Die a level, of the class's die")
+	var heard: Array[Dictionary] = []
+	var listen := func(_who: Node3D, roll: Dictionary) -> void: heard.append(roll)
+	Events.hit_dice_rolled.connect(listen)
+	hero.hp = hero.max_hp - 1.0
+	check(HitDice.short_rest(hero) == 0.0 and HitDice.left(hero) == 4 and heard.is_empty(), "a scratch isn't worth a die")
+	hero.hp = HeroKits.HP_SCALE
+	var healed := HitDice.short_rest(hero)
+	var rolls: Array = heard[0].rolls if not heard.is_empty() else []
+	var sum := 0
+	for face: int in rolls:
+		sum += face
+	var expected := 0.0
+	for face: int in rolls:
+		expected += maxf(face + con, 1.0) * HeroKits.HP_SCALE
+	check(not rolls.is_empty() and rolls.size() == 4 - HitDice.left(hero) and is_equal_approx(minf(expected, hero.max_hp - HeroKits.HP_SCALE), healed), "spent one at a time: each the roll plus CON, ×8")
+	check(rolls.size() == 4 or hero.max_hp - hero.hp < HitDice.average(hero), "they stop once the wounds are under an average die")
+	check(hero.has_effect("kneeling") and int(heard[0].left) == HitDice.left(hero), "they kneel to bind their wounds, and the HUD hears what's left")
+	hero.spent["hit_dice"] = 4
+	hero.hp = HeroKits.HP_SCALE
+	check(HitDice.short_rest(hero) == 0.0, "none left, no healing")
+	hero.spent = {}
+	check(HitDice.left(hero) == 4, "camp gives them all back")
+	# The fallen: stable ones bind their wounds and get up; the dying can't.
+	hero.hp = 1.0
+	hero.take_damage(2.0)
+	check(hero.state == Fighter.State.DOWNED, "down")
+	check(HitDice.short_rest(hero) == 0.0, "still dying: no Hit Dice")
+	hero.stabilize()
+	check(HitDice.short_rest(hero) > 0.0 and hero.is_up(), "stabilised, a short rest gets them back on their feet")
+	# Patchwork Frame rerolls 1s.
+	var automus := _hero_of(arena, "Axial", Vector3(4, 0, 0), 5)
+	var plain := _hero_of(arena, "Tiriande Human", Vector3(8, 0, 0), 5)
+	await ticks(1)
+	var patched := 0
+	var unpatched := 0
+	for k in 40:
+		for f: Fighter in [automus, plain]:
+			f.spent = {}
+			f.hp = 1.0
+			heard.clear()
+			HitDice.short_rest(f)
+			if f == automus:
+				patched += int(heard[0].rerolled)
+			else:
+				unpatched += int(heard[0].rerolled)
+	check(patched > 0 and unpatched == 0, "Patchwork Frame: an Axial rerolls their 1s")
+	# Followers have none: no class, no hit_die.
+	var follower := _hero_of(arena, "Tiriande Human", Vector3(12, 0, 0))
+	await ticks(1)
+	follower.data.erase("hit_die")
+	follower.hp = 1.0
+	check(HitDice.total(follower) == 0 and HitDice.short_rest(follower) == 0.0, "no Hit Dice without a class")
+	Events.hit_dice_rolled.disconnect(listen)
 	arena.queue_free()
 
 

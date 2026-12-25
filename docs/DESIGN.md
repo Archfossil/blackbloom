@@ -525,6 +525,12 @@ Not yet: a playtest on two real machines.
 - **Batch 3, rests:** `secured` heals Overgrowth and Huddle and mends Tinker's corrosion; `rested` feeds Glutton and makes Honey-Keeper's pot (`spent.honey`, the `eat_honey` button). `JourneyLevel.rest_party(only)` rests just the Carrion Stomachs on a hungry night.
 - **Batch 3, camp choices:** `Heritage.camp_choices(i)` lists each hero's choices (mask, essence, sworn, charms) with their options, and `take_camp_choice` makes one and refits; `Main._heritage_entries` and `_choose_camp` are only a menu over them, so a camp scene can call the same two later. Mirage's essences are `_mirage`; `charmed` adds the Warding Charm's armour; `_snatch` rides `foiled`.
 
+## Hit Dice: `scripts/combat/hit_dice.gd`
+
+- **The pool** is `data.level` dice of `data.hit_die` (the class's, from `HeroKits.fighter_data`); what's spent is `spent.hit_dice`, so everything that clears `spent` (camp, town, a fed night) gives them back, and `Net` already sends it to guests for the HUD. A fighter without `hit_die` (a Follower, a beast) has none.
+- **`HitDice.short_rest(f)`** spends them while the hero is missing at least `average` (an average roll plus CON, ×8), heals each through `Fighter.heal` (so a stable fallen hero gets up), rerolls 1s for Patchwork Frame, sets `kneeling` for `KNEEL` seconds, and emits `Events.hit_dice_rolled`. Called last in `NodeLevel._check_secured` (after the traits that heal) and on a hungry night in `Main` for everyone but the Carrion Stomachs.
+- **On screen:** the HUD shares the mana tray (`_mana` with `kind` "hit", `HitDice.COLOR`), adds a line for every hero, and draws the dice left as pips right of the health bar.
+
 ## Growth: `scripts/rules/character_sheet.gd`, `scripts/rules/roster.gd`, the training section of `scripts/main.gd`
 
 - **The roster.** Each saved hero has an id. A run starts from the roster as it is; when it ends, `Run.settle_roster` writes each hero back with their Experience, deaths and packed kit, and takes the dead and the Lost off it for good. Companions and other players' heroes are left alone. The hero picker offers "Delete a character" (`Main._delete_menu`, `_confirm_delete`, then `Roster.remove`), never for a hero already taken this run.

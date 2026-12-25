@@ -618,9 +618,24 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 8. Made at a rest: Honey-Keeper turns a supply into a pot of honey, eaten as a button for 1d6 + level ×8 health.
 9. Snatch takes 1d6 coin from a foe that dodges or blocks you, once between places secured; not beasts, the undead or Nemeses.
 10. Counsel gives a friend advantage on a CHA or WIS check, once between camps; Seize the Day rerolls a failed check once between camps.
-- **Waiting:** Lucky Break (Luck), Grove Rites and Moonlit Rite (Ritualist), Dead Drops (the Inquisitor lifestyle), Born in the Saddle and Mounted Raider (mounts), Bear Hug (grappling), Patchwork Frame (Hit Dice at rests), Moon Pestle (alchemy).
+- **Waiting:** Lucky Break (Luck), Grove Rites and Moonlit Rite (Ritualist), Dead Drops (the Inquisitor lifestyle), Born in the Saddle and Mounted Raider (mounts), Bear Hug (grappling), Moon Pestle (alchemy). Patchwork Frame came in with Hit Dice.
 - **Calls made in building:** Survivor's forest is a Forest card on the road; Seize the Day rerolls by itself on a failure; Counsel is spent from the party, on the road and in town.
 - **Also built:** heroes can be deleted from the roster, from the hero picker, with a confirmation.
+
+## Rulings (2026-12-25, Hit Dice)
+
+1. Hit Dice are spent at a short rest: a node secured, or a hungry night on the road. Camp and town are long rests and heal fully. Partial Rests stay out.
+2. One Hit Die a level, of the class's die. Endurance, Dwarf blood and Toughness add to the maximum health, not to the pool.
+3. Each hero spends them by themselves, one at a time, while missing at least an average die's worth of health; the rest keep for the next node.
+4. A die heals its roll plus the CON modifier, at least 1, ×8.
+5. Camp, town and a fed night give them all back.
+6. The roll shows at the top of the screen as mana dice do, the hero kneels a moment to bind their wounds, and the HUD shows the dice left.
+7. Patchwork Frame rerolls 1s by itself, and the tray says so.
+8. A stabilised hero lying in a node secured spends theirs too, and gets up if it heals them. One still dying can't.
+9. Followers, beasts and crew have no Hit Dice.
+10. The Fighter's rally is left alone: it only shares the Hit Die's number.
+11. Balance is checked with a playthrough; if it's too easy, each die heals half.
+12. Guests see their own hero's roll and dice left.
 
 ## Stages
 
@@ -681,7 +696,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - Resistances that magic gets round are imported (`resists_mundane`) but not used. Players don't spend Omen dice. Elite sections that need a monster not in the game yet.
 - Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class), Luck, Elemental Savant, Ritualist and Hybrid Class. Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Divine rituals; a fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
-- Heritage traits still tagged "not in yet": those waiting on Luck, the Ritualist, the Inquisitor lifestyle, mounts, grappling, Hit Dice at rests and alchemy.
+- Heritage traits still tagged "not in yet": those waiting on Luck, the Ritualist, the Inquisitor lifestyle, mounts, grappling and alchemy.
 - Nemesis rituals from scrolls, and the Ritualist talent. The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
 - Town: Quarters between Terms, Promotions at Work, a Temple's Caretaker for Recovery, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.
