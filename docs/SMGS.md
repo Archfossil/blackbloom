@@ -595,7 +595,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 
 - Resistances that magic gets round are imported (`resists_mundane`) but not used. Players don't spend Omen dice. Elite sections that need a monster not in the game yet.
 - Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class), Luck, Elemental Savant, Ritualist and Hybrid Class. Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
-- Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Divine rituals; a fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet. Mana on a guest's screen online.
+- Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Divine rituals; a fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
 - Creation doesn't yet offer: hybrids, spells and subclasses, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).
 - Nemesis rituals from scrolls, and the Ritualist talent. The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.

@@ -457,7 +457,8 @@ func _world() -> Dictionary:
 		"run": [Run.coins, Run.light, Run.light_left, Run.bearer]}
 
 
-## What each of a guest's players sees of their own: who they drive or watch, and their prompts.
+## What each of a guest's players sees of their own: who they drive or watch, their prompts,
+## and their hero's pools for the HUD (the shield's guard, mana, and what the class has spent).
 func _yours(peer: int) -> Array:
 	var out: Array = []
 	for p in level.players:
@@ -466,7 +467,8 @@ func _yours(peer: int) -> Array:
 			for friend: Fighter in p.at_risk:
 				risk[friend.net_id] = p.at_risk[friend]
 			out.append([p.seat.slot, _id_of(p.fighter) if is_instance_valid(p.fighter) else -1,
-				_id_of(p.watching) if p.watching else -1, p.away, p.prompt, p.hold_progress, risk])
+				_id_of(p.watching) if p.watching else -1, p.away, p.prompt, p.hold_progress, risk,
+				pools(p.fighter) if is_instance_valid(p.fighter) else []])
 	return out
 
 
@@ -549,6 +551,23 @@ func _snapshot(world: Dictionary, yours: Array) -> void:
 			if friend:
 				risk[friend] = mine[6][id]
 		p.at_risk = risk
+		if hero and mine.size() > 7:
+			apply_pools(hero, mine[7])
+
+
+## A hero's pools, for its player's HUD: only the host spends them.
+static func pools(f: Fighter) -> Array:
+	return [f.shield_guard, f.mana_dice, f.mana_sides, f.mana_tapped, f.spent.duplicate()]
+
+
+static func apply_pools(f: Fighter, row: Array) -> void:
+	if row.size() < 5:
+		return
+	f.shield_guard = row[0]
+	f.mana_dice = row[1]
+	f.mana_sides = row[2]
+	f.mana_tapped = row[3]
+	f.spent = row[4]
 
 
 func _apply_row(f: Fighter, row: Array) -> void:

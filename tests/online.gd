@@ -85,6 +85,9 @@ func _host() -> void:
 	check(Run.party[1].data.name == mates[2].name, "the one they chose")
 	check(guest and not guest.camera.camera.is_current() and level.player.camera.camera.is_current(), "and their camera doesn't take over this screen")
 	check(Net.fighters.size() >= level.heroes.size() + 2, "every fighter is counted (%d)" % Net.fighters.size())
+	# Something spent here, for the guest's HUD to show.
+	if guest:
+		guest.fighter.spent["online_test"] = 7
 	# The guest walks forward and dodges, with its own buttons.
 	var start := guest.fighter.global_position if guest else Vector3.ZERO
 	var dodged := false
@@ -270,7 +273,8 @@ func _guest() -> void:
 	Input.action_release("move_forward")
 	await wait(0.4)
 	_say("the host moves this hero, and the puppet follows (%.1f m)" % p.fighter.global_position.distance_to(before), p.fighter.global_position.distance_to(before) > 1.0)
-	_say("the HUD has the host's objective", not level.net_objective.is_empty())
+	_say("the HUD has the host's objective, and this hero's spent pools", not level.net_objective.is_empty()
+		and await until(func() -> bool: return int(p.fighter.spent.get("online_test", 0)) == 7, 10.0))
 	_say("the camera here follows the puppet", p.camera.camera.is_current())
 	await until(func() -> bool: return "A word for the guest" in heard, 5.0)
 	_say("the host's messages are heard here", "A word for the guest" in heard)
@@ -308,7 +312,9 @@ func _guest() -> void:
 	# The road, then the town.
 	var on_road := await until(func() -> bool: return main._level is JourneyLevel and not main._level is TownLevel and main._level.ready_to_play, 15.0)
 	_say("the road leg is built here from the host's card", on_road and main._level.mirror and main._level.card == "waystone" and Run.journey != null)
-	_say("and this player has the same hero on it", on_road and main._level.players.size() == 1 and main._level.players[0].fighter == main._level.heroes[1])
+	# The hero comes with the host's first snapshot there, a moment after the place is built.
+	var same_hero := func() -> bool: return main._level is JourneyLevel and main._level.players.size() == 1 and main._level.players[0].fighter == main._level.heroes[1]
+	_say("and this player has the same hero on it", on_road and await until(same_hero, 5.0))
 	var in_town := await until(func() -> bool: return main._level is TownLevel and main._level.ready_to_play, 15.0)
 	_say("the town is built here too", in_town and main._level.town == "Harrow's Ford" and main._level.players.size() == 1)
 	_say("the host's menu shows over the town, to watch", await until(func() -> bool: return in_town and is_instance_valid(main._watched) and main._watched is MenuScreen and main._watched.heading == "The outfitter" and main._level != null, 8.0))

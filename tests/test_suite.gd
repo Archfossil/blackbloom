@@ -35,7 +35,7 @@ const PARTS := {
 	"secrets": ["_test_secrets"],
 	"ground": ["_test_room_doors", "_test_reclaim", "_test_water"],
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_cellar"],
-	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news"],
+	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
 	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade", "_test_buying_gear", "_test_masterwork", "_test_workshops"],
 	"campaign": ["_test_campaign_road", "_test_debts", "_test_lifestyles"],
@@ -5323,6 +5323,28 @@ func _test_roster_news() -> void:
 	check(not Roster.has("news-test-doomed"), "one dead for good is struck off")
 	check(not Roster.has("news-test-not-mine"), "someone else's hero isn't added to our roster")
 	Roster.remove("news-test-mine")
+
+
+func _test_guest_pools() -> void:
+	section("a guest's HUD sees their hero's pools")
+	var host := Fighter.new()
+	host.shield_guard = 12.5
+	host.mana_dice = 4
+	host.mana_sides = 6
+	host.mana_tapped = 1
+	host.spent = {"mana_corrupt": 1, "exploits": 2, "arcane_ward": 9.0}
+	var guest := Fighter.new()
+	guest.mana_dice = 4
+	Net.apply_pools(guest, Net.pools(host))
+	check(is_equal_approx(guest.shield_guard, 12.5), "the shield's guard as the host has it, not full")
+	check(guest.mana_sides == 6 and Spells.ready_dice(guest) == 2 and Spells.corrupt(guest) == 1, "mana: spent and Corrupt dice show")
+	check(int(guest.spent.get("exploits", 0)) == 2 and is_equal_approx(ArcanePaths.ward_left(guest), 9.0), "and the class's spent dice and ward")
+	host.spent["exploits"] = 3
+	check(int(guest.spent.get("exploits", 0)) == 2, "a copy, not the host's own")
+	Net.apply_pools(guest, [])
+	check(is_equal_approx(guest.shield_guard, 12.5), "an empty row (nobody driven) changes nothing")
+	host.free()
+	guest.free()
 
 
 func _test_coop_changes() -> void:

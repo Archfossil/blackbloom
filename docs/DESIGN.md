@@ -517,7 +517,9 @@ ENet by IP address, on port 24565 (`Net.PORT`); the host forwards it on their ro
 - **Watching the host choose.** Once a run is on, any menu or the node chart the host puts up goes to guests as a copy to watch (`Net.share_screen`). Between places it fills their screen, and Esc or B asks whether to leave the game; when it goes and nothing replaces it, they're back to waiting. In a level, a menu goes over the level (a landmark's choice, a town's outfitter, the host's pause), and goes when the host shuts it. The focus follows the host's, and the copy's buttons do nothing. The host's own hero choice isn't shared.
 - **Heroes come home.** At a run's end the host settles the roster (`Run.settle_roster`) and sends the same news to every guest (`Net.roster_news`): each hero's sheet as they came out, and the ids of those dead for good. A guest's roster takes only what it already holds (`Net.apply_roster_news`), so each player keeps their own heroes' experience, gear and scars, and nobody gains someone else's. A guest who left before the end keeps their hero as they set out.
 
-Not yet: a playtest on two real machines. A guest's HUD's shield guard shows full.
+- **A guest's own pools.** Only the host spends them, so each snapshot carries every guest player's hero's shield guard, mana and class spends (`Net.pools`), and their HUD shows them as the host has them.
+
+Not yet: a playtest on two real machines.
 
 ## Growth: `scripts/rules/character_sheet.gd`, `scripts/rules/roster.gd`, the training section of `scripts/main.gd`
 
