@@ -1352,7 +1352,7 @@ func _spend_omen(pack: Pack) -> void:
 			if prey == null:
 				continue
 			member.global_position = prey.global_position + prey.forward() * 1.2 + Vector3.UP * 2.5
-			if not Talents.has(prey, "aware"):
+			if not Talents.has(prey, "aware") and not Heritage.unsurprised(prey):  # Twitching Nose
 				prey.stagger(MonsterMoves.DROP_DAZE)
 		pack.omen_spent = true
 		Run.omen -= 1
@@ -1490,6 +1490,7 @@ func _check_secured() -> void:
 		ArcanePaths.secured(hero)  # Bladesong
 		Thrown.secured(hero, _piles)  # thrown weapons found again
 		Talents.secured(hero)  # Drill Routine
+		Heritage.secured(hero)  # Draconic Breath, Quick Escape
 	Materials.secured(heroes)  # Living Bark
 	squad.stand_easy()
 	phase_changed.emit(phase)

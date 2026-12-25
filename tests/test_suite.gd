@@ -48,6 +48,7 @@ const PARTS := {
 	"wizard": ["_test_wizard_sheet", "_test_wizard_duel", "_test_wizard_paths_sheet", "_test_wizard_paths_duel"],
 	"talents": ["_test_talents_sheet", "_test_talents_duel", "_test_talent_swap_sheet", "_test_talent_swap_screen"],
 	"talents2": ["_test_more_talents_sheet", "_test_more_talents_duel"],
+	"heritage": ["_test_heritage_sheet", "_test_heritage_duel", "_test_heritage_camp"],
 	"buttons": ["_test_buttons_sheet", "_test_buttons_screen"],
 	"crew": ["_test_crew_rules", "_test_crew_checkpoint", "_test_crew_town"],
 	"followers": ["_test_followers_rules", "_test_followers_level"],
@@ -2483,17 +2484,17 @@ func _test_creator() -> void:
 	await _tap_ui("ui_left")
 	check(screen.sheet.heritage == before, "left changes it back")
 	var lineage_row: Button = screen._rows[0]
-	var rows_before := screen._chain().size()
+	var rows_before := screen._chain().size() - screen._heritage_choices().size()  # a Tiriande's Ambitious Talent
 	lineage_row.pressed.emit()
 	await ticks(1)
-	check(screen._chain().size() == rows_before + screen._lineages().size(), "pressing Lineage opens it, like a dropdown")
+	check(screen._chain().size() == rows_before + screen._heritage_choices().size() + screen._lineages().size(), "pressing Lineage opens it, like a dropdown")
 	var other: String = screen._lineages().filter(func(l: String) -> bool: return l != screen.sheet.people().lineage)[0]
 	var option: Button = screen._chain().filter(func(c: Control) -> bool: return c.get_meta("option", "") == other)[0]
 	option.grab_focus()
 	check(screen._info.get_parsed_text().contains(other), "highlighting an option explains it before you take it")
 	option.pressed.emit()
 	await ticks(1)
-	check(screen.sheet.people().lineage == other and screen._chain().size() == rows_before, "taking it shuts the list")
+	check(screen.sheet.people().lineage == other and screen._chain().size() == rows_before + screen._heritage_choices().size(), "taking it shuts the list")
 	# Every class's pages build, and say what each choice means.
 	for job: String in HeroKits.KITS:
 		screen.pick("Class", job)
@@ -7966,6 +7967,277 @@ func _test_more_talents_sheet() -> void:
 	check(data.treats == Talents.TREATS and data.treat_hp >= Rulebook.TRAINED and "eat_treat" in HeroKits.buttons(cook, null).get("abilities", []) + HeroKits.buttons(cook, null).get("book", []),
 		"Chef: two treats a camp, and a button to eat one")
 	check(Talents.tongues(cook) >= 1 and (Talents.unmet(cook, "personality_mimic").is_empty() == (Talents.tongues(cook) >= 3)), "Personality Mimic takes three languages")
+
+
+# --- Heritage traits ---
+
+func _of(heritage: String, level := 1) -> CharacterSheet:
+	var sheet := _paladin(level)
+	sheet.heritage = heritage
+	sheet.tidy()
+	return sheet
+
+
+func _hero_of(arena: Node3D, heritage: String, at := Vector3.ZERO, level := 1) -> Fighter:
+	var hero := Fighter.spawn("warrior", HeroKits.fighter_data(_of(heritage, level)), Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	hero.global_position = at + Vector3(0, 0.02, 0)
+	return hero
+
+
+func _test_heritage_sheet() -> void:
+	section("heritage traits: the sheet and its choices")
+	var goblin := _of("Wasteland Goblin")
+	check(goblin.mutation in Heritage.MUTATIONS and goblin.forms.is_empty() and goblin.breath.is_empty() and goblin.ambition.is_empty(), "a Wasteland Goblin starts with a mutation, and nothing else to choose")
+	var shifter := _of("Shifter")
+	check(shifter.forms == ["sturdy"] and shifter.mutation.is_empty(), "a Shifter starts in one form")
+	shifter.forms.assign(["avian", "equine"])
+	shifter.tidy()
+	check(shifter.forms == ["avian"], "only one before level 5")
+	var five := _of("Shifter", 5)
+	five.forms.assign(["avian", "equine"])
+	five.tidy()
+	check(five.forms == ["avian", "equine"] and Heritage.forms_allowed(5) == 2, "two from level 5")
+	check(five.inventory_slots() == five.score("STR") * 2, "and the Equine form's pack is twice the size")
+	var dragon := _of("Dragonborn")
+	check(dragon.breath == "Heat" and HeroKits.fighter_data(dragon).breath == "Heat", "a Dragonborn breathes Heat until they choose")
+	check(HeroKits.fighter_data(_of("Kappa")).breath == "Cold" and _of("Kappa").breath.is_empty(), "a Kappa's River Breath is Cold, no choice")
+	var human := _of("Tiriande Human")
+	check(not human.ambition.is_empty() and human.ambition in human.talents, "a Tiriande Human gets an Ambitious Talent (%s)" % human.ambition)
+	var options := human.ambition_options()
+	check(not options.is_empty() and not options.any(func(e: String) -> bool: return Talents.id_of(e) == "attribute_increase"), "chosen from what they could take, Attribute Score Increase aside")
+	var other: String = options.filter(func(e: String) -> bool: return e != human.ambition and not Talents.DATA[Talents.id_of(e)].has("raise"))[0]
+	var count := human.talents.size()
+	human.take_ambition(other)
+	check(human.ambition == other and human.talents.size() == count, "choosing another replaces it")
+	var back := CharacterSheet.from_dict(human.to_dict())
+	check(back.ambition == human.ambition and back.talents == human.talents, "and it's saved")
+	back.swap_talent(back.talents.find(back.ambition), "durable" if back.ambition != "durable" else "toughness")
+	check(back.ambition == back.talents[-1] and back.talents.size() == count, "swapped at a rest, it's still the Ambitious one")
+	human.heritage = "Wasteland Goblin"
+	human.tidy()
+	check(human.ambition.is_empty() and human.talents.size() == count - 1, "and it goes with the heritage")
+	var round := CharacterSheet.from_dict(_of("Wasteland Goblin").to_dict())
+	check(round.mutation == _of("Wasteland Goblin").mutation, "a mutation is saved too")
+	five.forms.assign(["sturdy"])
+	var five_back := CharacterSheet.from_dict(five.to_dict())
+	check(five_back.forms == ["sturdy"], "a level 5 Shifter with one form keeps one: the second is chosen at the fire")
+	# The numbers on the sheet.
+	var thick := _of("Wasteland Goblin")
+	thick.mutation = "thickened_skin"
+	check(thick.hit_dice().size() == _of("Wasteland Goblin").hit_dice().size() + 1, "Thickened Skin: an extra Hit Die")
+	check(_of("Stark").defense([]).flat == _of("Tiriande Human").defense([]).flat + 1, "Thick Hide: +1 Armor Rating unarmoured")
+	check(_of("Stark").defense().flat == _of("Tiriande Human").defense().flat, "but not in Medium or Heavy armour")
+	var geode := _wizard(1)
+	geode.heritage = "Geode"
+	geode.tidy()
+	check(geode.mana_pool()[0] == maxi(geode.value("ESS") + geode.class_mana_dice() + 1, 1), "Living Mana: an extra mana die")
+	# Buttons.
+	check("draconic_breath" in HeroKits.gear_moves(dragon), "Draconic Breath is a button")
+	check("claws" in HeroKits.gear_moves(_of("Filux")) and "horn" in HeroKits.gear_moves(_of("Stark")), "and so are a Nijidi's claws and a Vifaru's horn")
+	check("natural_weapons" in HeroKits.gear_moves(shifter) and not "shift_form" in HeroKits.gear_moves(shifter) and not "shift_form" in HeroKits.gear_moves(five_back), "a Shifter's Natural Weapons; Shift only with two forms")
+	five.forms.assign(["sturdy", "agile"])
+	check("shift_form" in HeroKits.gear_moves(five), "two forms, and Shift")
+	for pair: Array in [["alien_mind", "psychic_lance"], ["retractable_claws", "mutant_claws"], ["radiation_eater", "acid_spit"]]:
+		goblin.mutation = pair[0]
+		check(pair[1] in HeroKits.gear_moves(goblin), "%s: %s" % pair)
+	var laid := HeroKits.buttons(dragon, null)
+	check("draconic_breath" in laid.abilities or "draconic_breath" in laid.specials or "draconic_breath" in laid.get("book", []), "it finds a button on the bar")
+	# Words.
+	check(Heritage.tag("Darkvision") == "in play" and Heritage.tag("Trance") == "words only" and Heritage.tag("Mirage") == "not in yet", "the creator tags each trait")
+	for heritage: String in Rulebook.heritages():
+		for t: Array in Rulebook.heritages()[heritage].traits:
+			if String(t[0]) in Heritage.IN_PLAY and String(t[0]) in Heritage.WORDS:
+				check(false, "%s is both in play and words" % t[0])
+	# The creator asks.
+	var screen := CreatorScreen.new()
+	screen.sheet = _of("Wasteland Goblin")
+	var c := screen.choice("Mutation")
+	check(not c.is_empty() and c.options.size() == 6, "the creator asks a Wasteland Goblin for a mutation")
+	c.set.call("long_limbs")
+	check(screen.sheet.mutation == "long_limbs", "and takes it")
+	screen.sheet = _of("Shifter")
+	check(not screen.choice("Form").is_empty() and screen.choice("Mutation").is_empty(), "a Shifter for a form")
+	screen.sheet = _of("Dragonborn")
+	check(screen.choice("Breath").options.size() == 4, "a Dragonborn for a breath")
+	screen.sheet = _of("Tiriande Human")
+	var ask := screen.choice("Ambitious Talent")
+	check(not ask.is_empty() and screen.sheet.ambition in ask.options, "a Tiriande Human for a Talent")
+	screen.free()
+
+
+func _test_heritage_duel() -> void:
+	section("heritage traits in a fight")
+	get_tree().paused = false
+	var arena := _arena()
+	var raask := _hero_of(arena, "Akvi Raask")
+	var human := _hero_of(arena, "Tiriande Human", Vector3(3, 0, 0))
+	await ticks(2)
+	check(raask._taken_from("Pierce", null) == 0.5 and human._taken_from("Pierce", null) == 1.0, "Scales: Pierce halved")
+	var axial := _hero_of(arena, "Axial", Vector3(6, 0, 0))
+	await ticks(1)
+	axial.add_effect("poison", 4.0)
+	check(is_equal_approx(axial.effects.poison, 3.0) and axial._taken_from("Toxic", null) == 0.5, "Built: poison a quarter shorter, Toxic halved")
+	var fey := _hero_of(arena, "Averi", Vector3(9, 0, 0))
+	await ticks(1)
+	fey.add_effect("sleep", 10.0)
+	check(not fey.has_effect("sleep"), "Fey Ancestry: magic can't put them to sleep")
+	var bear := _hero_of(arena, "Grizzled Ursus", Vector3(3, 0, 3))
+	await ticks(1)
+	human.add_effect("frightened", 4.0)
+	check(is_equal_approx(human.effects.frightened, 3.0), "Noble Presence: a friend nearby is frightened a quarter less")
+	human.effects.erase("frightened")
+	bear.global_position = Vector3(30, 0.02, 30)
+	human.add_effect("frightened", 4.0)
+	check(is_equal_approx(human.effects.frightened, 4.0), "but not from across the hall")
+	human.effects.erase("frightened")
+	# The dark.
+	var dwarf := _hero_of(arena, "Apollo", Vector3(-3, 0, 0))
+	await ticks(1)
+	var light_was := Run.light
+	Run.light = Run.Light.DARK
+	dwarf.dread_meter = 0.0
+	human.dread_meter = 0.0
+	dwarf.feel_the_dark(1.0, 0.2, 0.0)
+	human.feel_the_dark(1.0, 0.2, 0.0)
+	Run.light = light_was
+	check(human.dread_meter > 0.0 and is_equal_approx(dwarf.dread_meter, human.dread_meter * Heritage.DARK_FILL), "Darkvision: the dark fills the meter half as fast (%.3f, %.3f)" % [dwarf.dread_meter, human.dread_meter])
+	check(Heritage.trap_light(dwarf, Run.Light.DARK) == Run.Light.LANTERN and Heritage.trap_light(human, Run.Light.DARK) == Run.Light.DARK, "and sees traps in the dark as by a lantern")
+	var elf := _hero_of(arena, "Amber Elf", Vector3(-6, 0, 0))
+	await ticks(1)
+	check(is_equal_approx(Heritage.light_for_dread(elf, 0.3), 0.6) and Heritage.trap_light(elf, Run.Light.LANTERN) == Run.Light.TORCH, "Heightened Senses: dim light is as good as bright")
+	var wolf := _hero_of(arena, "Lupos", Vector3(-9, 0, 0))
+	check(Heritage.senses(wolf) == Heritage.SENSE_REACH and Heritage.senses(human) == 0.0, "Keen Nose: a lurker felt within 15 ft")
+	check(Heritage.unsurprised(_hero_of(arena, "Huptus", Vector3(-12, 0, 0))), "Twitching Nose: can't be surprised")
+	check(Heritage.fall_share(_hero_of(arena, "Scarab", Vector3(-15, 0, 0))) == 0.0 and Heritage.fall_share(human) == 1.0, "Glassy Wings: no fall damage")
+	check(Heritage.blight(_hero_of(arena, "Blackjack", Vector3(-18, 0, 0))) == Heritage.SHORTER, "Mud-Born: the Bloom's blight takes a quarter less")
+	# Blows.
+	var orc := _dummy(arena, Vector3(-9, 0, -1.8))
+	var swing := Attack.from_weapon(wolf.weapon, Dir.TOP, false)
+	check(Heritage.extra(wolf, orc, swing, 10.0) == 10.0, "Pack Tactics: nothing with no friend beside the foe")
+	human.global_position = Vector3(-8, 0.02, -2.5)
+	await ticks(1)
+	check(is_equal_approx(Heritage.extra(wolf, orc, swing, 10.0), 10.0 * Heritage.PACK_TACTICS) and int(wolf.spent.pack_tactics) == 1, "with one, a round of harder blows")
+	check(is_equal_approx(Heritage.extra(wolf, orc, swing, 10.0), 10.0 * Heritage.PACK_TACTICS) and int(wolf.spent.pack_tactics) == 1, "the round is one use")
+	wolf.effects.erase("pack_tactics")
+	check(Heritage.extra(wolf, orc, swing, 10.0) == 10.0, "and a level 1 hero has one between camps")
+	var bull := _hero_of(arena, "Stark", Vector3(-9, 0, 3))
+	await ticks(1)
+	var horn := Attack.from_special(Abilities.DATA.horn.attack, Dir.LOW)
+	horn.feat = "horn"
+	check(Heritage.extra(bull, orc, horn, 10.0) == 10.0, "a horn without a run-up")
+	bull.sprinting = true
+	Heritage.tick(bull, 0.1)
+	bull.sprinting = false
+	check(Heritage.extra(bull, orc, horn, 10.0) == 20.0, "Horn Charge: twice, straight after a sprint")
+	var heavy := Attack.from_weapon(bear.weapon, Dir.TOP, true)
+	check(is_equal_approx(Heritage.extra(bear, orc, heavy, 10.0), 10.0 * Heritage.PACK_TACTICS) and is_equal_approx(Heritage.extra(bear, orc, heavy, 10.0), 10.0 * Heritage.PACK_TACTICS), "Passionate Strength: heavy blows, for a round")
+	check(Heritage.extra(bear, orc, swing, 10.0) == 10.0, "light ones as they were")
+	# Over time.
+	var troll := _hero_of(arena, "Scrofa", Vector3(12, 0, 0))
+	await ticks(1)
+	troll.hp = troll.max_hp * 0.5
+	var hp := troll.hp
+	Heritage.tick(troll, Heritage.ROUND + 0.01)
+	check(is_equal_approx(troll.hp, hp + HeroKits.HP_SCALE), "Regeneration: health back every round")
+	troll.take_damage(1.0, orc, "Heat")
+	hp = troll.hp
+	Heritage.tick(troll, Heritage.ROUND)
+	check(troll.hp == hp, "but not after fire")
+	Heritage.tick(troll, Heritage.ROUND)
+	check(troll.hp > hp, "for a round")
+	var rabbit := _hero_of(arena, "Huptus", Vector3(15, 0, 0))
+	await ticks(1)
+	rabbit.exhausted = true
+	rabbit._begin_dodge()
+	check(rabbit.state == Fighter.State.DODGE and rabbit.spent.has("quick_escape"), "Quick Escape: a dodge with no breath left")
+	rabbit._enter(Fighter.State.FREE)
+	rabbit._begin_dodge()
+	check(rabbit.state == Fighter.State.FREE, "once between places secured")
+	Heritage.secured(rabbit)
+	check(not rabbit.spent.has("quick_escape"), "and back when one is")
+	var doctor := _hero_of(arena, "Hebiisha", Vector3(18, 0, 0))
+	var patient := _hero_of(arena, "Tiriande Human", Vector3(19, 0, 0))
+	await ticks(1)
+	patient._fall()
+	patient.tend(Fighter.TEND_TIME + 0.1, doctor)
+	check(patient.is_up() and is_equal_approx(patient.hp, HeroKits.HP_SCALE), "Snake Doctor: whoever they stabilize gets up")
+	var tail := _hero_of(arena, "Khadrill", Vector3(21, 0, 0))
+	tail.holds_torch = true
+	human.holds_torch = true
+	check(not tail.hand_on_torch() and human.hand_on_torch(), "Prehensile Tail: the torch leaves both hands free")
+	human.holds_torch = false
+	# The breath.
+	var dragon := _hero_of(arena, "Dragonborn", Vector3(24, 0, 0))
+	var foes: Array[Fighter] = [_dummy(arena, Vector3(24, 0, -2)), _dummy(arena, Vector3(25, 0, -2.5))]
+	var behind := _dummy(arena, Vector3(24, 0, 3))
+	await ticks(2)
+	dragon.look_at(foes[0].global_position, Vector3.UP)
+	dragon.rotation.x = 0.0
+	check(dragon._taken_from("Heat", null) == 0.5, "Scaled Hide: they resist their breath")
+	check(Heritage.breathe(dragon).is_empty() and dragon.spent.has("draconic_breath"), "Draconic Breath")
+	await get_tree().create_timer(Spells.GLOW + 0.3).timeout
+	check(foes.all(func(f: Fighter) -> bool: return f.hp < 1000.0) and behind.hp == 1000.0, "burns what's in front, not behind")
+	check(not Heritage.breathe(dragon).is_empty() and not Heritage.has_left(dragon, "draconic_breath"), "once")
+	Heritage.secured(dragon)
+	check(Heritage.has_left(dragon, "draconic_breath"), "until a place is secured")
+	# Mutations and forms.
+	var goblin := _hero_of(arena, "Wasteland Goblin", Vector3(27, 0, 0))
+	await ticks(1)
+	goblin.data.mutation = "thickened_skin"
+	check(goblin._taken_from("Heat", null) == 0.5 and Heritage.dr(goblin, "Slash") == 1.0 and Heritage.dr(goblin, "Heat") == 0.0, "Thickened Skin: resists, and 1 off each blow")
+	goblin.data.mutation = "long_limbs"
+	check(Heritage.speed(goblin) > 1.0 and Heritage.reach(goblin) == Heritage.LONG_LIMBS_REACH, "Long Limbs: faster, and further")
+	goblin.data.mutation = "radiation_eater"
+	goblin.add_effect("poison", 3.0)
+	check(not goblin.has_effect("poison"), "Radiation Eater: poison can't touch them")
+	var shots := get_tree().get_nodes_in_group("projectiles").size()
+	check(Heritage.spit(goblin).is_empty() and int(goblin.spent.acid_spit) == 1, "and they spit acid")
+	check(not Heritage.spit(goblin).is_empty(), "their level's worth between camps")
+	goblin.data.mutation = "alien_mind"
+	check(Heritage.lance(goblin).is_empty() and get_tree().get_nodes_in_group("projectiles").size() == shots + 2, "Alien Mind: Psychic Lance")
+	goblin.data.mutation = "trembler"
+	check(Heritage.senses(goblin) == Heritage.SENSE_REACH, "Trembler: Tremorsense")
+	var shifter := _hero_of(arena, "Shifter", Vector3(30, 0, 0), 5)
+	await ticks(1)
+	shifter.data.forms = ["agile", "equine"]
+	var pushed := Talents.knockback(shifter)
+	check(Heritage.form(shifter) == "agile" and Heritage.knockback(shifter) == Heritage.KNOCKBACK and Heritage.speed(shifter) == 1.0, "Agile: blows push them half as far")
+	check(Heritage.shift(shifter).is_empty() and Heritage.form(shifter) == "equine" and Heritage.speed(shifter) > 1.2 and Talents.knockback(shifter) == pushed * 2.0, "Shift: now Equine, and fast")
+	shifter.data.forms = ["sturdy"]
+	shifter.spent.erase("form")
+	shifter.gear_tags.armour = "None"
+	check(Heritage.armour(shifter) > 0.0 and not Heritage.shift(shifter).is_empty(), "Sturdy: the CON die unarmoured; one form, no shifting")
+	shifter.data.forms = ["avian"]
+	check(Heritage.fall_share(shifter) == 0.0, "Avian: no fall damage")
+	arena.queue_free()
+
+
+func _test_heritage_camp() -> void:
+	section("heritage traits at camp")
+	var party: Array[CharacterSheet] = [_of("Wasteland Goblin"), _of("Shifter", 5)]
+	party[1].forms.assign(["sturdy"])
+	Run.start_party(party, 5)
+	var first := String(Run.party[0].data.mutation)
+	check(not Run.party[0].data.sheet.mutation_rolled, "the first mutation was chosen")
+	var said := Heritage.rested([])
+	check(Run.party[0].data.sheet.mutation_rolled and not Run.party[0].data.sheet.mutation_owed and said.size() == 1, "so at camp the next is rolled (%s to %s)" % [first, Run.party[0].data.mutation])
+	Heritage.rested([])
+	check(Run.party[0].data.sheet.mutation_owed and Heritage.owed() == [0], "after a rolled one, the next is theirs to choose")
+	Heritage.set_mutation(0, "trembler", false, [])
+	check(Run.party[0].data.mutation == "trembler" and not Run.party[0].data.sheet.mutation_owed and Heritage.owed().is_empty(), "chosen at the fire")
+	Heritage.rested([])
+	check(Run.party[0].data.sheet.mutation_rolled, "and rolled again after")
+	Heritage.rested([])
+	Heritage.rested([])
+	check(Run.party[0].data.sheet.mutation_rolled and not Run.party[0].data.sheet.mutation_owed, "a choice never made: they kept it, and the next is rolled")
+	Heritage.set_mutation(0, "radiation_eater", false, [])
+	check("acid_spit" in Run.party[0].data.abilities or "acid_spit" in Run.party[0].data.specials or "acid_spit" in Run.party[0].data.get("book", []), "a new mutation brings its button")
+	check(Heritage.forms_owed() == [1], "a level 5 Shifter with one form is owed a second")
+	var sheet := CharacterSheet.from_dict(Run.party[1].data.sheet)
+	sheet.forms.append("equine")
+	Heritage.refit(1, sheet, [])
+	check(Heritage.forms_owed().is_empty() and "shift_form" in (Array(Run.party[1].data.abilities) + Array(Run.party[1].data.specials) + Array(Run.party[1].data.get("book", []))), "chosen, and Shift is a button")
 
 
 func _test_more_talents_duel() -> void:

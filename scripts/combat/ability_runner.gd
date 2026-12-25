@@ -16,6 +16,14 @@ static func fire(f: Fighter, id: String) -> void:
 			_or_refund(f, id, ClassFeatures.challenge(f))
 		"eat_treat":
 			_or_refund(f, id, Talents.eat_treat(f))
+		"draconic_breath":
+			_or_refund(f, id, Heritage.breathe(f))
+		"psychic_lance":
+			_or_refund(f, id, Heritage.lance(f))
+		"acid_spit":
+			_or_refund(f, id, Heritage.spit(f))
+		"shift_form":
+			_or_refund(f, id, Heritage.shift(f))
 		"lay_on_hands":
 			_or_refund(f, id, ClassFeatures.lay_on_hands(f))
 		"quarry":

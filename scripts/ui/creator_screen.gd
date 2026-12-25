@@ -208,6 +208,7 @@ func choices_on(page: String) -> Array[Dictionary]:
 				"set": func(v: String) -> void: _set_heritage(_kin(v)[0]), "about": _about_lineage})
 			out.append({"title": "Heritage", "options": _kin(String(sheet.people().lineage)), "get": func() -> String: return sheet.heritage,
 				"set": _set_heritage, "about": _about_heritage_of})
+			out.append_array(_heritage_choices())
 		"Origin":
 			out.append({"title": "Origin", "options": Rulebook.origins().keys(), "get": func() -> String: return sheet.origin,
 				"set": func(v: String) -> void: _put("origin", v), "about": _about_origin_of})
@@ -238,6 +239,29 @@ func choices_on(page: String) -> Array[Dictionary]:
 				"set": func(v: String) -> void: _put("secondary", v), "about": _about_colour})
 			out.append({"title": "Has worked for", "options": Rulebook.faction_names(), "get": func() -> String: return sheet.faction,
 				"set": func(v: String) -> void: _put("faction", v), "about": _about_faction_of})
+	return out
+
+
+## The choices inside heritage traits: a mutation, a form, a breath, an Ambitious Talent.
+func _heritage_choices() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var traits := Heritage.names_of(sheet.heritage)
+	if "Beneficial Mutation" in traits:
+		out.append({"title": "Mutation", "options": Heritage.MUTATIONS.keys(), "get": func() -> String: return sheet.mutation,
+			"set": func(v: String) -> void: sheet.mutation = v, "name": func(v: String) -> String: return String(Heritage.MUTATIONS[v].name),
+			"about": func(v: String) -> String: return "[color=%s]%s[/color]\n%s\n\n%s" % [GOLD, Heritage.MUTATIONS[v].name, Heritage.MUTATIONS[v].text, _ABOUT_MUTATION]})
+	if "Natural Adaptation" in traits:
+		out.append({"title": "Form", "options": Heritage.FORMS.keys(), "get": func() -> String: return sheet.forms[0] if not sheet.forms.is_empty() else "",
+			"set": func(v: String) -> void: sheet.forms.assign([v]), "name": func(v: String) -> String: return String(Heritage.FORMS[v].name),
+			"about": func(v: String) -> String: return "[color=%s]%s[/color]\n%s\n\n%s" % [GOLD, Heritage.FORMS[v].name, Heritage.FORMS[v].text, _ABOUT_FORM]})
+	if "Draconic Line" in traits:
+		out.append({"title": "Breath", "options": Heritage.BREATHS, "get": func() -> String: return sheet.breath,
+			"set": func(v: String) -> void: sheet.breath = v,
+			"about": func(v: String) -> String: return "[color=%s]%s breath[/color]\nDraconic Breath deals %s damage, and you resist it." % [GOLD, v, v]})
+	if "Ambitious" in traits:
+		out.append({"title": "Ambitious Talent", "options": sheet.ambition_options(), "get": func() -> String: return sheet.ambition,
+			"set": func(v: String) -> void: sheet.take_ambition(v), "name": Talents.label,
+			"about": func(v: String) -> String: return "[color=%s]%s[/color]\n%s\n\n%s" % [GOLD, Talents.label(v), Talents.DATA[Talents.id_of(v)].get("text", ""), _ABOUT_AMBITION]})
 	return out
 
 
@@ -666,6 +690,9 @@ const _ABOUT_COLOUR := "[color=#d8b65a]Colour[/color]\nEvery Wizard is Blue. Red
 const _ABOUT_GEAR := "[color=#d8b65a]Gear[/color]\nTake the class kit, or spend 100 gp on Simple gear from your own class's catalogues, after you finish. What you don't spend is your coin. Buy carefully: a Rogue without Thieves' Tools has none."
 const _ABOUT_SPECIALIST := "[color=#d8b65a]Specialist[/color]\nA d4 more on checks with this skill, and Stealth or Sleight of Hand go further still. A third at level 5."
 const _ABOUT_NAME := "[color=#d8b65a]Name[/color]\nWhat the party, the towns and the dead will call you. Up to 24 letters."
+const _ABOUT_MUTATION := "Your first mutation is yours to choose. At each camp it changes: rolled after one you chose, chosen at the fire after one that was rolled."
+const _ABOUT_FORM := "A Shifter lives in one form, and learns a second at level 5. Shift (a button) changes between them."
+const _ABOUT_AMBITION := "Ambitious: a Talent now, of any whose prerequisites you meet. The Attribute Score Increase isn't offered: your Build Points do that here."
 const _ABOUT_DONE := "[color=#d8b65a]Enter the Bloom[/color]\nSave this character and start a run, with three companions. Anything still to do is listed under your character."
 
 
@@ -707,7 +734,10 @@ func _about_heritage_of(heritage: String) -> String:
 	var array: Array[String] = []
 	for attribute in Rulebook.ATTRIBUTES:
 		array.append("%s %d" % [attribute, int(h.array[attribute])])
-	var out := _entries("%s (%s)" % [heritage, h.lineage], h.traits)
+	var tagged: Array = []
+	for t: Array in h.traits:
+		tagged.append(["%s[/color] [color=#8d8a80](%s)[/color][color=%s]" % [t[0], Heritage.tag(String(t[0])), BLUE], t[1]])
+	var out := _entries("%s (%s)" % [heritage, h.lineage], tagged)
 	out += "\n\n[color=%s]Scores.[/color] %s, and %d Build Points." % [BLUE, "  ".join(array), int(h.get("bp", 0))]
 	out += "\n[color=%s]Size and speed.[/color] %s, %s." % [BLUE, h.get("size", "Medium"), h.get("speed", 15)]
 	if not Array(h.get("skills", [])).is_empty():

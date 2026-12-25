@@ -1523,6 +1523,7 @@ func _camp() -> void:
 				_camp.call_deferred()])
 	entries.append_array(_forge_entry(_camp))
 	entries.append_array(_ranger_entries(_camp))
+	entries.append_array(_heritage_entries(_camp))
 	entries.append(["Buttons", _buttons_who.bind(_camp)])
 	if _any_talents():
 		entries.append(["Talents", _talents_who.bind(_camp)])
@@ -4232,11 +4233,52 @@ func _on_camped() -> void:
 		entries.append(["Prepare spells: %s" % Run.party[i].data.name, _caster_spells.bind(i, "", _on_camped)])
 	entries.append_array(_forge_entry(_on_camped))
 	entries.append_array(_ranger_entries(_on_camped))
+	entries.append_array(_heritage_entries(_on_camped))
 	entries.append(["Buttons", _buttons_who.bind(_on_camped)])
 	if _any_talents():
 		entries.append(["Talents", _talents_who.bind(_on_camped)])
 	entries.append(["Go on", func() -> void: pass])
 	_ask("The camp", ["The fire is low. Before you go on, a Cleric can pray over other spells, a Wizard study their spellbook, and anyone can change which move is on which button."] as Array[String], entries, func() -> void: pass)
+
+
+# --- Heritage choices at the fire ---
+
+## A Wasteland Goblin's next mutation, and a Shifter's second form from level 5, when they're owed.
+func _heritage_entries(back: Callable) -> Array:
+	var out: Array = []
+	for i in Heritage.owed():
+		out.append(["Mutation: %s" % Run.party[i].data.name, _choose_mutation.bind(i, back)])
+	for i in Heritage.forms_owed():
+		out.append(["Second form: %s" % Run.party[i].data.name, _choose_form.bind(i, back)])
+	return out
+
+
+func _choose_mutation(i: int, back: Callable) -> void:
+	var name: String = Run.party[i].data.name
+	var now := String(Run.party[i].data.get("mutation", ""))
+	var entries: Array = []
+	for id: String in Heritage.MUTATIONS:
+		var m: Dictionary = Heritage.MUTATIONS[id]
+		entries.append(["%s%s" % [m.name, " (now)" if id == now else ""], func() -> void:
+			Heritage.set_mutation(i, id, false, _level.heroes if _level else [])
+			back.call_deferred(), "[color=#d8b65a]%s[/color]\n%s" % [m.name, m.text]])
+	entries.append(["Not now", back])
+	_ask("%s's mutation" % name, ["Last time the change came by chance. This time %s chooses. If they don't, they keep what they have, and the next is rolled." % name] as Array[String], entries, back)
+
+
+func _choose_form(i: int, back: Callable) -> void:
+	var sheet := _sheet_of(i)
+	var entries: Array = []
+	for id: String in Heritage.FORMS:
+		if id in sheet.forms:
+			continue
+		var form: Dictionary = Heritage.FORMS[id]
+		entries.append([form.name, func() -> void:
+			sheet.forms.append(id)
+			Heritage.refit(i, sheet, _level.heroes if _level else [])
+			back.call_deferred(), "[color=#d8b65a]%s[/color]\n%s" % [form.name, form.text]])
+	entries.append(["Not now", back])
+	_ask("%s's second form" % sheet.name, ["At level 5 a Shifter learns a second form, and Shift changes between them."] as Array[String], entries, back)
 
 
 func _sheet_of(i: int) -> CharacterSheet:

@@ -537,6 +537,36 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
   - Aware's only surprise to answer in the game is a spider dropping on you: no daze.
   - Balance: companions don't take these, so the playthrough only shows nothing broke: 19 of 24, none stuck.
 
+## Rulings (2026-12-25, heritage traits, batch 1)
+
+1. Three batches: the traits each lineage shares and the creation choices, then each heritage's own fight traits, then camp, road, town and parley traits with hybrids. Traits with no place in the game are words only.
+2. Resistance halves a damage type, as a monster's does; immunity to a condition means it never lands.
+3. Advantage on saves against a condition: it lasts a quarter less. Against fear, fear effects; against Dread from Tension, the meter fills a quarter slower.
+4. +1 Armor Rating counts as +1 Defence; 1 DR takes 1 ×8 off each blow of its kind.
+5. Darkvision: the dread meter fills at half speed in the dark. Heightened Senses: dim light is as good as bright. Keensense and Tremorsense show a lurker. "Can't be Surprised" is the Aware Talent's answer.
+6. "Once per Short Rest" comes back at each place secured and at camp; "once per Long Rest" at camp.
+7. Active traits are buttons, rebindable at a rest; companions use them.
+8. Reactions happen by themselves; a round is 6 s.
+9. Natural weapons are a quick strike, whatever is in your hands; "move 10 ft straight, then hit" is a hit soon after a sprint.
+10. Fall traits work on falls; Small crawls; mud-born walkers ignore wading; Climb, Swim, Fly and Burrow are words for now.
+11. Mana traits as written; a cantrip without a Mana Pool is a button if the game has it.
+12. Beneficial Mutation: chosen at creation, then a new one each camp, rolled after a chosen one, chosen at the fire after a rolled one. Psychic Lance is in: a goblin trait, not a Psychic class's.
+13. Natural Adaptation: one form at creation, a second at level 5, and Shift between them. Aquatic is words.
+14. Tiriande Ambitious: a Talent at creation. Dragonborn choose their breath; a Kappa's is Cold. Size choices are words for now.
+15. Luck traits wait for Luck.
+- **As built (batch 1):**
+  - In play: Built, Crystal Body, Deep-Adapted, Thick Coat, Scales (Pierce), Scaled Hide, Dwarven Resilience, Rebreather, Fey Ancestry (no magic sleep; Command a quarter shorter), Mud-Born (Blight drains a quarter less), Noble Presence (30 ft), Darkvision, Night Eyes, Star-Sight, Heightened Senses, Keen Nose, Twitching Nose, Glassy Wings, Compound Eyes (traps spotted half as far again), Pack Tactics, Passionate Strength, Snake Doctor, Quick Escape, Regeneration, Draconic Breath, Claws, Horn Charge, Thick Hide, Living Mana and Prehensile Tail, with Relentless, Dwarven Toughness and Magic Ancestry from before.
+  - Darkvision also sees traps in the dark as by a lantern, and Heightened Senses by a lantern as by a torch.
+  - Pack Tactics and Passionate Strength: a use is a round (6 s) of blows 15% harder, the hero's level in uses between camps. Pack Tactics wants a friend within 1.5 m of the foe; Passionate Strength works on heavy blows.
+  - Quick Escape: once between places secured, a dodge with no stamina left. Snake Doctor: whoever the Monyi stabilizes gets up with their level ×8 health.
+  - Regeneration: half the level (at least 1) ×8 health a round while standing, none in a round Heat landed.
+  - Natural weapons hit like a light blow of their die: Claws 1d4, Horn 1d6 (twice after a sprint), the Shifter's Natural Weapons 1d6, Retractable Claws 1d4 then 1d6.
+  - Prehensile Tail: the torch takes no hand, so a bow, a shield and two-handed moves still work with it lit.
+  - Mutations: Alien Mind (Psychic resisted, Command can't take; Psychic Lance 1d6, 2d6 at level 5, 30 ft), Retractable Claws, Long Limbs (+5 ft, blows reach 0.5 m further), Trembler, Radiation Eater (no poison, Toxic resisted; acid 2d4 at 10 ft, level uses a camp), Thickened Skin (Cold, Heat and Shock resisted, 1 DR, a d6 Hit Die). Madness and Infravision are words. A Wasteland Goblin who hasn't chosen has Long Limbs. A mutation owed is chosen in the camp menu; if it isn't, the one they have counts as chosen.
+  - Forms: Avian (no fall damage), Agile (knockback halved), Aquatic (words), Equine (Large, 30 ft, the pack doubled while it's one of their forms), Sturdy (the CON die unarmoured, the default). A level 5 Shifter chooses the second form in the camp menu.
+  - The Ambitious Talent leaves out the Attribute Score Increase; it stays the Ambitious one through a swap at a rest, and goes if the heritage changes. Tiriande heroes saved before get one.
+  - Balance: the companions' traits are all small gains (Long Limbs, Passionate Strength, Darkvision, Heightened Senses); two batches of 24 won 16 and 23 (19 before), and one run in 48 stalled with no foes left and a path to the exit; it didn't repeat.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -596,7 +626,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - Resistances that magic gets round are imported (`resists_mundane`) but not used. Players don't spend Omen dice. Elite sections that need a monster not in the game yet.
 - Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class), Luck, Elemental Savant, Ritualist and Hybrid Class. Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Divine rituals; a fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
-- Creation doesn't yet offer: hybrids, spells and subclasses, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).
+- Creation doesn't yet offer hybrids. Heritage traits: each heritage's own fight traits (batch 2) and the camp, road, town and parley traits (batch 3) are still words on the sheet, tagged "not in yet".
 - Nemesis rituals from scrolls, and the Ritualist talent. The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
 - Town: Quarters between Terms, Promotions at Work, a Temple's Caretaker for Recovery, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.

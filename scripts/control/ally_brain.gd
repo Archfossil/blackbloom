@@ -77,7 +77,7 @@ func _physics_process(delta: float) -> void:
 ## cast or dodge, or when the guard is nearly spent and wants mending.
 func _raise_shield(delta: float) -> void:
 	_shield_for -= delta
-	if fighter.shield.is_empty() or fighter.ranged_mode or fighter.holds_torch or fighter.carrying:
+	if fighter.shield.is_empty() or fighter.ranged_mode or fighter.hand_on_torch() or fighter.carrying:
 		return
 	var intent := fighter.intent
 	if intent.light or intent.heavy or intent.dodge or intent.special >= 0 or intent.ability >= 0 or intent.sprint:
@@ -660,6 +660,28 @@ func _use_class_ability(foe: Fighter) -> bool:
 	if worthy and fighter.feature("quarry") > 0.0 and fighter.can_see(foe.chest()):
 		_try("quarry")
 		return true
+	return _use_heritage(foe)
+
+
+## Heritage buttons: the breath into a crowd, a bolt or acid at range, claws and horn up close.
+func _use_heritage(foe: Fighter) -> bool:
+	var known := func(id: String) -> bool:
+		return (id in fighter.abilities or id in fighter.special_list()) and fighter.cooldown_left(id) <= 0.0 and ClassFeatures.has_left(fighter, id)
+	var distance := fighter.flat_distance(foe)
+	if known.call("draconic_breath") and Spells.caught(fighter, fighter.global_position, Heritage.BREATH_REACH, true).filter(
+			func(other: Fighter) -> bool: return fighter.is_hostile_to(other)).size() >= 2:
+		_try("draconic_breath")
+		return true
+	if known.call("psychic_lance") and distance > 3.0 and distance < Heritage.LANCE_REACH and fighter.can_see(foe.chest()) and rng.randf() < 0.4:
+		_try("psychic_lance")
+		return true
+	if known.call("acid_spit") and distance < Heritage.ACID_REACH and rng.randf() < 0.3:
+		_try("acid_spit")
+		return true
+	for id: String in ["horn", "claws", "natural_weapons", "mutant_claws"]:
+		if known.call(id) and distance < 2.0 and rng.randf() < 0.25:
+			_try(id)
+			return true
 	return false
 
 

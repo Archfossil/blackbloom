@@ -414,6 +414,7 @@ static func gear_moves(sheet: CharacterSheet, main: Variant = null) -> Array[Str
 		out.append("throw_weapon")
 	if sheet.has_talent("chef"):
 		out.append("eat_treat")  # not gear, but a button the same way
+	out.append_array(Heritage.moves(sheet))  # breath, claws, horn, a mutation's
 	return out
 
 
@@ -696,6 +697,17 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 		out.spot_traps *= Talents.DWELLER_SIGHT
 		out.disarm = out.disarm.map(func(seconds: float) -> float: return seconds * Talents.DWELLER_DISARM)
 	out.last_stand = maxf(LAST_STAND.get(sheet.job, 0.0), LINEAGE_STAND.get(sheet.people().lineage, 0.0))
+	# Heritage traits (Heritage): their names, and the choices inside them.
+	out.traits = Heritage.names_of(sheet.heritage)
+	out.mutation = sheet.mutation
+	out.forms = sheet.forms.duplicate()
+	out.breath = sheet.breath if not sheet.breath.is_empty() else String(Heritage.BREATH_OF.get(sheet.heritage, "Heat"))
+	out.con_value = sheet.value("CON")
+	out.feet = int(sheet.people().speed)
+	if "Compound Eyes" in out.traits:
+		out.spot_traps *= Talents.DWELLER_SIGHT
+	if not sheet.forms.is_empty() and sheet.forms[0] == "equine":
+		out.look.scale = maxf(out.look.scale, 1.0) * 1.15  # Large
 	return out
 
 

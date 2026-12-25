@@ -253,7 +253,7 @@ static func has_left(f: Fighter, id: String) -> bool:
 		"action_surge": return not f.spent.has(id) or WarPaths.fury_ready(f)
 		"rally": return float(f.spent.get(id, 0.0)) < f.feature("rally_uses")
 		"destroy_the_profane", "warmth_of_home", "preserve_life", "guided_strike", "radiance_of_the_dawn", "channel_divinity": return Spells.channel_left(f)
-	return true
+	return Heritage.has_left(f, id)
 
 
 ## The foe you're locked onto, or the one nearest your line of sight.

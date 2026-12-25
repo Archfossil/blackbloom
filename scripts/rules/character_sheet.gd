@@ -90,6 +90,15 @@ var limelight := 0
 var wanted := {}
 ## Towns whose counters are shut to this hero for good: they killed a watchman there.
 var banned: Array[String] = []
+## Heritage choices (Heritage): the Wasteland Goblin's mutation now, whether it was rolled, and
+## whether the next is theirs to choose at the fire; the Shifter's forms (one, two from level 5);
+## the Dragonborn's breath; the Tiriande's Ambitious Talent, as its entry in `talents`.
+var mutation := ""
+var mutation_rolled := false
+var mutation_owed := false
+var forms: Array[String] = []
+var breath := ""
+var ambition := ""
 
 
 # --- Choices ---
@@ -210,6 +219,84 @@ func tidy() -> void:
 	var shop: Dictionary = calling().get("simple_gear", {})
 	bought.assign(bought.filter(func(item: String) -> bool: return shop.has(item)))  # another class's are gone
 	tidy_feats()
+	tidy_heritage()
+
+
+## The choices inside heritage traits: none for a heritage without them, a sensible one if missing.
+func tidy_heritage() -> void:
+	var traits := Heritage.names_of(heritage)
+	if "Beneficial Mutation" in traits:
+		if not mutation in Heritage.MUTATIONS:
+			mutation = Heritage.FIRST_MUTATION
+			mutation_rolled = false
+	else:
+		mutation = ""
+		mutation_rolled = false
+		mutation_owed = false
+	if "Natural Adaptation" in traits:
+		var kept: Array[String] = []
+		for id in forms:
+			if id in Heritage.FORMS and not id in kept:
+				kept.append(id)
+		if kept.is_empty():
+			kept.append("sturdy")
+		forms.assign(kept.slice(0, Heritage.forms_allowed(level)))
+	else:
+		forms.clear()
+	breath = (breath if breath in Heritage.BREATHS else "Heat") if "Draconic Line" in traits else ""
+	var k := talents.find(ambition) if not ambition.is_empty() else -1
+	if "Ambitious" in traits:
+		if k < 0:
+			ambition = ""
+			var pick := _ambition_default()
+			if not pick.is_empty():
+				take_talent(Talents.id_of(pick), Talents.choice_of(pick))
+				ambition = talents[-1]
+	else:
+		if k >= 0:
+			drop_talent(k)
+		ambition = ""
+
+
+## What the Tiriande's Ambitious Talent can be: "id" or "id:choice", whatever they could take now.
+## The Attribute Score Increase is left out: the Build Points do that job at creation.
+func ambition_options() -> Array[String]:
+	var trial := self
+	var k := talents.find(ambition) if not ambition.is_empty() else -1
+	if k >= 0:
+		trial = CharacterSheet.from_dict(to_dict())
+		trial.drop_talent(k)
+		trial.ambition = ""
+	var out: Array[String] = []
+	for id in Talents.open_for(trial):
+		if id == "attribute_increase":
+			continue
+		if Talents.DATA[id].has("choice"):
+			for choice in Talents.choices(trial, id):
+				out.append("%s:%s" % [id, choice])
+		else:
+			out.append(id)
+	return out
+
+
+## Take this Talent as the Tiriande's Ambitious one, in place of the last.
+func take_ambition(entry: String) -> void:
+	var k := talents.find(ambition) if not ambition.is_empty() else -1
+	if k >= 0:
+		drop_talent(k)
+	take_talent(Talents.id_of(entry), Talents.choice_of(entry))
+	ambition = talents[-1]
+
+
+func _ambition_default() -> String:
+	var wanted: Array = Talents.DEFAULTS.get(job, []).duplicate()
+	wanted.append_array(["toughness", "durable"])
+	var options := ambition_options()
+	for id: String in wanted:
+		for entry in options:
+			if Talents.id_of(entry) == id:
+				return entry
+	return options[0] if not options.is_empty() else ""
 
 
 ## A Fighter has a Calling and as many Feats as their level allows; a Paladin an Oath, a Fighting
@@ -582,8 +669,11 @@ func swap_problem(k: int, id: String, choice := "", raise := "") -> String:
 
 ## The k-th Talent for another. Check swap_problem first.
 func swap_talent(k: int, id: String, choice := "", raise := "") -> void:
+	var was_ambition := talents[k] == ambition
 	drop_talent(k)
 	take_talent(id, choice, raise)
+	if was_ambition:
+		ambition = talents[-1]  # the Tiriande's Ambitious Talent, swapped
 
 
 ## A companion past level 4 who never chose: Talents.DEFAULTS, or Toughness and Durable.
@@ -669,6 +759,8 @@ func hit_dice() -> Array[int]:
 	var out: Array[int] = [int(calling().hit_die)]
 	if trained("CON (Endurance)"):
 		out.append(6)
+	if mutation == "thickened_skin":
+		out.append(6)  # while it lasts
 	if people().lineage == "Dwarf":
 		out.append(6 if heritage == "Cragmaw" else 4)
 	if has_talent("toughness"):
@@ -683,7 +775,8 @@ func phase() -> int:
 
 
 func inventory_slots() -> int:
-	return score("STR") + (Talents.DRILL_STR if has_talent("drill_routine") else 0)  # Drill Routine
+	var slots := score("STR") + (Talents.DRILL_STR if has_talent("drill_routine") else 0)  # Drill Routine
+	return slots * (2 if "equine" in forms else 1)  # the Shifter's Equine form
 
 
 func follower_capacity() -> int:
@@ -704,7 +797,7 @@ func class_mana_dice() -> int:
 
 ## [how many, how many sides]. Empty if this character has no mana at level 1.
 func mana_pool() -> Array[int]:
-	var bonus := (1 if people().lineage == "Elf" else 0) + (1 if heritage == "Ash Elf" else 0) + (1 if has_talent("arcanist") else 0)
+	var bonus := (1 if people().lineage in ["Elf", "Sliverkin"] else 0) + (1 if heritage == "Ash Elf" else 0) + (1 if has_talent("arcanist") else 0)  # Magic Ancestry, Living Mana
 	var sides := maxi(value("ESS") * 2, 4)
 	var out: Array[int] = []
 	if casts():
@@ -751,7 +844,9 @@ func defense(on: Variant = null) -> Dictionary:
 			dice = [value("DEX") * 2]
 	if heritage == "Ironheart" and worn.armour in ["Medium", "Heavy"]:
 		dice.append(4)
-	var flat := int(worn.ar) + (1 if people().lineage == "Raask" else 0)
+	var flat := int(worn.ar) + (1 if people().lineage == "Raask" else 0)  # Scales
+	if people().lineage == "Vifaru" and not worn.armour in ["Medium", "Heavy"]:
+		flat += 1  # Thick Hide
 	for item: String in (gear() if on == null else on):
 		flat += int(Catalog.entry(item, job).get("shield", 0))
 	return {"dice": dice.filter(func(d: int) -> bool: return d != 0), "flat": flat}
@@ -778,7 +873,8 @@ func defense_bonus(worn: Variant = null) -> float:
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
-		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout, "shopped": shopped, "bought": bought, "waiting": waiting, "debts": debts, "injuries": injuries, "crafting": crafting, "beast": beast, "kennel": kennel}
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout, "shopped": shopped, "bought": bought, "waiting": waiting, "debts": debts, "injuries": injuries, "crafting": crafting, "beast": beast, "kennel": kennel,
+		"mutation": mutation, "mutation_rolled": mutation_rolled, "mutation_owed": mutation_owed, "forms": forms, "breath": breath, "ambition": ambition}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -830,6 +926,12 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	for key: String in from.get("debts", {}):
 		sheet.debts[key] = int(from.debts[key])  # JSON turns ints into floats
 	sheet.injuries = int(from.get("injuries", 0))
+	sheet.mutation = str(from.get("mutation", ""))
+	sheet.mutation_rolled = bool(from.get("mutation_rolled", false))
+	sheet.mutation_owed = bool(from.get("mutation_owed", false))
+	sheet.forms.assign(from.get("forms", []))
+	sheet.breath = str(from.get("breath", ""))
+	sheet.ambition = str(from.get("ambition", ""))
 	var bench: Dictionary = from.get("crafting", {})
 	if not bench.is_empty():
 		sheet.crafting = {"name": str(bench.name), "price": int(bench.price), "progress": int(bench.progress)}
@@ -844,6 +946,7 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 			or sheet.job == "Wizard" and sheet.colour.is_empty() or sheet.job == "Cleric" and sheet.channel.is_empty() \
 			or sheet.job == "Rogue" and sheet.specialties.is_empty():
 		sheet.tidy_feats()  # saved before Fighters had Feats, casters an Oath or Domain, or Rogues Specialist
+	sheet.tidy_heritage()  # saved before heritage traits were in
 	return sheet
 
 

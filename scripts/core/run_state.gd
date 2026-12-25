@@ -899,6 +899,8 @@ func rest() -> void:
 	for f in crew.followers:
 		f.erase("health")  # and so do the Followers
 		f.erase("mended")
+	for line in Heritage.rested([]):  # a Wasteland Goblin's mutation
+		Events.say(line, Color("9fc08a"))
 	Tension.add(Tension.REST, "Hours pass")
 
 

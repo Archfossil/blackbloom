@@ -294,6 +294,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_tick_timers(delta)
 	MonsterMoves.tick_hold(self, delta)
+	Heritage.tick(self, delta)  # Regeneration, Horn Charge
 	state_time += delta
 	if is_up():
 		_read_intent()
@@ -555,14 +556,20 @@ func add_dread_meter(amount: float) -> void:
 
 func feel_the_dark(delta: float, fill: float, ease_off: float) -> void:
 	var light := maxf(brightness(), HALF_LIGHT if feature("lantern_star") > 0.0 else 0.0)  # the Lantern
+	light = Heritage.light_for_dread(self, light)  # Heightened Senses
 	if light >= HALF_LIGHT:
 		dread_meter = maxf(dread_meter - ease_off * delta * (light - HALF_LIGHT) / (1.0 - HALF_LIGHT), 0.0)
 		return
-	add_dread_meter(fill * delta * (HALF_LIGHT - light) / HALF_LIGHT)
+	add_dread_meter(fill * delta * (HALF_LIGHT - light) / HALF_LIGHT * Heritage.dark_fill(self))  # Darkvision
 
 
 func can_shoot() -> bool:
-	return weapon.has("ranged") and not holds_torch
+	return weapon.has("ranged") and not hand_on_torch()
+
+
+## The torch fills a hand, unless a Prehensile Tail holds it.
+func hand_on_torch() -> bool:
+	return holds_torch and not Heritage.tail_holds_torch(self)
 
 
 ## How strong this class feature is, 0 without it.
@@ -576,7 +583,7 @@ func use_up(id: String, amount: float) -> void:
 
 ## Some things take two hands, and a torch fills one.
 func hands_free_for(ability: String) -> bool:
-	return not holds_torch or not ability in weapon.one_handed.lost
+	return not hand_on_torch() or not ability in weapon.one_handed.lost
 
 
 ## Where a shot or throw goes: the locked target, else the crosshair, else straight ahead.
@@ -804,8 +811,10 @@ func use_ability(ability: String) -> bool:
 func _start(next: Attack) -> void:
 	attack = next
 	swung = true
-	if holds_torch:
+	if hand_on_torch():
 		attack.damage *= float(weapon.one_handed.damage)
+	if not attack.ranged:
+		attack.reach += Heritage.reach(self)  # Long Limbs
 	attack.damage *= damage_mult * vigour() * (Omens.FRENZY_DAMAGE if has_effect("frenzied") else 1.0)
 	if has_effect("blessed"):
 		attack.damage *= Spells.BLESS_DAMAGE
@@ -842,7 +851,10 @@ func _begin_dodge() -> void:
 	if has_effect("grabbed"):
 		MonsterMoves.struggle(self)  # held: a dodge is a wriggle
 		return
-	if exhausted or has_effect("hobbled") or has_effect("rooted"):
+	if has_effect("hobbled") or has_effect("rooted"):
+		return
+	var free := exhausted and Heritage.quick_escape(self)  # Quick Escape: a dodge with no breath left
+	if exhausted and not free:
 		return
 	add_effect("dodged", MonsterMoves.DODGE_GRACE)
 	Sfx.play("dodge", self, -14.0)
@@ -851,7 +863,7 @@ func _begin_dodge() -> void:
 		add_effect("escaping", DODGE_TIME)  # Escape the Horde
 	if RoguePaths.skirmish(self, _dodge_dir):
 		add_effect("skirmishing", DODGE_TIME)  # Skirmisher: free, and further
-	else:
+	elif not free:
 		_spend(DODGE_COST)
 	_chain = 0
 	if has_effect("glowing"):
@@ -1004,7 +1016,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		WarPaths.through_guard(source, self, swing, part)
 		return _shield_takes(source, swing, part)
 	if not caught_unaware and not blind and not true_strike and _can_block(source, swing, matches):
-		_spend(swing.damage * part * 0.8 * float(weapon.block_cost) * float(hand.block) * (float(weapon.one_handed.block_cost) if holds_torch else 1.0))
+		_spend(swing.damage * part * 0.8 * float(weapon.block_cost) * float(hand.block) * (float(weapon.one_handed.block_cost) if hand_on_torch() else 1.0))
 		Sfx.play("block_steel", self)
 		make_noise(12.0)
 		if exhausted:
@@ -1038,6 +1050,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	damage += RangerPaths.imbued_hit(source, self, swing)  # Imbued Arrows
 	damage += Beasts.bite(source, self, swing.heavy)  # a bonded beast on its Ranger's quarry
 	damage = Talents.extra(source, self, swing, damage)  # Impaler, Furious Charge
+	damage = Heritage.extra(source, self, swing, damage)  # Pack Tactics, Passionate Strength, Horn Charge
 	damage *= ClassFeatures.enmity(source, self)
 	damage = Spells.protect(source, self, damage)
 	if is_hostile_to(source):
@@ -1119,7 +1132,7 @@ func put_on(numbers: Dictionary) -> void:
 
 
 func can_raise_shield() -> bool:
-	return not shield.is_empty() and not holds_torch and not ranged_mode and carrying == null \
+	return not shield.is_empty() and not hand_on_torch() and not ranged_mode and carrying == null \
 		and state in [State.FREE, State.PARRY] and shield_guard > 0.0
 
 
@@ -1212,6 +1225,7 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 	if not is_up():
 		return
 	last_type = type
+	Heritage.hurt(self, type)  # Heat stops a troll's Regeneration
 	if source and has_effect("frightened"):
 		effects.erase("frightened")  # Destroy the Profane ends when it's hurt
 	if source and source == singled_out and feature("supernatural_defense") > 0.0:
@@ -1282,7 +1296,7 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 func _soaked(amount: float, source: Fighter, type: String) -> float:
 	if source and amount >= MINION_HURT and data.get("minion", false):
 		amount = max_hp * 5.0
-	var armour := maxf(float(data.get("armor", 0.0)) - armor_lost + Spells.armour_bonus(self) + RangerPaths.pinned(self, source) + MonsterMoves.shield_wall(self), 0.0)
+	var armour := maxf(float(data.get("armor", 0.0)) - armor_lost + Spells.armour_bonus(self) + RangerPaths.pinned(self, source) + MonsterMoves.shield_wall(self) + Heritage.armour(self), 0.0)
 	amount *= hurt_mult * (1.0 - armour) * (1.0 + strain() * STRAIN_COST)
 	if source and feature("dr") > 0.0:
 		amount = maxf(amount - feature("dr"), amount * 0.25)  # Ironclad Protector
@@ -1296,6 +1310,8 @@ func _soaked(amount: float, source: Fighter, type: String) -> float:
 		amount *= 1.0 - minf(ward_roll * Spells.WARD_PER, Spells.WARD_MOST)  # Ward
 	if has_effect("resilient") and source and type in ["Crush", "Pierce", "Slash"]:
 		amount = maxf(amount - Spells.RESILIENT * HeroKits.HP_SCALE, 0.0)  # Nature's Resilience
+	if source and Heritage.dr(self, type) > 0.0:
+		amount = maxf(amount - Heritage.dr(self, type) * HeroKits.HP_SCALE, 0.0)  # Thickened Skin
 	amount *= _taken_from(type, source)
 	amount = Materials.soak(self, amount, type)  # Deep-Iron
 	amount = Domains.soak(self, amount, type)  # Soul of the Forge, Elemental Protection
@@ -1332,7 +1348,7 @@ func _taken_from(type: String, source: Fighter) -> float:
 	elif type in data.get("vulnerable", []):
 		share = 2.0
 		word = "WEAK TO %s"
-	elif (type in data.get("resists", []) or type in Materials.resists(self)) and not has_effect("silvered") and not Talents.pierces(source, type) and not (source and source.singled_out == self and ClassFeatures.slays(source, self)):
+	elif (type in data.get("resists", []) or type in Materials.resists(self) or type in Heritage.resists(self)) and not has_effect("silvered") and not Talents.pierces(source, type) and not (source and source.singled_out == self and ClassFeatures.slays(source, self)):
 		share = 0.5  # the Monster Slayer's mark ignores it
 		word = "RESISTS %s"
 	if source and not word.is_empty():
@@ -1348,7 +1364,8 @@ func _drain(source: Fighter, swing: Attack, lost: float) -> void:
 		return
 	if how.get("word", "") == "BLIGHTED" and Talents.shrugs(self, "blighted"):
 		return  # Spiritual Fortitude
-	drain(lost if how.amount == 1.0 else float(how.amount))
+	var share := Heritage.blight(self) if how.get("word", "") == "BLIGHTED" else 1.0  # Mud-Born
+	drain((lost if how.amount == 1.0 else float(how.amount)) * share)
 	Events.feature_used.emit(source, self, how.word, Color("b98ad9"))
 
 
@@ -1391,6 +1408,7 @@ func tend(delta: float, by: Fighter = null) -> bool:
 		tended += delta / TEND_TIME * Talents.tending(by)  # Field Medic
 		if tended >= 1.0:
 			stabilize()
+			Heritage.stabilized(self, by)  # Snake Doctor
 	return stable
 
 
@@ -1450,6 +1468,9 @@ func heal(amount: float) -> void:
 
 
 func add_effect(effect: String, seconds: float) -> void:
+	if Heritage.immune(self, effect):
+		return  # Fey Ancestry's sleep, a mutation's
+	seconds *= Heritage.shorter(self, effect)  # advantage on saves against it
 	if effect != "grabbed":  # holds: MonsterMoves.hold
 		if not has_effect(effect) and Talents.shrugs(self, effect):
 			return  # Physical or Spiritual Fortitude
@@ -1624,7 +1645,7 @@ func _move(delta: float) -> void:
 				wish *= Feats.HOBBLED
 			if has_effect("quickened"):
 				wish *= Spells.QUICK_STEPS
-			wish *= Oaths.alacrity(self) * RoguePaths.speed(self) * ArcanePaths.speed(self) * Talents.speed(self) * Materials.speed(self)
+			wish *= Oaths.alacrity(self) * RoguePaths.speed(self) * ArcanePaths.speed(self) * Talents.speed(self) * Materials.speed(self) * Heritage.speed(self)
 			Talents.tick(self)  # Furious Charge
 			if has_effect("rooted") or has_effect("grabbed"):
 				wish = Vector3.ZERO
@@ -1685,7 +1706,8 @@ func _mind_the_drop(delta: float) -> void:
 			Falls.plunge(self, drop)
 	if Falls.dice(drop) > 0 and is_up():
 		Sfx.play("fall", self, -4.0)
-		take_damage(Falls.damage(drop), null, "Crush")
+		if Heritage.fall_share(self) > 0.0:  # Glassy Wings, the Avian form
+			take_damage(Falls.damage(drop) * Heritage.fall_share(self), null, "Crush")
 
 
 func _turn(delta: float) -> void:

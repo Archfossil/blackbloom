@@ -54,6 +54,8 @@ func use(_hero: Fighter) -> void:
 		hero.spent = {}
 		hero.mana_tapped = 0
 	Talents.camped(level.heroes)  # Inspiring Leader
+	for line in Heritage.rested(level.heroes):  # a Wasteland Goblin's mutation
+		Events.say(line, Color("9fc08a"))
 	level.rest_beasts()
 	level.forage_treats()
 	Run.rests += 1

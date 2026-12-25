@@ -323,6 +323,8 @@ func rest_party() -> void:
 		hero.spent = {}
 		hero.mana_tapped = 0
 	Talents.camped(heroes)  # Inspiring Leader
+	for line in Heritage.rested(heroes):  # a Wasteland Goblin's mutation
+		Events.say(line, Color("9fc08a"))
 	rest_beasts()
 	Run.rests += 1
 

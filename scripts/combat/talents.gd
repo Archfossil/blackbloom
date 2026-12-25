@@ -349,7 +349,7 @@ static func parry_window(f: Fighter) -> float:
 ## Armor Expert and Physical Fortitude: how far blows push this hero.
 static func knockback(f: Fighter) -> float:
 	var out := 0.5 if has(f, "armor_expert") and String(f.gear_tags.get("armour", "None")) in ["Medium", "Heavy"] else 1.0
-	return out * (0.5 if has(f, "physical_fortitude") else 1.0)
+	return out * (0.5 if has(f, "physical_fortitude") else 1.0) * Heritage.knockback(f)  # the Shifter's Agile form
 
 
 ## Quick and Speedy.

@@ -135,7 +135,7 @@ func _wait_for_you() -> void:
 				Events.say("The floor moves!", Color("c2452d"))
 			pack.turn_hostile(hero)
 			return
-		if fighter.lurking and Trap.looks_out(hero) and gap < Trap.sight(hero) and hero.can_see(fighter.global_position + Vector3.UP * 0.4):
+		if fighter.lurking and (gap < Heritage.senses(hero) or Trap.looks_out(hero) and gap < Trap.sight(hero) and hero.can_see(fighter.global_position + Vector3.UP * 0.4)):  # Keensense, Tremorsense
 			Events.say("%s sees the stain on the floor breathe" % hero.display_name, Color("9a6cc0"))
 			dormant = false
 			_wait = 30.0
