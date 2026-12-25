@@ -1666,6 +1666,7 @@ func _sleep() -> void:
 	_night = night
 	if night.found:
 		var watched := _work.values().has("Keep watch")
+		_night["broken"] = not watched  # nobody watching: the raid breaks the rest (a Partial Rest)
 		(_level as JourneyLevel).raid(watched)
 		_tell("In the night", ["Something finds the camp in the %s hour (the Profile Die rolled %d)." % [_ordinal(night.hour), night.roll],
 			"%s" % ("The watch sees them coming." if watched else "Nobody was watching. They're at the fire before you're awake.")] as Array[String])
@@ -1727,18 +1728,43 @@ func _after_the_night() -> void:
 		var scavengers := level.rest_party(func(i: int) -> bool: return Heritage.trait_in(Run.party[i].data, "Carrion Stomach"))
 		if scavengers > 0:
 			lines.append("Except a Ferix: carrion will do, and they sleep well.")
-		var bound := 0
-		for i in level.heroes.size():
-			if not Heritage.trait_in(Run.party[i].data, "Carrion Stomach") and HitDice.short_rest(level.heroes[i]) > 0.0:
-				bound += 1
-		if bound > 0:
-			lines.append("A short rest all the same: %s spent Hit Dice on their wounds." % ("one hero" if bound == 1 else "%d heroes" % bound))
+		level.short_rest()  # Hit Dice and the like; the Ferix rested already, with nothing left to spend
+		lines.append("A short rest all the same: Hit Dice for the wounds.")
+	elif _night.get("broken", false):
+		var back := j.refund(_night)
+		var hour := _ordinal(int(_night.hour))
+		if int(_night.hour) <= Journey.BROKEN_EARLY:
+			level.short_rest()
+			lines.append("The raid broke the night in the %s hour. %d Camp Supplies saved; only a short rest." % [hour, back])
+		else:
+			level.partial_rest()
+			lines.append("The raid broke the night in the %s hour. %d Camp Supplies saved. Wounds half mended, half the Hit Dice and mana back; no Exhaustion comes off." % [hour, back])
 	else:
 		level.rest_party()
 		lines.append("Everyone sleeps: wounds and Exhaustion are gone.")
 	j.rest()
 	lines.append("Dawn. Profile %d. %d Camp Supplies left." % [j.profile, j.supplies])
-	_tell("Morning", lines)
+	_ask("Morning", lines, [["Go on", func() -> void: pass], ["Stay another 8 hours (%d Camp Supplies, Profile -1)" % j.needed(j.eats()), _linger]])
+
+
+## Lingering in camp: 8 more hours, the supplies again, the Profile down 1. After a night that wasn't a proper
+## rest it gives the one the party missed; otherwise it only shakes off whatever follows. Once a night.
+func _linger() -> void:
+	var j := Run.journey
+	var level := _level as JourneyLevel
+	var missed: bool = _night.get("broken", false) or _night.get("hungry", false)
+	var fed := j.linger()
+	var lines: Array[String] = ["You stay put. Eight hours pass; the trail behind you goes cold (Profile %d)." % j.profile]
+	if not fed:
+		lines.append("There wasn't enough to eat. Nobody is better for it.")
+	elif missed:
+		level.rest_party()
+		lines.append("This time everyone sleeps: wounds and Exhaustion are gone.")
+	else:
+		lines.append("You rested last night already: only one proper rest a day.")
+	j.rest()
+	lines.append("%d Camp Supplies left." % j.supplies)
+	_tell("Lingering", lines)
 
 
 # --- The Wolfswood ---

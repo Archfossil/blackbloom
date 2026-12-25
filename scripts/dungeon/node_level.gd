@@ -1482,6 +1482,14 @@ func _check_secured() -> void:
 	phase = Phase.SECURED
 	Tension.add(Tension.SECURED, "Node secured")
 	Events.say("Node secured", Color("9fc08a"))
+	short_rest()
+	squad.stand_easy()
+	phase_changed.emit(phase)
+
+
+## A short rest for the party: a node secured, a hungry or broken night. What comes back once a short rest
+## comes back, and Hit Dice are spent.
+func short_rest() -> void:
 	for hero in heroes:
 		Spells.short_rest(hero)  # a short rest: Channel Divinity back, Corrupt dice clean
 		Exploits.secured(hero)  # Exploit Dice back, thrown daggers found
@@ -1497,8 +1505,6 @@ func _check_secured() -> void:
 		HitDice.short_rest(hero)  # wounds bound, after the traits that heal
 		Luck.short_rest(hero)  # Lucky Break
 	Materials.secured(heroes)  # Living Bark
-	squad.stand_easy()
-	phase_changed.emit(phase)
 
 
 func _on_pack_alerted(pack: Pack) -> void:

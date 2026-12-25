@@ -525,6 +525,12 @@ Not yet: a playtest on two real machines.
 - **Batch 3, rests:** `secured` heals Overgrowth and Huddle and mends Tinker's corrosion; `rested` feeds Glutton and makes Honey-Keeper's pot (`spent.honey`, the `eat_honey` button). `JourneyLevel.rest_party(only)` rests just the Carrion Stomachs on a hungry night.
 - **Batch 3, camp choices:** `Heritage.camp_choices(i)` lists each hero's choices (mask, essence, sworn, charms) with their options, and `take_camp_choice` makes one and refits; `Main._heritage_entries` and `_choose_camp` are only a menu over them, so a camp scene can call the same two later. Mirage's essences are `_mirage`; `charmed` adds the Warding Charm's armour; `_snatch` rides `foiled`.
 
+## Broken nights and lingering: `Journey.refund`, `Journey.linger`, `JourneyLevel.partial_rest`, `Main._after_the_night`
+
+- `Main._sleep` marks `_night.broken` when a raid finds the camp with nobody on Keep watch. `Journey.camp` returns the night's `need` and `each`, so `refund` can give back all of it (hour up to `BROKEN_EARLY`) or all but half of each share.
+- `NodeLevel.short_rest` is what a node secured runs (Channel Divinity, Exploit Dice, the subclasses' and Talents' short-rest uses, thrown weapons, Hit Dice, Lucky Break, Living Bark); a hungry night and an early break call it too. `JourneyLevel.partial_rest` heals to `PARTIAL_HEALTH`, gives back half the Hit Dice and mana dice, clears Dread, brings Followers and beasts to half, then runs `short_rest`. Neither touches Exhaustion, `Run.rests` or the camp-only traits.
+- The morning menu adds "Stay another 8 hours" (`Main._linger`): `Journey.linger` eats the supplies again, lowers the Profile and passes a watch; `rest_party` follows only if the night was broken or hungry and this time everyone ate.
+
 ## Hit Dice: `scripts/combat/hit_dice.gd`
 
 - **The pool** is `data.level` dice of `data.hit_die` (the class's, from `HeroKits.fighter_data`); what's spent is `spent.hit_dice`, so everything that clears `spent` (camp, town, a fed night) gives them back, and `Net` already sends it to guests for the HUD. A fighter without `hit_die` (a Follower, a beast) has none.

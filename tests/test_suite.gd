@@ -34,7 +34,7 @@ const PARTS := {
 	"overlook": ["_test_high_ways"],
 	"secrets": ["_test_secrets"],
 	"ground": ["_test_room_doors", "_test_reclaim", "_test_water"],
-	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_cellar"],
+	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_partial_rest", "_test_cellar"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
 	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade", "_test_buying_gear", "_test_masterwork", "_test_workshops"],
@@ -4959,6 +4959,79 @@ func _road_card(main: Node, id: String) -> JourneyLevel:
 	while main._level == null or not main._level.ready_to_play:
 		await get_tree().process_frame
 	return main._level
+
+
+func _test_partial_rest() -> void:
+	section("broken nights and lingering in camp")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 21, false)
+	await ticks(2)
+	var j := Run.journey
+	main.resume()
+	main._enter_road("camp")
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var level: JourneyLevel = main._level
+	var hero := level.heroes[0]
+	var total := HitDice.total(hero)
+	var night := func(hour: int, broken: bool) -> int:
+		j.supplies = 300
+		var n: Dictionary = j.camp()
+		n.found = true
+		n.broken = broken
+		n.hour = hour
+		n.hungry = false
+		main._night = n
+		main._work = {}
+		hero.hp = hero.max_hp * 0.1
+		hero.spent["hit_dice"] = total
+		hero.exhaustion = 2.0
+		return j.supplies
+	# Broken early: the supplies back, a short rest.
+	var before: int = night.call(2, true)
+	var need := int(main._night.need)
+	main._after_the_night()
+	await ticks(1)
+	check(j.supplies == before + need, "broken in the 2nd hour: the night's supplies come back")
+	check(hero.hp < hero.max_hp * 0.5 and is_equal_approx(hero.exhaustion, 2.0), "only a short rest: no Hit Dice left to mend it, and no Exhaustion off")
+	var screen: MenuScreen = main._ui.get_child(-1)
+	check(screen.heading == "Morning" and screen.buttons.size() == 2, "the morning offers to linger")
+	# Broken late: half the share eaten, health to half, half the Hit Dice back.
+	main.resume()
+	before = night.call(6, true)
+	need = int(main._night.need)
+	var each := int(main._night.each)
+	main._after_the_night()
+	await ticks(1)
+	check(j.supplies == before + need - j.needed(each / 2), "broken in the 6th hour: half of each share eaten")
+	check(hero.hp >= hero.max_hp * 0.5 - 0.01 and hero.hp < hero.max_hp and is_equal_approx(hero.exhaustion, 2.0), "wounds half mended, Exhaustion stays")
+	check(int(hero.spent.get("hit_dice", 0)) < total or hero.hp > hero.max_hp * 0.5 + 0.01, "half the Hit Dice back: still there, or already spent past half health")
+	# Lingering after it: the rest they missed.
+	var profile := j.profile
+	before = j.supplies
+	main._linger()
+	await ticks(1)
+	check(j.profile == maxi(profile - 1, 1) and j.supplies == before - j.needed(j.eats()), "lingering: the supplies again, the Profile down 1")
+	check(is_equal_approx(hero.hp, hero.max_hp) and hero.exhaustion < 2.0, "and the proper rest the raid broke")
+	screen = main._ui.get_child(-1)
+	check(screen.heading == "Lingering" and screen.buttons.size() == 1, "once a night")
+	# A watched raid is a short fight: a full rest. Lingering after one heals nothing.
+	main.resume()
+	night.call(3, false)
+	main._after_the_night()
+	await ticks(1)
+	check(is_equal_approx(hero.hp, hero.max_hp), "the watch saw them coming: the night isn't broken")
+	main.resume()
+	hero.hp = hero.max_hp * 0.2
+	main._linger()
+	await ticks(1)
+	check(hero.hp < hero.max_hp * 0.5, "one proper rest a day")
+	main.resume()
+	main.free()
+	Run.start("warrior", 5)
 
 
 func _test_wolfswood() -> void:

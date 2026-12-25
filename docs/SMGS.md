@@ -666,6 +666,20 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 9. Ritualist waits for rituals.
 10. Fixed with it: Counsel, Seize the Day and Honey-Keeper marked on the party member while in a place are kept when the place hands the hero's own marks back, and a camp on the road clears them.
 
+## Rulings (2026-12-25, Partial Rests and lingering)
+
+1. A raid nobody was watching for breaks the night; one the watch saw coming is a short fight and doesn't.
+2. The hour is the d8 the camp already rolls.
+3. Broken in hours 1 to 4: every mouth's supplies come back, crew too, and the party takes a short rest (Hit Dice, and what a node secured gives back, Lucky Break with it).
+4. Broken in hours 5 to 8: each mouth eats half its share; heroes come back up to half their health (nobody loses any), get half their Hit Dice back (at least 1), and take a short rest.
+5. Mana: a late break gives back half the pool's dice (at least 1), like Hit Dice; an early one only cleans Corrupt dice. Burned dice wait for a proper camp.
+6. No Exhaustion comes off either way; Dread clears. Followers and beasts come back to half on a late break.
+7. Lingering: in the morning, "Stay another 8 hours" costs the night's supplies again and the Profile 1 more. After a night that wasn't a proper rest (broken or hungry) it gives the one the party missed; otherwise it only shakes off pursuit. Once a night.
+8. The morning says what happened, the hour and the supplies saved.
+9. Camping on the chart and resting in town stay full rests.
+10. A hungry night is already a short rest; a raid on one changes nothing more. It now gives back what a node secured does too, not only Hit Dice.
+- **Not in:** raids while lingering (the Profile Die isn't rolled again for the extra hours).
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -729,5 +743,5 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - Nemesis rituals from scrolls, and the Ritualist talent. The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
 - Town: Quarters between Terms, Promotions at Work, a Temple's Caretaker for Recovery, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.
-- The Journey: the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf, The Thing in the Wolfswood and the Unicorn, the Grove's mana for druids, a Negotiator recruiting travellers as crew, Wayfarers turning hostile, Officers who are Followers, upgrades, Convoys, crew loss, Partial Rests, lingering in camp, and the biome decks beyond the River Road's three cards. Tend isn't a camp task yet: a night's rest heals everyone anyway.
+- The Journey: the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf, The Thing in the Wolfswood and the Unicorn, the Grove's mana for druids, a Negotiator recruiting travellers as crew, Wayfarers turning hostile, Officers who are Followers, upgrades, Convoys, crew loss, and the biome decks beyond the River Road's three cards. Tend isn't a camp task yet: a night's rest heals everyone anyway.
 - Balance (2026-12-21): an AI party of four wins 10 runs of the endless dungeon in 12. The barrow (2026-12-22, starting at Tension 40) is easier: 12 in 12, and 11 in 12 if they arrive late (Tension 60, a patrol due). Fernhollow's cellar too: 8 in 8, and 4 in 4 late. Every loss in the endless dungeon is in the last node. Small samples, the same seed can end differently, and an AI party isn't a player.

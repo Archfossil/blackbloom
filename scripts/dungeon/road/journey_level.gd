@@ -9,6 +9,7 @@ signal landmark_requested(what: String, hero: Fighter)
 
 const TILES := "res://scenes/tiles/road/"
 const RAIDERS: Array[String] = ["giant_rat", "giant_rat", "giant_rat", "giant_rat"]
+const PARTIAL_HEALTH := 0.5      ## a night broken late heals this far, no further
 ## Sky, ambient light and its strength by time of day.
 const SKY := [[Color("8fa9c4"), Color("c8d0d8"), 0.95], [Color("c98a6a"), Color("b8907a"), 0.6], [Color("0b1020"), Color("4a5a80"), 0.16]]
 
@@ -337,6 +338,31 @@ func rest_party(only := Callable()) -> int:
 	rest_beasts()
 	Run.rests += 1
 	return rested
+
+
+## A night broken late (the 5th hour on): health back to half, half the Hit Dice and mana dice (at least 1),
+## and what a short rest gives back. No Exhaustion comes off; Dread does. Followers and beasts to half.
+func partial_rest() -> void:
+	for hero in heroes:
+		if hero.state == Fighter.State.DEAD:
+			continue
+		if hero.state == Fighter.State.DOWNED:
+			hero.revive(0.0)
+		hero.hp = maxf(hero.hp, hero.max_hp * PARTIAL_HEALTH)
+		var back := maxi(HitDice.total(hero) / 2, 1)
+		hero.spent["hit_dice"] = maxi(int(hero.spent.get("hit_dice", 0)) - back, 0)
+		if hero.mana_dice > 0:
+			hero.mana_tapped = maxi(hero.mana_tapped - maxi(hero.mana_dice / 2, 1), 0)
+		hero.dread_meter = 0.0
+	for f in followers:
+		f.follower.erase("mended")
+	for beast: Fighter in beasts + followers:
+		if beast.state == Fighter.State.DEAD or beast.process_mode == Node.PROCESS_MODE_DISABLED:
+			continue
+		if beast.state == Fighter.State.DOWNED:
+			beast.revive(0.0)
+		beast.hp = maxf(beast.hp, beast.max_hp * PARTIAL_HEALTH)
+	short_rest()
 
 
 ## Eight hours lost on the spot still wear you down.

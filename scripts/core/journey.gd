@@ -343,7 +343,32 @@ func camp(grove := false, keeper := false, welcome := false) -> Dictionary:
 	var found := not grove and not welcome and roll < profile - level_of("warden")
 	Run.pass_watch()
 	time = Run.hour()
-	return {"found": found, "hungry": hungry, "roll": roll, "hour": rng.randi_range(1, 8)}
+	return {"found": found, "hungry": hungry, "roll": roll, "hour": rng.randi_range(1, 8), "need": need, "each": each}
+
+
+## A broken night's supplies: all back if it broke in the first half, half of each share if later.
+## Nothing back on a hungry night: there was nothing to save. Returns what came back.
+func refund(night: Dictionary) -> int:
+	if night.get("hungry", false):
+		return 0
+	var back := int(night.need) if int(night.hour) <= BROKEN_EARLY else int(night.need) - needed(int(night.each) / 2)
+	supplies += back
+	return back
+
+
+## Lingering in camp: another 8 hours, the night's supplies again and the Profile 1 lower. Returns whether
+## everyone ate.
+func linger() -> bool:
+	var need := needed(eats())
+	var fed := supplies >= need
+	supplies = maxi(supplies - need, 0)
+	profile = maxi(profile - 1, 1)
+	Run.pass_watch()
+	time = Run.hour()
+	return fed
+
+
+const BROKEN_EARLY := 4            ## a night broken in this hour or before: supplies back, a short rest
 
 
 ## After the night the legs start counting again, and the Wainwright mends the wagon.
