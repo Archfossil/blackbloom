@@ -33,7 +33,7 @@ const DATA := {
 	"spell_sniper": {"name": "Spell Sniper", "list": "Magic", "level": 4, "casts": true, "scores_any": {"WIS": 13, "ATT": 13}, "raise": ["WIS", "ATT"],
 		"text": "+1 WIS or ATT. Spells you shoot reach 15m further."},
 	"spiritual_fortitude": {"name": "Spiritual Fortitude", "list": "Magic",
-		"text": "Once a minute, chains, a curse or Blight that lands on you is shrugged off at once."},
+		"text": "Once a minute, chains, a curse or Blight that lands on you is shrugged off at once. Under one of them, 1 Luck every 6s."},
 	"armor_expert": {"name": "Armor Expert", "list": "Martial", "scores": {"STR": 13},
 		"text": "+1 Defense in Medium or Heavy armour, and blows push you back half as far."},
 	"shield_mastery": {"name": "Shield Mastery", "list": "Martial", "level": 4,
@@ -51,7 +51,7 @@ const DATA := {
 	"furious_charge": {"name": "Furious Charge", "list": "Martial",
 		"text": "Sprint into a blow with a weapon that isn't Light: it hits harder and drives the foe back."},
 	"physical_fortitude": {"name": "Physical Fortitude", "list": "Martial",
-		"text": "Once a minute, a hold, a slow, poison or bleeding that lands on you is shrugged off at once. Blows push you back half as far."},
+		"text": "Once a minute, a hold, a slow, poison or bleeding that lands on you is shrugged off at once. Blows push you back half as far. Under any condition, 1 Luck every 6s."},
 	"critical_training": {"name": "Critical Training", "list": "Martial",
 		"text": "One melee blow in twenty is a critical: double damage."},
 	"heavy_weapon_mastery": {"name": "Heavy Weapon Mastery", "list": "Martial", "level": 4,
@@ -98,6 +98,10 @@ const DATA := {
 		"text": "A foe you hit takes 15% more from a friend's next blow, for 4s."},
 	"chef": {"name": "Chef", "list": "Technical", "raise": ["CON"],
 		"text": "+1 CON. Every camp you cook two treats: eat one for temporary HP of your Crafting PB."},
+	"touch_of_luck": {"name": "Touch of Luck", "list": "Technical",
+		"text": "A blow turned aside or a condition landing gives you 2 Luck, not 1. Over 5, your Luck rolls over to a d4 + 1."},
+	"bountiful_luck": {"name": "Bountiful Luck", "list": "Technical",
+		"text": "A natural 20 on a check gives the friend with least Luck 1. Over 5, roll twice for the reset and keep the better; a reroll for Luck rolls twice too. Your Luck can save a friend's check once theirs runs out."},
 }
 
 const MARTIAL: Array[String] = ["Fighter", "Paladin", "Ranger", "Rogue"]

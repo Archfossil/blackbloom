@@ -415,6 +415,10 @@ func _draw_party(me: Fighter) -> void:
 			var hd_left := HitDice.left(hero)
 			for k in hit_dice:
 				draw_rect(Rect2(at + Vector2(w + 18 + k * 12, 2), Vector2(8, 8)), HitDice.COLOR if k < hd_left else Color(HitDice.COLOR, 0.25))
+		# Luck: five gold marks, bright for each point held, above the Hit Dice.
+		if mine and Luck.has_luck(hero) and hero.state != Fighter.State.DEAD:
+			for k in Luck.MOST:
+				draw_rect(Rect2(at + Vector2(w + 18 + k * 12, -12), Vector2(8, 8)), Luck.COLOR if k < Luck.points(hero) else Color(Luck.COLOR, 0.2))
 		# Exploit Dice: left bright, spent dim, in the Rogue's red.
 		var exploit_dice := int(hero.feature("exploit_dice"))
 		if mine and exploit_dice > 0 and hero.is_up():

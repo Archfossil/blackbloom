@@ -165,6 +165,7 @@ func _strike(victim: Fighter) -> void:
 	if spec.has("attack"):
 		var result := victim.receive_attack(source, spec.attack)
 		Events.hit_resolved.emit(source, victim, result, victim.chest())
+		Luck.blow_result(source, result)
 		if result == Fighter.Result.DODGED and spec.get("potent", false):
 			victim.take_damage(spec.attack.damage * 0.5, source, spec.attack.type)  # the Evoker's Potent Cantrip
 		if result == Fighter.Result.HIT:

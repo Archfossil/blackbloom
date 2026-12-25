@@ -326,6 +326,7 @@ func rest_party(only := Callable()) -> int:
 		hero.stood = false
 		hero.spent = {}
 		hero.mana_tapped = 0
+		Luck.rested(hero.luck_box)
 	if only.is_valid():
 		return rested  # a few slept well; the party didn't camp
 	Talents.camped(heroes)  # Inspiring Leader

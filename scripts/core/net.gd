@@ -563,7 +563,7 @@ func _snapshot(world: Dictionary, yours: Array) -> void:
 
 ## A hero's pools, for its player's HUD: only the host spends them.
 static func pools(f: Fighter) -> Array:
-	return [f.shield_guard, f.mana_dice, f.mana_sides, f.mana_tapped, f.spent.duplicate()]
+	return [f.shield_guard, f.mana_dice, f.mana_sides, f.mana_tapped, f.spent.duplicate(), Luck.points(f)]
 
 
 static func apply_pools(f: Fighter, row: Array) -> void:
@@ -574,6 +574,8 @@ static func apply_pools(f: Fighter, row: Array) -> void:
 	f.mana_sides = row[2]
 	f.mana_tapped = row[3]
 	f.spent = row[4]
+	if row.size() > 5:
+		f.luck_box = {"luck": row[5]}  # shown, not spent: only the host spends it
 
 
 func _apply_row(f: Fighter, row: Array) -> void:

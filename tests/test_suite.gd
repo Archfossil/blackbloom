@@ -48,7 +48,7 @@ const PARTS := {
 	"wizard": ["_test_wizard_sheet", "_test_wizard_duel", "_test_wizard_paths_sheet", "_test_wizard_paths_duel", "_test_mana_on_screen"],
 	"talents": ["_test_talents_sheet", "_test_talents_duel", "_test_talent_swap_sheet", "_test_talent_swap_screen"],
 	"talents2": ["_test_more_talents_sheet", "_test_more_talents_duel"],
-	"heritage": ["_test_heritage_sheet", "_test_heritage_duel", "_test_heritage_camp", "_test_heritage_more_sheet", "_test_heritage_more_duel", "_test_heritage_more_buttons", "_test_heritage_hybrids", "_test_heritage_road", "_test_heritage_more_camp", "_test_hit_dice"],
+	"heritage": ["_test_heritage_sheet", "_test_heritage_duel", "_test_heritage_camp", "_test_heritage_more_sheet", "_test_heritage_more_duel", "_test_heritage_more_buttons", "_test_heritage_hybrids", "_test_heritage_road", "_test_heritage_more_camp", "_test_hit_dice", "_test_luck"],
 	"buttons": ["_test_buttons_sheet", "_test_buttons_screen"],
 	"crew": ["_test_crew_rules", "_test_crew_checkpoint", "_test_crew_town"],
 	"followers": ["_test_followers_rules", "_test_followers_level"],
@@ -8076,7 +8076,7 @@ func _test_heritage_sheet() -> void:
 	var laid := HeroKits.buttons(dragon, null)
 	check("draconic_breath" in laid.abilities or "draconic_breath" in laid.specials or "draconic_breath" in laid.get("book", []), "it finds a button on the bar")
 	# Words.
-	check(Heritage.tag("Darkvision") == "in play" and Heritage.tag("Trance") == "words only" and Heritage.tag("Lucky Break") == "not in yet", "the creator tags each trait")
+	check(Heritage.tag("Darkvision") == "in play" and Heritage.tag("Trance") == "words only" and Heritage.tag("Bear Hug") == "not in yet", "the creator tags each trait")
 	for heritage: String in Rulebook.heritages():
 		for t: Array in Rulebook.heritages()[heritage].traits:
 			if String(t[0]) in Heritage.IN_PLAY and String(t[0]) in Heritage.WORDS:
@@ -8120,6 +8120,7 @@ func _test_heritage_duel() -> void:
 	check(is_equal_approx(human.effects.frightened, 3.0), "Noble Presence: a friend nearby is frightened a quarter less")
 	human.effects.erase("frightened")
 	bear.global_position = Vector3(30, 0.02, 30)
+	human.luck_box["luck"] = 0  # the first fright's Luck would halve this one
 	human.add_effect("frightened", 4.0)
 	check(is_equal_approx(human.effects.frightened, 4.0), "but not from across the hall")
 	human.effects.erase("frightened")
@@ -8262,7 +8263,7 @@ func _test_heritage_more_sheet() -> void:
 	for pair: Array in [["Leonis", "roar"], ["Ferix", "bite"], ["Scrofa", "tusks"], ["Maaw Raask", "jaws"], ["Maaw Raask", "death_roll"],
 			["Dhampir", "fangs"], ["Kappa", "shell"], ["Ash Elf", "darkfire"], ["Painted Elf", "mirage"], ["Kasogo", "storm_trumpet"]]:
 		check(pair[1] in HeroKits.gear_moves(_of(pair[0])), "%s: %s" % pair)
-	check(Heritage.tag("Mirage") == "in play" and Heritage.tag("Levitation") == "words only" and Heritage.tag("Lucky Break") == "not in yet", "the creator's tags")
+	check(Heritage.tag("Mirage") == "in play" and Heritage.tag("Levitation") == "words only" and Heritage.tag("Bear Hug") == "not in yet", "the creator's tags")
 	for id: String in Heritage.ONCE:
 		check(Abilities.DATA.has(id), "%s has a button" % id)
 
@@ -8831,6 +8832,104 @@ func _test_hit_dice() -> void:
 	follower.hp = 1.0
 	check(HitDice.total(follower) == 0 and HitDice.short_rest(follower) == 0.0, "no Hit Dice without a class")
 	Events.hit_dice_rolled.disconnect(listen)
+	arena.queue_free()
+
+
+func _test_luck() -> void:
+	section("Luck")
+	get_tree().paused = false
+	var sheet := _paladin(2)
+	sheet.luck = 3
+	check(CharacterSheet.from_dict(sheet.to_dict()).luck == 3 and CharacterSheet.from_dict({"name": "X", "luck": 9}).luck == Luck.MOST, "Luck is kept on the sheet, 5 at most")
+	var arena := _arena()
+	var hero := _hero_of(arena, "Tiriande Human")
+	await ticks(2)
+	check(Luck.has_luck(hero) and Luck.points(hero) == 0, "every hero has Luck, starting at 0")
+	Luck.blow_result(hero, Fighter.Result.BLOCKED)
+	check(Luck.points(hero) == 1, "a blow turned aside: 1 Luck")
+	Luck.blow_result(hero, Fighter.Result.DODGED)
+	check(Luck.points(hero) == 1, "once a round")
+	Luck.blow_result(hero, Fighter.Result.HIT)
+	hero.war_waits["luck"] = 0.0
+	check(Luck.points(hero) == 1, "a blow that lands gives none")
+	hero.luck_box["luck"] = 5
+	Luck.blow_result(hero, Fighter.Result.PARRIED)
+	check(Luck.points(hero) >= 1 and Luck.points(hero) <= 4, "over 5, it rolls over to a d4")
+	# Conditions: a failed save. Luck halves one that stops you acting.
+	hero.luck_box["luck"] = 2
+	hero.war_waits["luck"] = 0.0
+	hero.add_effect("held", 4.0)
+	check(is_equal_approx(float(hero.effects.held), 2.0) and Luck.points(hero) == 2, "held: 1 Luck spent to halve it, and 1 back for the failed save")
+	hero.war_waits["luck"] = 0.0
+	hero.add_effect("bleed", 4.0)
+	check(is_equal_approx(float(hero.effects.bleed), 4.0) and Luck.points(hero) == 3, "bleeding isn't halved, but it's a failed save")
+	hero.war_waits["luck"] = 0.0
+	hero.add_effect("shield_up", 4.0)
+	check(Luck.points(hero) == 3, "a buff is no save")
+	# Touch of Luck.
+	hero.data.talents = ["touch_of_luck"]
+	hero.war_waits["luck"] = 0.0
+	hero.luck_box["luck"] = 0
+	Luck.blow_result(hero, Fighter.Result.BLOCKED)
+	check(Luck.points(hero) == 2, "Touch of Luck: 2 from a failure")
+	hero.luck_box["luck"] = 5
+	hero.war_waits["luck"] = 0.0
+	Luck.blow_result(hero, Fighter.Result.BLOCKED)
+	check(Luck.points(hero) >= 2 and Luck.points(hero) <= 5, "and a d4 + 1 when it rolls over")
+	# Physical Fortitude: Luck every round under a condition.
+	hero.data.talents = ["physical_fortitude"]
+	hero.luck_box["luck"] = 0
+	hero.effects["slowed"] = 10.0
+	Luck.tick(hero)
+	Luck.tick(hero)
+	check(Luck.points(hero) == 1, "Physical Fortitude: a point a round under a condition")
+	hero.effects.erase("slowed")
+	# Lucky Break: once between short rests, a point more.
+	var orc := _hero_of(arena, "Blackjack", Vector3(3, 0, 0))
+	await ticks(1)
+	Luck.blow_result(orc, Fighter.Result.BLOCKED)
+	orc.war_waits["luck"] = 0.0
+	Luck.blow_result(orc, Fighter.Result.BLOCKED)
+	check(Luck.points(orc) == 3, "Lucky Break: one more, once")
+	Luck.short_rest(orc)
+	orc.war_waits["luck"] = 0.0
+	Luck.blow_result(orc, Fighter.Result.BLOCKED)
+	check(Luck.points(orc) == 5, "back at a short rest")
+	# Checks: spent by itself, only when it could save the roll.
+	var party: Array[CharacterSheet] = [_of("Tiriande Human"), _of("Tiriande Human"), _of("Blackjack")]
+	for k in party.size():
+		party[k].name = "Lucky %d" % k
+	Run.start_party(party, 7)
+	var j := Journey.out_to("barrow", 5)
+	Run.journey = j
+	Run.party[0].luck = 5
+	var r := j.hero_test(0, "STR (Athletics)", 99)
+	check(not r[0] and int(Run.party[0].luck) == 5, "not spent on a check it can't save")
+	var per := Luck.most_per(Run.party[0].data)
+	var saved := 0
+	var spent_any := false
+	for k in 40:
+		Run.party[0].luck = 5
+		var res := j.hero_test(0, "STR (Athletics)", 14)
+		if int(Run.party[0].luck) < 5:
+			spent_any = true
+			if res[0]:
+				saved += 1
+	check(spent_any and saved > 0, "spent on a check it could save, and it saves some")
+	Run.party[1].luck = 0
+	Run.party[0].data.talents = ["bountiful_luck"]
+	var lent := false
+	for k in 40:
+		Run.party[0].luck = 5
+		j.hero_test(1, "STR (Athletics)", 14)
+		lent = lent or int(Run.party[0].luck) < 5
+	check(lent, "Bountiful Luck: theirs saves a friend's check")
+	Run.party[2].luck = 0
+	Run.party[2].erase("lucky_break")
+	j.hero_test(2, "STR (Athletics)", 99)
+	check(int(Run.party[2].luck) == 1 and Run.party[2].has("lucky_break"), "Lucky Break on a failed check")
+	Run.rest()
+	check(not Run.party[2].has("lucky_break") and int(Run.party[2].luck) == 1, "camp gives Lucky Break back, and Luck stays")
 	arena.queue_free()
 
 

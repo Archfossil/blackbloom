@@ -1492,6 +1492,7 @@ func _check_secured() -> void:
 		Talents.secured(hero)  # Drill Routine
 		Heritage.secured(hero)  # Draconic Breath, Quick Escape
 		HitDice.short_rest(hero)  # wounds bound, after the traits that heal
+		Luck.short_rest(hero)  # Lucky Break
 	Materials.secured(heroes)  # Living Bark
 	squad.stand_easy()
 	phase_changed.emit(phase)
@@ -1908,6 +1909,7 @@ func _spawn_heroes() -> void:
 		hero.dread_meter = member.dread_meter
 		hero.stood = member.stood
 		hero.spent = member.spent.duplicate()
+		hero.luck_box = member  # Luck: the same in a fight and a check
 		if member.alive:
 			_bless(hero)
 		hero.brain = AllyBrain.new(hero, self)

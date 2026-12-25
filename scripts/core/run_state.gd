@@ -199,7 +199,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 		var sheet: Dictionary = hero[1].get("sheet", {})
 		party.append({"id": hero[0], "data": hero[1], "case": _kit(hero[1], sheet), "hp": float(hero[1].hp), "alive": true,
 			"deaths": int(sheet.get("deaths", 0)), "lost": false, "exhaustion": lasting(hero[1]), "dread": 0.0, "dread_meter": 0.0, "stood": false,
-			"spent": {}, "drained": 0.0, "corroded": 0, "exp": int(sheet.get("exp", 0))})
+			"spent": {}, "drained": 0.0, "corroded": 0, "exp": int(sheet.get("exp", 0)), "luck": int(sheet.get("luck", 0))})
 		_sent_on(party.size() - 1)
 	lead = 0
 	marching.clear()
@@ -304,6 +304,7 @@ func settle_roster() -> void:
 		var sheet := CharacterSheet.from_dict(saved)
 		sheet.exp = member.exp
 		sheet.deaths = member.deaths
+		sheet.luck = int(member.get("luck", 0))
 		for job: Dictionary in commissions:  # not ready when they left: sent on after them
 			if job.who == who and not member.case.stow(job.item):
 				sheet.waiting.append(job.item)
@@ -894,6 +895,7 @@ func rest() -> void:
 			member.dread_meter = 0.0
 			member.stood = false
 			member.spent = {}
+			Luck.rested(member)
 			member.drained = 0.0
 			member.erase("beast_hp")  # a Master of Hounds' beast rests too
 	for f in crew.followers:

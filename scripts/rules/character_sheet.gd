@@ -104,6 +104,7 @@ var mask := ""                       ## Many Masks: the one worn (Heritage.MASKS
 var essence := ""                    ## Lingering Essence: how Mirage works (Heritage.ESSENCES)
 var sworn := ""                      ## Sworn: the friend's name, "" for the first other hero
 var charms: Array[String] = []       ## Warding Charm: who carries one
+var luck := 0                        ## Luck (0 to 5), carried between runs
 
 
 # --- Choices ---
@@ -908,7 +909,7 @@ func to_dict() -> Dictionary:
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
 		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout, "shopped": shopped, "bought": bought, "waiting": waiting, "debts": debts, "injuries": injuries, "crafting": crafting, "beast": beast, "kennel": kennel,
 		"mutation": mutation, "mutation_rolled": mutation_rolled, "mutation_owed": mutation_owed, "forms": forms, "breath": breath, "ambition": ambition, "hybrid": hybrid,
-		"mask": mask, "essence": essence, "sworn": sworn, "charms": charms}
+		"mask": mask, "essence": essence, "sworn": sworn, "charms": charms, "luck": luck}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -970,6 +971,7 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.mask = str(from.get("mask", ""))
 	sheet.essence = str(from.get("essence", ""))
 	sheet.sworn = str(from.get("sworn", ""))
+	sheet.luck = clampi(int(from.get("luck", 0)), 0, Luck.MOST)
 	sheet.charms.assign(Array(from.get("charms", [])).map(func(n: Variant) -> String: return str(n)))
 	var bench: Dictionary = from.get("crafting", {})
 	if not bench.is_empty():

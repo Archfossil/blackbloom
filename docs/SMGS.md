@@ -637,6 +637,22 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 11. Balance is checked with a playthrough; if it's too easy, each die heals half.
 12. Guests see their own hero's roll and dice left.
 
+## Rulings (2026-12-25, Luck)
+
+1. Every hero has Luck, kept on the sheet between runs: 0 to start, 5 at most, and over 5 it rolls over to a d4. Followers, beasts and crew have none.
+2. In a fight, a blow of yours blocked, parried or dodged (a failed combat roll) or a condition landing on you (a failed save) gives 1 Luck, at most once a round (6 s).
+3. Failed checks give none, but for the traits and Talents below.
+4. On a check (the road, town, the dice den, haggling, soothing a beast), Luck is spent by itself, one point at a time (the WIS modifier die, or a flat 1), only when it could save the check, and never on a natural 1. If the dice can't close the gap, 3 Luck buy a reroll when a reroll could. The dice tray shows the Luck dice.
+5. In a fight, Luck stands in for a save: a condition that stops you acting (held, rooted, frightened, blinded, muddled, webbed, grabbed) lasts half as long for 1 Luck, spent by itself. The failed save still gives its point.
+6. Five gold marks by the health bar, and a line in the messages when Luck comes, goes or rolls over. Guests see their own.
+7. Lucky Break (the Blackjack): once between short rests, a failed check or a blow turned aside gives 1 more.
+8. Seize the Day: a reroll that still fails gives 1 Luck.
+9. Touch of Luck: 2 Luck from a failure, not 1; over 5, a d4 + 1.
+10. Bountiful Luck: a natural 20 on a check gives the friend with least Luck 1; the reset and the reroll roll twice and keep the better; their Luck saves a friend's check once the friend's runs out.
+11. Physical Fortitude gives 1 Luck every round under any condition, Spiritual Fortitude under a spirit condition. Mental Fortitude waits with the Psychic Talents.
+12. Out: the Invoker's Covenant of Luck, the Speaker's Tradition of Chance, the Reaver's Blood Up (classes and origins the game lacks), and the GM's awards.
+- **Soothing a beast** rolls on the hero's own dice, not the tray, so a natural 1 isn't known there: Luck can save any failed soothing.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -694,9 +710,9 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 ## Not in yet
 
 - Resistances that magic gets round are imported (`resists_mundane`) but not used. Players don't spend Omen dice. Elite sections that need a monster not in the game yet.
-- Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class), Luck, Elemental Savant, Ritualist and Hybrid Class. Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
+- Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class), Elemental Savant, Ritualist and Hybrid Class. Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Divine rituals; a fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
-- Heritage traits still tagged "not in yet": those waiting on Luck, the Ritualist, the Inquisitor lifestyle, mounts, grappling and alchemy.
+- Heritage traits still tagged "not in yet": those waiting on the Ritualist, the Inquisitor lifestyle, mounts, grappling and alchemy.
 - Nemesis rituals from scrolls, and the Ritualist talent. The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
 - Town: Quarters between Terms, Promotions at Work, a Temple's Caretaker for Recovery, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.

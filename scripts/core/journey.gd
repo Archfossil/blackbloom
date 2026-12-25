@@ -377,12 +377,74 @@ func hero_test(who: int, skill: String, dc: int, adv := false, dis := false) -> 
 	var with_adv := adv or helped or skill == "INT (Use Magic Device)" and scholar(who) or Oaths.advantage(Run.party[who].data, skill) \
 		or not dis and Heritage.counsel(who, skill)  # a Sagax's Counsel
 	_open("%s: %s" % [Run.party[who].data.name, skill])
-	var total := (_d20_low() if dis and not with_adv else _d20(with_adv and not dis)) + roll_bonus(Run.party[who].data, skill)
-	var result := _shut(total, dc)
+	var nat := _d20_low() if dis and not with_adv else _d20(with_adv and not dis)
+	var result := _shut(_lucky(who, nat, nat + roll_bonus(Run.party[who].data, skill), dc), dc)
 	if not result[0] and dc > 0 and Heritage.seize_the_day(who):
 		_open("%s: %s, Seize the Day" % [Run.party[who].data.name, skill])
-		result = _shut(_d20(false) + roll_bonus(Run.party[who].data, skill), dc)
+		nat = _d20(false)
+		result = _shut(_lucky(who, nat, nat + roll_bonus(Run.party[who].data, skill), dc), dc)
+		if not result[0]:
+			Luck.gain(Run.party[who], Run.party[who].data, 1, rng, "Seize the Day")
+	if not result[0] and dc > 0 and Heritage.trait_in(Run.party[who].data, "Lucky Break") and not Run.party[who].has("lucky_break"):
+		Run.party[who]["lucky_break"] = true
+		Luck.gain(Run.party[who], Run.party[who].data, 1, rng, "Lucky Break")
 	return result
+
+
+## Luck on a check, spent by itself and only when it could save it: each point adds the WIS modifier die
+## (a flat 1 without one); 3 buy a reroll when the dice can't close the gap. Not on a natural 1.
+## A friend with Bountiful Luck spends theirs once this hero's runs out, and a natural 20 of theirs gives
+## the friend with least Luck a point. Returns the new total, with the dice in the tray.
+func _lucky(who: int, nat: int, total: int, dc: int) -> int:
+	if nat == 20 and Luck.talent(Run.party[who].data, "bountiful_luck"):
+		var poorest := -1
+		for i in Run.party.size():
+			if i != who and Run.party[i].get("alive", true) and (poorest < 0 or int(Run.party[i].get("luck", 0)) < int(Run.party[poorest].get("luck", 0))):
+				poorest = i
+		if poorest >= 0:
+			Luck.gain(Run.party[poorest], Run.party[poorest].data, 1, rng, "Bountiful Luck")
+	if dc <= 0 or total >= dc or nat == 1:
+		return total
+	var spenders: Array[int] = [who]
+	for i in Run.party.size():
+		if i != who and Run.party[i].get("alive", true) and Luck.talent(Run.party[i].data, "bountiful_luck"):
+			spenders.append(i)
+	for i in spenders:
+		var box: Dictionary = Run.party[i]
+		var per := Luck.most_per(box.data)
+		var luck := int(box.get("luck", 0))
+		if luck * per < dc - total and luck >= Luck.REROLL and i == who and 20 + total - nat + (luck - Luck.REROLL) * per >= dc:
+			# The dice can't close it: 3 Luck for the d20 again (Bountiful Luck: twice, keep the better).
+			luck -= Luck.REROLL
+			_drop_last_d20()
+			var again := _d20(Luck.talent(box.data, "bountiful_luck"))
+			total += again - nat
+			nat = again
+			Events.say("%s spends %d Luck on a reroll." % [box.data.name, Luck.REROLL], Luck.COLOR)
+		if total >= dc or nat == 1 or luck * per < dc - total:
+			box["luck"] = luck
+			continue
+		var spent := 0
+		while total < dc and luck > 0:
+			var die := int(box.data.get("luck_die", 0))
+			total += _die(die) if die > 0 else _flat(1)
+			luck -= 1
+			spent += 1
+		box["luck"] = luck
+		Events.say("%s spends %d Luck%s." % [box.data.name, spent, "" if i == who else " on %s's roll" % Run.party[who].data.name], Luck.COLOR)
+		if total >= dc:
+			break
+	return total
+
+
+## A reroll: the d20 just rolled isn't kept.
+func _drop_last_d20() -> void:
+	if _roll.is_empty():
+		return
+	for k in range(_roll.dice.size() - 1, -1, -1):
+		if int(_roll.dice[k][0]) == 20 and _roll.dice[k][2]:
+			_roll.dice[k][2] = false
+			return
 
 
 ## A plain roll for the tray: count dice of `sides`, and `flat` on top.

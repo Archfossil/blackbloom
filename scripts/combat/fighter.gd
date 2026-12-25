@@ -103,6 +103,7 @@ var hold_burn := 0.0
 var move_target: Fighter
 var stood := false               ## has used their last stand. Camping gives it back.
 var spent := {}                  ## {class ability: how much of it is used}. Camping gives it back.
+var luck_box := {}               ## where this hero's Luck is kept: their party member, handed over by the level (Luck)
 var singled_out: Fighter         ## this hero's quarry, or the foe they challenged
 var challenger: Fighter          ## the paladin who called this one out
 var challenge_wait := 0.0        ## seconds before breaking the challenge burns again
@@ -295,6 +296,7 @@ func _physics_process(delta: float) -> void:
 	_tick_timers(delta)
 	MonsterMoves.tick_hold(self, delta)
 	Heritage.tick(self, delta)  # Regeneration, Horn Charge
+	Luck.tick(self)  # the Fortitudes' Luck
 	state_time += delta
 	if is_up():
 		_read_intent()
@@ -924,6 +926,7 @@ func _land_attack() -> void:
 	for victim in victims_of(swing):
 		var result := victim.receive_attack(self, swing)
 		Events.hit_resolved.emit(self, victim, result, victim.chest())
+		Luck.blow_result(self, result)  # turned aside: Luck
 		if result == Result.HIT:
 			_landed = true
 			if swing.feat:
@@ -1492,6 +1495,7 @@ func add_effect(effect: String, seconds: float) -> void:
 		return  # Sudden Escape
 	if effect in Spells.HARMFUL and Nemeses.crowned(self):
 		seconds *= Nemeses.CROWN_SHARE  # Crown of the Dead
+	seconds = Luck.save_failed(self, effect, seconds)  # a failed save: Luck halves a hold, and comes of it
 	effects[effect] = maxf(effects.get(effect, 0.0), seconds)
 
 
