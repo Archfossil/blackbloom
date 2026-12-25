@@ -44,6 +44,11 @@ const SHIELD_WALL := 0.02          ## armour for each hobgoblin beside it (DEF +
 const SHIELD_WALL_MOST := 2        ## ...up to this many
 const SHIELD_WALL_REACH := 1.8
 const DROP_DAZE := 1.5             ## a spider dropping on you: caught off guard
+const CORRODE := 0.05              ## an Elite ooze's acid: a hero's weapon does this much less a hit it lands on one...
+const CORRODE_MOST := 3            ## ...up to this many times, until an outfitter or a rest sees to it
+const REASSEMBLE_CHANCE := 1.0 / 3.0   ## an Elite skeleton that falls, to anything but Crush or Radiant...
+const REASSEMBLE_AFTER := 3.0      ## ...gets up again after this many seconds...
+const REASSEMBLE_HEALTH := 0.25    ## ...with this share of its health
 const SCATTER_TIME := 0.9
 const FORM_UP_TIME := 2.5
 
@@ -210,9 +215,23 @@ static func led(f: Fighter) -> float:
 	if atk <= 0.0:
 		return 1.0
 	for other: Fighter in (f.brain as EnemyBrain).pack.members:
-		if other != f and other.is_up() and other.data.get("raises_atk", false):
+		if other != f and other.is_up() and other.data.get("raises_atk", false) \
+				and (not other.data.has("raises_only") or f.id in other.data.raises_only):
 			return (atk + 1.0) / atk
 	return 1.0
+
+
+## An Elite Bloom Ooze eats at the weapon that hits it. Fighter.corroded takes off a share of each blow.
+static func corrode(hero: Fighter) -> void:
+	if hero.corroded >= CORRODE_MOST:
+		return
+	hero.corroded += 1
+	Events.feature_used.emit(hero, hero, "CORRODED", Lexicon.COLOR.ooze)
+
+
+## A blow's damage after corrosion. Only weapons corrode: shots and spells don't.
+static func corroded_share(f: Fighter) -> float:
+	return 1.0 - CORRODE * float(f.corroded)
 
 
 ## Shadow Body: out of the light, a hero's blows do half.

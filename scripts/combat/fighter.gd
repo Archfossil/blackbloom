@@ -115,6 +115,7 @@ var beast: Fighter               ## a Master of Hounds' beast, walking with them
 var follower := {}
 var lurking := false             ## looks like a stain on the floor. Nobody can see it, so nobody can aim at it.
 var drained := 0.0               ## health a hero can't win back until they camp
+var corroded := 0                ## an Elite ooze's acid on their weapon (MonsterMoves.corrode). An outfitter or a rest mends it.
 var last_type := ""              ## damage type of the last thing that hurt them
 var exhaustion := 0.0            ## conditions, 0-10. Camping ends exhaustion.
 var dread := 0.0                 ## only leaving the dungeon ends this
@@ -689,6 +690,8 @@ func begin_attack(heavy: bool) -> void:
 		next.knockback = maxf(next.knockback, Feats.TIDE_PUSH)
 	next.knockback = maxf(next.knockback, float(data.get("push", 0.0)))  # the Stone Warden's Slam
 	next.damage *= MonsterMoves.led(self)  # a leader standing: ATK +1
+	if not ranged_mode:
+		next.damage *= MonsterMoves.corroded_share(self)
 	if data.get("vow", false) and brain is EnemyBrain and target != null and target == (brain as EnemyBrain).sworn:
 		next.windup *= Nemeses.VOW_QUICK  # the Fallen Saint, on the one it's sworn against
 	if has_effect("riposte") and not ranged_mode:
@@ -1045,6 +1048,8 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	Beasts.coordinated(source, self)  # Coordinated Hunt
 	if source.data.has("drains") and faction == Faction.PARTY:
 		_drain(source, swing, before - hp)
+	if data.get("corrodes", false) and source.faction == Faction.PARTY and not swing.ranged:
+		MonsterMoves.corrode(source)
 	Sfx.play(Sfx.hit_for(swing.type), self, -4.0 if swing.heavy else -8.0)
 	ClassFeatures.wronged(source, self)
 	if swing.heavy and not data.get("steady", false) and not has_effect("bladesong"):

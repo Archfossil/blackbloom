@@ -2068,7 +2068,7 @@ func _go_home(then: Callable) -> void:
 # --- Town ---
 
 const TORCH_BUNDLE := 5
-const SHOP := {"torches": 10, "lantern": 10, "oil": 10, "supplies": 10, "crew": 10}
+const SHOP := {"torches": 10, "lantern": 10, "oil": 10, "supplies": 10, "crew": 10, "scour": 5}
 
 ## The town's hidden rolls: a Journey for its dice and hero tests, nothing more.
 var _dice := Journey.new()
@@ -2825,8 +2825,30 @@ func _outfitter(note := "") -> void:
 		if Run.party[i].alive:
 			var sheet := CharacterSheet.from_dict(Run.party[i].data.sheet)
 			entries.append(["Arms and armour for %s (%s)" % [sheet.name, sheet.job], _arms.bind(i, "")])
+	var pitted := _corroded()
+	if pitted > 0:
+		entries.append(["Scour the ooze's acid off your weapons (%d coin)" % (_cost(SHOP.scour) * pitted), _scour])
 	entries.append(["That's all", func() -> void: pass])
 	_ask("The outfitter", lines, entries)
+
+
+## Points of corrosion (MonsterMoves.corrode) on the party's weapons.
+func _corroded() -> int:
+	var out := 0
+	for member: Dictionary in Run.party:
+		out += int(member.get("corroded", 0))
+	return out
+
+
+func _scour() -> void:
+	var cost := _cost(SHOP.scour) * _corroded()
+	if Run.coins < cost:
+		_outfitter.call_deferred("You can't pay for that.")
+		return
+	Run.coins -= cost
+	for member: Dictionary in Run.party:
+		member.corroded = 0
+	_outfitter.call_deferred("The outfitter grinds the pitting out and oils the blades.")
 
 
 ## The outfitter keeps Simple and Advanced pieces from each calling's own catalogues. What's bought

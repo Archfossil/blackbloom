@@ -14,6 +14,10 @@ const YIELD_CHANCE := 0.6         ## a badly hurt bandit gives up, unless their 
 const MERCY := 1.5                ## seconds after the last hero falls before the killing starts
 const KILLING_REACH := 1.3
 const CHARGE_RANGE := Vector2(3.5, 9.0)
+## Keeps Its Distance: a Skeleton Archer backs off from anyone this near before it shoots...
+const KEEP_AWAY := 2.5
+const BACK_OFF_MOST := 1.5        ## ...for this many seconds, then draws its knife until there's room again
+const ROOM_AGAIN := 4.0
 
 var pack: Pack
 var mood := Mood.IDLE
@@ -33,6 +37,7 @@ var _home := Vector3.ZERO
 var _look := Vector3.ZERO
 var _nerve_tested := false
 var _charge_wait := 0.0
+var _backing := 0.0
 var _mercy := MERCY
 ## The Fallen Saint: who it's sworn against, and who has hurt it how much (the Vow passes to the worst).
 var sworn: Fighter
@@ -366,6 +371,8 @@ func _stand_off() -> void:
 func _combat(delta: float) -> void:
 	if MonsterMoves.steer(fighter, self):  # Scatter, Form Up
 		return
+	if _loose_volley():
+		return
 	var foe := _pick_target(delta)
 	if fighter.has_effect("howling"):
 		return  # a swarm's howl: it holds its ground a moment before it rushes
@@ -376,6 +383,9 @@ func _combat(delta: float) -> void:
 		var move := MonsterMoves.pick(fighter, foe, rng, delta)
 		if not move.is_empty():
 			fighter.monster_cast(move, foe)
+			return
+		if fighter.data.get("keeps_distance", false) and fighter.can_shoot():
+			_keep_distance(foe, delta)
 			return
 		fight(foe, delta)
 		_charge(foe, delta)
@@ -416,6 +426,54 @@ func _finish_the_fallen(delta: float) -> bool:
 	if _mercy <= 0.0 and fighter.state == Fighter.State.FREE and steer_to(prey.global_position, KILLING_REACH) \
 			and fighter._faces(prey, 50.0):
 		fighter.finish_off(prey)
+	return true
+
+
+## Keeps Its Distance: shoot from afar, step back from anyone who closes, and draw the knife if they stay close.
+func _keep_distance(foe: Fighter, delta: float) -> void:
+	var gap := fighter.flat_distance(foe)
+	if fighter.state == Fighter.State.FREE:
+		if gap < KEEP_AWAY:
+			_backing += delta
+		elif gap > ROOM_AGAIN:
+			_backing = 0.0
+		fighter.ranged_mode = _backing < BACK_OFF_MOST
+	if not fighter.ranged_mode:
+		fight(foe, delta)
+		return
+	if gap < KEEP_AWAY and fighter.state == Fighter.State.FREE:
+		fighter.target = foe
+		var away := fighter.global_position - foe.global_position
+		away.y = 0.0
+		fighter.intent.move = away.normalized()
+		fighter.intent.face = -away
+		return
+	fight_at_range(foe, delta)
+
+
+## Volley (Pack._volley): a hobgoblin told to loose draws, waits for the word, shoots once and puts the bow away.
+func _loose_volley() -> bool:
+	if not fighter.has_effect("volley"):
+		if fighter.ranged_mode and fighter.data.get("volley", false) and fighter.state == Fighter.State.FREE:
+			fighter.ranged_mode = false
+		return false
+	var mark: Fighter = fighter.get_meta("volley_at", null)
+	if not is_instance_valid(mark) or not mark.is_up():
+		fighter.effects.erase("volley")
+		return false
+	if fighter.get_meta("volley_loosed", false):
+		if fighter.state == Fighter.State.FREE:
+			fighter.effects.erase("volley")
+			fighter.ranged_mode = false
+		return true
+	fighter.ranged_mode = true
+	fighter.target = mark
+	fighter.intent.face = mark.global_position - fighter.global_position
+	if float(fighter.effects.volley) <= Pack.VOLLEY_DRAW - Pack.VOLLEY_WORD and fighter.state == Fighter.State.FREE \
+			and fighter._faces(mark, 20.0):
+		fighter.guard = Dir.TOP
+		fighter.intent.heavy = true
+		fighter.set_meta("volley_loosed", true)
 	return true
 
 

@@ -324,7 +324,8 @@ func _fill_the_shaft() -> void:
 
 ## Always in this order: a retreat remembers packs by their place in the list.
 func _spawn_packs() -> void:
-	var guards := _group(Room.OSSUARY, "undead", ["skeleton", "skeleton", "skeleton"], ["Guard1", "Guard2", "Guard3"])
+	# Two archers in the far corners, a swordsman by the way in.
+	var guards := _group(Room.OSSUARY, "undead", ["skeleton_archer", "skeleton_archer", "skeleton"], ["Guard1", "Guard2", "Guard3"])
 	for guard in guards.members:
 		guard.brain.patrol.clear()
 		guard.brain.dormant = Tension.tier() < Tension.Tier.BLOODTHIRSTY  # past that, they don't wait

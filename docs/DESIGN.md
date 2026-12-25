@@ -186,7 +186,23 @@ Lost maximum health comes back when you camp, and draining always leaves a quart
 
 **Held** (`MonsterMoves.hold`, the `"grabbed"` effect, `Fighter.held_by`/`holding`/`hold_kind`): no moving or dodging, for at most 3 s. A dodge press is a wriggle that takes 0.4 s off, and 0.1 more a point of Might. A friend's blow on whatever holds you frees you; a friend beside you cuts a web four times as fast. A zombie's Slam on whoever it holds does 45% more; inside an ooze it's 24 Toxic a second. AI companions wriggle.
 
-**Traits.** Wolves' Pack Hunter: 15% more with another wolf on the same hero. Hobgoblins' Shield Wall: 2% armour for each beside it, up to two. Goblins are Slippery: they hop back out of reach after their turn. A goblin Boss or orc Warchief standing raises the rest's ATK by 1, which is (ATK+1)/ATK more damage.
+**Traits.** Wolves' Pack Hunter: 15% more with another wolf on the same hero. Hobgoblins' Shield Wall: 2% armour for each beside it, up to two. Goblins are Slippery: they hop back out of reach after their turn. A goblin Boss or orc Warchief standing raises the rest's ATK by 1, which is (ATK+1)/ATK more damage; a Hobgoblin Warlord raises only the hobgoblins' (`raises_only`). Hobgoblins never break and run: they aren't Minions and don't yield.
+
+**Elites of their kind** (`upgrade` in `Enemies.DATA`, `Enemies.data_now`). A monster's wiki Elite section applies to any of its kind that appears while Tension is at least ten times its "Tension N+": checked as it appears (`NodeLevel._add_foe`), never mid-fight. Its body, trim and skin lean a quarter toward Bloom purple, and its eyes glow purple.
+
+| Kind | From | Elite |
+|---|---|---|
+| Skeleton | 50 | Reassemble: one fallen to anything but Crush or Radiant gets up 1 time in 3, after 3 s, with a quarter of its health (`NodeLevel._reassemble`) |
+| Skeleton Archer | 50 | Its Pinning Shot (Low) comes three times as often as each other shot |
+| Bloom Ooze | 60 | +7 health (×8, ×Grit); a weapon that hits it corrodes: 5% less a blow, up to 15% (`Fighter.corroded`, `MonsterMoves.corrode`). Shots and spells don't. A rest in the dungeon or the outfitter (5 coin a point) mends it, and it goes with the hero between places |
+| Giant Spider | 60 | +6 health; its bite Blights (the ooze's drain, 24 max health until camp) |
+| Zombie | 60 | +5 health; its Slam Blights |
+
+**Skeleton Archers** (`grave_bow`, `EnemyBrain._keep_distance`) shoot a longbow (24 m), stepping back from anyone within 2.5 m. After 1.5 s of that they draw a rusted knife, and keep to it until there's 4 m of room. The Low shot is the Pinning Shot: slowed 3 s. Each direction of an AI's shot now follows its `dirs` weights (`Brain.fight_at_range`). Two guard the far corners of the barrow's Ossuary.
+
+**Volley** (`Pack._volley`, `EnemyBrain._loose_volley`). Every 15 s of a fight, the first hobgoblin calls it on the hero nearest it. Every hobgoblin within 9 m of it that can see that hero and has no hero within 2.5 m draws its bow (`hob_sword`): a shout, 0.8 s to the word, then one heavy shot each, which can be blocked. Then the bows go away.
+
+**Hobgoblin Warlord.** From Tension 70 (the wiki's Profile 7+), a goblin warband led by a Boss that has hobgoblins in it is led by the Warlord instead (`Enemies.compose`): level 4, 40 HP, DEF 16, ATK 17, 2d8+2.
 
 Tune: stats and AI skill in `data/enemies.gd`, senses at the top of `enemy_brain.gd`.
 

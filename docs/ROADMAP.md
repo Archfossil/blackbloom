@@ -9,7 +9,7 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 - Level 1 class features for the six playable classes; all six classes' to level 5, in place of the old powers, with mana and Divine, Primordial and Arcane spells
 - Orders for the AI party: hold, move forward, regroup, retreat, two phases each
 - Melee / ranged stances for the Ranger's bow and the Wizard's crossbow
-- Goblin Raiders and their Boss, Hobgoblins, Bandits and their Captain, Orcs and their Warchief
+- Goblin Raiders and their Boss, Hobgoblins and their Warlord, Bandits and their Captain, Orcs and their Warchief; Elites of their kind at high Tension
 - Crawling, stabilizing and carrying the fallen; last stands; Exhaustion and Dread
 - Torches, lantern oil and patrols on real clocks; a dread meter that follows the light
 - Heroes leave one by one when it goes wrong, and denizens finish off the fallen
@@ -41,7 +41,7 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 1. Subclasses and Talents, one class at a time (every class's done, and the first 23 Talents), rebinding powers to buttons and swapping a Talent at a rest (done)
 2. Gear: Thrown and Ranged weapons in hand, AI companions raising shields, buying gear at creation, and Masterwork armour and shields (done)
 3. A campaign linking the towns: the road between them, second visits, debts and the lent wagon's return, Lifestyles (done)
-4. The other four Nemeses; more monster traits and Omen moves (done)
+4. The other four Nemeses; more monster traits and Omen moves (done, with Tension Elites, Skeleton Archers, corrosion, the hobgoblins' Volley and Warlord)
 5. Ranger: beasts, treats and bonding (done)
 6. More tiles, elevation, secret doors; Tension reshaping cleared ground between visits (in: the Undercroft, the Pit and the Crypt, falls and plunges, hidden doors and searching, doors between rooms, reclaimed ground, and three more tiles: the Cells, the Audience Hall and the Well)
 7. Support crew: porters, guards, engineers, scribes, morale and supply lines (done: Soldiers, Checkpoints and patrols, the supply line, Followers in six posts, Loyalty and wages, and Followers who fight at the party's side or at a broken Checkpoint)

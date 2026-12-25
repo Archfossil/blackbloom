@@ -31,6 +31,14 @@ var broken := false              ## a swarm that has lost half its number, and h
 var frenzy := false              ## the orcs' Blood Frenzy, bought with Omen: whoever sees one fall swings at once
 var fought := 0.0                ## seconds since it came to blows
 
+## Volley: every so often the hobgoblins shout, draw and loose at one hero together.
+const VOLLEY_EVERY := 15.0
+const VOLLEY_REACH := 9.0         ## of the one who calls it
+const VOLLEY_DRAW := 3.0          ## seconds a hobgoblin keeps to its bow...
+const VOLLEY_WORD := 0.8          ## ...the first of them waiting for the word
+const IN_MELEE := 2.5             ## a hobgoblin with a hero this near keeps to its sword
+var _volley_in := VOLLEY_EVERY * 0.5
+
 var _standoff := 0.0
 var _mimic_in := 4.0
 
@@ -59,6 +67,7 @@ func will_talk() -> bool:
 func tick(delta: float) -> void:
 	if state == State.HOSTILE:
 		fought += delta
+		_volley(delta)
 	elif state == State.DUEL:
 		_watch_duel()
 	if state == State.CALM and race == "orc":
@@ -90,6 +99,34 @@ func tick(delta: float) -> void:
 			state = State.CALM
 			for member in active_members():
 				member.brain.calm()
+
+
+## Volley: the hobgoblin nearest a hero calls it, and every other in reach that isn't in melee draws on the same one.
+func _volley(delta: float) -> void:
+	_volley_in -= delta
+	if _volley_in > 0.0:
+		return
+	_volley_in = VOLLEY_EVERY
+	var archers := active_members().filter(func(m: Fighter) -> bool:
+		return m.data.get("volley", false) and m.can_shoot() and m.brain.mood == EnemyBrain.Mood.COMBAT and m.state == Fighter.State.FREE)
+	if archers.is_empty():
+		return
+	var caller: Fighter = archers[0]
+	var mark := level.nearest_hero(caller.global_position)
+	if mark == null:
+		return
+	var loosing: Array[Fighter] = []
+	for hob: Fighter in archers:
+		if hob.flat_distance(caller) <= VOLLEY_REACH and AbilityRunner.foes_within(hob, IN_MELEE).is_empty() and hob.can_see(mark.chest()):
+			loosing.append(hob)
+	if loosing.is_empty():
+		return
+	for hob in loosing:
+		hob.set_meta("volley_at", mark)
+		hob.set_meta("volley_loosed", false)
+		hob.add_effect("volley", VOLLEY_DRAW)
+	Sfx.cry(caller, "spot")
+	Events.say("\"Bows!\" The hobgoblins draw on %s" % mark.display_name, Color("e0913a"))
 
 
 ## Voices of the dead, from somewhere ahead: the warning that orcs are near.

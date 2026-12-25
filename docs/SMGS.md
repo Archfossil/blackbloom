@@ -499,6 +499,23 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
   - They walk into dungeon places only. On the road and in town they ride with the wagon.
   - Companion heroes now give up for 30 s on reaching someone fallen when stuck in one spot for 8 s, so a place can't stall on a body nobody can get to.
 
+## Rulings (2026-12-24, monster Elites, archers and Volleys)
+
+1. Tension Elites: a monster's "Elite (Tension N+)" applies to any of its kind that appears while Tension is at least 10 × N. It's checked as they appear, never mid-fight, and a faint Bloom-purple tint marks them. Skeleton (5+) Reassembles; Bloom Ooze (6+) +7 health and corrosion; Giant Spider (6+) +6 health and a bite that Blights; Zombie (6+) +5 health and a Slam that Blights; Skeleton Archer (5+) a Pinning Shot twice as often.
+2. Corrosion: a weapon that hits an Elite ooze does 5% less a hit, down to 15% less. It shows on the hero; an outfitter, or a rest in the endless dungeon, mends it.
+3. Skeleton Archers: a long bow, backing off from anyone within about 2.5 m, a Pinning Shot that slows, and a rusted knife up close. Two of the barrow's skeletons become archers, at the far end of a room, for the same threat.
+4. Hobgoblins: Shield Wall as before; Drilled, they don't break and run; a Volley every 15 s or so after a shout, from every hobgoblin within 9 m not in melee, at one hero; and from Tension 70 a Hobgoblin Warlord leads a warband with hobgoblins in it (level 4, 40 HP, DEF 16, ATK 17, +1 ATK to the hobgoblins).
+5. Later: resistances that magic gets round (no denizen in the game has them yet), and players spending Omen dice.
+6. Balance checked with the playthrough; Elites toned down if they make it too hard.
+- **As built:**
+  - Reassemble is 1 time in 3, after 3 s, with a quarter of its health, and not after a Crush or Radiant blow.
+  - The archer's Pinning Shot is weighted three to one against each other shot, which takes it from one shot in four to one in two.
+  - The archers stand in the Ossuary's two far corners, the swordsman by the way in. Like the rest, they wait until disturbed.
+  - Drilled needed nothing new: hobgoblins aren't Minions, so a swarm's break never touches them, and they don't yield.
+  - The Volley's caller is the first hobgoblin in the pack able to shoot, and its mark is the hero nearest it. Hobgoblins have no bow model: they shoot from the sword hand.
+  - Corrosion only comes from melee blows, and the outfitter charges 5 coin a point. Rests in town don't mend it.
+  - Balance: 17 of 24 endless runs won (18 of 24 on the same seeds without this), none stuck; the barrow 10 of 12.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -551,11 +568,11 @@ All 65 wiki monsters are imported to `data/rules/monsters.json`. `Enemies` in `s
 | Light hit | The weapon's own light/heavy ratio |
 | Minion | Any real blow kills. One point of pack budget buys two |
 
-In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin, Bandit, Bandit Captain, Orc, Orc Warchief. In the Harrow Barrow: Giant Rat, Skeleton, Zombie, Ghoul, Bloom Ooze and Wight. **To add another**, give it an entry in `Enemies.DATA`.
+In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Bandit, Bandit Captain, Orc, Orc Warchief. In the Harrow Barrow: Giant Rat, Skeleton, Skeleton Archer, Zombie, Ghoul, Bloom Ooze and Wight. A kind's wiki Elite section is its `upgrade`, for any of them met at high enough Tension. **To add another**, give it an entry in `Enemies.DATA`.
 
 ## Not in yet
 
-- Some monster traits: no skeleton archers, no corrosion from the ooze's Elite, no Elite poisons and Blighting, no hobgoblin Volley or Warlord. Resistances that magic gets round are imported (`resists_mundane`) but not used. Players don't spend Omen dice.
+- Resistances that magic gets round are imported (`resists_mundane`) but not used. Players don't spend Omen dice. Elite sections that need a monster not in the game yet.
 - Levelling past 5, new class features at each level. The subclasses past the first five a class, and the Talents past the first 23. Elite weapons (none written yet). Ammunition. Companions throwing their weapons. A guest's own hero isn't saved after an online run.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. Divine rituals; a fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet. Mana on a guest's screen online.
 - Creation doesn't yet offer: hybrids, spells and subclasses, or the choices inside traits (Goblin mutation, Shifter form, the Tiriande talent).

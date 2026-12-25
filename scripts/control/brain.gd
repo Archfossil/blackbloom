@@ -79,7 +79,7 @@ func fight_at_range(foe: Fighter, delta: float) -> void:
 			# A friend is in the line of fire: go round until it's clear.
 			fighter.intent.move = fighter.global_position.direction_to(foe.global_position).cross(Vector3.UP) * _circle
 			return
-		fighter.guard = Dir.ALL[rng.randi_range(0, 3)]
+		fighter.guard = rng.rand_weighted(PackedFloat32Array(dir_weights))  # each direction is a different shot
 		if rng.randf() < heavy_chance and distance > 5.0:
 			fighter.intent.heavy = true
 		else:

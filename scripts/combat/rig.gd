@@ -442,7 +442,7 @@ func _build_weapon(id: String) -> void:
 	var rust := _mat(Color("7a5b45"), 0.6, 0.6)
 	var wood := _mat(Color("4a3524"))
 	match id:
-		"sword_shield", "soldier_sword":
+		"sword_shield", "soldier_sword", "hob_sword":
 			_shield = true
 			_box(_hand, Vector3(0.05, 0.02, 0.85), Vector3(0, 0, -0.55), steel)
 			_box(_hand, Vector3(0.24, 0.04, 0.05), Vector3(0, 0, -0.11), wood)
@@ -483,7 +483,7 @@ func _build_weapon(id: String) -> void:
 			gem.radius = 0.06
 			gem.height = 0.2
 			_mesh(_hand, gem, Vector3(0, 0, -1.25), _crystal).rotation.x = PI / 2.0
-		"war_bow":
+		"war_bow", "grave_bow":
 			_bow = true
 			# The stave runs along the hand's Z; its belly faces +Y, toward the archer when raised.
 			for side: float in [-1.0, 1.0]:

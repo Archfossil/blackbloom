@@ -28,6 +28,7 @@ const PARTS := {
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits"],
+	"elites": ["_test_elite_rules", "_test_elites_in_play"],
 	"beasts": ["_test_beasts_sheet", "_test_beasts_level", "_test_beasts_town"],
 	"heights": ["_test_falls", "_test_ramps"],
 	"overlook": ["_test_high_ways"],
@@ -4122,6 +4123,155 @@ func _test_monster_traits() -> void:
 	var spiders := level._make_pack("spider", ["giant_spider"] as Array[String], [at.call(0.0, 6.0)])
 	MonsterMoves.fire(spiders.members[0], "web", hero)
 	check(hero.hold_kind == "webbed", "Web: caught at range")
+	level.free()
+
+
+func _test_elite_rules() -> void:
+	section("Elites of their kind, archers and the Warlord")
+	Tension.reset(40.0)
+	check(not Enemies.upgraded("skeleton") and Enemies.data_now("skeleton") == Enemies.data("skeleton"), "Tension 40: an ordinary skeleton")
+	Tension.reset(50.0)
+	check(Enemies.upgraded("skeleton") and Enemies.data_now("skeleton").get("reassembles", false), "Tension 50 (the wiki's 5+): it Reassembles")
+	check(not Enemies.upgraded("bloom_ooze"), "but an ooze waits for Tension 60")
+	Tension.reset(60.0)
+	var ooze := Enemies.data_now("bloom_ooze")
+	check(ooze.get("corrodes", false) and not Enemies.data("bloom_ooze").has("corrodes"), "an Elite ooze corrodes, an ordinary one doesn't")
+	check(is_equal_approx(ooze.hp - Enemies.data("bloom_ooze").hp, 7.0 * Enemies.HP_SCALE * Grit.health_mult(Enemies.DATA.bloom_ooze, "Brute")),
+		"and has the wiki's 7 health more, scaled like the rest")
+	for id: String in ["giant_spider", "zombie"]:
+		check(Enemies.data_now(id).get("drains", {}).get("word", "") == "BLIGHTED" and not Enemies.data(id).has("drains"), "an Elite %s's bite Blights" % id)
+	check(Enemies.data_now("zombie").look.eyes == Enemies.ELITE_EYES and Enemies.data("zombie").look.eyes != Enemies.ELITE_EYES,
+		"an Elite has the Bloom in its eyes")
+	check(Enemies.data_now("skeleton_archer").dirs[Dir.LOW] == 3.0 and Enemies.data("skeleton_archer").dirs[Dir.LOW] == 1.0,
+		"an Elite archer's Pinning Shot comes twice as often")
+	check(not Enemies.data("hobgoblin").has("upgrade") and Enemies.data_now("hobgoblin") == Enemies.data("hobgoblin"), "no upgrade, no change")
+	var archer := Enemies.data("skeleton_archer")
+	check(archer.keeps_distance and Weapons.DATA[archer.weapon].has("ranged") and archer.attack_type == "Pierce", "a Skeleton Archer keeps its distance, with a longbow")
+	check(Weapons.DATA.grave_bow.ranged.dirs[Dir.LOW].effects.has("slowed"), "its Pinning Shot slows")
+	check("Crush" in archer.vulnerable and "Pierce" in archer.resists, "brittle to Crush, and arrows glance off it")
+	var lord := Enemies.data("hobgoblin_warlord")
+	check(lord.level == 4.0 and lord.atk == 17 and lord.elite and lord.raises_atk, "the Hobgoblin Warlord: level 4, ATK 17, and he raises the hobgoblins'")
+	check(Weapons.DATA[Enemies.DATA.hobgoblin.weapon].has("ranged") and Enemies.DATA.hobgoblin.volley, "hobgoblins carry bows for a Volley")
+	var rng := RandomNumberGenerator.new()
+	var with_hobs := 0
+	var led_by_lord := 0
+	for s in 40:
+		rng.seed = s
+		Tension.reset(75.0)
+		var band := Enemies.compose("goblin", 5, true, rng)
+		rng.seed = s
+		Tension.reset(60.0)
+		var calmer := Enemies.compose("goblin", 5, true, rng)
+		if "hobgoblin" in band:
+			with_hobs += 1
+			led_by_lord += int(band[0] == "hobgoblin_warlord")
+		check(calmer[0] == "goblin_boss", "below Tension 70 a Goblin Boss leads (seed %d)" % s)
+		if not "hobgoblin" in band:
+			check(band[0] == "goblin_boss", "without hobgoblins, still the Boss (seed %d)" % s)
+	check(with_hobs > 0 and led_by_lord == with_hobs, "from Tension 70 a warband with hobgoblins has a Warlord at its head (%d of %d)" % [led_by_lord, with_hobs])
+	Tension.reset()
+
+
+func _test_elites_in_play() -> void:
+	section("Elites, archers and volleys in a fight")
+	Run.start("warrior", 5)
+	var level := await _enter(_nodeinfo())
+	_clear_out(level)
+	for h in level.heroes:
+		h.max_hp = 9999.0
+		h.hp = 9999.0
+	var hero := level.heroes[0]
+	for h in level.heroes:
+		if h != hero:
+			h.global_position = hero.global_position + Vector3(0, 0, 30)
+	var at := func(dx: float, dz := 0.0) -> Vector3: return level._ground(hero.global_position + Vector3(dx, 0, dz))
+	Tension.reset(60.0)
+	# Corrosion
+	var slime := level._make_pack("ooze", ["bloom_ooze"] as Array[String], [at.call(1.6)])
+	var ooze := slime.members[0]
+	ooze.brain.dormant = false
+	ooze.global_position = at.call(1.6)
+	ooze.max_hp = 99999.0
+	ooze.hp = 99999.0
+	await ticks(1)
+	check(ooze.data.get("corrodes", false), "an ooze met at Tension 60 is an Elite")
+	ooze.receive_attack(hero, Attack.from_weapon(hero.weapon, Dir.TOP, false))
+	check(hero.corroded == 1, "a weapon that hits it is corroded")
+	ooze.receive_attack(hero, Attack.from_shot(Weapons.DATA.war_bow, Dir.TOP, false))
+	check(hero.corroded == 1, "an arrow is not")
+	for i in 5:
+		MonsterMoves.corrode(hero)
+	check(hero.corroded == MonsterMoves.CORRODE_MOST and is_equal_approx(MonsterMoves.corroded_share(hero), 0.85), "at worst, blows do 15% less")
+	hero.state = Fighter.State.FREE
+	hero.ranged_mode = false
+	hero.begin_attack(false)
+	var dulled := hero.attack.damage
+	hero.state = Fighter.State.FREE
+	hero.corroded = 0
+	hero.begin_attack(false)
+	check(dulled < hero.attack.damage * 0.9, "and a corroded blade swings softer (%.1f to %.1f)" % [dulled, hero.attack.damage])
+	hero.state = Fighter.State.FREE
+	hero.corroded = 2
+	level._pack_up()
+	check(int(Run.party[0].corroded) == 2, "it goes with the hero out of the dungeon")
+	hero.corroded = 0
+	slime.state = Pack.State.GONE
+	ooze.retire()
+	# Reassemble
+	Tension.reset(50.0)
+	var dead := level._make_pack("undead", ["skeleton"] as Array[String], [at.call(-3.0)])
+	var bones := dead.members[0]
+	check(bones.data.get("reassembles", false), "a skeleton met at Tension 50 Reassembles")
+	bones.take_damage(99999.0, hero, "Slash")
+	check(bones.state == Fighter.State.DEAD, "it falls")
+	level._reassemble(bones, dead)
+	check(bones.is_up() and is_equal_approx(bones.hp, bones.max_hp * MonsterMoves.REASSEMBLE_HEALTH), "and gets up with a little health")
+	bones.retire()
+	# The archer
+	Tension.reset(20.0)
+	var guard := level._make_pack("undead", ["skeleton_archer"] as Array[String], [at.call(0.0, -1.5)])
+	var archer := guard.members[0]
+	archer.global_position = at.call(0.0, -1.5)
+	await ticks(1)
+	guard.turn_hostile(hero)
+	var start := archer.flat_distance(hero)
+	await ticks(30)
+	check(archer.flat_distance(hero) > start + 0.3, "an archer backs away from a hero who gets close (%.1fm to %.1fm)" % [start, archer.flat_distance(hero)])
+	archer.global_position = at.call(0.0, -9.0)
+	var shot := false
+	for i in 360:
+		await ticks(1)
+		for p: Projectile in get_tree().get_nodes_in_group("projectiles"):
+			shot = shot or p.source == archer
+		if shot:
+			break
+	check(shot, "and shoots from further off")
+	archer.retire()
+	guard.state = Pack.State.GONE
+	# Volley
+	var hobs := level._make_pack("goblin", ["hobgoblin", "hobgoblin"] as Array[String], [at.call(6.0, 3.0), at.call(7.0, 3.0)])
+	for i in 2:
+		hobs.members[i].global_position = at.call(6.0 + i, 3.0)
+	await ticks(1)
+	hobs.turn_hostile(hero)
+	await ticks(2)
+	for hob in hobs.members:
+		hob.state = Fighter.State.FREE
+	hobs._volley_in = 0.0
+	hobs.tick(0.01)
+	check(hobs.members.all(func(m: Fighter) -> bool: return m.has_effect("volley") and m.get_meta("volley_at") == hero), "Volley: both hobgoblins draw on the same hero")
+	var loosed := {}
+	for i in 300:
+		await ticks(1)
+		for p: Projectile in get_tree().get_nodes_in_group("projectiles"):
+			if p.source in hobs.members:
+				loosed[p.source] = true
+		if loosed.size() == 2:
+			break
+	check(loosed.size() == 2, "and both loose (%d)" % loosed.size())
+	await ticks(90)
+	check(hobs.members.all(func(m: Fighter) -> bool: return not m.ranged_mode or not m.is_up()), "then put the bows away")
+	Tension.reset()
 	level.free()
 
 

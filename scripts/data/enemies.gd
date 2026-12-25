@@ -15,6 +15,10 @@ class_name Enemies
 ## the fight begins, not after a while).
 ## slippery, pack_hunter, shield_wall, raises_atk (a leader's), grabs, engulfs, webs = see MonsterMoves.
 ## cost = how much of a pack's threat budget it uses. band = how many bodies that buys.
+## upgrade = the wiki's Elite section for any of its kind, met while Tension is at least `at` (the tabletop's Tension N+
+## at N x 10): `hp` more tabletop health and `adds` to the entry. See data(). Not the `elite` of a pack's leader.
+## reassembles, corrodes, keeps_distance, volley = see NodeLevel._reassemble, MonsterMoves.corrode, EnemyBrain._keep_distance,
+## Pack._volley. raises_only = a leader's +1 ATK goes only to these.
 
 const HP_SCALE := HeroKits.HP_SCALE
 const ARMOUR_PER_DEF := 0.02      ## each point of DEF over 10 turns this share of a hit
@@ -42,11 +46,20 @@ const DATA := {
 		"look": {"body": Color("5b2f2a"), "trim": Color("9b7a35"), "skin": Color("5f7a3a"), "scale": 0.92, "bulk": 1.05, "helm": true, "eyes": Color("ffb02a"), "people": "goblin", "pauldrons": true},
 	},
 	"hobgoblin": {
-		"monster": "Hobgoblin", "attack": "Longsword", "race": "goblin", "stamina": 100.0, "speed": 0.98, "weapon": "soldier_sword",
+		"monster": "Hobgoblin", "attack": "Longsword", "race": "goblin", "stamina": 100.0, "speed": 0.98, "weapon": "hob_sword",
 		"block": 0.5, "parry": 0.08, "react": 0.26, "heavy": 0.3, "rest": [1.0, 2.0], "cost": 2, "noise": 1.1,
-		"dirs": [1.0, 1.1, 0.9, 1.1], "courage": 0.85, "shield_wall": true,
+		"dirs": [1.0, 1.1, 0.9, 1.1], "courage": 0.85, "shield_wall": true, "volley": true,
 		"omen_move": {"text": "The hobgoblins form up", "form_up": true},
 		"look": {"body": Color("4c4a4d"), "trim": Color("7a2c26"), "skin": Color("8a6a3a"), "scale": 1.02, "bulk": 1.1, "helm": true, "eyes": Color("e8c93c"), "people": "hobgoblin", "pauldrons": true},
+	},
+	# Leads a warband with hobgoblins in it from Tension 70 (the wiki's Profile 7+), instead of the Goblin Boss.
+	"hobgoblin_warlord": {
+		"name": "Hobgoblin Warlord", "elite_stats": {"level": 4, "hp": 40, "def": 16, "atk": 17, "damage": 11.0},
+		"monster": "Hobgoblin", "attack": "Longsword", "race": "goblin", "stamina": 130.0, "speed": 0.98, "weapon": "hob_sword",
+		"block": 0.6, "parry": 0.18, "react": 0.22, "heavy": 0.45, "rest": [0.7, 1.5], "cost": 4, "noise": 1.3,
+		"dirs": [1.2, 1.0, 1.0, 1.0], "courage": 1.0, "elite": true, "shield_wall": true, "volley": true,
+		"raises_atk": true, "raises_only": ["hobgoblin"],
+		"look": {"body": Color("2e2c30"), "trim": Color("9b7a35"), "skin": Color("7a5a30"), "scale": 1.14, "bulk": 1.25, "helm": true, "eyes": Color("ffb02a"), "people": "hobgoblin", "pauldrons": true, "cloak": 0.9},
 	},
 	"bandit": {
 		"monster": "Bandit", "attack": "Short Sword", "race": "bandit", "stamina": 90.0, "speed": 1.03, "weapon": "rusty_cleaver",
@@ -116,6 +129,7 @@ const DATA := {
 		"monster": "Giant Spider", "attack": "Bite", "race": "spider", "stamina": 100.0, "speed": 1.0, "weapon": "spider_fangs",
 		"block": 0.0, "parry": 0.0, "react": 0.3, "heavy": 0.4, "rest": [0.9, 1.8], "cost": 2, "noise": 0.3,
 		"dirs": [1.2, 1.0, 1.0, 1.0], "courage": 9.0, "webs": true,
+		"upgrade": {"at": 60.0, "hp": 6, "adds": {"drains": {"amount": 24.0, "word": "BLIGHTED"}}},
 		"omen_move": {"text": "A spider drops from the ceiling", "drops": true, "at_start": true},
 		"look": {"form": "spider", "body": Color("2e2a2c"), "skin": Color("8a8478"), "scale": 1.0, "eyes": Color("c84a4a")},
 	},
@@ -124,12 +138,22 @@ const DATA := {
 		"block": 0.35, "parry": 0.05, "react": 0.28, "heavy": 0.35, "rest": [1.0, 2.0], "cost": 1, "noise": 1.0,
 		"dirs": [1.1, 1.0, 0.9, 1.0], "courage": 9.0,
 		"omen_move": {"text": "A fallen skeleton gathers itself and stands", "raises": 40.0},
+		"upgrade": {"at": 50.0, "adds": {"reassembles": true}},
 		"look": {"body": Color("8f8671"), "trim": Color("5e4a36"), "skin": Color("cfc6ae"), "scale": 1.0, "bulk": 0.68, "helm": false, "eyes": Color("7fb8e8"), "people": "dead", "bones": true},
+	},
+	"skeleton_archer": {
+		"monster": "Skeleton Archer", "attack": "Longbow", "race": "undead", "stamina": 90.0, "speed": 0.95, "weapon": "grave_bow",
+		"block": 0.2, "parry": 0.0, "react": 0.3, "heavy": 0.35, "rest": [1.0, 2.0], "cost": 1, "noise": 1.0,
+		"dirs": [1.0, 1.0, 1.0, 1.0], "courage": 9.0, "keeps_distance": true,
+		"omen_move": {"text": "A fallen skeleton gathers itself and stands", "raises": 40.0},
+		"upgrade": {"at": 50.0, "adds": {"dirs": [1.0, 1.0, 3.0, 1.0]}},  # Pinning Shot (Low) twice as often
+		"look": {"body": Color("7d7560"), "trim": Color("4a3a2a"), "skin": Color("cfc6ae"), "scale": 0.98, "bulk": 0.64, "helm": false, "eyes": Color("7fb8e8"), "people": "dead", "bones": true, "hood": true},
 	},
 	"zombie": {
 		"monster": "Zombie", "attack": "Slam", "race": "undead", "stamina": 120.0, "speed": 0.62, "weapon": "dead_hands",
 		"block": 0.05, "parry": 0.0, "react": 0.4, "heavy": 0.45, "rest": [1.0, 2.2], "cost": 2, "noise": 1.2,
 		"dirs": [1.4, 1.0, 0.5, 1.0], "courage": 9.0, "mute": true, "wont_stay_down": true, "grabs": true,
+		"upgrade": {"at": 60.0, "hp": 5, "adds": {"drains": {"amount": 24.0, "word": "BLIGHTED"}}},
 		"omen_move": {"text": "More of the dead shamble in", "brings": ["zombie"], "roll": 4},
 		"look": {"body": Color("4c4535"), "trim": Color("3a2f24"), "skin": Color("6f7a5c"), "scale": 1.03, "bulk": 1.1, "helm": false, "eyes": Color("b7c98a"), "people": "dead", "hunch": 0.35},
 	},
@@ -145,6 +169,7 @@ const DATA := {
 		"block": 0.0, "parry": 0.0, "react": 0.5, "heavy": 0.35, "rest": [1.0, 2.0], "cost": 3, "noise": 0.2,
 		"dirs": [1.0, 1.0, 1.0, 1.0], "courage": 9.0, "splits": ["Slash", "Shock"], "dormant": true, "lurks": true, "engulfs": true,
 		"drains": {"amount": 24.0, "word": "BLIGHTED"},
+		"upgrade": {"at": 60.0, "hp": 7, "adds": {"corrodes": true}},
 		"omen_move": {"text": "A second ooze drips from the ceiling", "brings": ["bloom_ooze"]},
 		"look": {"form": "ooze", "body": Color("3a2850"), "trim": Color("a35ad8"), "skin": Color("3a2850"), "scale": 1.05},
 	},
@@ -182,11 +207,35 @@ const SPEECHLESS := ["orc", "rat", "undead", "ooze", "nemesis", "wolf", "spider"
 static var _built := {}
 
 
-## The dictionary Fighter.spawn() takes.
-static func data(id: String) -> Dictionary:
-	if not _built.has(id):
-		_built[id] = _build(DATA[id])
-	return _built[id]
+## Tension at or past this and a goblin warband with hobgoblins in it has a Warlord at its head.
+const WARLORD_AT := 70.0
+## An Elite of its kind (`upgrade`) is tinted toward the Bloom.
+const ELITE_TINT := Color("7a3fa6")
+const ELITE_TINT_SHARE := 0.25
+const ELITE_EYES := Color("c27ae8")
+
+
+## The dictionary Fighter.spawn() takes. elite: with its kind's `upgrade`, if it has one.
+static func data(id: String, elite := false) -> Dictionary:
+	elite = elite and DATA[id].has("upgrade")
+	var key := id + ("+" if elite else "")
+	if not _built.has(key):
+		var entry: Dictionary = DATA[id]
+		if elite:
+			entry = entry.duplicate(true)
+			entry.merge(entry.upgrade.get("adds", {}), true)
+			entry["upgraded"] = true
+		_built[key] = _build(entry)
+	return _built[key]
+
+
+## As data(), Elite if Tension is high enough as it appears. Checked then, never mid-fight.
+static func data_now(id: String) -> Dictionary:
+	return data(id, upgraded(id))
+
+
+static func upgraded(id: String) -> bool:
+	return DATA.has(id) and DATA[id].has("upgrade") and Tension.value >= float(DATA[id].upgrade.at)
 
 
 ## Nothing is rolled. A heavy that lands deals the attack's average, scaled by how often its ATK
@@ -199,6 +248,8 @@ static func _build(entry: Dictionary) -> Dictionary:
 			stats["damage"] = attack.damage
 			out["attack_type"] = attack.type
 	stats.merge(entry.get("elite_stats", {}), true)
+	if entry.get("upgraded", false):
+		stats.hp = int(stats.hp) + int(entry.upgrade.get("hp", 0))
 	out["name"] = entry.get("name", entry.monster)
 	out["hp"] = float(stats.hp) * HP_SCALE * Grit.health_mult(entry, str(stats.role))
 	out["armor"] = (float(stats.def) - 10.0) * ARMOUR_PER_DEF
@@ -206,6 +257,11 @@ static func _build(entry: Dictionary) -> Dictionary:
 	out["minion"] = stats.role == "Minion"
 	if entry.get("elite", false):
 		out.look.crest = true  # a leader stands out at a glance
+	if entry.get("upgraded", false):
+		for part: String in ["body", "trim", "skin"]:
+			if out.look.has(part):
+				out.look[part] = (out.look[part] as Color).lerp(ELITE_TINT, ELITE_TINT_SHARE)
+		out.look.eyes = ELITE_EYES
 	out["level"] = float(stats.level)
 	out["atk"] = int(stats.atk)
 	for reaction: String in ["vulnerable", "resists", "immune"]:
@@ -231,4 +287,6 @@ static func compose(race: String, budget: int, leader: bool, rng: RandomNumberGe
 		for body in int(DATA[id].get("band", 1)):
 			out.append(id)
 		budget -= DATA[id].cost
+	if leader and race == "goblin" and "hobgoblin" in out and Tension.value >= WARLORD_AT:
+		out[0] = "hobgoblin_warlord"
 	return out

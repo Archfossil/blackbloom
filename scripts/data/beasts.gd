@@ -203,7 +203,7 @@ static func companion(bond: Dictionary, ranger: Dictionary) -> Dictionary:
 	out.speed = maxf(float(out.get("speed", 1.0)), 1.0)  # it keeps up
 	out.minion = false
 	out.block = 0.2
-	for key: String in ["omen_move", "dormant", "lurks", "splits", "drains", "swarm", "elite", "elite_stats", "wont_stay_down", "cost", "band", "yields"]:
+	for key: String in ["omen_move", "dormant", "lurks", "splits", "drains", "swarm", "elite", "elite_stats", "wont_stay_down", "cost", "band", "yields", "upgrade"]:
 		out.erase(key)
 	out.look = out.look.duplicate()
 	out.look.collar = Color(ranger.get("look", {}).get("trim", CALM))

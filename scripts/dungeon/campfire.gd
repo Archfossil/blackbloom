@@ -46,6 +46,7 @@ func use(_hero: Fighter) -> void:
 		if hero.state == Fighter.State.DOWNED:
 			hero.revive()
 		hero.win_back()
+		hero.corroded = 0  # time to scour the blades
 		hero.heal(hero.max_hp)
 		hero.exhaustion = hero.lasting()
 		hero.dread_meter = 0.0

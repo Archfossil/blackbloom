@@ -433,6 +433,8 @@ func _draw_party(me: Fighter) -> void:
 			worn.append("Exhaustion %d" % int(hero.exhaustion))
 		if hero.dread >= 1.0 or hero.dread_meter > 0.01 and not hero.escaped:
 			worn.append("Dread %d" % int(hero.dread))
+		if hero.corroded > 0:
+			worn.append("Corroded -%d%%" % roundi(100.0 * MonsterMoves.CORRODE * hero.corroded))
 		if not worn.is_empty() and hero.state != Fighter.State.DEAD:
 			Ui.text(self, at + Vector2(w + 18, 30 if mine else 10), "   ".join(worn), 15, Color("b98ad9"))
 		if mine:

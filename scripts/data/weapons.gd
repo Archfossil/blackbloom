@@ -85,6 +85,23 @@ const DATA := {
 			},
 		},
 	},
+	# A hobgoblin's sword, and the bow it looses a Volley with (Pack._volley).
+	"hob_sword": {
+		"name": "Soldier's Sword & Shield", "reach": 2.3, "side_space": 1.0, "low": "thrust", "block_cost": 0.7,
+		"light": {"damage": 17.0, "windup": 0.60, "recover": 0.55, "stamina": 11.0},
+		"heavy": {"damage": 34.0, "windup": 1.0, "recover": 0.8, "stamina": 23.0},
+		"ranged": {
+			"label": "Longbow", "range": 22.0, "speed": 26.0, "noise": 4.0, "blockable": true,
+			"light": {"damage": 15.0, "windup": 0.7, "recover": 0.5, "stamina": 9.0},
+			"heavy": {"damage": 28.0, "windup": 1.1, "recover": 0.6, "stamina": 18.0},
+			"dirs": {
+				Dir.TOP: {"name": "Volley", "color": Color("c8c0b0")},
+				Dir.RIGHT: {"name": "Volley", "color": Color("c8c0b0")},
+				Dir.LOW: {"name": "Volley", "color": Color("c8c0b0")},
+				Dir.LEFT: {"name": "Volley", "color": Color("c8c0b0")},
+			},
+		},
+	},
 	"rusty_cleaver": {
 		"name": "Rusty Cleaver", "reach": 1.9, "side_space": 0.7, "low": "thrust", "block_cost": 1.2,
 		"light": {"damage": 12.0, "windup": 0.58, "recover": 0.55, "stamina": 10.0},
@@ -194,6 +211,23 @@ const DATA := {
 		"name": "Rusted Blade", "reach": 2.2, "side_space": 1.0, "low": "thrust", "block_cost": 1.1,
 		"light": {"damage": 15.0, "windup": 0.62, "recover": 0.6, "stamina": 10.0},
 		"heavy": {"damage": 28.0, "windup": 1.0, "recover": 0.85, "stamina": 20.0},
+	},
+	# A Skeleton Archer: a longbow, and a rusted knife for anyone who gets close.
+	"grave_bow": {
+		"name": "Rusted Knife", "reach": 1.7, "side_space": 0.6, "low": "thrust", "block_cost": 1.3,
+		"light": {"damage": 12.0, "windup": 0.5, "recover": 0.5, "stamina": 8.0},
+		"heavy": {"damage": 20.0, "windup": 0.9, "recover": 0.75, "stamina": 16.0},
+		"ranged": {
+			"label": "Longbow", "range": 24.0, "speed": 26.0, "noise": 4.0, "blockable": true,
+			"light": {"damage": 14.0, "windup": 0.7, "recover": 0.5, "stamina": 8.0},
+			"heavy": {"damage": 22.0, "windup": 1.1, "recover": 0.6, "stamina": 16.0},
+			"dirs": {
+				Dir.TOP: {"name": "Aimed shot", "color": Color("cfc6ae"), "damage": 1.2, "windup": 1.15},
+				Dir.RIGHT: {"name": "Shot", "color": Color("cfc6ae")},
+				Dir.LOW: {"name": "Pinning Shot", "color": Color("cfc6ae"), "damage": 0.8, "effects": {"slowed": 3.0}},
+				Dir.LEFT: {"name": "Shot", "color": Color("cfc6ae")},
+			},
+		},
 	},
 	"dead_hands": {
 		"name": "Slam", "reach": 1.9, "side_space": 0.6, "low": "sweep", "block_cost": 1.3,

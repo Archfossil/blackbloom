@@ -1192,6 +1192,7 @@ func _pack_up() -> void:
 		member.dread_meter = hero.dread_meter
 		member.stood = hero.stood
 		member.spent = hero.spent
+		member.corroded = hero.corroded
 		if member.alive:
 			member.drained = hero.drained
 			member.hp = hero.max_hp * CARRIED_OUT if hero.state == Fighter.State.DOWNED else hero.hp
@@ -1568,6 +1569,9 @@ func _on_fighter_died(fighter: Fighter) -> void:
 	for pack in packs:
 		if fighter in pack.members:
 			Grit.fell(pack, _rng)
+			if fighter.data.get("reassembles", false) and not fighter.last_type in ["Crush", "Radiant"] \
+					and _rng.randf() < MonsterMoves.REASSEMBLE_CHANCE:
+				get_tree().create_timer(MonsterMoves.REASSEMBLE_AFTER, false).timeout.connect(_reassemble.bind(fighter, pack))
 	# Minions come in bands for the price of one, so each spills that much less.
 	Tension.add(Tension.KILL / float(fighter.data.get("band", 1)), "Blood spilled")
 	for pack in packs:
@@ -1581,6 +1585,17 @@ func _on_fighter_died(fighter: Fighter) -> void:
 				MonsterMoves.frenzy(pack, fighter)  # the orcs' Blood Frenzy
 			pack.member_resolved(fighter)
 	_check_secured()
+
+
+## Reassemble: an Elite skeleton's bones pull back together, unless something crushed them or holy light burned them.
+func _reassemble(bones: Fighter, pack: Pack) -> void:
+	if _done or bones.state != Fighter.State.DEAD or bones.carried_by != null:
+		return
+	bones.rise(bones.max_hp * MonsterMoves.REASSEMBLE_HEALTH)
+	if pack.state == Pack.State.GONE:
+		pack.state = Pack.State.HOSTILE
+	bones.brain.engage(nearest_hero(bones.global_position))
+	Events.say("The bones pull themselves together, and %s stands again" % bones.display_name.to_lower(), Lexicon.COLOR.undead)
 
 
 ## A quiet kill only stays quiet if nobody was looking.
@@ -1882,6 +1897,7 @@ func _spawn_heroes() -> void:
 		hero.global_position = _ground(entry * Vector3(-0.7 + 1.4 * (i % 2), 0, 2.2 + 1.3 * (i / 2))) + Vector3.UP * 0.05
 		hero.rotation.y = entry.basis.get_euler().y + PI
 		hero.drain(member.drained)
+		hero.corroded = int(member.get("corroded", 0))
 		hero.hp = member.hp
 		hero.exhaustion = member.exhaustion
 		hero.dread = member.dread
@@ -2216,7 +2232,7 @@ func _make_pack(race: String, ids: Array[String], spots: Array) -> Pack:
 
 
 func _add_foe(pack: Pack, id: String, at: Vector3) -> Fighter:
-	var foe := Fighter.spawn(id, Enemies.data(id), Fighter.Faction.DENIZEN)
+	var foe := Fighter.spawn(id, Enemies.data_now(id), Fighter.Faction.DENIZEN)  # an Elite of its kind at high Tension
 	foe.max_hp *= Tension.enemy_health_mult()
 	foe.hp = foe.max_hp
 	Grit.ready(foe)

@@ -114,7 +114,7 @@ var extra_crew := 0
 var rumours: Array[int] = []
 var hunt_in := PATROL_EVERY      ## seconds to its next chance to find you
 var approach := Approach.CASE
-## [{id, data, case, hp, alive, deaths, lost, exhaustion, dread, dread_meter, stood, spent, drained, exp}] in party order.
+## [{id, data, case, hp, alive, deaths, lost, exhaustion, dread, dread_meter, stood, spent, drained, corroded, exp}] in party order.
 ## exp: Experience, all of it, carried in from the roster and out again.
 ## case: their Backpack. deaths: how many times they've died. lost: left in the dark, with no body to raise.
 ## stood, spent: the last stand and class abilities used since camping.
@@ -197,7 +197,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 		var sheet: Dictionary = hero[1].get("sheet", {})
 		party.append({"id": hero[0], "data": hero[1], "case": _kit(hero[1], sheet), "hp": float(hero[1].hp), "alive": true,
 			"deaths": int(sheet.get("deaths", 0)), "lost": false, "exhaustion": lasting(hero[1]), "dread": 0.0, "dread_meter": 0.0, "stood": false,
-			"spent": {}, "drained": 0.0, "exp": int(sheet.get("exp", 0))})
+			"spent": {}, "drained": 0.0, "corroded": 0, "exp": int(sheet.get("exp", 0))})
 		_sent_on(party.size() - 1)
 	lead = 0
 	marching.clear()
