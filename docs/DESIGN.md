@@ -292,6 +292,8 @@ Taking a boon gives the dungeon Omen. When you first enter a new node the dungeo
 | Bloodlust | 1 | Seeing a friend die: +30% damage for 8s |
 | Champion | 2 | A pack has its leader with it |
 
+Heroes add to it too: `Journey._omen` rolls the party's Omen dice (`Run.omen_call`) on a failed check after Luck and Seize the Day, each one into `Run.omen`; a 1 sets `Run.reckoning`, and `Run.settle_omen` then lets `Omens.buy` spend past `LIMIT` once. The choice is in the pause menu (`Main._choose_omen`).
+
 Tension is separate: it's how awake the dungeon is, and it moves with what you do. Omen only ever comes from a bargain. Tune in `data/boons.gd` and `data/omens.gd`.
 
 ## Treasure and Factions: `scripts/data/treasure.gd`, `scripts/data/factions.gd`

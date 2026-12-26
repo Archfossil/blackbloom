@@ -129,8 +129,15 @@ var standing := START_STANDING.duplicate()
 var lexicon := Lexicon.new()
 ## Boons taken at shrines, waiting for the next node you haven't seen.
 var boons: Array[String] = []
-## What the dungeon was paid for them and hasn't spent yet.
+## What the dungeon was paid for them and hasn't spent yet, and the Omen dice heroes rolled on their checks.
 var omen := 0
+## A Reckoning (an Omen die showing a 1): the dungeon's next spend on a node isn't held to Omens.LIMIT.
+var reckoning := false
+## How many Omen dice the party calls on to save a failed check (0 to OMEN_MOST): a standing choice.
+var omen_call := 1
+const OMEN_MOST := 3
+const OMEN_DIE := 6
+const RECKONING_OMEN := 3
 ## One light for the whole party, and the seconds left in the one in use of each kind.
 ## Spares are in the packs: torches in their tubes, oil in the lanterns.
 var light := Light.LANTERN
@@ -206,6 +213,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	lexicon.load_from(LEXICON_PATH)
 	boons.clear()
 	omen = 0
+	reckoning = false
 	doused = Light.DARK
 	light = Light.LANTERN if purse < 0 else Light.DARK
 	bearer = 0
@@ -505,7 +513,7 @@ func net_snapshot() -> Dictionary:
 		d.case = (m.case as Backpack).to_net()
 		return d)
 	return {"contract": contract, "seed": seed_value, "depth": depth, "coins": coins, "lead": lead, "light": light,
-		"light_left": light_left, "bearer": bearer, "boons": boons, "omen": omen, "standing": standing, "nemesis": nemesis,
+		"light_left": light_left, "bearer": bearer, "boons": boons, "omen": omen, "reckoning": reckoning, "standing": standing, "nemesis": nemesis,
 		"approach": approach, "rumours": rumours, "job": job, "terms": terms, "party": members, "crew": crew.to_dict()}
 
 
@@ -520,6 +528,7 @@ func load_net_snapshot(d: Dictionary) -> void:
 	bearer = d.bearer
 	boons.assign(d.boons)
 	omen = d.omen
+	reckoning = bool(d.get("reckoning", false))
 	standing = d.standing
 	nemesis = d.nemesis
 	approach = d.approach
@@ -560,8 +569,7 @@ func travel_to(next: String) -> void:
 	depth = 1
 	nemesis = {}
 	boons.clear()
-	omen = 0
-	exp_earned = {}
+	exp_earned = {}  # Omen waits for the next dungeon, wherever it is
 	wagon_damage = 0
 	buyers.assign(CONTRACTS[next].buyers)
 	Tension.reset(CONTRACTS[next].tension)
@@ -731,7 +739,8 @@ func settle_omen(info: Dictionary) -> void:
 	boons.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([info.seed, "omen"])  # its own stream, so the layout stays what the seed says
-	var bought := Omens.buy(omen, rng)
+	var bought := Omens.buy(omen, rng, omen if reckoning else Omens.LIMIT)
+	reckoning = false
 	info.omens = bought
 	omen -= Omens.price(bought)
 

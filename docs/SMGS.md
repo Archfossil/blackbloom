@@ -775,6 +775,19 @@ The wiki names an Inquisitor lifestyle only in the Dead Drops trait, so this one
 9. The words are the wiki's own line about the network.
 - **Builds:** The watch comes once the Term is told, not in the middle of it.
 
+## Rulings (2026-12-25, Omen dice for players)
+
+1. Only on the tray's checks, a hero's own. Fights have no dice, so no Omen there.
+2. A standing party choice in the pause menu, "Call on Omen": never, or up to 1, 2 or 3 dice (up to 1 to start). A die is rolled only when the check has failed and the dice left could still save it.
+3. After Luck and Seize the Day. Not on a natural 1.
+4. Every Omen die rolled goes to the dungeon's Omen; spent on the road or in town, it waits for the next dungeon.
+5. A 1 on any Omen die is a Reckoning: the check fails whatever the total, the dungeon takes 3 more, and its next spend on a new node isn't held to 3. The chart says so until it's spent.
+6. The die is a d6.
+7. The tray shows the Omen dice, with a gold line when they're called on and a red one for a Reckoning.
+8. AI companions follow the party's choice.
+9. Out: the GM's own Omen on rolls, and starting Omen equal to the players.
+- **Builds:** Omen now carries from one town's dungeon to the next instead of being cleared on the road between, so Omen spent on the way waits for the next dungeon. "Everything it holds" still buys each of the dungeon's four purchases at most once a node, 5 Omen in all.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -831,7 +844,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 
 ## Not in yet
 
-- Resistances that magic gets round are imported (`resists_mundane`) but not used. Players don't spend Omen dice. Elite sections that need a monster not in the game yet.
+- Resistances that magic gets round are imported (`resists_mundane`) but not used. Elite sections that need a monster not in the game yet.
 - Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class) and Hybrid Class (with levels past 5). Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. A fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
 - Alchemy: Crafting and Enchantments with materials, the Alchemy lifestyle, Cultivate Ingredients, the Herbalist crew post, blade poisons.

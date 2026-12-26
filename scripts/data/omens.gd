@@ -18,9 +18,10 @@ const FRENZY_DAMAGE := 1.3
 
 
 ## What it buys with this much Omen. Never the same thing twice in one node.
-static func buy(omen: int, rng: RandomNumberGenerator) -> Array[String]:
+## limit: LIMIT, or after a Reckoning everything it holds.
+static func buy(omen: int, rng: RandomNumberGenerator, limit := LIMIT) -> Array[String]:
 	var out: Array[String] = []
-	var left := mini(omen, LIMIT)
+	var left := mini(omen, limit)
 	while true:
 		var options := DATA.keys().filter(func(id: String) -> bool: return not id in out and DATA[id].cost <= left)
 		if options.is_empty():

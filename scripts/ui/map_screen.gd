@@ -178,7 +178,7 @@ func _draw_status() -> void:
 	if not Run.boons.is_empty():
 		bargain = "On the next new node: %s.  " % ", ".join(Run.boons.map(func(id: String) -> String: return Boons.DATA[id].name))
 	if Run.omen > 0:
-		bargain += "The dungeon holds %d Omen to spend against you." % Run.omen
+		bargain += "The dungeon holds %d Omen to spend against you%s." % [Run.omen, ", and after a Reckoning it can spend it all on the next new node" if Run.reckoning else ""]
 	Ui.text(self, Vector2(60, size.y - 182), bargain, 18, Color("b98ad9"))
 	for i in Run.party.size():
 		var member := Run.party[i]

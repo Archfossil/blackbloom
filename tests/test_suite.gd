@@ -37,6 +37,7 @@ const PARTS := {
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_partial_rest", "_test_cellar"],
 	"rituals": ["_test_rituals_sheet", "_test_rituals_camp"],
 	"mounts": ["_test_mounts_duel", "_test_mounts_road"],
+	"omen_dice": ["_test_omen_dice"],
 	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp", "_test_reagents"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
@@ -7854,6 +7855,58 @@ func _test_alchemy_fight() -> void:
 	hero.hp = hero.max_hp * 0.9
 	check(not Alchemy.wants_drink(hero), "not when it's nearly whole")
 	arena.queue_free()
+
+
+func _test_omen_dice() -> void:
+	section("Omen dice on a check")
+	Run.start_party(HeroKits.fill_party(HeroKits.companions()[1]), 36, "barrow", true)
+	var j := Journey.new()
+	Run.omen = 0
+	Run.omen_call = 0
+	check(j._omen(0, "CHA (Oration)", 10, 12) == [false, 10] and Run.omen == 0, "the party's call is never: no Omen")
+	Run.omen_call = 1
+	check(j._omen(0, "CHA (Oration)", 10, 17) == [false, 10] and Run.omen == 0, "one die can't close a gap of 7: it isn't rolled")
+	Run.omen_call = 3
+	var saved := false
+	var reckoned := false
+	var most := 0
+	for s in 300:
+		j.rng.seed = s
+		Run.omen = 0
+		Run.reckoning = false
+		var result: Array = j._omen(0, "CHA (Oration)", 10, 14)
+		most = maxi(most, Run.omen)
+		if result[0]:
+			saved = true
+			check_once("saved", Run.omen >= 1 and not Run.reckoning, "Omen saves a check, and every die goes to the dungeon")
+		if Run.reckoning:
+			reckoned = true
+			check_once("reckoned", not result[0] and Run.omen >= Run.RECKONING_OMEN + 1, "a 1 is a Reckoning: it fails, and the dungeon takes 3 more")
+	check(saved and reckoned, "both happen")
+	check(most <= Run.OMEN_MOST + Run.RECKONING_OMEN, "no more than the party's call is rolled")
+	# The dungeon's spend after a Reckoning
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	check(Omens.price(Omens.buy(9, rng)) <= Omens.LIMIT, "the dungeon spends up to 3 at a node")
+	rng.seed = 4
+	check(Omens.price(Omens.buy(9, rng, 9)) > Omens.LIMIT, "after a Reckoning, more")
+	Run.omen = 9
+	Run.reckoning = true
+	var info := {"seed": 5, "omens": []}
+	Run.settle_omen(info)
+	check(not Run.reckoning and Omens.price(info.omens) > Omens.LIMIT, "it spends it all on the next new node, and the Reckoning is settled")
+	Run.omen = 0
+
+
+## Checks one thing the first time it happens in a loop.
+var _checked_once := {}
+
+
+func check_once(key: String, ok: bool, what: String) -> void:
+	if _checked_once.has(key):
+		return
+	_checked_once[key] = true
+	check(ok, what)
 
 
 func _test_reagents() -> void:

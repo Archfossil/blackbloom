@@ -582,8 +582,28 @@ func pause() -> void:
 		["Sound", _choose_sound.bind(pause, 0), SOUND_TEXT],
 		["Players: %d" % Controls.local_seats().size(), _change_players],
 		["Marching order: %s first" % Run.party[Run.march()[0]].data.name, _marching.bind(pause), MARCHING_TEXT],
+		["Call on Omen: %s" % _omen_label(Run.omen_call), _choose_omen, OMEN_TEXT],
 		["Leave the game" if Net.is_guest() else "Abandon the run", _abandon],
 	], resume, 0.88))
+
+
+const OMEN_TEXT := "When a check fails and Luck can't save it, the party may call on Omen: a d6 each, up to this many, rolled only while they could still save it. Every die rolled goes to the dungeon, to spend against you. A 1 on any of them is a Reckoning: the check fails, the dungeon takes 3 more, and its next spend isn't held to 3."
+
+
+func _omen_label(n: int) -> String:
+	return "never" if n == 0 else "up to %d di%s" % [n, "e" if n == 1 else "ce"]
+
+
+func _choose_omen() -> void:
+	var entries: Array = []
+	for n in Run.OMEN_MOST + 1:
+		entries.append([("● " if n == Run.omen_call else "○ ") + _omen_label(n).capitalize(), func() -> void:
+			Run.omen_call = n
+			_reopen(pause), OMEN_TEXT])
+	entries.append(["Back", _reopen.bind(pause)])
+	var menu := MenuScreen.create("Call on Omen", [OMEN_TEXT] as Array[String], entries, _reopen.bind(pause), 0.88)
+	_paused_with(menu)
+	menu.show_focus(Run.omen_call)
 
 
 const MARCHING_TEXT := "Who walks first. Out of a fight, you walk whoever is first in line, and your own hero follows in their place. The moment a fight starts, or you reach for a weapon or a move, you're your own hero again."

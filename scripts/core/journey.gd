@@ -417,10 +417,45 @@ func hero_test(who: int, skill: String, dc: int, adv := false, dis := false) -> 
 		result = _shut(_lucky(who, nat, nat + roll_bonus(Run.party[who].data, skill), dc), dc)
 		if not result[0]:
 			Luck.gain(Run.party[who], Run.party[who].data, 1, rng, "Seize the Day")
+	if not result[0] and dc > 0 and nat != 1:
+		result = _omen(who, skill, int(result[1]), dc)
 	if not result[0] and dc > 0 and Heritage.trait_in(Run.party[who].data, "Lucky Break") and not Run.party[who].has("lucky_break"):
 		Run.party[who]["lucky_break"] = true
 		Luck.gain(Run.party[who], Run.party[who].data, 1, rng, "Lucky Break")
 	return result
+
+
+## Omen dice on a failed check, after Luck and Seize the Day: up to the party's call (Run.omen_call), each
+## a d6, rolled only while the dice left could still save it. Each goes to the dungeon (Run.omen). A 1 is a
+## Reckoning: the check fails whatever the total, the dungeon gains 3 more, and its next spend isn't capped.
+func _omen(who: int, skill: String, total: int, dc: int) -> Array:
+	var name: String = Run.party[who].data.name
+	if Run.omen_call <= 0 or total + Run.omen_call * Run.OMEN_DIE < dc:
+		return [false, total]
+	_open("%s: %s, Omen" % [name, skill])
+	_flat(total)
+	var rolled := 0
+	var reckoned := false
+	while total < dc and rolled < Run.omen_call and total + (Run.omen_call - rolled) * Run.OMEN_DIE >= dc:
+		var die := _die(Run.OMEN_DIE)
+		rolled += 1
+		Run.omen += 1
+		if die == 1:
+			reckoned = true
+			break
+		total += die
+	var result := _shut(total, dc)
+	if reckoned:
+		Run.omen += Run.RECKONING_OMEN
+		Run.reckoning = true
+		Events.say("%s calls on Omen, and the die shows a 1: a Reckoning. It fails, and the dark takes note." % name, RECKONING)
+		return [false, total]
+	Events.say("%s calls on %d Omen di%s%s." % [name, rolled, "e" if rolled == 1 else "ce", ", and it's enough" if result[0] else ", and it isn't enough"], OMEN)
+	return result
+
+
+const OMEN := Color("d8b65a")
+const RECKONING := Color("c2452d")
 
 
 ## Luck on a check, spent by itself and only when it could save it: each point adds the WIS modifier die
