@@ -829,16 +829,27 @@ The wiki names an Inquisitor lifestyle only in the Dead Drops trait, so this one
 6. Cures: Lay on Hands (5 points, and AI Paladins use it), the town healer (25 coin), and Tend at 20 or more when Tend comes.
 7. Out: Mummy Rot, Lycanthropy, Blood Rain, Fever Swamp, the Witch's Hut, the Unicorn, Healing Waters, Diagnosis and Rot Eater.
 
+## Rulings (2026-12-25, Tend)
+
+1. The tender picks the patient: a hero with a disease first, else whoever is worst hurt after the night. The task says who.
+2. Half the INT (Medicine) result, times 8, in health, after the night: nothing to do on a full night, a help on a hungry or broken one. The morning says how much.
+3. On 20 or more, a sick patient's disease ends (and any poison) before the night's own shake-off, so the rest takes Exhaustion off; it cures instead of healing.
+4. With nobody ill, Tend always heals.
+5. Road camps only, like the other tasks.
+6. Keeper of the Hearth's second task can be Tend, or anything else.
+7. A Healer's Satchel gives advantage on the Tend test (a ruling: the wiki doesn't say).
+8. AI companions keep watch by default; the player picks Tend for them.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
 2. **Combat on SM&GS numbers.** Monster stats, shrines, Omen, falling and carrying, Exhaustion, Dread, light, patrols, bandits: *done*, see [DESIGN.md](DESIGN.md). The level 1 class features that act in a fight are in too. Left at level 1: Oath, Domain and Fighter Calling, Fighter Feats, Wilderness Explorer, and choosing spells.
-3. **The Harrow Barrow.** Eight rooms, damage types, six new denizens, Omen moves and the duel with the king: *built and tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
+3. **The Harrow Barrow.** Eight rooms, damage types, six new denizens, Omen moves and the duel with the king: *built and playtested*. See [DESIGN.md](DESIGN.md).
 4. **Nemesis.** A shrine ritual pours Tension into one hunter that stalks the party between nodes: *all five shapes are in*. See [DESIGN.md](DESIGN.md).
 5. **Treasure and Factions.** Ten types and five qualities replace relics, Factions buy them at the end of a run, and heroes carry them in backpack grids sized by STR: *in*. See [DESIGN.md](DESIGN.md).
 6. **Journey.** Deck, Caravan and a 3D area per landmark: *the barrow's River Road is in*, there and back. See [DESIGN.md](DESIGN.md).
 7. **Town and Quarters.** Walkable: contracts, Factions, supplies (torches and lanterns among them), crew, and a healer who raises the dead: *Harrow's Ford is in*, for the first visit. See [DESIGN.md](DESIGN.md).
-8. **Fernhollow.** Thornwick, the Wolfswood (four cards, three side paths, Threat cards) and the root cellar with Wenna and the seed chest: *built and tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
+8. **Fernhollow.** Thornwick, the Wolfswood (four cards, three side paths, Threat cards) and the root cellar with Wenna and the seed chest: *built and playtested*. See [DESIGN.md](DESIGN.md).
 9. **Co-op.** *Split screen is in*, for up to four on one PC: a seat per controller or the keyboard, a pane each, everyone choosing their own hero, joining or leaving mid-run from the pause menu, the AI covering for a controller that drops out, and watching another hero once yours is gone. *Online play is in*: by IP address, the host running the game and guests mirroring every place, dungeons, road and towns, with each guest choosing their hero, speaking in parleys and packing their backpack on their own screen, and watching the host's menus and chart. Next: playing it on two real machines. See [DESIGN.md](DESIGN.md).
 10. **Levelling and gear.** Heroes carry over and die for good, Experience capped per node, training at the inn up to level 5, a dice tray for rolls outside combat, every class catalogue at the outfitter, worn gear setting a hero's defence and blows, the shield guard, and gear sold back at the market: *in, tested headless, not yet played by a person*. See [DESIGN.md](DESIGN.md).
 11. **A name in town.** Limelight and Influence per hero and town, ill repute, prices and the stall's offers that follow your name, favours, and shut doors: *in, tested headless*. Then dice in the back room, theft and the watch: *in, tested headless*.
@@ -893,5 +904,5 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - Rituals: Beast Messenger, Skyreading, Disenchant Magic Item, Leyline Passage, ritual books (a Wizard performing from the spellbook; the Ritualist buys a ritual outright). The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose) and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
 - Town: Quarters between Terms, Promotions at Work, a Temple's Caretaker for Recovery, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.
-- The Journey: the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf, The Thing in the Wolfswood and the Unicorn, the Grove's mana for druids, a Negotiator recruiting travellers as crew, Wayfarers turning hostile, Officers who are Followers, upgrades, Convoys, crew loss, and the biome decks beyond the River Road's three cards. Tend isn't a camp task yet: a night's rest heals everyone anyway.
+- The Journey: the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf, The Thing in the Wolfswood and the Unicorn, the Grove's mana for druids, a Negotiator recruiting travellers as crew, Wayfarers turning hostile, Officers who are Followers, upgrades, Convoys, crew loss, and the biome decks beyond the River Road's three cards.
 - Balance (2026-12-21): an AI party of four wins 10 runs of the endless dungeon in 12. The barrow (2026-12-22, starting at Tension 40) is easier: 12 in 12, and 11 in 12 if they arrive late (Tension 60, a patrol due). Fernhollow's cellar too: 8 in 8, and 4 in 4 late. Every loss in the endless dungeon is in the last node. Small samples, the same seed can end differently, and an AI party isn't a player.

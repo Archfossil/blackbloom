@@ -12,8 +12,8 @@ cd "$(dirname "$0")/.." || exit 1
 godot="${GODOT:-$HOME/tools/godot/Godot_v4.8-stable_win64_console.exe}"
 scene="${1:-test_suite}"
 # Seconds before a part is killed and counted as failed: a script that fails to load hangs forever.
-# Forty-odd parts run side by side, so a busy machine needs the room: alone, most take under 40 s.
-limit=200
+# Fifty-odd parts run side by side, so a busy machine needs the room: alone, most take under 40 s.
+limit=300
 [ "$scene" = "playthrough" ] && limit=280
 shift
 [ "$1" = "--" ] && shift

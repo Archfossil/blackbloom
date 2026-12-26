@@ -39,7 +39,7 @@ const PARTS := {
 	"mounts": ["_test_mounts_duel", "_test_mounts_road"],
 	"omen_dice": ["_test_omen_dice"],
 	"ammo": ["_test_ammo", "_test_companion_throws"],
-	"disease": ["_test_disease"],
+	"disease": ["_test_disease", "_test_tend"],
 	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp", "_test_reagents"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
@@ -8079,6 +8079,82 @@ func _test_disease() -> void:
 	king.retire()
 	hero.retire()
 	arena.free()
+
+
+func _test_tend() -> void:
+	section("Tend, a camp task")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 21, false)
+	await ticks(2)
+	var j := Run.journey
+	main.resume()
+	main._enter_road("camp")
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var level: JourneyLevel = main._level
+	check("Tend" in main.CAMP_WORK, "Tend is one of the camp's tasks")
+	var a := level.heroes[0]
+	var b := level.heroes[1]
+	var night := func() -> void:
+		j.supplies = 300
+		var n: Dictionary = j.camp()
+		n.found = true
+		n.broken = true
+		n.hour = 2
+		n.hungry = false
+		main._night = n
+		main._work = {0: "Tend"}
+	# A broken night: the worst hurt gets half the roll in health.
+	night.call()
+	a.hp = a.max_hp
+	b.hp = b.max_hp * 0.2
+	b.spent["hit_dice"] = HitDice.total(b)
+	var low := b.hp
+	main._after_the_night()
+	await ticks(1)
+	var screen: MenuScreen = _menu_of(main)
+	var said := "\n".join(screen.lines)
+	check(b.hp > low + 1.0 and said.contains("tends %s" % Run.party[1].data.name), "a broken night: the worst hurt is tended (%s)" % said.get_slice("tends", 1).get_slice("\n", 0))
+	main.resume()
+	# A disease: cured on 20 or more, healed otherwise.
+	var cured := false
+	var helped := false
+	for s in 30:
+		night.call()
+		j.rng.seed = s
+		b.disease = "rat_fever"
+		Run.party[1]["disease"] = "rat_fever"
+		b.hp = b.max_hp * 0.5
+		main._after_the_night()
+		await ticks(1)
+		screen = _menu_of(main)
+		said = "\n".join(screen.lines)
+		if said.contains("the Rat Fever breaks"):
+			cured = cured or (b.disease == "" and Run.party[1].disease == "")
+		elif said.contains("tends %s" % Run.party[1].data.name):
+			helped = true
+		main.resume()
+		if cured and helped:
+			break
+	check(cured, "20 or more: the fever breaks")
+	check(helped, "under 20: the sick hero is healed instead")
+	night.call()
+	main._work = {0: "Tend"}
+	check(main._tend_plan(0).contains("worst hurt") or main._tend_plan(0).contains("Rat Fever"), "the task says who it's for")
+	main.resume()
+	main.free()
+	Run.start("warrior", 5)
+
+
+## The newest menu on screen, past the dice tray.
+func _menu_of(main: Node) -> MenuScreen:
+	for k in range(main._ui.get_child_count() - 1, -1, -1):
+		if main._ui.get_child(k) is MenuScreen:
+			return main._ui.get_child(k)
+	return null
 
 
 func _test_omen_dice() -> void:

@@ -541,6 +541,7 @@ Not yet: a playtest on two real machines.
 
 - `Main._sleep` marks `_night.broken` when a raid finds the camp with nobody on Keep watch. `Journey.camp` returns the night's `need` and `each`, so `refund` can give back all of it (hour up to `BROKEN_EARLY`) or all but half of each share.
 - `NodeLevel.short_rest` is what a node secured runs (Channel Divinity, Exploit Dice, the subclasses' and Talents' short-rest uses, thrown weapons, Hit Dice, Lucky Break, Living Bark); a hungry night and an early break call it too. `JourneyLevel.partial_rest` heals to `PARTIAL_HEALTH`, gives back half the Hit Dice and mana dice, clears Dread, brings Followers and beasts to half, then runs `short_rest`. Neither touches Exhaustion, `Run.rests` or the camp-only traits.
+- **Tend** is a `CAMP_WORK` task. In the night's work, `Main._tend` rolls INT (Medicine) on the tray (advantage with a Healer's Satchel worn or packed) and cures `_sick_hero` on `TEND_CURES`, before the rest's `Disease.shake_off`; otherwise the roll waits in `_tending` and `_tend_after`, after the rest, heals that sick hero or the worst hurt by half the roll x `HP_SCALE`. `_tend_plan` names the patient in the task picker.
 - The morning menu adds "Stay another 8 hours" (`Main._linger`): `Journey.linger` eats the supplies again, lowers the Profile and passes a watch; `rest_party` follows only if the night was broken or hungry and this time everyone ate.
 
 ## Hit Dice: `scripts/combat/hit_dice.gd`

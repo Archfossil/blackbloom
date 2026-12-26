@@ -1115,12 +1115,14 @@ const POSTS := {"guide": "Guide: their level on Mobility, and you can't get lost
 	"wainwright": "Wainwright: mends the wagon each night",
 	"quartermaster": "Quartermaster: everyone eats half, and they forage a d6 for each level",
 	"outrider": "Outrider: a hero on their own horse. Before each day's travel, they learn the suits and ranks of the next three cards, not which is which, and can set one of them aside"}
-const CAMP_WORK: Array[String] = ["Keep watch", "Forage", "Scout ahead", "Repair"]
+const CAMP_WORK: Array[String] = ["Keep watch", "Forage", "Scout ahead", "Repair", "Tend"]
+const TEND_CURES := 20            ## Tend: INT (Medicine) that ends a disease or poison instead of healing
 const CAMP_WORK_TEXT := {
 	"Keep watch": "If something finds the camp in the night, the watch sees it coming and you're on your feet. With nobody watching, it's at the fire before you wake.",
 	"Forage": "INT (Survival): Camp Supplies, the roll rounded down to tens (snares add more). A Quartermaster forages a d6 x 10 for each of their levels instead.",
 	"Scout ahead": "INT (Survival) against 15: see the next card of road before you draw it.",
 	"Repair": "INT (Crafting) against 15: the wagon's Armor up by 1, to 5 at most.",
+	"Tend": "INT (Medicine): a hero with a disease is cured on 20 or more; otherwise whoever is worst hurt after the night gets half the roll in health (x8). A full night heals everyone anyway. Advantage with a Healer's Satchel.",
 	"Call Back the Fallen": "The ritual, all night: 500 coin, 5 Hit Dice from the party and INT (Medicine) against 15. On a success the dead hero is back with 1 health and 3 Exhaustion.",
 }
 
@@ -1136,6 +1138,8 @@ var _welcome := -1                ## who casts Hearth's Welcome at tonight's cam
 var _webs_seen := false
 ## What the night brought: Journey.camp()'s answer.
 var _night := {}
+## Tonight's Tend rolls, to heal after the rest: [tender, roll, patient or -1 for the worst hurt].
+var _tending: Array = []
 
 
 ## The steward's wagon, before setting out: who takes which post.
@@ -1661,6 +1665,8 @@ func _choose_work(key: int) -> void:
 				bonus = " (%s)" % Journey.bonus_text(Run.party[i].data, "INT (Survival)")
 			"Repair":
 				bonus = " (%s)" % Journey.bonus_text(Run.party[i].data, "INT (Crafting)")
+			"Tend":
+				bonus = " (%s%s)" % [Journey.bonus_text(Run.party[i].data, "INT (Medicine)"), ", %s" % _tend_plan(i)]
 		entries.append(["%s%s%s" % [task, bonus, "  (now)" if _work.get(key, "") == task else ""], func() -> void:
 			if _work.get(key, "") == CALL_BACK_TASK:
 				_calling_back = -1  # the ritual is off
@@ -1747,6 +1753,66 @@ func _sleep() -> void:
 	_after_the_night()
 
 
+## Who Tend will see to: a hero with a disease, else whoever is worst hurt come morning.
+func _tend_plan(tender: int) -> String:
+	var sick := _sick_hero(tender)
+	if sick >= 0:
+		return "for %s's %s" % [Run.party[sick].data.name, Disease.name_of(_level.heroes[sick].disease)]
+	return "for whoever is worst hurt"
+
+
+## A living hero with a disease, the tender last (they can tend themselves), or -1.
+func _sick_hero(tender: int) -> int:
+	var found := -1
+	for i in mini(_level.heroes.size(), Run.party.size()):
+		var hero: Fighter = _level.heroes[i]
+		if hero.state != Fighter.State.DEAD and not hero.disease.is_empty() and (found < 0 or found == tender):
+			found = i
+	return found
+
+
+## Tend, in the night: the roll, and a cure on 20 or more. The health waits for the morning (_tend_after).
+func _tend(i: int, j: Journey) -> String:
+	var satchel: bool = Run.party[i].case != null and (Run.party[i].case as Backpack).worn_names().has("Healer's Satchel") \
+		or Run.party[i].case != null and (Run.party[i].case as Backpack).items().any(func(it: Dictionary) -> bool: return String(it.get("name", "")) == "Healer's Satchel")
+	var r := j.hero_test(i, "INT (Medicine)", 0, satchel)
+	var roll := int(r[1])
+	var sick := _sick_hero(i)
+	if sick >= 0 and roll >= TEND_CURES:
+		var patient: Fighter = _level.heroes[sick]
+		var what := Disease.name_of(patient.disease)
+		Disease.cure(patient)
+		patient.effects.erase("poison")
+		Run.party[sick]["disease"] = ""
+		return "%s tends %s through the night (%d): the %s breaks." % [Run.party[i].data.name, Run.party[sick].data.name, roll, what]
+	_tending.append([i, roll, sick])
+	return ""
+
+
+## The morning: each Tend roll that didn't cure gives half itself in health (x HP_SCALE).
+func _tend_after() -> Array[String]:
+	var out: Array[String] = []
+	for t: Array in _tending:
+		var tender: String = Run.party[t[0]].data.name
+		var who := int(t[2])
+		if who < 0:
+			for k in mini(_level.heroes.size(), Run.party.size()):
+				var h: Fighter = _level.heroes[k]
+				if h.state != Fighter.State.DEAD and h.max_hp - h.hp > 0.5 and (who < 0 or h.max_hp - h.hp > _level.heroes[who].max_hp - _level.heroes[who].hp):
+					who = k
+		if who < 0 or _level.heroes[who].max_hp - _level.heroes[who].hp < 0.5:
+			out.append("%s tends the camp (%d); nobody needs it." % [tender, t[1]])
+			continue
+		var patient: Fighter = _level.heroes[who]
+		var amount := minf(int(t[1]) / 2 * HeroKits.HP_SCALE, patient.max_hp - patient.hp)
+		if patient.state == Fighter.State.DOWNED:
+			patient.revive(0.0)
+		patient.heal(amount)
+		out.append("%s tends %s (%d): %d health back." % [tender, Run.party[who].data.name, t[1], roundi(amount)])
+	_tending = []
+	return out
+
+
 func _ordinal(n: int) -> String:
 	return str(n) + ("st" if n == 1 else "nd" if n == 2 else "rd" if n == 3 else "th")
 
@@ -1756,6 +1822,7 @@ func _after_the_night() -> void:
 	var j := Run.journey
 	var level := _level as JourneyLevel
 	var lines: Array[String] = []
+	_tending = []
 	for key: int in _work:
 		var i := key % KEEPER_TASK
 		if i >= _level.heroes.size() or _level.heroes[i].state == Fighter.State.DEAD or key >= KEEPER_TASK and i != _keeper():
@@ -1782,6 +1849,10 @@ func _after_the_night() -> void:
 					lines.append("%s scouts ahead (%d) and sees what's coming." % [name, r[1]])
 				else:
 					lines.append("%s scouts ahead (%d) and learns nothing." % [name, r[1]])
+			"Tend":
+				var line := _tend(i, j)
+				if line:
+					lines.append(line)
 			"Repair":
 				if j.armor >= 5:
 					lines.append("%s checks the wagon. It's sound." % name)
@@ -1823,6 +1894,7 @@ func _after_the_night() -> void:
 		if _work[key] == CALL_BACK_TASK and key < KEEPER_TASK:
 			lines.append(_call_back(key, j))
 			break
+	lines.append_array(_tend_after())  # Tend's health, on whoever the night left worst off
 	lines.append_array(Ammo.fletch_party(Run.party))  # arrows whittled by the fire
 	j.rest()
 	lines.append("Dawn. Profile %d. %d Camp Supplies left." % [j.profile, j.supplies])
