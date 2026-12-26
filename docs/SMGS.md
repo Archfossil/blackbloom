@@ -935,6 +935,16 @@ The wiki has no rules for breaking rank, scattering or a wagon being overrun: ev
 - **The way home.** A side path taken is remembered. Walking home, at the fork of the card before it, the fingerpost also offers the old road through the card you went round: one leg instead of the side path's two.
 - **On the chart**, a side path taken shows the card it went round, greyed, below the route, with the old road dashed to it.
 
+## Rulings (2026-12-26, encounters off the road, Journey phase d)
+
+- **Encounters** are about three in ten of the finds off the road, dealt from the card's seed like any find, so the same ones are there both ways. Beaten, they stay beaten; a fight there counts towards the day's road Experience.
+- **Prowlers.** One wolf (forest) or giant rat (field) at a half-eaten mule by an overturned cart, two at night. They keep to their kill until they see a hero, then come; wolves scatter once half are down. Afterwards the cart's load has coin and a low Treasure.
+- **Wayfarers.** Pilgrims, a pedlar or a family under a banner, by Day or Twilight only (at night they won't answer). Hailed, their mood is d6 plus the Profile. Friendly: they say what the next card is and sell Camp Supplies; Lost, they read one way out with +5. Wary: nothing. Shady or hostile: they were bandits' scouts, and two bandits attack.
+- **Bandit camps.** Two or three bandits at a lookout platform. If they see you first they attack; hail them first and it's a parley. Beaten, their camp has coin and a Treasure. Let past, robbing them is still a choice, and the fight with it.
+- **Grave mounds**, in open country only: PER (Investigation) against 13 finds coin and an Heirloom. Dug at night, two to five skeletons get up out of it.
+- **On the road.** One card in four has someone on the road ahead of the wagon: prowlers or wayfarers (beasts only at night). Beasts on the road stop the wagon.
+- **Lost areas** have prowlers, wayfarers and bandit camps among their finds, never mounds.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -999,5 +1009,5 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - Rituals: Disenchant Magic Item (no magic items yet), finding ritual books as treasure, and copying rituals into books or onto scrolls. The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose) and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
 - Town: Quarters between Terms, Promotions at Work, a Temple's Caretaker for Recovery, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.
-- The Journey (being rebuilt in phases, see its Rulings): more finds and encounters (lone beasts and travellers on the footpaths). Also the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf, The Thing in the Wolfswood and the Unicorn, the Grove's mana for druids, a Negotiator recruiting travellers as crew, Wayfarers turning hostile, Officers who are Followers, upgrades, Convoys, crew loss, and the biome decks beyond the River Road's three cards.
+- The Journey (being rebuilt in phases, see its Rulings): the cards and biomes still missing. Also the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf, The Thing in the Wolfswood and the Unicorn, the Grove's mana for druids, a Negotiator recruiting travellers as crew, Officers who are Followers, upgrades, Convoys, crew loss, and the biome decks beyond the River Road's three cards.
 - Balance (2026-12-21): an AI party of four wins 10 runs of the endless dungeon in 12. The barrow (2026-12-22, starting at Tension 40) is easier: 12 in 12, and 11 in 12 if they arrive late (Tension 60, a patrol due). Fernhollow's cellar too: 8 in 8, and 4 in 4 late. Every loss in the endless dungeon is in the last node. Small samples, the same seed can end differently, and an AI party isn't a player.

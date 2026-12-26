@@ -84,6 +84,8 @@ var double := false
 var hurried := false
 ## What's been taken off the road, by card: the side pieces' finds already found.
 var taken := {}
+## Encounters off the road dealt with, by card: the side pieces whose beasts or bandits are dead or gone.
+var beaten := {}
 ## Lost: how many Lost areas in a row the Caravan has wandered through (0: on the road).
 var lost := 0
 ## Where the Caravan wandered off the road, for the chart: [[cards walked by then, Lost areas]].

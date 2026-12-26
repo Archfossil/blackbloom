@@ -45,8 +45,9 @@ static func quality_for(rng: RandomNumberGenerator, tension: float) -> String:
 
 
 ## [name, type, quality]
-static func roll(rng: RandomNumberGenerator, tension: float) -> Array:
-	var type := TYPES[rng.randi_range(0, TYPES.size() - 1)]
+## of_type: one of TYPES, for a find that always holds that kind of thing (a grave's Heirloom); "" for any.
+static func roll(rng: RandomNumberGenerator, tension: float, of_type := "") -> Array:
+	var type := of_type if of_type != "" else TYPES[rng.randi_range(0, TYPES.size() - 1)]
 	var quality := quality_for(rng, tension)
 	var names: Array = NAMES[type]
 	var noun: String = names[rng.randi_range(0, names.size() - 1)]

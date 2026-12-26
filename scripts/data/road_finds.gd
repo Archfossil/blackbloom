@@ -21,7 +21,18 @@ const DATA := {
 		"text": "Someone left in a hurry: a cold fire, a fallen tent, sacks. Maybe something worth having, maybe a snare."},
 	"ruin": {"name": "Ruin cache", "lure": "a broken tower", "words": "Hold to search the stones", "forest": 1, "field": 2,
 		"text": "Old stones, and a gap where something was hidden. Hidden things are often trapped (PER (Awareness), DC 13)."},
+	# Encounters: something alive out there, about three draws in ten.
+	"prowlers": {"name": "Carcass", "lure": "an overturned cart", "words": "Hold to search the carcass", "forest": 3, "field": 2,
+		"text": "A cart on its side, and what's left of the mule that pulled it. Whatever ate it is close."},
+	"wayfarers": {"name": "Wayfarers", "lure": "a banner on a pole", "words": "Hold to hail the wayfarers", "forest": 1, "field": 2,
+		"text": "Travellers resting off the road under a banner. They watch you come."},
+	"bandits": {"name": "Bandit camp", "lure": "a lookout platform", "words": "Hold to search the bandits' camp", "forest": 2, "field": 1,
+		"text": "A platform on poles, a fire pit and bedrolls: someone watches the road from here."},
+	"mound": {"name": "Grave mound", "lure": "a crooked stone", "words": "Hold to search the mound", "forest": 0, "field": 2,
+		"text": "A long low mound with a stone leaning on it. Old dead, and old dead are buried with things (PER (Investigation), DC 13)."},
 }
+## The kinds with something alive at them, fought or talked to before they're found.
+const ENCOUNTERS: Array[String] = ["prowlers", "wayfarers", "bandits"]
 const HERB_AFFINITIES: Array[String] = ["Body", "Toxic", "Earth", "Air"]
 const HERB_DC := 10
 const CLIMB_DC := 10
@@ -36,10 +47,26 @@ const SHRINE_HEAL := 0.25         ## a share of everyone's health
 const HURT := 0.12                ## a share of health a snare, a trap or a fall takes
 const TREASURE_TENSION := 15.0    ## finds off the road are from the low end of the Treasure table
 const DEN_BEAST := {"forest": "wolf", "field": "giant_rat"}
+const PROWLERS_NIGHT := 2         ## one prowler at the carcass by day, a pair at night
+const CARCASS_COIN := Vector2i(3, 15)
+const BANDITS := Vector2i(2, 3)   ## at the camp
+const BANDIT_COIN := Vector2i(10, 30)
+const BANDIT_SCOUTS := 2          ## wayfarers who turn out to be bandits' scouts
+const MOUND_DC := 13
+const MOUND_COIN := Vector2i(5, 20)
+const MOUND_DEAD := Vector2i(2, 5)  ## skeletons out of a mound searched at night
+const WAYFARER_READ := 5          ## friendly wayfarers in a Lost area read one way out, with this much more
+const WAYFARER_PRICE := 5         ## coin for WAYFARER_SUPPLIES Camp Supplies
+const WAYFARER_SUPPLIES := 10
+const WANDERER_CHANCE := 0.25     ## a card's road has someone on it ahead of the wagon
+## Who the wayfarers are: [name, coats]. The last coat is a child's.
+const WAYFARER_KINDS := [["Pilgrims", ["c8c0a8", "a89c80", "8a8070"]], ["A pedlar", ["6a3a5a", "8a6a3a"]],
+	["A family", ["5a6a8a", "8a5a4a", "a08060"]]]
 
 
 ## Off the road and Lost, what turns up: high ground to see from, others who lost their way, beasts' places.
-const LOST_WEIGHTS := {"vantage": 3, "traveller": 3, "camp": 2, "den": 2, "herbs": 2, "hermit": 1, "shrine": 1, "ruin": 1}
+const LOST_WEIGHTS := {"vantage": 3, "traveller": 3, "camp": 2, "den": 2, "herbs": 2, "hermit": 1, "shrine": 1, "ruin": 1,
+	"prowlers": 2, "wayfarers": 2, "bandits": 1}
 ## The signs at a Lost area's ways out: what each is, as the reading names it.
 const SIGN_NAME := {"cairn": "the cairn", "blazed_tree": "the blazed tree", "stream": "the stream", "smoke": "the smoke",
 	"birds": "the birds", "antlers": "the antlered post"}
@@ -175,6 +202,36 @@ static func lure(kind: String, night: bool) -> Node3D:
 			_box(root, Vector3(2.4, 6.0, 2.4), Vector3(0, 3.0, -1.2), Color("7a7468"))
 			_box(root, Vector3(1.2, 1.4, 1.2), Vector3(0.6, 6.7, -0.6), Color("7a7468"))
 			_box(root, Vector3(0.8, 0.5, 0.8), Vector3(1.6, 0.25, 0.4), Color("7a7468"))
+		"prowlers":
+			var bed := _box(root, Vector3(1.8, 0.9, 3.0), Vector3(0, 1.0, -1.2), Color("6b4a2b"))
+			bed.rotation.z = 1.35
+			for s: float in [-1.0, 1.0]:
+				var wheel := _box(root, Vector3(0.15, 1.4, 1.4), Vector3(1.0, 2.0, -1.2 + 1.1 * s), Color("4a3828"))
+				wheel.rotation.x = 0.785
+			_box(root, Vector3(0.6, 2.6, 0.12), Vector3(0, 1.4, 0.6), Color("4a3828")).rotation.x = 0.3  # the shaft, up in the air
+			_box(root, Vector3(1.5, 0.45, 0.7), Vector3(-1.2, 0.22, 1.2), Color("6a4a3a"))  # the mule
+			for i in 4:
+				_box(root, Vector3(0.08, 0.4, 0.08), Vector3(-1.6 + 0.25 * i, 0.5, 1.2), Color("d8d0c0")).rotation.z = 0.3
+		"wayfarers":
+			_box(root, Vector3(0.14, 6.0, 0.14), Vector3(0, 3.0, 0), Color("6b4a2b"))
+			_box(root, Vector3(1.5, 0.1, 0.1), Vector3(0.0, 5.8, 0), Color("6b4a2b"))
+			_box(spin, Vector3(1.3, 2.0, 0.05), Vector3(0, 4.7, 0), Color("2f5a8a"))
+			_box(spin, Vector3(0.5, 0.5, 0.06), Vector3(0, 4.9, 0), Color("e8d070"))
+			_box(root, Vector3(1.6, 0.5, 1.0), Vector3(1.6, 0.25, 0.4), Color("8a7a5a"))  # their bundles
+		"bandits":
+			for x: float in [-1.0, 1.0]:
+				for z: float in [-1.0, 1.0]:
+					_box(root, Vector3(0.2, 4.4, 0.2), Vector3(1.0 * x, 2.2, -1.5 + 1.0 * z), Color("5a4030"))
+			_box(root, Vector3(2.6, 0.15, 2.6), Vector3(0, 4.4, -1.5), Color("6b4a2b"))
+			_box(root, Vector3(2.6, 0.7, 0.1), Vector3(0, 4.85, -0.25), Color("6b4a2b"))
+			_box(root, Vector3(0.1, 3.0, 0.4), Vector3(1.3, 1.9, -0.2), Color("6b4a2b")).rotation.x = -0.3  # the ladder
+			_box(root, Vector3(0.9, 0.2, 0.9), Vector3(0.0, 0.1, 1.4), Color("2a2420"))  # a fire pit
+			_box(root, Vector3(0.7, 0.12, 1.8), Vector3(-1.8, 0.06, 1.0), Color("7a6a50"))
+		"mound":
+			_box(root, Vector3(3.2, 0.9, 6.0), Vector3(0, 0.3, -1.6), Color("5a6a3a"))
+			_box(root, Vector3(2.2, 0.6, 4.6), Vector3(0, 0.8, -1.6), Color("62723f"))
+			var stone := _box(root, Vector3(0.9, 3.8, 0.4), Vector3(0.3, 2.0, 1.2), Color("8a867c"))
+			stone.rotation.z = -0.28
 	if night and kind == "shrine":
 		var glow := OmniLight3D.new()
 		glow.light_color = Color("c8d0ff")

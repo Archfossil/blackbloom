@@ -21,6 +21,7 @@ var parley_spent := false        ## one conversation per pack, or one treat offe
 var soothed := false             ## beasts a Ranger calmed with a treat (Beasts)
 var bonded := false              ## and a Master of Hounds took one of them home
 var bloodthirsty := false        ## Bloom-touched. Never talks.
+var strikes_first := false       ## see you before you hail them, and they come at you (prowlers, bandits at their camp)
 var level: NodeLevel
 
 var passing := false             ## a patrol on its way through: it walks its route once and leaves
@@ -147,6 +148,9 @@ func standoff_share() -> float:
 
 ## A member has made one of the heroes out.
 func notice(_who: EnemyBrain, hero: Fighter) -> void:
+	if strikes_first and state == State.CALM:
+		turn_hostile(hero)
+		return
 	if state == State.CALM and will_talk() and disposition > CHALLENGE_FLOOR:
 		state = State.WARY
 		_standoff = STANDOFF_TIME + maxf(disposition, 0.0) * 0.1

@@ -115,6 +115,8 @@ func _lost_views(level: LostLevel, id: String) -> void:
 	await shot("%s_5_way_menu" % id)
 	main.resume()
 	for i in level.finds.size():
+		if level.finds[i].get("road", false):
+			continue
 		var lure: Node3D = level.finds[i].lure
 		await _look(hero, cam, lure.global_position + (middle - lure.global_position).normalized() * 7.0, lure.global_position)
 		await shot("%s_6_find_%s" % [id, level.finds[i].kind])
@@ -163,6 +165,8 @@ func _views(level: JourneyLevel, id: String) -> void:
 			await shot("%s_5_side" % id)
 			break
 	for i in level.finds.size():
+		if level.finds[i].get("road", false):
+			continue
 		var lure: Node3D = level.finds[i].lure
 		var host := level.tiles[level.finds[i].tile]
 		var door := Stitcher.door(host, host.entry)

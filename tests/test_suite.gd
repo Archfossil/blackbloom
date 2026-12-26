@@ -30,6 +30,7 @@ const PARTS := {
 	"lost": ["_test_lost_rules", "_test_lost_road"],
 	"break": ["_test_break_rules", "_test_break_rank"],
 	"sideroads": ["_test_side_road_ground", "_test_side_roads"],
+	"encounters": ["_test_encounter_odds", "_test_encounters"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -5685,7 +5686,7 @@ func _test_road_finds() -> void:
 	var j := Run.journey
 	j.now = Journey.Hour.DAY
 	var level := await _road_card(main, "deadfall")
-	check(not level.finds.is_empty() and level.finds.all(func(f: Dictionary) -> bool: return is_instance_valid(f.lure) and f.has("mark")),
+	check(not level.finds.is_empty() and level.finds.all(func(f: Dictionary) -> bool: return (f.get("road", false) or is_instance_valid(f.lure)) and f.has("mark")),
 		"each find has a lure to see from the road and somewhere to stop")
 	check((level.finds[0].lure as Node3D).get_child_count() > 1, "the lure is built")
 	var hero := level.heroes[0]
@@ -5788,6 +5789,175 @@ func _test_caravan_orders() -> void:
 	await ticks(120)
 	check(wagon.along > at + 1.0 and guide.global_position.distance_to(wagon.global_position) < CaravanWagon.NEAR, "with everyone else off exploring, the guide keeps it rolling")
 	check(level.retreat_point().distance_to(wagon.global_position) < 4.0 and not level.retreat_leaves(), "Retreat on the road: back to the wagon, not out of the world")
+	main.queue_free()
+	await ticks(2)
+
+
+func _test_encounter_odds() -> void:
+	section("encounters off the road: how often")
+	for look: String in ["forest", "field"]:
+		var all := 0
+		var met := 0
+		for kind: String in RoadFinds.DATA:
+			all += int(RoadFinds.DATA[kind][look])
+			if kind in RoadFinds.ENCOUNTERS or kind == "mound":
+				met += int(RoadFinds.DATA[kind][look])
+		check(absf(float(met) / all - 0.3) < 0.04, "in the %s, about three finds in ten are encounters (%d of %d)" % [look, met, all])
+	check(int(RoadFinds.DATA.mound.forest) == 0 and not RoadFinds.LOST_WEIGHTS.has("mound"), "grave mounds are in open country, and never Lost")
+	check(RoadFinds.ENCOUNTERS.all(func(k: String) -> bool: return RoadFinds.LOST_WEIGHTS.has(k)), "prowlers, wayfarers and bandits turn up when Lost")
+	var place := JourneyLevel.TILES + "deadfall.tscn"
+	var steady := true
+	for seed_value in 12:
+		var out: Array = (Wilds.plan(seed_value * 17, place, "forest").finds as Array).map(func(f: Dictionary) -> String: return f.kind)
+		var back: Array = (Wilds.plan(seed_value * 17, place, "forest", true).finds as Array).map(func(f: Dictionary) -> String: return f.kind)
+		steady = steady and out == back
+	check(steady, "the same encounters both ways")
+
+
+## Sets find `i` to `kind`, and spawns whoever is at it, as if the ground had been dealt that.
+func _deal_find(level: JourneyLevel, i: int, kind: String) -> Dictionary:
+	var find: Dictionary = level.finds[i]
+	for body: Node3D in find.get("folk", []):
+		body.queue_free()
+	for key: String in ["pack", "folk", "wayfarers"]:
+		find.erase(key)
+	find.kind = kind
+	find.beaten = false
+	level._encounter(find, Transform3D(Basis.IDENTITY, find.at))
+	return find
+
+
+func _test_encounters() -> void:
+	section("encounters off the road")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 21, false)
+	await ticks(2)
+	var j := Run.journey
+	j.now = Journey.Hour.DAY
+	var level := await _road_card(main, "deadfall")
+	var hero := level.heroes[0]
+	var i := 0
+	var find := _deal_find(level, i, "prowlers")
+	var pack: Pack = find.pack
+	check(pack.members.size() == 1 and pack.race == "wolf" and pack.state == Pack.State.CALM and pack.strikes_first,
+		"by day, one wolf at its kill, keeping to it")
+	pack.notice(pack.members[0].brain, hero)
+	check(pack.state == Pack.State.HOSTILE, "once it sees you, it comes")
+	main._on_find(i, hero)
+	await ticks(1)
+	var labels: Array = main._pause_menu.buttons.map(func(e: Array) -> String: return e[0])
+	check(labels == ["Leave it"], "the kill can't be searched with the beast still at it")
+	main.resume()
+	for m in pack.members:
+		m.take_damage(9999.0, hero)
+	await ticks(3)
+	var side := int(find.side)
+	check(find.beaten and j.beaten.get("deadfall", []).has(side), "dead, it stays dead")
+	main._on_find(i, hero)
+	await ticks(1)
+	labels = main._pause_menu.buttons.map(func(e: Array) -> String: return e[0])
+	var coins := Run.coins
+	main._pause_menu.buttons[0][1].call()
+	await ticks(1)
+	check(labels[0] == "Search what was on the cart" and Run.coins > coins and j.taken.get("deadfall", []).has(side), "then the cart's load is yours: coin and something worth having")
+	main.resume()
+
+	find = _deal_find(level, i, "bandits")
+	pack = find.pack
+	check(pack.members.size() >= RoadFinds.BANDITS.x and pack.members.size() <= RoadFinds.BANDITS.y and pack.race == "bandit",
+		"a bandit camp: %d bandits on watch" % pack.members.size())
+	pack.state = Pack.State.PACIFIED
+	main._on_find(i, hero)
+	await ticks(1)
+	labels = main._pause_menu.buttons.map(func(e: Array) -> String: return e[0])
+	check("Rob them anyway" in labels, "let past, robbing them is still a choice")
+	main.resume()
+	pack.state = Pack.State.CALM
+	pack.notice(pack.members[0].brain, hero)
+	check(pack.state == Pack.State.HOSTILE, "seen before you hail them, they attack")
+
+	find = _deal_find(level, i, "wayfarers")
+	check(find.has("folk") and (find.folk as Array).size() >= 2 and not find.has("pack"), "wayfarers by day: %s under their banner" % find.get("wayfarers", "?"))
+	j.profile = 30
+	var before := level.packs.size()
+	main._hail_wayfarers(i, hero, 0)
+	await ticks(1)
+	var scouts: Pack = level.packs[-1]
+	check(level.packs.size() == before + 1 and scouts.race == "bandit" and scouts.members.size() == RoadFinds.BANDIT_SCOUTS
+		and scouts.state == Pack.State.HOSTILE and not find.has("folk"), "hostile, they were bandits' scouts, and they draw")
+	main.resume()
+	find = _deal_find(level, i, "wayfarers")
+	j.profile = -30
+	j.known = 0
+	var next: String = j.deck[0] if not j.deck.is_empty() else ""
+	main._hail_wayfarers(i, hero, 0)
+	await ticks(1)
+	labels = main._pause_menu.buttons.map(func(e: Array) -> String: return e[0])
+	check(next == "" or j.known == 1, "friendly, they say what's down the road")
+	check(Run.coins < RoadFinds.WAYFARER_PRICE or labels.any(func(l: String) -> bool: return l.begins_with("Buy")), "and they'll trade")
+	main.resume()
+	j.profile = 3
+
+	level.finds[i].kind = "mound"
+	before = level.packs.size()
+	main._search_mound(i, hero, 0)
+	await ticks(1)
+	check(level.packs.size() == before, "a mound dug by day: no one gets up")
+	main.resume()
+
+	j.time = Journey.Hour.NIGHT
+	level = await _road_card(main, "deadfall")
+	hero = level.heroes[0]
+	check(level.hour() == Journey.Hour.NIGHT, "night on the road")
+	check(not level.finds.any(func(f: Dictionary) -> bool: return int(f.side) == side and f.has("pack")), "on another pass the beaten stay beaten")
+	var other := 1 if level.finds.size() > 1 and int(level.finds[0].side) == side else 0
+	find = _deal_find(level, other, "prowlers")
+	check((find.pack as Pack).members.size() == RoadFinds.PROWLERS_NIGHT, "at night they hunt in pairs")
+	find = _deal_find(level, other, "wayfarers")
+	main._on_find(other, hero)
+	await ticks(1)
+	labels = main._pause_menu.buttons.map(func(e: Array) -> String: return e[0])
+	check(not find.has("folk") and not "Hail them" in labels, "wayfarers don't answer strangers in the dark")
+	main.resume()
+	level.finds[other].kind = "mound"
+	before = level.packs.size()
+	main._search_mound(other, hero, 0)
+	await ticks(1)
+	var dead: Pack = level.packs[-1]
+	check(level.packs.size() == before + 1 and dead.members.all(func(m: Fighter) -> bool: return m.id == "skeleton")
+		and dead.members.size() >= RoadFinds.MOUND_DEAD.x and dead.members.size() <= RoadFinds.MOUND_DEAD.y and dead.state == Pack.State.HOSTILE,
+		"a mound dug at night: %d of its dead get up" % dead.members.size())
+	main.resume()
+
+	# Someone on the road, ahead of the wagon.
+	var met := 0
+	var tries := 200
+	var right := true
+	var keep: Array = level.finds.duplicate()
+	for s in tries:
+		level.finds = keep.duplicate()
+		level.info.seed = s
+		level._wanderer(level.tiles)
+		if level.finds.size() > keep.size():
+			met += 1
+			var w: Dictionary = level.finds[-1]
+			right = right and w.road and int(w.tile) < level._event and not (level.tiles[w.tile] as Stitcher.Placed).branch and w.kind == "prowlers"
+	check(met > tries * 0.12 and met < tries * 0.35, "about one card in four has someone on the road (%d of %d)" % [met, tries])
+	check(right, "ahead of the card's place, on the road; at night, only beasts")
+	level.finds = keep
+	var road_find := {"tile": 1, "side": JourneyLevel.ROAD_SIDE, "kind": "prowlers", "road": true}
+	level.finds.append(road_find)
+	var spot: Transform3D = level.tiles[1].at * Transform3D(Basis.IDENTITY, Vector3(JourneyLevel.WANDERER_ASIDE, 0, 0))
+	road_find.at = level._ground(spot.origin)
+	road_find.beaten = false
+	level._encounter(road_find, spot)
+	var prowlers: Pack = road_find.pack
+	prowlers.turn_hostile(hero)
+	level.wagon.global_position = road_find.at
+	check(level.wagon._fight_near(), "beasts on the road stop the wagon")
 	main.queue_free()
 	await ticks(2)
 

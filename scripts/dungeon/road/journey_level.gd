@@ -120,7 +120,22 @@ func _lay_out() -> Array[Stitcher.Placed]:
 	_camp_at = ground.camp
 	ground_card = card
 	finds = (ground.finds as Array).duplicate(true)
+	_wanderer(ground.tiles)
 	return ground.tiles
+
+
+## Someone on the road ahead of the wagon, one card in WANDERER_CHANCE: a beast or two, or wayfarers (never at night).
+## From the leg's seed, so a guest's screen has the same; a find of its own, on a road piece before the card's place.
+func _wanderer(laid: Array) -> void:
+	var roll := RandomNumberGenerator.new()
+	roll.seed = int(info.seed) + 7919
+	if roll.randf() >= RoadFinds.WANDERER_CHANCE or _event < 2:
+		return
+	var tile := roll.randi_range(1, _event - 1)
+	if (laid[tile] as Stitcher.Placed).branch:
+		return
+	var kind := "wayfarers" if roll.randf() < 0.5 and hour() != Journey.Hour.NIGHT else "prowlers"
+	finds.append({"tile": tile, "side": ROAD_SIDE, "kind": kind, "road": true})
 
 
 ## The camp clearing past the far end, or null.
@@ -254,26 +269,95 @@ func _mind_the_riders() -> void:
 
 # --- Things off the road ---
 
+## The side a wanderer on the road is counted as, for what's been dealt with.
+const ROAD_SIDE := 100
+const WANDERER_ASIDE := 3.2  ## how far off the road's middle a wanderer stands
+
+
 func _spawn_finds() -> void:
 	var taken: Array = Run.journey.taken.get(ground_card, []) if Run.journey and ground_card != "" else []
+	var beaten: Array = Run.journey.beaten.get(ground_card, []) if Run.journey and ground_card != "" else []
 	for i in finds.size():
 		var find: Dictionary = finds[i]
 		var placed: Stitcher.Placed = tiles[find.tile]
 		var spot: Transform3D = placed.node.spot("Find1") if placed.node.has_node("Find1") else placed.at
-		var lure := RoadFinds.lure(find.kind, burns_light())
-		add_child(lure)
-		lure.global_transform = Transform3D(spot.basis, _ground(spot.origin))
-		_spinning.append(lure.get_meta("spin"))
-		find.lure = lure
+		if find.get("road", false):
+			if int(find.side) in taken or int(find.side) in beaten:
+				continue  # met already
+			spot = placed.at * Transform3D(Basis.IDENTITY, Vector3(WANDERER_ASIDE, 0, 0))
+		else:
+			var lure := RoadFinds.lure(find.kind, burns_light())
+			add_child(lure)
+			lure.global_transform = Transform3D(spot.basis, _ground(spot.origin))
+			_spinning.append(lure.get_meta("spin"))
+			find.lure = lure
+		find.at = _ground(spot.origin)
 		if int(find.side) in taken:
 			continue  # found already, on the way out
+		find.beaten = int(find.side) in beaten
+		_encounter(find, spot)
 		var mark := RoadMark.new()
 		mark.words = RoadFinds.DATA[find.kind].words
 		mark.radius = 3.0
 		mark.on_use = func(hero: Fighter) -> void: find_requested.emit(i, hero)
 		add_child(mark)
-		mark.global_position = _ground(spot.origin + (placed.at.origin - spot.origin).normalized() * 1.6)
+		var toward_road := placed.at.origin - spot.origin
+		mark.global_position = _ground(spot.origin + (toward_road.normalized() * 1.6 if toward_road.length() > 0.1 else Vector3.ZERO))
 		find.mark = mark
+
+
+## Who's at an encounter: prowlers round their kill, bandits at their platform, wayfarers under their banner.
+## Beasts and bandits are the host's to spawn (a guest's screen gets them as puppets); the wayfarers are only figures.
+func _encounter(find: Dictionary, spot: Transform3D) -> void:
+	if not find.kind in RoadFinds.ENCOUNTERS or find.beaten:
+		return
+	var at: Vector3 = find.at
+	if find.kind == "wayfarers":
+		if hour() == Journey.Hour.NIGHT:
+			return  # bedded down out of sight; they won't answer strangers in the dark
+		var who := RandomNumberGenerator.new()
+		who.seed = int(info.seed) + int(find.side) * 31
+		var kind: Array = RoadFinds.WAYFARER_KINDS[who.randi_range(0, RoadFinds.WAYFARER_KINDS.size() - 1)]
+		find.wayfarers = kind[0]
+		var coats: Array = (kind[1] as Array).map(func(c: String) -> Color: return Color(c))
+		find.folk = _folk_at(Transform3D(spot.basis, _ground(spot.origin + spot.basis.z * 1.8)), coats)
+		return
+	if mirror:
+		return
+	var ids: Array[String] = []
+	var spots: Array = []
+	if find.kind == "prowlers":
+		var id: String = RoadFinds.DEN_BEAST[look()]
+		for k in (RoadFinds.PROWLERS_NIGHT if hour() == Journey.Hour.NIGHT else 1):
+			ids.append(id)
+		spots = [at + spot.basis.x * 1.6 + spot.basis.z * 1.2, at - spot.basis.x * 1.6 + spot.basis.z * 1.6]
+	else:
+		var count := RandomNumberGenerator.new()
+		count.seed = int(info.seed) + int(find.side) * 17
+		for k in count.randi_range(RoadFinds.BANDITS.x, RoadFinds.BANDITS.y):
+			ids.append("bandit")
+		spots = [at + spot.basis.z * 1.6, at + spot.basis.x * 2.0 + spot.basis.z * 0.6, at - spot.basis.x * 2.0 + spot.basis.z * 0.8]
+	var pack := _make_pack(Enemies.DATA[ids[0]].race, ids, spots)
+	pack.strikes_first = true  # see you before you hail them, and they come
+	find.pack = pack
+
+
+## An encounter's beasts or bandits dead or gone: it stays that way, and what they had is yours to search.
+func _encounters_beaten() -> void:
+	for find: Dictionary in finds:
+		var pack: Pack = find.get("pack")
+		if pack == null or find.get("beaten", false):
+			continue
+		_scatter(pack)
+		if not pack.active_members().is_empty():
+			continue
+		find.beaten = true
+		if Run.journey and ground_card != "":
+			if not Run.journey.beaten.has(ground_card):
+				Run.journey.beaten[ground_card] = []
+			Run.journey.beaten[ground_card].append(int(find.side))
+		Events.say("The %s are dead or gone. %s" % [Enemies.PEOPLE[pack.race],
+			"Their kill is there to search." if find.kind == "prowlers" else "Their camp is yours to search."], Color("9fc08a"))
 
 
 ## A find dealt with: it stays dealt with, on the way home too.
@@ -291,7 +375,37 @@ func take_find(index: int) -> void:
 
 ## Where a find is.
 func find_spot(index: int) -> Vector3:
-	return (finds[index].lure as Node3D).global_position
+	return finds[index].at if finds[index].has("at") else (finds[index].lure as Node3D).global_position
+
+
+## Wayfarers who were bandits' scouts: the figures go, and the bandits come at whoever hailed them.
+func scouts_attack(index: int, hero: Fighter) -> Pack:
+	var find: Dictionary = finds[index]
+	for body: Node3D in find.get("folk", []):
+		if is_instance_valid(body):
+			body.queue_free()
+	find.erase("folk")
+	var ids: Array[String] = []
+	for k in RoadFinds.BANDIT_SCOUTS:
+		ids.append("bandit")
+	var at := find_spot(index)
+	var pack := _make_pack(Enemies.DATA["bandit"].race, ids, [at + Vector3(0.8, 0, 0), at - Vector3(0.8, 0, 0)])
+	pack.turn_hostile(hero)
+	return pack
+
+
+## A grave mound searched at night: its dead get up.
+func mound_rises(index: int, hero: Fighter, count: int) -> Pack:
+	var ids: Array[String] = []
+	for k in count:
+		ids.append("skeleton")
+	var at := find_spot(index)
+	var spots: Array = []
+	for k in count:
+		spots.append(at + Vector3(cos(TAU * k / count), 0, sin(TAU * k / count)) * 2.2)
+	var pack := _make_pack(Enemies.DATA["skeleton"].race, ids, spots)
+	pack.turn_hostile(hero)
+	return pack
 
 
 ## The den's beast wakes and comes out at whoever looked in.
@@ -522,9 +636,16 @@ func _mark(spot: String, what: String, words: String, fire := false, shift := Ve
 
 ## People who aren't fighters: a few greybox figures standing about.
 func _folk(around: Transform3D, coats: Array) -> void:
+	_folk_at(around, coats)
+
+
+## The figures, handed back.
+func _folk_at(around: Transform3D, coats: Array) -> Array[Node3D]:
+	var bodies: Array[Node3D] = []
 	for i in coats.size():
 		var body := Node3D.new()
 		add_child(body)
+		bodies.append(body)
 		body.global_transform = around * Transform3D(Basis.IDENTITY, Vector3(-0.9 + 0.9 * i, 0, -0.4 * (i % 2)))
 		var small := 0.65 if i == coats.size() - 1 else 1.0  # and a child
 		for part: Array in [[Vector3(0.45, 0.75, 0.3), Vector3(0, 1.15, 0), coats[i]], [Vector3(0.3, 0.3, 0.3), Vector3(0, 1.7, 0), Color("c8a080")],
@@ -538,6 +659,7 @@ func _folk(around: Transform3D, coats: Array) -> void:
 			mat.albedo_color = part[2]
 			mesh.material_override = mat
 			body.add_child(mesh)
+	return bodies
 
 
 func _spawn_packs() -> void:
@@ -619,6 +741,7 @@ func blocked() -> bool:
 
 
 func _check_secured() -> void:
+	_encounters_beaten()
 	if raiders and raiders.active_members().is_empty() and not Run.journey.done.has("raided"):
 		Run.journey.done.append("raided")
 		Events.say("The %s are dead or gone" % Enemies.PEOPLE[raiders.race], Color("9fc08a"))

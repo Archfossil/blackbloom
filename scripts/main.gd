@@ -1514,8 +1514,102 @@ func _on_find(index: int, hero: Fighter) -> void:
 			entries.append(["Search the camp", _search_camp.bind(index, hero, who)])
 		"ruin":
 			entries.append(["Search the stones", _search_ruin.bind(index, hero, who)])
+		"prowlers", "bandits":
+			var pack: Pack = find.get("pack")
+			if pack and not pack.active_members().is_empty():
+				if pack.state == Pack.State.PACIFIED:
+					lines = ["They let you pass. Their camp is still theirs, and they're watching you look at it."] as Array[String]
+					entries.append(["Rob them anyway", func() -> void: pack.turn_hostile(hero)])
+				else:
+					lines = ["Not with them still here." if kind == "bandits" else "Not with the beasts still at their kill."] as Array[String]
+			else:
+				entries.append(["Search it" if kind == "bandits" else "Search what was on the cart", _search_encounter.bind(index, hero)])
+		"wayfarers":
+			if (level as JourneyLevel).hour() == Journey.Hour.NIGHT or not find.has("folk"):
+				lines = ["The banner's there, and bundles under it, but no one answers. They've bedded down somewhere out of sight, and won't open up to strangers in the dark."] as Array[String]
+			else:
+				lines = ["%s, resting off the road under a banner. They watch you come." % find.wayfarers] as Array[String]
+				entries.append(["Hail them", _hail_wayfarers.bind(index, hero, who)])
+		"mound":
+			entries.append(["Search the mound (%s)" % Journey.bonus_text(Run.party[who].data, "PER (Investigation)") if who >= 0 and who < Run.party.size() else "Search the mound",
+				_search_mound.bind(index, hero, who)])
 	entries.append(["Leave it", func() -> void: pass])
 	_ask(data.name, lines, entries)
+
+
+## Prowlers' kill or the bandits' camp, once they're dead or gone: coin and something worth having.
+func _search_encounter(index: int, hero: Fighter) -> void:
+	var level := _level as JourneyLevel
+	var j := Run.journey
+	var kind: String = level.finds[index].kind
+	level.take_find(index)
+	var span: Vector2i = RoadFinds.CARCASS_COIN if kind == "prowlers" else RoadFinds.BANDIT_COIN
+	var coin := j.rng.randi_range(span.x, span.y)
+	Run.coins += coin
+	var piece := _find_treasure(level, hero, level.find_spot(index))
+	_tell(RoadFinds.DATA[kind].name, ["%s, and %d coin: %s." % ["In the spilled load" if kind == "prowlers" else "Under the bedrolls", coin, piece]] as Array[String])
+
+
+## Wayfarers: their mood is the die plus your Profile. Friendly, they talk and trade; wary, they don't; worse, they
+## were never wayfarers.
+func _hail_wayfarers(index: int, hero: Fighter, who: int) -> void:
+	var level := _level as JourneyLevel
+	var j := Run.journey
+	var find: Dictionary = level.finds[index]
+	var them: String = find.wayfarers
+	level.take_find(index)
+	var total := j.disposition(6)
+	var mood := Journey.disposition_name(total)
+	var lines: Array[String] = []
+	var entries: Array = []
+	match mood:
+		"friendly":
+			lines.append("\"Well met.\" They're glad of a friendly face (%d, friendly)." % total)
+			if level is LostLevel:
+				var lost := level as LostLevel
+				var k := j.rng.randi_range(0, lost.ways.size() - 1)
+				var result := j.hero_test(maxi(who, 0), SURVIVAL, 0)
+				lost.read_way(k, maxi(who, 0), int(result[1]) + RoadFinds.WAYFARER_READ, j.rng)
+				lines.append("They came in past %s, and tell %s how it went (%d, +%d): %s." % [RoadFinds.SIGN_NAME[lost.ways[k].sign],
+					hero.display_name, result[1], RoadFinds.WAYFARER_READ, LostLevel.odds_text(lost.ways[k])])
+			elif not j.deck.is_empty() and j.known == 0:
+				j.known = 1
+				var next: Dictionary = JourneyCards.DATA[j.deck[0]]
+				lines.append("\"Where you're going? We came that way. %s.\" Next: %s (%s, Rank %d)." % [next.text, next.name, next.suit, next.rank])
+			if Run.coins >= RoadFinds.WAYFARER_PRICE:
+				entries.append(["Buy %d Camp Supplies for %d coin" % [RoadFinds.WAYFARER_SUPPLIES, RoadFinds.WAYFARER_PRICE], func() -> void:
+					Run.coins -= RoadFinds.WAYFARER_PRICE
+					j.supplies += RoadFinds.WAYFARER_SUPPLIES
+					_tell(them, ["They're glad to lighten their bundles."] as Array[String])])
+		"wary":
+			lines.append("They keep their hands near their sticks and say nothing worth hearing (%d, wary)." % total)
+		_:
+			lines.append("Too many questions about your wagon, and a whistle (%d, %s): they were watching the road for bandits." % [total, mood])
+			level.scouts_attack(index, hero)
+	entries.append(["Go on", func() -> void: pass])
+	_ask(them, lines, entries)
+
+
+## A grave mound: the old dead were buried with things. Dig at night and they get up.
+func _search_mound(index: int, hero: Fighter, who: int) -> void:
+	var level := _level as JourneyLevel
+	var j := Run.journey
+	level.take_find(index)
+	var result := j.hero_test(maxi(who, 0), "PER (Investigation)", RoadFinds.MOUND_DC)
+	var lines: Array[String] = []
+	if result[0]:
+		var coin := j.rng.randi_range(RoadFinds.MOUND_COIN.x, RoadFinds.MOUND_COIN.y)
+		Run.coins += coin
+		var found := Treasure.roll(j.rng, RoadFinds.TREASURE_TENSION, "Heirlooms")
+		level.stow({"kind": "treasure", "name": found[0], "type": found[1], "quality": found[2]}, hero, level.find_spot(index))
+		lines.append("%s finds where the grave was cut (%d): %d coin, and %s (%s)." % [hero.display_name, result[1], coin, found[0], found[2]])
+	else:
+		lines.append("%s digs, and finds earth and roots (%d)." % [hero.display_name, result[1]])
+	if level.hour() == Journey.Hour.NIGHT:
+		var count := j.rng.randi_range(RoadFinds.MOUND_DEAD.x, RoadFinds.MOUND_DEAD.y)
+		level.mound_rises(index, hero, count)
+		lines.append("The mound shifts. Bones come up through the turf: %d of them, and they've been waiting." % count)
+	_tell("Grave mound", lines)
 
 
 func _find_treasure(level: JourneyLevel, hero: Fighter, at: Vector3) -> String:
