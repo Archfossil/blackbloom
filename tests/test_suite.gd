@@ -27,7 +27,7 @@ const PARTS := {
 	"journey": ["_test_journey_rules", "_test_journey_road"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
-	"omen": ["_test_omen_moves", "_test_monster_traits"],
+	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
 	"elites": ["_test_elite_rules", "_test_elites_in_play"],
 	"beasts": ["_test_beasts_sheet", "_test_beasts_level", "_test_beasts_town"],
 	"heights": ["_test_falls", "_test_ramps"],
@@ -7854,6 +7854,35 @@ func _test_alchemy_fight() -> void:
 	check(Alchemy.wants_drink(hero), "a companion drinks below a third of its health")
 	hero.hp = hero.max_hp * 0.9
 	check(not Alchemy.wants_drink(hero), "not when it's nearly whole")
+	arena.queue_free()
+
+
+func _test_resists_mundane() -> void:
+	section("resistance to ordinary weapons")
+	var wraith: Dictionary = Rulebook.monsters()["Wraith"]
+	check("Slash" in wraith.resists_mundane and not wraith.get("silver_bites", false), "a Wraith shrugs off ordinary weapons")
+	check(Rulebook.monsters()["Werewolf"].get("silver_bites", false), "a Werewolf's can be got past with silver too")
+	var arena := _arena()
+	var hero := _hero_of(arena, "Tiriande Human")
+	var foe := _dummy(arena, Vector3(0, 0, -1.4))
+	await ticks(2)
+	foe.data = foe.data.duplicate(true)
+	foe.data["resists_mundane"] = ["Crush", "Pierce", "Slash", "Rend"]
+	check(is_equal_approx(foe.type_share("Slash", hero), 0.5) and is_equal_approx(foe.type_share("Radiant", hero), 1.0), "a plain blade: half; Radiant: all of it")
+	hero.add_effect("sacred_weapon", 5.0)
+	check(is_equal_approx(foe.type_share("Slash", hero), 1.0), "Sacred Weapon makes the blade magic")
+	hero.effects.erase("sacred_weapon")
+	hero.oil = {"affinity": "Cold", "quality": "Low"}
+	check(is_equal_approx(foe.type_share("Slash", hero), 1.0), "so does a Weapon Oil")
+	hero.oil = {}
+	var hp := foe.hp
+	foe.take_damage(100.0, hero, "Crush")
+	var plain := hp - foe.hp
+	hp = foe.hp
+	foe.take_magic(100.0, hero, "Crush")
+	check(hp - foe.hp > plain * 1.8, "a spell's Crush gets through where a hammer's doesn't")
+	foe.data["silver_bites"] = true
+	check(ClassFeatures.lore(foe).contains("ordinary weapons") and ClassFeatures.lore(foe).contains("silver"), "Monster Lore says so")
 	arena.queue_free()
 
 

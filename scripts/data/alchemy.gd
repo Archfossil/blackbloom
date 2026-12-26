@@ -347,7 +347,7 @@ static func oiled(source: Fighter, foe: Fighter, swing: Attack) -> void:
 	var affinity := String(source.oil.affinity)
 	var die := empower(String(source.oil.quality))
 	source.oil = {}
-	foe.take_damage(die * (2.0 if affinity == "Metal" else 1.0), source, AFFINITIES[affinity].type)
+	foe.take_magic(die * (2.0 if affinity == "Metal" else 1.0), source, AFFINITIES[affinity].type)
 	Events.feature_used.emit(source, foe, affinity.to_upper() + " OIL", COLOR)
 	affect(source, foe, affinity, die)
 
@@ -503,7 +503,7 @@ static func empowers(source: Fighter, foe: Fighter) -> void:
 	var affinity := String(source.reagent.affinity)
 	var quality := String(source.reagent.quality)
 	_burn(source)
-	foe.take_damage(empower(quality), source, AFFINITIES[affinity].type)
+	foe.take_magic(empower(quality), source, AFFINITIES[affinity].type)
 	Events.feature_used.emit(source, foe, affinity.to_upper() + " REAGENT", COLOR)
 	if quality == "Amazing":
 		affect(source, foe, affinity, empower(quality), 1.5)

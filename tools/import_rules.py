@@ -260,6 +260,8 @@ def reactions(text):
             kinds = [d for d in DAMAGE if re.search(r"\b%s\b" % d, plain(part))]
             if kinds:
                 out.setdefault(label.lower() + ("_mundane" if "unless" in part else ""), []).extend(kinds)
+                if "unless" in part and "silvered" in part:
+                    out["silver_bites"] = True  # a silvered weapon gets through as well as magic
     return out
 
 

@@ -1234,7 +1234,7 @@ static func _mirage(f: Fighter) -> void:
 			f.add_effect("desert_fire", ROUND)
 		"mountain":
 			for foe in AbilityRunner.foes_within(f, BESIDE):
-				foe.take_damage(4.5 * point, f, "Crush")
+				foe.take_magic(4.5 * point, f, "Crush")
 				knock_down(f, foe, "MOUNTAIN")
 		"storm":
 			_storm(f, from, 3.5 * point)

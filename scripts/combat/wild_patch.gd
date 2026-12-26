@@ -101,5 +101,5 @@ func _physics_process(delta: float) -> void:
 		walk[0] = at
 		while walk[1] >= SPIKE_STEP and foe.is_up():
 			walk[1] -= SPIKE_STEP
-			foe.take_damage(SPIKE_DIE * HeroKits.HP_SCALE * caster.vigour(), caster, "Pierce")
+			foe.take_magic(SPIKE_DIE * HeroKits.HP_SCALE * caster.vigour(), caster, "Pierce")
 		_walked[foe] = walk

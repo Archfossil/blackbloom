@@ -788,6 +788,15 @@ The wiki names an Inquisitor lifestyle only in the Dead Drops trait, so this one
 9. Out: the GM's own Omen on rolls, and starting Omen equal to the players.
 - **Builds:** Omen now carries from one town's dungeon to the next instead of being cleared on the road between, so Omen spent on the way waits for the next dungeon. "Everything it holds" still buys each of the dungeon's four purchases at most once a node, 5 Omen in all.
 
+## Rulings (2026-12-25, resistances that magic gets round)
+
+1. The rule is wired now and tested on a stand-in. No new monster comes with it.
+2. Magical: spells and cantrips, Spirit Weapon, a weapon under Sacred Weapon or Searing Smite, a hit with a Weapon Oil, reagent damage, the Silvered arrow, and heritage magic. Not magical: plain weapon blows and natural weapons.
+3. The importer records "or silvered" on its own, so silver gets through the Werewolf and the Vampire.
+4. The grey RESISTS word shows over the monster, and Monster Lore says it "shrugs off ordinary weapons".
+5. Companions are unchanged.
+- **Builds:** an ordinary blow of a type the monster resists this way does half. Slayer's Mark on its quarry and anything that already pierces resistance (Heavy Weapon Mastery) still get through.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -844,7 +853,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 
 ## Not in yet
 
-- Resistances that magic gets round are imported (`resists_mundane`) but not used. Elite sections that need a monster not in the game yet.
+- Elite sections that need a monster not in the game yet.
 - Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class) and Hybrid Class (with levels past 5). Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. A fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
 - Alchemy: Crafting and Enchantments with materials, the Alchemy lifestyle, Cultivate Ingredients, the Herbalist crew post, blade poisons.

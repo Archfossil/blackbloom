@@ -277,8 +277,9 @@ static func _build(entry: Dictionary) -> Dictionary:
 		out.look.eyes = ELITE_EYES
 	out["level"] = float(stats.level)
 	out["atk"] = int(stats.atk)
-	for reaction: String in ["vulnerable", "resists", "immune"]:
+	for reaction: String in ["vulnerable", "resists", "immune", "resists_mundane"]:
 		out[reaction] = stats.get(reaction, [])
+	out["silver_bites"] = stats.get("silver_bites", false)  # a silvered weapon gets past resists_mundane too
 	out["harvest"] = stats.get("harvest", [])  # its Spoils: Affinity Materials (Alchemy)
 	out["harvest_best"] = stats.get("harvest_best", "Junk")
 	return out

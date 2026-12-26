@@ -164,6 +164,8 @@ static func lore(foe: Fighter) -> String:
 		var types: Array = foe.data.get(pair[0], [])
 		if not types.is_empty():
 			parts.append("%s %s" % [pair[1], ", ".join(types)])
+	if not Array(foe.data.get("resists_mundane", [])).is_empty():
+		parts.append("shrugs off ordinary weapons (magic gets through%s)" % (", and silver" if foe.data.get("silver_bites", false) else ""))
 	var kind := kind_of(foe.data)
 	return "%s%s: %s." % [foe.display_name, " (%s)" % kind if kind else "", "; ".join(parts) if parts else "nothing it shrugs off, nothing it fears"]
 

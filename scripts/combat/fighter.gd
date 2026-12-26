@@ -122,6 +122,7 @@ var moved_recent := 0.0          ## metres in about the last second: Mounted Rai
 var oil := {}                    ## a Weapon Oil on the weapon in hand (Alchemy): {affinity, quality}, until the next hit
 var reagent := {}                ## a Reagent at the belt (Alchemy), for the next spell that counts
 var _in_swing := false           ## taking a weapon blow's own damage: no Reagent comes of it
+var _magic := false              ## taking damage from magic (take_magic): past a resistance to ordinary weapons
 ## A Follower who fights (Followers): their entry in Run.crew.followers, shared, so Loyalty lands there. {} for anyone else.
 var follower := {}
 var lurking := false             ## looks like a stain on the floor. Nobody can see it, so nobody can aim at it.
@@ -1406,6 +1407,23 @@ func _taken_from(type: String, source: Fighter) -> float:
 	return share
 
 
+## Damage that magic does: spells, a Weapon Oil or Reagent, heritage magic. It gets past `resists_mundane`.
+func take_magic(amount: float, source: Fighter = null, type := "") -> void:
+	var was := _magic
+	_magic = true
+	take_damage(amount, source, type)
+	_magic = was
+
+
+## Is this damage magical? Only Crush, Pierce, Slash and Rend ask. Spells and heritage magic come through
+## take_magic; a weapon is magical while Sacred Weapon or Searing Smite is on it, or it carries an oil; a
+## Silvered arrow is magic too.
+func _magical(source: Fighter) -> bool:
+	if _magic or has_effect("silvered"):
+		return true
+	return source != null and (source.has_effect("sacred_weapon") or source.has_effect("searing") or not source.oil.is_empty())
+
+
 ## How much of a blow of this type gets through: 0 immune, 0.5 resisted, 2 vulnerable. Says nothing.
 func type_share(type: String, source: Fighter) -> float:
 	if type in data.get("immune", []):
@@ -1416,6 +1434,9 @@ func type_share(type: String, source: Fighter) -> float:
 		return 0.5  # Spirit Ward
 	if (type in data.get("resists", []) or type in Materials.resists(self) or type in Heritage.resists(self)) and not has_effect("silvered") and not Talents.pierces(source, type) and not (source and source.singled_out == self and ClassFeatures.slays(source, self)):
 		return 0.5  # the Monster Slayer's mark ignores it
+	if type in data.get("resists_mundane", []) and not _magical(source) and not Talents.pierces(source, type) \
+			and not (source and source.singled_out == self and ClassFeatures.slays(source, self)):
+		return 0.5  # ordinary weapons: a ghost, a wraith, an elemental
 	return 1.0
 
 

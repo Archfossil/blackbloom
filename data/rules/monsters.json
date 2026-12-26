@@ -1149,6 +1149,7 @@
 			"Slash",
 			"Rend"
 		],
+		"silver_bites": true,
 		"harvest": [
 			"Body",
 			"Spirit"
@@ -1745,6 +1746,7 @@
 			"Slash",
 			"Rend"
 		],
+		"silver_bites": true,
 		"immune": [
 			"Toxic"
 		],

@@ -622,10 +622,10 @@ static func _cast(f: Fighter, id: String) -> String:
 			var hurt := (7.0 + roll) * HeroKits.HP_SCALE * f.vigour()
 			for foe: Fighter in foes:
 				glow(f, foe, func(victim: Fighter) -> void:
-					victim.take_damage(hurt, f, "Crush")
+					victim.take_magic(hurt, f, "Crush")
 					victim.velocity += f.global_position.direction_to(victim.global_position) * Vector3(1, 0, 1) * GALE_PUSH * control_share(victim)
 					victim.stagger(0.6 * control_share(victim)),
-					func(victim: Fighter) -> void: victim.take_damage(hurt * 0.5, f, "Crush"))
+					func(victim: Fighter) -> void: victim.take_magic(hurt * 0.5, f, "Crush"))
 		"ground_tremor":
 			var foes := AbilityRunner.foes_within(f, spell.range)
 			if foes.is_empty():
@@ -634,10 +634,10 @@ static func _cast(f: Fighter, id: String) -> String:
 			var hurt := (3.5 + roll) * HeroKits.HP_SCALE * f.vigour()
 			for foe: Fighter in foes:
 				glow(f, foe, func(victim: Fighter) -> void:
-					victim.take_damage(hurt, f, "Crush")
+					victim.take_magic(hurt, f, "Crush")
 					if victim.is_up():
 						victim.stagger(1.5 * control_share(victim)),
-					func(victim: Fighter) -> void: victim.take_damage(hurt * 0.5, f, "Crush"))
+					func(victim: Fighter) -> void: victim.take_magic(hurt * 0.5, f, "Crush"))
 			Events.feature_used.emit(f, f, "GROUND TREMOR", GREEN)
 		"glowmoss_dust":
 			var spot := _spot(f, spell.range)
