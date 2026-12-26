@@ -29,6 +29,7 @@ const PARTS := {
 	"caravan": ["_test_road_finds", "_test_caravan_orders"],
 	"lost": ["_test_lost_rules", "_test_lost_road"],
 	"break": ["_test_break_rules", "_test_break_rank"],
+	"sideroads": ["_test_side_road_ground", "_test_side_roads"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -5531,6 +5532,111 @@ func _test_break_rank() -> void:
 	main._hire_wagon(cost)
 	await ticks(2)
 	check(Run.journey == null and Run.coins == coins - cost, "or back to town to hire another, paid for")
+	main.queue_free()
+	await ticks(2)
+
+
+func _test_side_road_ground() -> void:
+	section("side roads: the ground")
+	var place := JourneyLevel.TILES + "deadfall.tscn"
+	var camp := JourneyLevel.TILES + "forest_camp.tscn"
+	var forked := 0
+	var right := true
+	var same := true
+	for seed_value in 16:
+		var ground := Wilds.plan(seed_value * 17, place, "forest", false, camp, true)
+		if int(ground.fork) < 0:
+			continue
+		forked += 1
+		var chain := int(ground.chain)
+		var fork := int(ground.fork)
+		right = right and fork > int(ground.event) and fork >= chain * 2 / 3 and fork <= chain - 2 \
+			and str(ground.tiles[fork].path).ends_with("_fork.tscn") and (ground.spur as Array).size() in [1, 2]
+		var back := Wilds.plan(seed_value * 17, place, "forest", true, camp, true)
+		same = same and int(back.fork) == chain - 1 - fork and (back.spur as Array).size() == (ground.spur as Array).size()
+		var way := Wilds.spur_way(ground.tiles, fork, ground.spur)
+		var last: Stitcher.Placed = ground.tiles[ground.spur[-1]]
+		right = right and way[-1].distance_to(Stitcher.door(last, last.exit).origin * Vector3(1, 0, 1)) < 0.6
+	check(forked >= 12, "most cards fork (%d of 16)" % forked)
+	check(right, "in the last third, past the card's place, on a fork piece, with a side road of 1 or 2 pieces the wagon can follow")
+	check(same, "the same fork walking home")
+	check(int(Wilds.plan(5, place, "forest", false, camp).fork) == -1, "no side paths on the road, no fork")
+
+
+func _test_side_roads() -> void:
+	section("side roads and footpaths")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 21, false)
+	await ticks(2)
+	var j := Run.journey
+	j.time = Journey.Hour.DAY
+	var place := JourneyLevel.TILES + "deadfall.tscn"
+	var camp := JourneyLevel.TILES + JourneyCards.camp_tile("fernhollow") + ".tscn"
+	for s in 50:
+		if int(Wilds.plan(s, place, "forest", false, camp, true).fork) >= 0:
+			j.grounds["deadfall"] = s
+			break
+	var level := await _road_card(main, "deadfall")
+	check(level.fork_at >= 0 and level.side_road_open() and level.marks.has("fingerpost"), "a fork, and a side road to a fingerpost")
+	check(j.side_offer.size() == 2 and level.marks.has("post") and j.side_offer.all(func(id: String) -> bool:
+		return str(level.marks.post.get_meta("label").text).contains(JourneyCards.DATA[id].name)), "its arms name the two side paths")
+	var trodden := false
+	for placed in level.tiles:
+		if placed.branch:
+			for child in placed.node.get_children():
+				if String(child.name).begins_with("Track") and (child as MeshInstance3D).material_override == load("res://materials/mud.tres"):
+					trodden = true
+	check(trodden, "footpaths: the side ground's tracks are trodden")
+	j.done.append("crossed")
+	main._end_of_card()
+	await ticks(1)
+	check(not main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]) == "Take a side path"), "with a fork, no side path from the chart: the side road is the way")
+	main.resume()
+	main._caravan_orders(level.player)
+	await ticks(1)
+	var turn: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]) == "Take the side road")
+	check(not turn.is_empty(), "an order at the wagon: take the side road")
+	turn[0][1].call()
+	await ticks(1)
+	check(level.on_side_road and level.wagon.road[-1].distance_to(level.marks.fingerpost.global_position * Vector3(1, 0, 1)) < 3.0, "the wagon's way now ends at the fingerpost")
+	check(level.take_side_road(false) and not level.on_side_road and level.take_side_road(true), "and it can turn back, until it's past the fork")
+	level._at_fingerpost()
+	await ticks(1)
+	check(main._pause_menu == null or main._pause_menu.heading != "The fingerpost", "nothing at the fingerpost without the wagon")
+	level.wagon.set_along(level.wagon.length())
+	j.time = Journey.Hour.DAY  # no finding the way by day
+	var next: String = j.deck[0]
+	level._at_fingerpost()
+	await ticks(2)
+	check(main._pause_menu != null and main._pause_menu.heading == "The fingerpost", "with it: the fingerpost's choice")
+	var chosen: String = j.side_offer[0]
+	main._pause_menu.buttons[0][1].call()
+	await ticks(4)
+	for k in 300:
+		if j.behind[-1] == chosen:
+			break
+		await get_tree().process_frame
+	check(j.detours.size() == 1 and j.detours[0].skipped == next and not j.deck.has(next) and j.behind[-1] == chosen,
+		"a side path: the next card set aside, the side card turned over")
+	var chart := RoadChart.make("Test", [] as Array[String], [], j)
+	main._ui.add_child(chart)
+	await ticks(2)
+	check(is_instance_valid(chart), "the chart draws the card gone round")
+	chart.queue_free()
+
+	# Home: the old road through the card skipped, instead of the side path's two.
+	var hidden: String = j.deck[1] if j.deck.size() > 1 else ""
+	j.home = true
+	j.deck.assign([j.detours[0].cards[1], j.detours[0].cards[0], "waystone"])
+	check(j.old_road() == 0 and j.side_road_open(), "walking home, the side road offers the old road")
+	j.take_old_road(0)
+	check(j.deck[0] == next and j.deck.size() == 2 and j.detours.is_empty(), "one leg through the card you went round")
+	j.home = false
+	j.deck.clear()
+	check(not j.side_road_open(), "at the road's end, nothing to go round")
 	main.queue_free()
 	await ticks(2)
 

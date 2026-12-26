@@ -104,6 +104,8 @@ func _draw() -> void:
 	for k in count:
 		var t := float(k + 1) / float(count + 1)
 		_step(_road_point(a, b, t, rect), list[k], k % 2 == 0)
+	for detour: Dictionary in journey.detours:  # side paths taken: the card they went round, off the route
+		_detour(a, b, rect, list, detour)
 	if journey.can_take_side_path():
 		_fork(a, b, rect, count, journey.behind.size())
 	for at: int in journey.breaks:  # where the Caravan broke: a red cross on the road
@@ -175,11 +177,31 @@ func _fork(a: Vector2, b: Vector2, rect: Rect2, count: int, next: int) -> void:
 	var from := _road_point(a, b, float(next + 1) / float(count + 1), rect) - Vector2(0, 24)
 	var offer: Array = journey.side_offer
 	for i in 2:
-		var to := from + Vector2(-34.0 + 68.0 * i, -rect.size.y * 0.32)
+		var to := from + Vector2(-60.0 + 120.0 * i, -rect.size.y * 0.32)
 		draw_dashed_line(from, to, Color(INK, 0.45), 2.0, 6.0)
 		var label := _name(str(offer[i])) if i < offer.size() else "?"
 		Ui.text(self, to + Vector2(0, -6), label, 13, Color(INK, 0.7), Ui.CENTER)
 	Ui.text(self, from + Vector2(0, -rect.size.y * 0.32 - 26.0), "side paths", 13, Color(GOLD, 0.7), Ui.CENTER)
+
+
+## A side path taken: the card it skipped, greyed, below the two it took instead (the side paths' fork is above), with the old road dashed to it.
+func _detour(a: Vector2, b: Vector2, rect: Rect2, list: Array[Dictionary], detour: Dictionary) -> void:
+	var ids: Array = list.map(func(s: Dictionary) -> String: return str(s.id))
+	var k1 := ids.find(detour.cards[0])
+	var k2 := ids.find(detour.cards[1])
+	if k1 < 0 or k2 < 0 or absi(k1 - k2) != 1:
+		return
+	var count := list.size()
+	var lo := mini(k1, k2)
+	var before := a if lo == 0 else _road_point(a, b, float(lo) / float(count + 1), rect)
+	var after := b if lo + 2 >= count else _road_point(a, b, float(lo + 3) / float(count + 1), rect)
+	var mid := _road_point(a, b, float(lo + 1.5) / float(count + 1), rect) + Vector2(0, rect.size.y * 0.3)
+	draw_dashed_line(before, mid, Color(FADED, 0.7), 2.0, 6.0)
+	draw_dashed_line(mid, after, Color(FADED, 0.7), 2.0, 6.0)
+	var card := Rect2(mid - Vector2(12, 17), Vector2(24, 34))
+	draw_rect(card, Color(0.18, 0.15, 0.12))
+	draw_rect(card, Color(FADED, 0.8), false, 1.5)
+	Ui.text(self, mid + Vector2(0, 34), "%s (gone round)" % _name(str(detour.skipped)), 13, FADED, Ui.CENTER)
 
 
 ## Where the Caravan wandered off the road: a dotted scrawl into the margin, a loop for each Lost area,

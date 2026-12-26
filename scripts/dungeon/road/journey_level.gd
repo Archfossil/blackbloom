@@ -16,6 +16,8 @@ signal chart_requested
 signal orders_requested(who: PlayerController)
 ## A hero reached something off the road. index: which of `finds`.
 signal find_requested(index: int, hero: Fighter)
+## Everyone is at the side road's fingerpost with the wagon: choose a side path, or the old road home.
+signal side_road_requested
 ## Break Rank's caught fight is over: everyone caught got away or went down. down: their party indices.
 signal broke_away(down: Array)
 
@@ -52,6 +54,7 @@ static func open_leg(id: String) -> JourneyLevel:
 	if id != "camp":
 		level.info.ground = Run.journey.ground(id)  # the same country both ways
 		level.info.back = Run.journey.home
+		level.info.fork = Run.journey.forks()
 	return level
 
 
@@ -108,9 +111,12 @@ func _lay_out() -> Array[Stitcher.Placed]:
 	if not stitched():
 		return Stitcher.fixed([{"path": _tiles_path() + _tile() + ".tscn", "entry": "DoorS", "exit": "DoorN"}])
 	var camp := TILES + JourneyCards.camp_tile(Run.journey.contract if Run.journey else "") + ".tscn"
-	var ground := Wilds.plan(int(info.ground), _tiles_path() + _tile() + ".tscn", Wilds.look(card), bool(info.get("back", false)), camp)
+	var ground := Wilds.plan(int(info.ground), _tiles_path() + _tile() + ".tscn", Wilds.look(card), bool(info.get("back", false)), camp,
+		bool(info.get("fork", false)))
 	info.chain = ground.chain
 	_event = ground.event
+	fork_at = ground.fork
+	spur.assign(ground.spur)
 	_camp_at = ground.camp
 	ground_card = card
 	finds = (ground.finds as Array).duplicate(true)
@@ -355,6 +361,8 @@ func _seal_doors() -> void:
 				if not index in placed.used or last:
 					if not (placed == tiles[0] and index == placed.entry):
 						_hedge(Stitcher.door(placed, index))
+		_side_road()
+		_footpaths()
 		# The way on, at the far end: the leg ends when the wagon gets there with everyone, or here once it has.
 		var last: Stitcher.Placed = tiles[info.chain - 1]
 		_on = RoadMark.new()
@@ -422,6 +430,11 @@ func _spawn_props() -> void:
 	_spawn_horses()
 	if stitched():
 		_spawn_finds()
+	if _fingerpost:
+		var j := Run.journey
+		if not mirror and j.can_take_side_path() and j.side_offer.is_empty():
+			j.offer_side_path()  # the two ways are on the post before you get there
+		_build_fingerpost()
 	match card:
 		"waystone":
 			_mark("Stone", "read", "Hold to read the marks on the stone")
@@ -720,6 +733,9 @@ func tire(points: float) -> void:
 
 ## The wagon is at the far end with everyone by it.
 func wagon_through() -> void:
+	if on_side_road:
+		side_road_requested.emit()
+		return
 	road_end.emit()
 
 
@@ -727,6 +743,9 @@ func wagon_through() -> void:
 func _road_on() -> void:
 	if card == "camp":
 		travel_on()
+		return
+	if on_side_road:
+		Events.say("The wagon is on the side road. Turn it back at the wagon to come this way.", Color("d9cfc0"))
 		return
 	if wagon and not wagon_gone() and not wagon.at_end():
 		var back := wagon.length() - CaravanWagon.END_SHORT - wagon.along
@@ -789,6 +808,160 @@ func travel_on() -> void:
 		Events.say("Make camp first, at the fire")
 		return
 	leave()
+
+
+# --- Side roads and footpaths ---
+
+const POST_IN := 1.6               ## the fingerpost: this far inside the side road's end
+const FOOTPATH_POST := Vector3(1.9, 0, 1.0)  ## a footpath's marker post, beside its opening on the road
+
+## The road piece the side road leaves from (-1: none), and the side road's pieces, from the fork outward.
+var fork_at := -1
+var spur: Array[int] = []
+## The wagon has been turned down the side road.
+var on_side_road := false
+var _fingerpost: RoadMark
+
+
+## Whether this card's side road can be taken now. Its ground is there either way; shut, it's grown over.
+func side_road_open() -> bool:
+	return fork_at >= 0 and Run.journey != null and Run.journey.side_road_open() and not wagon_gone()
+
+
+## The fork's opening onto the side road, grown over when it can't be taken; open, a fingerpost at its far
+## end and nothing past it.
+func _side_road() -> void:
+	if fork_at < 0:
+		return
+	var fork: Stitcher.Placed = tiles[fork_at]
+	var side: int = Stitcher.blueprint(fork.path).names.find("RoadE")
+	if not side_road_open():
+		_hedge(Stitcher.door(fork, side))
+		return
+	var last: Stitcher.Placed = tiles[spur[-1]]
+	var end := Stitcher.door(last, last.exit)
+	_hedge(end)
+	_fingerpost = RoadMark.new()
+	_fingerpost.radius = 3.0
+	_fingerpost.words = "Hold at the fingerpost: the side paths"
+	_fingerpost.on_use = func(_hero: Fighter) -> void: _at_fingerpost()
+	_region.add_child(_fingerpost)
+	_fingerpost.global_transform = end * Transform3D(Basis.IDENTITY, Vector3(0, 0, POST_IN))
+	marks.fingerpost = _fingerpost
+
+
+## The fingerpost itself: a tall post with an arm for each way, and what's on it.
+func _build_fingerpost() -> void:
+	if _fingerpost == null:
+		return
+	var j := Run.journey
+	var ways: Array[String] = []
+	for id: String in j.side_offer:
+		ways.append(JourneyCards.DATA[id].name)
+	if j.old_road() >= 0:
+		ways.append("The old road: %s" % JourneyCards.DATA[j.detours[j.old_road()].skipped].name)
+	var post := Node3D.new()
+	add_child(post)
+	var at := _fingerpost.global_transform * Transform3D(Basis.IDENTITY, Vector3(1.8, 0, 0))
+	post.global_transform = Transform3D(at.basis, _ground(at.origin))
+	var wood: Material = load("res://materials/wood.tres")
+	var pole := MeshInstance3D.new()
+	var pole_mesh := BoxMesh.new()
+	pole_mesh.size = Vector3(0.22, 3.4, 0.22)
+	pole.mesh = pole_mesh
+	pole.material_override = wood
+	pole.position = Vector3(0, 1.7, 0)
+	post.add_child(pole)
+	for k in ways.size():
+		var arm := MeshInstance3D.new()
+		var arm_mesh := BoxMesh.new()
+		arm_mesh.size = Vector3(1.6, 0.3, 0.08)
+		arm.mesh = arm_mesh
+		arm.material_override = wood
+		arm.position = Vector3(0.7 * (1.0 if k % 2 == 0 else -1.0), 3.0 - 0.45 * k, 0)
+		post.add_child(arm)
+	var label := Label3D.new()
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.text = "\n".join(ways)
+	label.font_size = 36
+	label.fixed_size = true
+	label.pixel_size = 0.0012
+	label.outline_size = 10
+	label.modulate = Color("e8dcc0")
+	label.no_depth_test = true
+	post.add_child(label)
+	label.position = Vector3(0, 4.0, 0)
+	post.set_meta("label", label)
+	marks.post = post
+
+
+## At the fingerpost: only with the wagon here too.
+func _at_fingerpost() -> void:
+	if not on_side_road or not wagon.at_end():
+		Events.say("Bring the wagon down the side road first: turn it at the wagon, and walk with it.", Color("d9cfc0"))
+		return
+	side_road_requested.emit()
+
+
+## Turn the wagon down the side road, or back onto the road. Only before it has passed the fork.
+## Returns whether it turned.
+func take_side_road(on: bool) -> bool:
+	if on == on_side_road or (on and not side_road_open()):
+		return false
+	if wagon.along > _fork_along():
+		Events.say("The wagon is past the fork: %s" % ("too late for the side road." if on else "walk it back first."), Color("d9cfc0"))
+		return false
+	var along := wagon.along
+	on_side_road = on
+	wagon.road = Wilds.spur_way(tiles, fork_at, spur) if on else Wilds.way(tiles, info.chain)
+	wagon.set_along(along)
+	return true
+
+
+## How far along the road the fork's middle is: the wagon turns there.
+func _fork_along() -> float:
+	var length := 0.0
+	var road := Wilds.way(tiles, fork_at)
+	for k in range(1, road.size()):
+		length += road[k - 1].distance_to(road[k])
+	return length + road[-1].distance_to(tiles[fork_at].at.origin * Vector3(1, 0, 1)) if not road.is_empty() else 0.0
+
+
+## Footpaths: the side ground's tracks trodden to mud, and a post on the road where each leaves it.
+func _footpaths() -> void:
+	var mud: Material = load("res://materials/mud.tres")
+	var wood: Material = load("res://materials/wood.tres")
+	for placed in tiles:
+		if not placed.branch:
+			continue
+		for child in placed.node.get_children():
+			if child is MeshInstance3D and String(child.name).begins_with("Track"):
+				(child as MeshInstance3D).material_override = mud
+		var door := Stitcher.door(placed, placed.entry)
+		for host in tiles:  # the host's half of the track, up to the opening
+			if host == placed or host.branch and not placed.branch:
+				continue
+			for index in Stitcher.blueprint(host.path).doors.size():
+				if Stitcher.door(host, index).origin.distance_to(door.origin) < 0.5:
+					var name := String(Stitcher.blueprint(host.path).names[index]).replace("Path", "Track")
+					var track := host.node.get_node_or_null(name) as MeshInstance3D
+					if track:
+						track.material_override = mud
+		var post := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.16, 1.3, 0.16)
+		post.mesh = mesh
+		post.material_override = wood
+		_region.add_child(post)
+		var outside := door * Transform3D(Basis.IDENTITY, Vector3(FOOTPATH_POST.x, 0.65, -FOOTPATH_POST.z))
+		post.global_transform = outside
+		var arm := MeshInstance3D.new()
+		var arm_mesh := BoxMesh.new()
+		arm_mesh.size = Vector3(0.1, 0.18, 0.7)
+		arm.mesh = arm_mesh
+		arm.material_override = wood
+		arm.position = Vector3(0, 0.5, 0.3)
+		post.add_child(arm)
 
 
 # --- Break Rank ---

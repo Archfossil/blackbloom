@@ -104,6 +104,8 @@ var signal_nights := 0
 var lent := false
 ## The card the wreck lies on, to show it there ("camp" by a signal fire).
 var wreck_card := ""
+## Side paths taken: [{cards: [the side card, the face-down one after it], skipped}], for the way home.
+var detours: Array = []
 var rng := RandomNumberGenerator.new()
 
 ## Checks made since the dice tray last showed them, for it to show: [{label, dice: [[sides, value, kept]],
@@ -315,7 +317,7 @@ func offer_side_path() -> Array[String]:
 ## The chosen side card goes on top, and a third card face down under it: two legs where there was one.
 ## The skipped card is gone for good. Returns the face-down card.
 func take_side_path(chosen: String) -> String:
-	deck.pop_front()
+	var skipped: String = deck.pop_front()
 	var biome := JourneyCards.biome(JourneyCards.DATA[chosen].biome)
 	biome.erase(chosen)
 	var hidden: String = biome[rng.randi_range(0, biome.size() - 1)]
@@ -323,7 +325,41 @@ func take_side_path(chosen: String) -> String:
 	deck.push_front(chosen)
 	known = 1
 	side_offer.clear()
+	detours.append({"cards": [chosen, hidden], "skipped": skipped})
 	return hidden
+
+
+## Whether this card has a side road: any card of a road with side paths. The same both ways.
+func forks() -> bool:
+	return not side_paths().is_empty()
+
+
+## On the way home, the detour whose two cards are next (in the order you meet them now), or -1.
+func old_road() -> int:
+	if not home or deck.size() < 2:
+		return -1
+	for k in detours.size():
+		var cards: Array = detours[k].cards
+		if deck[0] == cards[1] and deck[1] == cards[0]:
+			return k
+	return -1
+
+
+## Home by the road you left: the side path's two cards are passed, and the card it skipped is next.
+func take_old_road(k: int) -> String:
+	var skipped: String = detours[k].skipped
+	deck.pop_front()
+	deck.pop_front()
+	deck.push_front(skipped)
+	detours.remove_at(k)
+	known = 1
+	side_offer.clear()
+	return skipped
+
+
+## The side road can be taken now: a side path to take, or the old road home.
+func side_road_open() -> bool:
+	return can_take_side_path() or old_road() >= 0
 
 
 ## Lost: the leg is spent, and the card goes back into the deck somewhere. Nobody knows what's next now.

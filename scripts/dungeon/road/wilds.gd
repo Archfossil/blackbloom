@@ -10,6 +10,10 @@ const LENGTH := Vector2i(5, 10)  ## pieces of road, counting the card's own plac
 const SIDES := Vector2i(1, 3)    ## pieces of side ground
 const DEEPER := 0.35             ## the chance a side piece leads on to another
 const ATTEMPTS := 40
+## Side roads: a fork in the last third of the road, and this many pieces of road off its third opening,
+## ending at a fingerpost. The wagon can take it to a side path's cards.
+const SPUR_PIECES: Array[String] = ["straight", "bend", "rise"]
+const SPUR_LENGTH := 2
 
 const _TURN := Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1)), Vector3.ZERO)
 
@@ -19,19 +23,22 @@ static func look(card: String) -> String:
 	return "forest" if String(JourneyCards.DATA.get(card, {}).get("biome", "")) == "Forest" else "field"
 
 
-## {tiles: the road in order, then a camp if asked for, then the side ground; chain: how many are road;
-## event: the card's place's index; camp: the camp's index, or -1}.
+## {tiles: the road in order, then a camp if asked for, then the side road, then the side ground; chain: how
+## many are road; event: the card's place's index; camp: the camp's index, or -1; fork: the fork's index on
+## the road, or -1; spur: the side road's tiles from the fork outward}.
 ## back: the way home, the same road walked from its far end. camp: a camp clearing's tile, to put
 ## just past the far end. Room is kept for one at both ends, so either way the ground is the same.
-static func plan(seed_value: int, place: String, card_look: String, back := false, camp := "") -> Dictionary:
+## fork: give the road a side road. Asked for (or not) the same both ways, so the ground is the same.
+static func plan(seed_value: int, place: String, card_look: String, back := false, camp := "", fork := false) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var length := rng.randi_range(LENGTH.x, LENGTH.y)
 	var event := rng.randi_range(2, length - 3)
+	var fork_at := rng.randi_range(maxi(event + 1, length * 2 / 3), length - 2) if fork else -1
 	var chain: Array[Stitcher.Placed] = []
 	var ends: Array[Stitcher.Placed] = []  # the camps: past the far end, and before the near one
 	for attempt in ATTEMPTS:
-		chain = _road(rng, length, event, place, card_look)
+		chain = _road(rng, length, event, place, card_look, fork_at)
 		if chain.size() == length:
 			ends = _camps(chain, camp, rng)
 			if camp == "" or ends.size() == 2:
@@ -41,9 +48,16 @@ static func plan(seed_value: int, place: String, card_look: String, back := fals
 		push_error("Wilds: no road of %d pieces" % length)
 		chain = Stitcher.fixed([{"path": place, "entry": "DoorS", "exit": "DoorN"}])
 		event = 0
+		fork_at = -1
 		ends.clear()
 	var tiles: Array[Stitcher.Placed] = chain.duplicate()
 	tiles.append_array(ends)
+	var spur: Array[Stitcher.Placed] = []
+	if fork_at >= 0:
+		spur = _spur(rng, tiles, chain[fork_at], card_look)
+	if spur.is_empty():
+		fork_at = -1
+	tiles.append_array(spur)
 	_side_ground(rng, tiles, chain.size(), event, card_look)
 	var camp_at := -1
 	if ends.size() == 2:
@@ -64,7 +78,53 @@ static func plan(seed_value: int, place: String, card_look: String, back := fals
 		for i in road.size():
 			tiles[i] = road[i]
 		event = chain.size() - 1 - event
-	return {"tiles": tiles, "chain": chain.size(), "event": event, "camp": camp_at, "finds": finds}
+		if fork_at >= 0:
+			fork_at = chain.size() - 1 - fork_at
+	return {"tiles": tiles, "chain": chain.size(), "event": event, "camp": camp_at, "finds": finds,
+		"fork": fork_at, "spur": spur.map(func(p: Stitcher.Placed) -> int: return tiles.find(p))}
+
+
+## The side road: road pieces off the fork's third opening, each in at a road door and out at another. The
+## last one's way out is where the fingerpost stands. [] if none will fit.
+static func _spur(rng: RandomNumberGenerator, tiles: Array[Stitcher.Placed], fork: Stitcher.Placed, card_look: String) -> Array[Stitcher.Placed]:
+	var out: Array[Stitcher.Placed] = []
+	var side: int = Stitcher.blueprint(fork.path).names.find("RoadE")
+	if side < 0 or side in fork.used:
+		return out
+	var socket := Stitcher.door(fork, side)
+	var others := tiles.duplicate()
+	for k in SPUR_LENGTH:
+		var path := FOLDER + "%s_%s.tscn" % [card_look, SPUR_PIECES[rng.randi_range(0, SPUR_PIECES.size() - 1)]]
+		var placed := _fit(path, socket, road_doors(path), others, rng)
+		if placed == null:
+			break
+		placed.used.append(placed.entry)
+		var exits := road_doors(path)
+		exits.erase(placed.entry)
+		placed.exit = exits[rng.randi_range(0, exits.size() - 1)]
+		placed.used.append(placed.exit)
+		out.append(placed)
+		others.append(placed)
+		socket = Stitcher.door(placed, placed.exit)
+	if not out.is_empty():
+		fork.used.append(side)
+	return out
+
+
+## The wagon's way down the side road: the road as far as the fork's middle, then out of its side and along.
+static func spur_way(tiles: Array[Stitcher.Placed], fork: int, spur: Array) -> PackedVector3Array:
+	var out := way(tiles, fork)
+	var at_fork := tiles[fork]
+	var side: int = Stitcher.blueprint(at_fork.path).names.find("RoadE")
+	var points: Array[Vector3] = [Stitcher.door(at_fork, at_fork.entry).origin, at_fork.at.origin, Stitcher.door(at_fork, side).origin]
+	for i: int in spur:
+		var placed := tiles[i]
+		points.append_array([Stitcher.door(placed, placed.entry).origin, placed.at.origin, Stitcher.door(placed, placed.exit).origin])
+	for at in points:
+		at.y = 0.0
+		if out.is_empty() or out[-1].distance_to(at) > 0.5:
+			out.append(at)
+	return out
 
 
 ## A camp clearing at each end of the road, entered by its DoorS, or [] if one won't fit.
@@ -106,14 +166,18 @@ static func way(tiles: Array[Stitcher.Placed], chain: int) -> PackedVector3Array
 	return out
 
 
-static func _road(rng: RandomNumberGenerator, length: int, event: int, place: String, card_look: String) -> Array[Stitcher.Placed]:
+static func _road(rng: RandomNumberGenerator, length: int, event: int, place: String, card_look: String, fork_at := -1) -> Array[Stitcher.Placed]:
 	var out: Array[Stitcher.Placed] = []
 	for i in length:
 		var path := place if i == event else FOLDER + "%s_%s.tscn" % [card_look, ROAD_PIECES[rng.randi_range(0, ROAD_PIECES.size() - 1)]]
+		if i == fork_at:
+			path = FOLDER + "%s_fork.tscn" % card_look
 		var names: Array = Stitcher.blueprint(path).names
 		var entries := road_doors(path)
 		if i == event:
 			entries.assign([names.find("DoorS")])
+		elif i == fork_at:
+			entries.assign([names.find("RoadS")])  # straight through, the side road off to the east
 		var placed: Stitcher.Placed
 		if i == 0:
 			placed = Stitcher.Placed.new()
@@ -128,7 +192,7 @@ static func _road(rng: RandomNumberGenerator, length: int, event: int, place: St
 		placed.used.append(placed.entry)
 		var exits := road_doors(path)
 		exits.erase(placed.entry)
-		placed.exit = names.find("DoorN") if i == event else exits[rng.randi_range(0, exits.size() - 1)]
+		placed.exit = names.find("DoorN") if i == event else names.find("RoadN") if i == fork_at else exits[rng.randi_range(0, exits.size() - 1)]
 		placed.used.append(placed.exit)
 		out.append(placed)
 	return out

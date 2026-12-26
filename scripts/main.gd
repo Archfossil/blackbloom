@@ -1327,7 +1327,7 @@ func _end_of_card() -> void:
 			j.land_read_on = Run.day()
 			j.land_read = j.deck[0]
 			_end_of_card.call_deferred()])
-	if j.can_take_side_path():
+	if j.can_take_side_path() and level.fork_at < 0:  # with a fork, the side road is the way to them
 		entries.append(["Take a side path", _side_path.bind(true)])
 	entries.append(["Not yet: back to the road", resume])
 	_paused_with(RoadChart.make(_road_heading(j), lines, entries, j, level, resume, 0.92))
@@ -1402,6 +1402,17 @@ func _caravan_orders(who: PlayerController) -> void:
 		entries.append(["Hold the wagon here", func() -> void:
 			j.held = true
 			resume(), "It waits where it is until you tell it to roll on, even with everyone round it."])
+	if level.side_road_open():
+		if level.on_side_road:
+			entries.append(["Keep to the road", func() -> void:
+				if level.take_side_road(false):
+					Events.say("The wagon keeps to the road", Color("d9cfc0"))
+				resume(), "Back onto the road, if it hasn't gone past the fork yet."])
+		else:
+			entries.append(["Take the side road", func() -> void:
+				if level.take_side_road(true):
+					Events.say("The wagon turns off at the fork", Color("d9cfc0"))
+				resume(), "At the fork ahead, the wagon turns down the side road to a fingerpost. There you choose a side path round the next card (it's set aside for good), or turn back. Nothing is decided until the fingerpost."])
 	entries.append(["Normal pace" if j.double else "Double time", func() -> void:
 		j.double = not j.double
 		resume(), "Twice the pace. Everyone who walks the card at Double Time takes %d Exhaustion at its end; riders don't." % int(DOUBLE_TIME_COST)])
@@ -2069,6 +2080,39 @@ func _side_path(at_end := false) -> void:
 		_ui.add_child(menu)
 
 
+## At the side road's fingerpost with the wagon: a side path round the next card, the old road home, or back.
+func _at_fingerpost() -> void:
+	var j := Run.journey
+	var level := _level as JourneyLevel
+	if level == null or not is_instance_valid(level):
+		return
+	get_tree().paused = true
+	_mouse(false)
+	var lines: Array[String] = []
+	var entries: Array = []
+	if j.can_take_side_path():
+		if j.side_offer.is_empty():
+			j.offer_side_path()
+		lines.append("A side path round the next card sets that card aside for good, and another follows the one you choose, face down: two legs where there was one.")
+		for id: String in j.side_offer:
+			var card: Dictionary = JourneyCards.DATA[id]
+			lines.append("%s: %s, Rank %d." % [card.name, card.suit, card.rank])
+			entries.append_array(_road_on_entries(str(card.name), func(finder: int) -> void:
+				j.take_side_path(id)
+				j.log.append("Day %d: took the side road: %s." % [Run.day(), card.name])
+				_onward(finder)))
+	var old := j.old_road()
+	if old >= 0:
+		var skipped: Dictionary = JourneyCards.DATA[j.detours[old].skipped]
+		lines.append("The old road, round which you came on the way out: %s, %s, Rank %d. One leg instead of two." % [skipped.name, skipped.suit, skipped.rank])
+		entries.append_array(_road_on_entries("The old road by the %s" % skipped.name, func(finder: int) -> void:
+			j.take_old_road(old)
+			j.log.append("Day %d: took the old road home: %s." % [Run.day(), skipped.name])
+			_onward(finder)))
+	entries.append(["Not yet: back to the road", resume])
+	_paused_with(RoadChart.make("The fingerpost", lines, entries, j, level, resume, 0.92))
+
+
 ## The card turned over: what's on the road ahead.
 func _show_card(id: String) -> void:
 	_clear()
@@ -2113,6 +2157,7 @@ func _enter_road(id: String) -> void:
 			_go_on = false
 			_next_leg.call_deferred())
 	level.road_end.connect(func() -> void: _end_of_card.call_deferred())
+	level.side_road_requested.connect(func() -> void: _at_fingerpost.call_deferred())
 	level.chart_requested.connect(func() -> void: show_road_chart(resume))
 	level.orders_requested.connect(func(who: PlayerController) -> void: _caravan_orders(who))
 	level.find_requested.connect(_on_find)
