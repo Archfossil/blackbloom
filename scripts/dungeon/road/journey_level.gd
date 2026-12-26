@@ -1,8 +1,10 @@
 class_name JourneyLevel
 extends NodeLevel
-## One leg of the road, or a night's camp: a small open-air area to walk through. The card's
-## landmark is something to stop at (a RoadMark); what it does is shown by main.gd as a choice,
-## through landmark_requested. Walk out of the far end to travel on.
+## One leg of the road, or a night's camp. A card's leg is its own stretch of country (Wilds): pieces of
+## road with the card's place somewhere along it, and side ground off it. The wagon rolls along the road
+## while the party keeps up, waits at whatever blocks it, and the leg is done when it reaches the far
+## end with everyone. The card's landmark is something to stop at (a RoadMark); what it does is shown
+## by main.gd as a choice, through landmark_requested. A camp is still one clearing.
 ## Out here there is no Bloom: Tension sleeps, nothing patrols, and dread doesn't grow.
 
 signal landmark_requested(what: String, hero: Fighter)
@@ -20,7 +22,10 @@ var marks := {}
 var raiders: Pack
 ## A Threat card's beasts, once you fight them.
 var threat: Pack
+var wagon: CaravanWagon
 var _on: RoadMark
+## On a stitched leg: which of `tiles` is the card's own place.
+var _event := 0
 
 
 static func open_leg(id: String) -> JourneyLevel:
@@ -28,6 +33,9 @@ static func open_leg(id: String) -> JourneyLevel:
 	level.card = id
 	level.setup({"id": 0, "kind": "road", "name": JourneyCards.CAMP.name if id == "camp" else JourneyCards.DATA[id].name,
 		"seed": Run.journey.rng.randi(), "chain": 1, "threat": 0, "race": "", "shrine": false, "omens": [], "boons": []})
+	if id != "camp":
+		level.info.ground = Run.journey.ground(id)  # the same country both ways
+		level.info.back = Run.journey.home
 	return level
 
 
@@ -77,7 +85,22 @@ func _tiles_path() -> String:
 
 
 func _lay_out() -> Array[Stitcher.Placed]:
-	return Stitcher.fixed([{"path": _tiles_path() + _tile() + ".tscn", "entry": "DoorS", "exit": "DoorN"}])
+	if not stitched():
+		return Stitcher.fixed([{"path": _tiles_path() + _tile() + ".tscn", "entry": "DoorS", "exit": "DoorN"}])
+	var ground := Wilds.plan(int(info.ground), _tiles_path() + _tile() + ".tscn", Wilds.look(card), bool(info.get("back", false)))
+	info.chain = ground.chain
+	_event = ground.event
+	return ground.tiles
+
+
+## A card's leg, stitched from the wild kit; not a camp or a town.
+func stitched() -> bool:
+	return info.has("ground")
+
+
+## The piece with the card's place on it.
+func event_tile() -> Stitcher.Placed:
+	return tiles[_event]
 
 
 func _build_environment() -> void:
@@ -100,6 +123,12 @@ func _build_environment() -> void:
 func _place_torches() -> void:
 	if hour() == Journey.Hour.NIGHT:
 		return
+	if stitched():
+		for placed in tiles:  # one over the middle of every piece, and the card's place as before
+			var sky := Daylight.new()
+			add_child(sky)
+			sky.global_position = placed.box.get_center() * Vector3(1, 0, 1)
+		return
 	var box := tiles[0].box
 	for z in range(int(box.position.z) + 4, int(box.end.z), 8):
 		var sky := Daylight.new()
@@ -109,14 +138,22 @@ func _place_torches() -> void:
 
 ## No doors out here: the way you came is behind you, and the road goes on through the gap ahead.
 func _seal_doors() -> void:
-	var back := Stitcher.door(tiles[0], tiles[0].entry)
-	var hedge := CSGBox3D.new()
-	hedge.size = Vector3(3.2, 2.6, 0.5)
-	hedge.use_collision = true
-	hedge.collision_layer = 1
-	hedge.material = load("res://materials/hedge.tres")
-	_region.add_child(hedge)
-	hedge.global_transform = back * Transform3D(Basis.IDENTITY, Vector3(0, 1.3, 0.25))
+	_hedge(Stitcher.door(tiles[0], tiles[0].entry))
+	if stitched():
+		for placed in tiles:  # openings nothing joins: growth across them
+			for index in Stitcher.blueprint(placed.path).doors.size():
+				var last: bool = placed == tiles[info.chain - 1] and index == placed.exit
+				if not index in placed.used or (index == placed.exit and last):
+					if not (placed == tiles[0] and index == placed.entry):
+						_hedge(Stitcher.door(placed, index))
+		# The way on, at the far end: the leg ends when the wagon gets there with everyone, or here once it has.
+		var last: Stitcher.Placed = tiles[info.chain - 1]
+		_on = RoadMark.new()
+		_on.words = "Hold to take the road on"
+		_on.on_use = func(_hero: Fighter) -> void: _road_on()
+		_region.add_child(_on)
+		_on.global_transform = Stitcher.door(last, last.exit) * Transform3D(Basis.IDENTITY, Vector3(0, 0, 1.6))
+		return
 	# The way on is a gap in the hedge, and past it there's nothing: an invisible wall until the world goes on.
 	var edge := StaticBody3D.new()
 	edge.collision_layer = 1
@@ -134,17 +171,50 @@ func _seal_doors() -> void:
 	_on.global_transform = Stitcher.door(tiles[0], tiles[0].exit) * Transform3D(Basis.IDENTITY, Vector3(0, 0, 1.2))
 
 
+## Growth across an opening, in the look of the ground around it.
+func _hedge(at: Transform3D) -> void:
+	var hedge := CSGBox3D.new()
+	hedge.size = Vector3(3.2, 2.6, 0.5)
+	hedge.use_collision = true
+	hedge.collision_layer = 1
+	hedge.material = load("res://materials/%s.tres" % ("thicket" if stitched() and Wilds.look(card) == "forest" else "hedge"))
+	_region.add_child(hedge)
+	hedge.global_transform = at * Transform3D(Basis.IDENTITY, Vector3(0, 1.3, 0.25))
+
+
+## How far along the road the wagon waits while the card's place blocks it: a little way into it.
+const HOLD_INTO := 3.5
+## Where the wagon starts: just ahead of the party, at the near end.
+const WAGON_START := 8.0
+
+
 func _spawn_props() -> void:
-	var wagon := CaravanWagon.new()
+	wagon = CaravanWagon.new()
 	add_child(wagon)
-	wagon.global_transform = tiles[0].node.spot("Wagon")
+	if stitched():
+		wagon.level = self
+		wagon.road = Wilds.way(tiles, info.chain)
+		wagon.set_along(WAGON_START)
+		var to_place := 0.0  # the road's length up to where the card's place begins
+		var entry := Stitcher.door(event_tile(), event_tile().entry).origin * Vector3(1, 0, 1)
+		var best := INF
+		var d := 0.0
+		while d < wagon.length():
+			var gap: float = (wagon.point_at(d)[0] as Vector3).distance_to(entry)
+			if gap < best:
+				best = gap
+				to_place = d
+			d += 0.5
+		wagon.hold_at = maxf(to_place + HOLD_INTO, WAGON_START)
+	else:
+		wagon.global_transform = tiles[0].node.spot("Wagon")
 	_spawn_horses()
 	match card:
 		"waystone":
 			_mark("Stone", "read", "Hold to read the marks on the stone")
 		"fellow_travellers":
 			_mark("Cart", "talk", "Hold to talk to the tinkers")
-			_folk(tiles[0].node.spot("Cart"), [Color("8a5a7a"), Color("5a7a8a"), Color("a08a50")])
+			_folk(event_tile().node.spot("Cart"), [Color("8a5a7a"), Color("5a7a8a"), Color("a08a50")])
 		"rutted_road":
 			_mark("Ruts", "ruts", "Hold to decide how to cross the ruts")
 		"camp":
@@ -155,7 +225,7 @@ func _spawn_props() -> void:
 			_mark("Deadfall", "deadfall", "Hold to decide how to get past the fallen trees")
 		"woodcutters_camp":
 			_mark("Camp", "woodcutters", "Hold to talk to the woodcutters")
-			_folk(tiles[0].node.spot("Camp"), [Color("6a4a32"), Color("4a5a3a"), Color("7a6a4a")])
+			_folk(event_tile().node.spot("Camp"), [Color("6a4a32"), Color("4a5a3a"), Color("7a6a4a")])
 		"wolf_pack":
 			_mark("Howl", "wolves", "Hold to decide what to do about the wolves")
 		"the_grove":
@@ -174,7 +244,7 @@ func _spawn_props() -> void:
 func _spawn_horses() -> void:
 	if mirror:
 		return  # a guest's copy gets them from the host
-	var wagon := tiles[0].node.spot("Wagon").origin
+	var at_wagon := wagon.global_position
 	for i in mini(heroes.size(), Run.party.size()):
 		var member := Run.party[i]
 		var hero := heroes[i]
@@ -187,7 +257,7 @@ func _spawn_horses() -> void:
 		horse.rotation.y = hero.rotation.y
 		horse.hp = clampf(float(member.get("horse_hp", horse.max_hp)), 1.0, horse.max_hp)
 		var brain := HorseBrain.new(horse, self, hero)
-		brain.wagon = wagon
+		brain.wagon = at_wagon
 		horse.brain = brain
 		horse.add_child(brain)
 		hero.horse = horse
@@ -217,7 +287,7 @@ func _mark(spot: String, what: String, words: String, fire := false, shift := Ve
 	mark.fire = fire
 	mark.on_use = func(hero: Fighter) -> void: landmark_requested.emit(what, hero)
 	add_child(mark)
-	mark.global_transform = tiles[0].node.spot(spot) * Transform3D(Basis.IDENTITY, shift)
+	mark.global_transform = event_tile().node.spot(spot) * Transform3D(Basis.IDENTITY, shift)
 	marks[what] = mark
 	return mark
 
@@ -250,11 +320,11 @@ func _spawn_packs() -> void:
 ## Without a watch, they're at the fire before anyone wakes.
 func raid(watched: bool) -> void:
 	var spots: Array = []
-	var fire := tiles[0].node.spot("Fire").origin
+	var fire := event_tile().node.spot("Fire").origin
 	var ids: Array[String] = []
 	ids.assign(JourneyCards.RAIDERS.get(Run.journey.contract, RAIDERS))
 	for i in ids.size():
-		var at := tiles[0].node.spot("Rat%d" % (i % 4 + 1)).origin
+		var at := event_tile().node.spot("Rat%d" % (i % 4 + 1)).origin
 		spots.append(at if watched else at.lerp(fire, 0.55))
 	var race: String = Enemies.DATA[ids[0]].race
 	raiders = _make_pack(race, ids, spots)
@@ -268,12 +338,13 @@ func raid(watched: bool) -> void:
 ## A Threat card's beasts come out of the trees: from the far end of the road, or already at the wagon.
 func set_on(ids: Array[String], at_wagon: bool) -> void:
 	var spots: Array = []
-	var wagon := tiles[0].node.spot("Wagon").origin
-	var tile: MapTile = tiles[0].node
+	var by := wagon.global_position
+	var tile: MapTile = event_tile().node
 	for i in ids.size():
 		# The Waystone's ground has no foe marks: they wait up the road, across it.
 		var at: Vector3 = tile.spot("Foe%d" % (i % 5 + 1)).origin if tile.has_node("Foe1") else tile.global_transform * Vector3(-2.0 + i % 5, 0.0, -10.0)
-		spots.append(wagon.lerp(at, 0.3) if at_wagon else at)
+		var round_it := by + (at - by).normalized() * 3.5 + Vector3(-1.5 + 0.75 * (i % 5), 0, 0)  # out of the trees beside it
+		spots.append(_ground(round_it) if at_wagon else at)
 	threat = _make_pack(Enemies.DATA[ids[0]].race, ids, spots)
 	threat.turn_hostile(nearest_hero(spots[0]))
 
@@ -304,6 +375,8 @@ func objective() -> String:
 			"webbed_hollow": "Webs hang over the path. Decide how to get through.", "tangled_trails": "The road splits into deer paths. Decide which way to go.",
 			"collectors": "Collectors wait at the waystone. Decide what to do.",
 			"the_grove": "Rest at the fire, or take the road on."}.get(card, "")
+	if stitched() and wagon and not wagon.at_end():
+		return "Walk with the wagon to the far end of the road."
 	return "Take the road on, at the far end."
 
 
@@ -426,6 +499,21 @@ func tire(points: float) -> void:
 	for hero in heroes:
 		if hero.state != Fighter.State.DEAD:
 			hero.exhaustion = minf(hero.exhaustion + points, Fighter.MAX_STRAIN)
+
+
+## The wagon is at the far end with everyone by it.
+func wagon_through() -> void:
+	travel_on()
+
+
+## At the far end of a stitched leg: on, if the wagon is here too.
+func _road_on() -> void:
+	if wagon and not wagon.at_end():
+		var back := wagon.length() - CaravanWagon.END_SHORT - wagon.along
+		Events.say("The wagon is %d m back down the road. It rolls while someone walks with it%s" % [int(back),
+			": %s" % objective().to_lower() if blocked() else "."], Color("d9cfc0"))
+		return
+	travel_on()
 
 
 ## Everyone climbs on the wagon, and the leg is done.

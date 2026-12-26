@@ -1,0 +1,93 @@
+extends Node
+## Screenshots of a Journey card's stitched country in a real window: from above, behind the party at
+## the start, the wagon on the road, the card's place, and a piece of side ground. A Forest card and a
+## Field one, by day.
+##   godot --path . res://tests/shots_wilds.tscn -- <existing folder>
+## Point APPDATA somewhere else first, or it uses the real save. Heavy on the PC: ask first.
+
+var out := ""
+var main: Node
+
+
+func _ready() -> void:
+	out = OS.get_cmdline_user_args()[0]
+	for job: Array in [["fernhollow", "deadfall"], ["barrow", "waystone"], ["fernhollow", "wolf_pack"]]:
+		main = load("res://scenes/main.tscn").instantiate()
+		add_child(main)
+		await wait(0.5)
+		main.take_contract(job[0])
+		main.begin_with(HeroKits.companions()[1], 7, false)
+		await wait(0.3)
+		Run.journey.now = Journey.Hour.DAY
+		Run.journey.time = Journey.Hour.DAY
+		main.resume()
+		Run.journey.deck.push_front(job[1])
+		main._enter_road(Run.journey.draw())
+		while main._level == null or not main._level.ready_to_play:
+			await get_tree().process_frame
+		var level: JourneyLevel = main._level
+		for hero in level.squad.members():
+			hero.brain.process_mode = Node.PROCESS_MODE_DISABLED
+		await wait(1.0)
+		await _views(level, job[1])
+		main.queue_free()
+		await wait(0.3)
+	get_tree().quit()
+
+
+func _views(level: JourneyLevel, id: String) -> void:
+	var all := AABB(level.tiles[0].box.position, Vector3.ZERO)
+	for placed in level.tiles:
+		all = all.merge(placed.box)
+	var above := Camera3D.new()
+	level.add_child(above)
+	above.projection = Camera3D.PROJECTION_ORTHOGONAL
+	above.size = maxf(all.size.x, all.size.z) + 6.0
+	above.far = 400.0
+	above.global_position = all.get_center() + Vector3.UP * 120.0
+	above.rotation = Vector3(-PI / 2, 0, 0)
+	above.current = true
+	await wait(0.6)
+	await shot("%s_1_above" % id)
+	above.current = false
+	above.queue_free()
+	for c in level.player.camera.find_children("*", "Camera3D", true, false):
+		(c as Camera3D).current = true
+	var hero := level.player.fighter
+	var cam := level.player.camera
+	await _look(hero, cam, hero.global_position, level.wagon.global_position)
+	await shot("%s_2_start" % id)
+	level.wagon.set_along(minf(level.wagon.hold_at, 40.0))
+	var w := level.wagon.global_position
+	await _look(hero, cam, w + level.wagon.global_basis.z * 7.0 + level.wagon.global_basis.x * 2.0, w)
+	await shot("%s_3_wagon" % id)
+	var place := level.event_tile()
+	var entry := Stitcher.door(place, place.entry)
+	await _look(hero, cam, entry * Vector3(1.5, 0, 3.0), place.at.origin)
+	await shot("%s_4_place" % id)
+	for placed in level.tiles:
+		if placed.branch:
+			var door := Stitcher.door(placed, placed.entry)
+			await _look(hero, cam, door * Vector3(0, 0, -1.5), placed.at.origin)
+			await shot("%s_5_side" % id)
+			break
+
+
+func _look(hero: Fighter, cam: Node, from: Vector3, at: Vector3) -> void:
+	hero.global_position = from + Vector3.UP * 0.1
+	hero.velocity = Vector3.ZERO
+	var look := (at - from) * Vector3(1, 0, 1)
+	hero.rotation.y = atan2(look.x, look.z)
+	cam.yaw = atan2(-look.x, -look.z)
+	cam.pitch = -0.25
+	await wait(0.8)
+
+
+func wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func shot(id: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, id])
+	print("shot ", id)

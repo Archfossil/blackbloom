@@ -853,6 +853,17 @@ The wiki names an Inquisitor lifestyle only in the Dead Drops trait, so this one
 9. Their scrolls are on the outfitter's shelf.
 - **Builds:** the dungeon campfire now runs the same rest hooks as the road: Rat Fever's check, fletching, and a Ritualist's study.
 
+## Rulings (2026-12-25, the Journey as country to cross, phase a)
+
+The Journey becomes a big part of play instead of a short stop between town and dungeon. It is built in phases: (a) stitched cards, the moving wagon, the card's event on the road and the same way home; (b) the road chart; (c) getting Lost; (d) footpaths, small finds and encounters; (e) the missing cards and biomes.
+
+- **A card is a stretch of country.** Each 8-hour card is 5 to 10 open-air pieces, stitched from the card's seed: the road runs through them, with 1 to 3 pieces of side ground off it. Each piece is about the size of a big dungeon room.
+- **The tile kit** is new, and comes in Forest and Field looks. Road pieces: straight, bend, fork, ford, rise and narrow. Off-road pieces: clearing, thicket, gully and ruin. Forest cards are woods, and every other card is open fields.
+- **The card's event sits on the road.** Its old area is one piece along the way, never the first two or the last two. Hazards and Threats block the wagon there until they're dealt with. Wayfarers and Wonders don't stop it. The choices are the same as before, and they open at the same spot.
+- **The wagon rolls at walking pace** while a hero is within 15 m of it. It waits a little way into a blocked place, and it stops while anything hostile is within 25 m. The card is done when the wagon reaches the far end with every standing hero within 15 m of it, or when a hero holds the way on at the far end once the wagon is there (before then, it tells you how far back the wagon is). Then the next card or the camp follows.
+- **The way home is the same country.** Each card's seed is kept on the journey, so the way back is the same pieces walked from the far end. Hazards cleared and Threats settled stay that way, as before.
+- **Still to come in this phase's area:** Threat beasts attacking the wagon (its Armor), and the camp as the last piece of a card. Both wait for the road chart, which moves the choice to camp out onto the road.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -917,5 +928,5 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - Rituals: Disenchant Magic Item (no magic items yet), finding ritual books as treasure, and copying rituals into books or onto scrolls. The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose) and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
 - Town: Quarters between Terms, Promotions at Work, a Temple's Caretaker for Recovery, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.
-- The Journey: the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf, The Thing in the Wolfswood and the Unicorn, the Grove's mana for druids, a Negotiator recruiting travellers as crew, Wayfarers turning hostile, Officers who are Followers, upgrades, Convoys, crew loss, and the biome decks beyond the River Road's three cards.
+- The Journey (being rebuilt in phases, see its Rulings): the chart, getting Lost between cards, footpaths and side roads, finds, Threats attacking the wagon, and the camp at a card's end. Also the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf, The Thing in the Wolfswood and the Unicorn, the Grove's mana for druids, a Negotiator recruiting travellers as crew, Wayfarers turning hostile, Officers who are Followers, upgrades, Convoys, crew loss, and the biome decks beyond the River Road's three cards.
 - Balance (2026-12-21): an AI party of four wins 10 runs of the endless dungeon in 12. The barrow (2026-12-22, starting at Tension 40) is easier: 12 in 12, and 11 in 12 if they arrive late (Tension 60, a patrol due). Fernhollow's cellar too: 8 in 8, and 4 in 4 late. Every loss in the endless dungeon is in the last node. Small samples, the same seed can end differently, and an AI party isn't a player.

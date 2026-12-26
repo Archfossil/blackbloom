@@ -60,6 +60,8 @@ var settled: Array[String] = []
 var side_offer: Array[String] = []
 ## Friendly travellers share the road: the card after theirs has advantage.
 var share_road := false
+## Each card's country, by card: the seed its ground (Wilds) was stitched from, so the way home is the same.
+var grounds := {}
 var rng := RandomNumberGenerator.new()
 
 ## Checks made since the dice tray last showed them, for it to show: [{label, dice: [[sides, value, kept]],
@@ -140,6 +142,7 @@ func way_home(tension: float) -> void:
 	deck.assign(behind.duplicate())
 	deck.reverse()
 	behind.clear()
+	known = 0
 	legs = 0
 	low = caravan_profile()
 	profile = clampi(maxi(face_for(tension), low), 1, die)
@@ -281,6 +284,13 @@ func lose_way() -> void:
 
 
 # --- Legs ---
+
+## The seed of a card's ground: made the first time you walk it, kept after.
+func ground(id: String) -> int:
+	if not grounds.has(id):
+		grounds[id] = rng.randi()
+	return int(grounds[id])
+
 
 func current() -> String:
 	return behind[-1] if not behind.is_empty() else ""

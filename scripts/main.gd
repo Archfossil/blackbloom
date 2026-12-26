@@ -1229,7 +1229,7 @@ func _next_leg() -> void:
 	_mouse(false)
 	var lines: Array[String] = ["%s. Profile %d of %d. %d Camp Supplies. %d card%s to go." % [Journey.TIME_NAME[j.time], j.profile, j.die,
 		j.supplies, j.deck.size(), "" if j.deck.size() == 1 else "s"]]
-	for i in j.known:
+	for i in mini(j.known, j.deck.size()):
 		var card: Dictionary = JourneyCards.DATA[j.deck[i]]
 		lines.append("%s: %s (%s, Rank %d)" % ["Next" if i == 0 else "Then", card.name, card.suit, card.rank])
 	if j.known == 0 and not j.deck.is_empty() and j.land_read == j.deck[0] and j.land_read_on == Run.day():
@@ -1484,7 +1484,7 @@ func _read_stone(who: int) -> void:
 func _order_ahead(first: String) -> void:
 	var j := Run.journey
 	var lines: Array[String] = [first]
-	for i in j.known:
+	for i in mini(j.known, j.deck.size()):
 		var card: Dictionary = JourneyCards.DATA[j.deck[i]]
 		lines.append("%s: %s (%s, Rank %d). %s" % ["Next" if i == 0 else "Then", card.name, card.suit, card.rank, card.text])
 	var entries: Array = [["Keep this order", func() -> void: pass]]

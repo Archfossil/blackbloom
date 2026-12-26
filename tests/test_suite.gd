@@ -25,6 +25,7 @@ const PARTS := {
 	"king": ["_test_barrow_king", "_test_banishing", "_test_barrow_contract"],
 	"treasure": ["_test_treasure", "_test_selling", "_test_packs"],
 	"journey": ["_test_journey_rules", "_test_journey_road"],
+	"wilds": ["_test_wilds", "_test_wilds_road"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -4582,7 +4583,8 @@ func _test_journey_road() -> void:
 		await get_tree().process_frame
 	var level: JourneyLevel = main._level
 	check(level.outdoors() and level.packs.is_empty() and level.marks.has("read"), "the waystone is a place to walk up to")
-	var gap := Stitcher.door(level.tiles[0], level.tiles[0].exit)
+	var far: Stitcher.Placed = level.tiles[level.info.chain - 1]
+	var gap := Stitcher.door(far, far.exit)
 	var ray := PhysicsRayQueryParameters3D.create(gap * Vector3(0, 1.0, 1.5), gap * Vector3(0, 1.0, -2.0), 1)
 	check(not level.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(), "you can't walk off the end of the road")
 	check(not Tension.ticking and not level.burns_light(), "no Tension and no lamp oil burned by day")
@@ -4958,6 +4960,112 @@ func _test_forest_rules() -> void:
 
 
 ## A card put on top of the deck, drawn, and walked into.
+func _test_wilds() -> void:
+	section("a card's country, stitched")
+	var place := JourneyLevel.TILES + "deadfall.tscn"
+	var sizes: Array[int] = []
+	var sides := 0
+	var joined := true
+	var apart := true
+	var same := true
+	var mirrored := true
+	for seed_value in 12:
+		var ground := Wilds.plan(seed_value * 7919, place, "forest")
+		var tiles: Array[Stitcher.Placed] = []
+		tiles.assign(ground.tiles)
+		var chain: int = ground.chain
+		sizes.append(chain)
+		sides += tiles.size() - chain
+		joined = joined and tiles[ground.event].path == place
+		for i in range(1, chain):
+			var a := Stitcher.door(tiles[i - 1], tiles[i - 1].exit).origin
+			var b := Stitcher.door(tiles[i], tiles[i].entry).origin
+			joined = joined and a.distance_to(b) < 0.05
+		for i in tiles.size():
+			for k in range(i + 1, tiles.size()):
+				apart = apart and not tiles[i].box.grow(-0.3).intersects(tiles[k].box.grow(-0.3))
+		var again := Wilds.plan(seed_value * 7919, place, "forest")
+		for i in tiles.size():
+			same = same and again.tiles[i].path == tiles[i].path and again.tiles[i].at.is_equal_approx(tiles[i].at)
+		var back := Wilds.plan(seed_value * 7919, place, "forest", true)
+		mirrored = mirrored and back.chain == chain and back.event == chain - 1 - int(ground.event)
+		for i in chain:
+			var there: Stitcher.Placed = back.tiles[chain - 1 - i]
+			mirrored = mirrored and there.path == tiles[i].path and there.entry == tiles[i].exit and there.at.is_equal_approx(tiles[i].at)
+	check(sizes.min() >= Wilds.LENGTH.x and sizes.max() <= Wilds.LENGTH.y and sizes.min() < sizes.max(), "5 to 10 pieces of road, not always the same (%s)" % str(sizes))
+	check(joined, "each piece joins the last, with the card's place on the road")
+	check(apart, "and none of them overlap")
+	check(sides >= 12, "side ground off the road (%d pieces over 12 cards)" % sides)
+	check(same, "the same seed lays the same country")
+	check(mirrored, "and the way home is the same road from the far end")
+	var way := Wilds.way(Wilds.plan(5, place, "field").tiles, Wilds.plan(5, place, "field").chain)
+	check(way.size() > 6, "the wagon has a way along it")
+	check(Wilds.look("deadfall") == "forest" and Wilds.look("waystone") == "field", "Forest cards are woods, the rest open fields")
+	for look: String in ["forest", "field"]:
+		for piece: String in Wilds.ROAD_PIECES + Wilds.SIDE_PIECES:
+			var path := Wilds.FOLDER + "%s_%s.tscn" % [look, piece]
+			if not ResourceLoader.exists(path):
+				check(false, "%s is built" % path)
+
+
+func _test_wilds_road() -> void:
+	section("the wagon rolls on")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 21, false)
+	await ticks(2)
+	var j := Run.journey
+	j.supplies = 100
+	j.now = Journey.Hour.DAY
+	var level := await _road_card(main, "deadfall")
+	check(level.stitched() and level.info.chain >= 5 and level.event_tile().path.ends_with("deadfall.tscn"), "the Deadfall is somewhere along a stretch of woods")
+	check(level.marks.has("deadfall") and level.blocked(), "and the trees are down across the road")
+	var first: String = level.tiles[0].path
+	var last: String = level.tiles[level.info.chain - 1].path
+	var wagon := level.wagon
+	var start := wagon.along
+	var from := wagon.global_position
+	await ticks(60)
+	check(wagon.along > start and wagon.global_position.distance_to(from) > 0.5, "with the party by it, the wagon rolls (%.1f m)" % wagon.global_position.distance_to(from))
+	var road_on: RoadMark = level._on
+	check(road_on != null and road_on.global_position.distance_to(level.exit_point()) < 4.0, "there's a way on at the far end")
+	road_on.on_use.call(level.heroes[0])
+	await ticks(2)
+	check(main._level == level, "but not without the wagon")
+	for hero in level.heroes:
+		hero.global_position = level._ground(level.tiles[0].box.get_center() * Vector3(1, 0, 1) + Vector3(0, 0, 0))
+	wagon.set_along(wagon.hold_at - 0.5)
+	for hero in level.heroes:
+		hero.global_position = wagon.global_position + Vector3(2.5, 0.1, 0)
+	await ticks(90)
+	check(absf(wagon.along - wagon.hold_at) < 0.05, "and stops where the trees are down")
+	var far := wagon.global_position
+	for hero in level.heroes:
+		hero.global_position = far + Vector3(40, 0, 40)
+	j.done.append("crossed")
+	var held := wagon.along
+	await ticks(30)
+	check(wagon.along == held, "nobody near it: it waits")
+	var ended := [false]
+	level.finished.connect(func(_s: bool) -> void: ended[0] = true)
+	wagon.set_along(wagon.length() - CaravanWagon.END_SHORT - 0.5)
+	for hero in level.heroes:
+		hero.global_position = wagon.global_position + Vector3(2.0, 0.1, 0)
+	for i in 120:
+		await get_tree().physics_frame
+		if ended[0]:
+			break
+	check(ended[0], "at the far end, with everyone by it, the leg is done")
+	await ticks(3)
+	j.home = true
+	level = await _road_card(main, "deadfall")
+	check(level.tiles[0].path == last and level.tiles[level.info.chain - 1].path == first, "on the way home, the same country from the other end")
+	main.queue_free()
+	await ticks(2)
+
+
 func _road_card(main: Node, id: String) -> JourneyLevel:
 	main.resume()
 	Run.journey.deck.push_front(id)
@@ -5094,7 +5202,7 @@ func _test_wolfswood() -> void:
 	j.mobility = -100
 	level = await _road_card(main, "wolf_pack")
 	main._run_wolves()
-	var wagon := level.tiles[0].node.spot("Wagon").origin
+	var wagon := level.wagon.global_position
 	check(level.threat != null and level.threat.members[0].global_position.distance_to(wagon) < 6.0, "running and failing: they're on you at the wagon")
 	j.mobility = 5
 

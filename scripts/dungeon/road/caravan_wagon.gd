@@ -1,12 +1,29 @@
 class_name CaravanWagon
-extends StaticBody3D
+extends AnimatableBody3D
 ## The steward's wagon, its two horses and its crew. Greybox: swap for a model.
+## On a stitched card it rolls along the road at walking pace while a hero is near it, waits at
+## whatever blocks the road, and stops for a fight. At the far end, with the party by it, the card is done.
 
 const WOOD := Color("6b4a2b")
+const PACE := 1.4          ## metres a second: the oxen's walk
+const NEAR := 15.0         ## a hero this close keeps it rolling
+const TURN := 2.5          ## how fast it swings round a bend
+const END_SHORT := 4.0     ## where it stops, short of the far opening
+const FIGHT_NEAR := 25.0   ## a foe this near, up for a fight, halts it
+
+## Its way, and how far along it it is. Empty: it stands where it was put.
+var road := PackedVector3Array()
+var along := 0.0
+## Where it waits while the level says the road is blocked.
+var hold_at := INF
+var level: JourneyLevel
+var rolling := false
+var _through := false
 
 
 func _ready() -> void:
 	collision_layer = 1
+	sync_to_physics = false  # synced, the physics body keeps putting it back where it was
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(1.8, 1.6, 3.4)
@@ -30,6 +47,96 @@ func _ready() -> void:
 		_block(Vector3(0.28, 0.28, 0.28), at + Vector3(0, 1.65, 0), Color("c8a888"))
 		_block(Vector3(0.14, 0.8, 0.14), at + Vector3(-0.1, 0.4, 0), Color("3a3028"))
 		_block(Vector3(0.14, 0.8, 0.14), at + Vector3(0.1, 0.4, 0), Color("3a3028"))
+
+
+## The length of its way.
+func length() -> float:
+	var total := 0.0
+	for i in range(1, road.size()):
+		total += road[i - 1].distance_to(road[i])
+	return total
+
+
+## The point `distance` along the way, and which way it faces there.
+func point_at(distance: float) -> Array:
+	var left := distance
+	for i in range(1, road.size()):
+		var leg := road[i - 1].distance_to(road[i])
+		if left <= leg or i == road.size() - 1:
+			var t := clampf(left / maxf(leg, 0.001), 0.0, 1.0)
+			return [road[i - 1].lerp(road[i], t), road[i - 1].direction_to(road[i])]
+		left -= leg
+	return [road[0] if not road.is_empty() else Vector3.ZERO, Vector3.FORWARD]
+
+
+## Set it down `distance` along its way, facing on.
+func set_along(distance: float) -> void:
+	along = distance
+	var here: Array = point_at(along)
+	global_position = here[0]
+	global_basis = Basis.looking_at(here[1], Vector3.UP)
+
+
+## Whether it has reached the far end.
+func at_end() -> bool:
+	return road.size() >= 2 and along >= length() - END_SHORT - 0.01
+
+
+## How far it will go now: the far end, or where something blocks the road.
+func limit() -> float:
+	var end := length() - END_SHORT
+	return minf(end, hold_at) if level.blocked() else end
+
+
+func _physics_process(delta: float) -> void:
+	rolling = false
+	if road.size() < 2 or level == null or not level.ready_to_play:
+		return
+	for horse in level.horses:
+		if is_instance_valid(horse) and horse.brain is HorseBrain:
+			(horse.brain as HorseBrain).wagon = global_position
+	if _fight_near() or not _hero_near():
+		return
+	var to := limit()
+	if along < to:
+		along = minf(along + PACE * delta, to)
+		rolling = true
+		var here: Array = point_at(along)
+		global_position = here[0]
+		var facing := Basis.looking_at(here[1], Vector3.UP)
+		global_basis = global_basis.slerp(facing, minf(TURN * delta, 1.0)).orthonormalized()
+	elif to >= length() - END_SHORT - 0.01 and not _through and not level.mirror and _all_here():
+		_through = true
+		level.wagon_through()
+
+
+func _hero_near() -> bool:
+	for hero in level.heroes:
+		if hero.is_up() and _flat(hero.global_position) < NEAR:
+			return true
+	return false
+
+
+## Everyone still standing is with it: the card can end.
+func _all_here() -> bool:
+	for hero in level.heroes:
+		if hero.is_up() and _flat(hero.global_position) >= NEAR:
+			return false
+	return true
+
+
+func _fight_near() -> bool:
+	for pack in level.packs:
+		if pack.state != Pack.State.HOSTILE:
+			continue
+		for foe in pack.active_members():
+			if _flat(foe.global_position) < FIGHT_NEAR:
+				return true
+	return false
+
+
+func _flat(at: Vector3) -> float:
+	return Vector2(at.x - global_position.x, at.z - global_position.z).length()
 
 
 func _block(size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:
