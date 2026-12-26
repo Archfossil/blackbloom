@@ -347,32 +347,37 @@ static func oiled(source: Fighter, foe: Fighter, swing: Attack) -> void:
 	var affinity := String(source.oil.affinity)
 	var die := empower(String(source.oil.quality))
 	source.oil = {}
-	var a: Dictionary = AFFINITIES[affinity]
-	foe.take_damage(die * (2.0 if affinity == "Metal" else 1.0), source, a.type)
+	foe.take_damage(die * (2.0 if affinity == "Metal" else 1.0), source, AFFINITIES[affinity].type)
 	Events.feature_used.emit(source, foe, affinity.to_upper() + " OIL", COLOR)
+	affect(source, foe, affinity, die)
+
+
+## An affinity's effect on a foe that was hit (the wiki's Infuse rider, adapted): Weapon Oils and Reagents
+## both come here. longer: how long its conditions last, as a share (a High reagent's).
+static func affect(source: Fighter, foe: Fighter, affinity: String, die: float, longer := 1.0) -> void:
 	var away := source.global_position.direction_to(foe.global_position)
 	away.y = 0.0
 	match affinity:
 		"Air":
 			foe.velocity += away.normalized() * OIL_SHOVE
 		"Arcane":
-			foe.add_effect("exposed", 2.0)
+			foe.add_effect("exposed", 2.0 * longer)
 		"Body":
 			source.heal(die)
 		"Cold":
-			foe.add_effect("slowed", OIL_SLOW)
+			foe.add_effect("slowed", OIL_SLOW * longer)
 		"Earth":
 			source.temp_hp = maxf(source.temp_hp, die)
 		"Electric":
-			foe.add_effect("unparrying", 4.0)
+			foe.add_effect("unparrying", 4.0 * longer)
 		"Fire":
-			foe.add_effect("burn", 3.0)
+			foe.add_effect("burn", 3.0 * longer)
 		"Holy":
 			for friend in AbilityRunner.friends_within(source, 30.0):
 				if friend.flat_distance(foe) <= HOLY_REACH:
-					friend.add_effect("stalwart", 2.0)
+					friend.add_effect("stalwart", 2.0 * longer)
 		"Mind":
-			foe.add_effect("muddled", 4.0)
+			foe.add_effect("muddled", 4.0 * longer)
 		"Radiant":
 			foe.lurking = false
 			foe.effects.erase("vanish")
@@ -380,16 +385,138 @@ static func oiled(source: Fighter, foe: Fighter, swing: Attack) -> void:
 		"Realm":
 			source.velocity -= away.normalized() * OIL_SHOVE * OIL_BLINK / 3.0
 		"Sonic":
-			foe.stagger(0.6)
+			foe.stagger(0.6 * longer)
 		"Toxic":
-			foe.add_effect("poison", OIL_POISON)
+			foe.add_effect("poison", OIL_POISON * longer)
 		"Umbra":
-			foe.add_effect("festering", 6.0)
+			foe.add_effect("festering", 6.0 * longer)
 		"Void":
 			foe.velocity -= away.normalized() * OIL_SHOVE
 		"Water":
 			if not foe.data.has("nemesis") and not foe.data.get("boss", false):
 				Heritage.knock_down(source, foe, "SWEPT DOWN")
+
+
+# --- Reagents ---
+
+## A caster readies one material on the belt (the backpack's waist slot): their next levelled spell,
+## Channel Divinity, Sacred Weapon or Demolitionist charge burns it. A damaging one Empowers the first foe
+## its damage reaches (the reagent stays lit up to LIT seconds for it); one that deals none Infuses, if the
+## affinity has something for friends (Body, Earth, Holy, Realm), else the reagent is kept. High makes the
+## effect last half again; Amazing Empowers and Infuses both. Once every EVERY seconds.
+const REAGENT_EVERY := 6.0
+const REAGENT_LIT := 10.0
+const FRIENDLY: Array[String] = ["Body", "Earth", "Holy", "Realm"]
+const BODY_REACH := 9.0
+const FEATURES: Array[String] = ["channel_divinity", "sacred_weapon", "throw_charge"]
+## Words in a spell's text that say it deals damage.
+const DAMAGE_WORDS: Array[String] = ["Radiant", "Heat", "Cold", "Shock", "Crush", "Pierce", "Slash", "Rend", "Toxic",
+	"Psychic", "Eldritch", "Curse", "Soul", "Disruption", "damage", "burn"]
+
+
+static func can_ready(f: Fighter, item: Dictionary) -> String:
+	if item.kind != "material":
+		return ""
+	if item.quality == "Junk":
+		return "Junk is too weak to burn as a reagent"
+	if Tension.fighting:
+		return "Not in the middle of a fight"
+	return ""
+
+
+static func ready_reagent(f: Fighter, item: Dictionary) -> Dictionary:
+	var had := {}
+	if not f.reagent.is_empty():
+		had = material(String(f.reagent.affinity), String(f.reagent.quality))
+	f.reagent = {"affinity": item.affinity, "quality": item.quality}
+	Events.say("%s ties the %s at their belt, ready to burn with a spell." % [f.display_name, item.name], COLOR)
+	return had
+
+
+## Does this spell or feature count, and does it deal damage?
+static func counts(id: String) -> bool:
+	if id in FEATURES:
+		return true
+	return Spells.DIVINE.has(id) and int(Spells.DIVINE[id].get("level", 0)) > 0
+
+
+static func damaging(f: Fighter, id: String) -> bool:
+	if id == "throw_charge":
+		return true
+	if id == "sacred_weapon":
+		return false
+	var text := ""
+	if id == "channel_divinity":
+		text = String(Spells.DIVINE.get(AbilityRunner.channel_pick(f), {}).get("text", ""))
+	else:
+		text = String(Spells.DIVINE.get(id, {}).get("text", ""))
+	if text.contains("Heal") or text.begins_with("heal"):
+		return false
+	return DAMAGE_WORDS.any(func(w: String) -> bool: return text.contains(w))
+
+
+## The spell or feature went off. Light the reagent, or Infuse at once.
+static func cast(f: Fighter, id: String) -> void:
+	if f.reagent.is_empty() or not counts(id) or f.has_effect("reagent_wait"):
+		return
+	if damaging(f, id):
+		f.effects["reagent_lit"] = REAGENT_LIT
+		return
+	var affinity := String(f.reagent.affinity)
+	if not affinity in FRIENDLY:
+		return  # nothing in it for friends: kept for a spell that hurts
+	var quality := String(f.reagent.quality)
+	_burn(f)
+	infuse(f, affinity, empower(quality), 1.5 if rank(quality) >= rank("High") else 1.0)
+
+
+static func _burn(f: Fighter) -> void:
+	f.reagent = {}
+	f.effects.erase("reagent_lit")
+	f.effects["reagent_wait"] = REAGENT_EVERY
+
+
+## A spell that heals or helps, with a friendly reagent.
+static func infuse(f: Fighter, affinity: String, die: float, longer := 1.0) -> void:
+	match affinity:
+		"Body":
+			var hurt: Fighter = null
+			for friend in AbilityRunner.friends_within(f, BODY_REACH):
+				if hurt == null or friend.max_hp - friend.hp > hurt.max_hp - hurt.hp:
+					hurt = friend
+			if hurt:
+				hurt.heal(die)
+		"Earth":
+			f.temp_hp = maxf(f.temp_hp, die)
+		"Holy":
+			for friend in AbilityRunner.friends_within(f, HOLY_REACH):
+				friend.add_effect("stalwart", 2.0 * longer)
+		"Realm":
+			f.velocity += f.forward() * OIL_SHOVE
+	Events.feature_used.emit(f, f, affinity.to_upper() + " REAGENT", COLOR)
+
+
+## The lit reagent's spell damaged a foe: Empower it, and with Amazing, Infuse it too. From take_damage.
+static func empowers(source: Fighter, foe: Fighter) -> void:
+	if source.reagent.is_empty() or not source.has_effect("reagent_lit") or not foe.is_hostile_to(source):
+		return
+	var affinity := String(source.reagent.affinity)
+	var quality := String(source.reagent.quality)
+	_burn(source)
+	foe.take_damage(empower(quality), source, AFFINITIES[affinity].type)
+	Events.feature_used.emit(source, foe, affinity.to_upper() + " REAGENT", COLOR)
+	if quality == "Amazing":
+		affect(source, foe, affinity, empower(quality), 1.5)
+
+
+## A line for the HUD: what's on the weapon and at the belt.
+static func readied(f: Fighter) -> String:
+	var parts: Array[String] = []
+	if not f.oil.is_empty():
+		parts.append("Oil: %s %s" % [f.oil.quality, AFFINITIES[f.oil.affinity].stuff])
+	if not f.reagent.is_empty():
+		parts.append("Reagent: %s %s%s" % [f.reagent.quality, AFFINITIES[f.reagent.affinity].stuff, " (lit)" if f.has_effect("reagent_lit") else ""])
+	return "   ".join(parts)
 
 
 # --- From place to place ---
@@ -400,6 +527,7 @@ const CARRIED: Array[String] = ["antidote", "night_eyes", "spirit_ward"]
 
 static func carry_in(hero: Fighter, member: Dictionary) -> void:
 	hero.oil = (member.get("oil", {}) as Dictionary).duplicate()
+	hero.reagent = (member.get("reagent", {}) as Dictionary).duplicate()
 	var left: Dictionary = member.get("draughts", {})
 	for id: String in left:
 		hero.effects[id] = maxf(float(hero.effects.get(id, 0.0)), float(left[id]))
@@ -408,6 +536,7 @@ static func carry_in(hero: Fighter, member: Dictionary) -> void:
 static func carry_out(hero: Fighter, member: Dictionary) -> void:
 	var alive := hero.state != Fighter.State.DEAD
 	member["oil"] = hero.oil.duplicate() if alive else {}
+	member["reagent"] = hero.reagent.duplicate() if alive else {}
 	var left := {}
 	for id in CARRIED:
 		if alive and hero.has_effect(id):

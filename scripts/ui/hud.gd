@@ -386,6 +386,9 @@ func _draw_party(me: Fighter) -> void:
 		Ui.bar(self, Rect2(at, Vector2(w, 15 if mine else 9)), hero.hp / hero.max_hp, Ui.BLOOD)
 		Ui.bar(self, Rect2(at + Vector2(0, 19 if mine else 12), Vector2(w, 7 if mine else 4)), hero.stamina / hero.max_stamina,
 			Color("6f6f6f") if hero.exhausted else Color("b9a86a"))
+		# A Weapon Oil and a Reagent, under the stamina.
+		if mine and hero.is_up() and not (hero.oil.is_empty() and hero.reagent.is_empty()):
+			Ui.text(self, at + Vector2(0, 42), Alchemy.readied(hero), 13, Alchemy.COLOR)
 		# The Abjurer's Arcane Ward, over the health.
 		if ArcanePaths.ward_left(hero) > 0.0 and hero.feature("arcane_ward") > 0.0:
 			Ui.bar(self, Rect2(at + Vector2(0, -2), Vector2(w, 3 if mine else 2)), ArcanePaths.ward_left(hero) / hero.feature("arcane_ward"), ArcanePaths.WARD)

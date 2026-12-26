@@ -37,7 +37,7 @@ const PARTS := {
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_partial_rest", "_test_cellar"],
 	"rituals": ["_test_rituals_sheet", "_test_rituals_camp"],
 	"mounts": ["_test_mounts_duel", "_test_mounts_road"],
-	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp"],
+	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp", "_test_reagents"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
 	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade", "_test_buying_gear", "_test_masterwork", "_test_workshops"],
@@ -7853,6 +7853,59 @@ func _test_alchemy_fight() -> void:
 	check(Alchemy.wants_drink(hero), "a companion drinks below a third of its health")
 	hero.hp = hero.max_hp * 0.9
 	check(not Alchemy.wants_drink(hero), "not when it's nearly whole")
+	arena.queue_free()
+
+
+func _test_reagents() -> void:
+	section("reagents")
+	get_tree().paused = false
+	check(Alchemy.counts("guiding_bolt") and Alchemy.counts("channel_divinity") and not Alchemy.counts("holy_flame"), "levelled spells and Channel Divinity count; cantrips don't")
+	var arena := _arena()
+	var hero := Fighter.spawn("cleric", HeroKits.fighter_data(_cleric(2)), Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	var friend := _hero_of(arena, "Tiriande Human", Vector3(1.5, 0, 0))
+	var foe := _dummy(arena, Vector3(0, 0, -3))
+	await ticks(2)
+	check(Alchemy.damaging(hero, "guiding_bolt") and not Alchemy.damaging(hero, "mend_wounds") and not Alchemy.damaging(hero, "shield_of_faith"), "Guiding Bolt hurts; Mend Wounds and Shield of Faith don't")
+	check(Alchemy.can_ready(hero, Alchemy.material("Cold", "Junk")) != "" and Alchemy.can_ready(hero, Alchemy.material("Cold", "Good")) == "", "Junk is too weak to burn")
+	Alchemy.ready_reagent(hero, Alchemy.material("Cold", "Good"))
+	check(Alchemy.readied(hero).contains("frost gland"), "the HUD shows the readied reagent")
+	# A weapon blow doesn't burn it.
+	var swing := Attack.new()
+	swing.damage = 1.0
+	Alchemy.cast(hero, "guiding_bolt")
+	foe.receive_attack(hero, swing)
+	check(not hero.reagent.is_empty(), "a weapon blow leaves it lit")
+	var hp := foe.hp
+	foe.take_damage(10.0, hero, "Radiant")
+	check(hero.reagent.is_empty() and hp - foe.hp > 10.0 + Alchemy.empower("Good") * 0.5 and hero.has_effect("reagent_wait"), "the spell's damage carries the reagent's die, and it's burned")
+	check(not foe.has_effect("slowed"), "a Good reagent Empowers; it doesn't Infuse too")
+	# Not again within 6s
+	Alchemy.ready_reagent(hero, Alchemy.material("Fire", "Low"))
+	Alchemy.cast(hero, "guiding_bolt")
+	check(not hero.has_effect("reagent_lit"), "one every 6s")
+	hero.effects.erase("reagent_wait")
+	# A spell that hurts nobody keeps a harmful reagent, and burns a friendly one.
+	Alchemy.cast(hero, "mend_wounds")
+	check(not hero.reagent.is_empty(), "a Fire reagent stays for a spell that hurts")
+	Alchemy.ready_reagent(hero, Alchemy.material("Body", "Good"))
+	friend.hp = friend.max_hp * 0.5
+	var before := friend.hp
+	Alchemy.cast(hero, "mend_wounds")
+	check(hero.reagent.is_empty() and friend.hp > before, "Body Infuses a healing spell: the most hurt friend near you heals")
+	hero.effects.erase("reagent_wait")
+	# Amazing: both
+	Alchemy.ready_reagent(hero, Alchemy.material("Cold", "Amazing"))
+	Alchemy.cast(hero, "guiding_bolt")
+	foe.take_damage(10.0, hero, "Radiant")
+	check(foe.has_effect("slowed"), "an Amazing reagent Empowers and Infuses both")
+	# Carried between places
+	var member := {}
+	Alchemy.ready_reagent(hero, Alchemy.material("Void", "Low"))
+	Alchemy.carry_out(hero, member)
+	hero.reagent = {}
+	Alchemy.carry_in(hero, member)
+	check(hero.reagent.affinity == "Void", "a readied reagent goes with you to the next place")
 	arena.queue_free()
 
 

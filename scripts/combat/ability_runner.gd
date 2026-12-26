@@ -257,6 +257,8 @@ static func nearest_trap(f: Fighter, radius: float, spotted_only: bool) -> Trap:
 static func _or_refund(f: Fighter, id: String, problem: String) -> void:
 	if not problem.is_empty():
 		_refund(f, id, problem)
+	else:
+		Alchemy.cast(f, id)  # a Reagent at the belt
 
 
 static func _refund(f: Fighter, id: String, why: String) -> void:

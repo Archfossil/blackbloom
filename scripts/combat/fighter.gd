@@ -120,6 +120,8 @@ var charge_run := 0.0            ## metres ridden straight on: the Lance
 var charge_dir := Vector3.ZERO
 var moved_recent := 0.0          ## metres in about the last second: Mounted Raider
 var oil := {}                    ## a Weapon Oil on the weapon in hand (Alchemy): {affinity, quality}, until the next hit
+var reagent := {}                ## a Reagent at the belt (Alchemy), for the next spell that counts
+var _in_swing := false           ## taking a weapon blow's own damage: no Reagent comes of it
 ## A Follower who fights (Followers): their entry in Run.crew.followers, shared, so Loyalty lands there. {} for anyone else.
 var follower := {}
 var lurking := false             ## looks like a stain on the floor. Nobody can see it, so nobody can aim at it.
@@ -1094,7 +1096,9 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	effects.erase("sleep")
 	var before := hp
 	_solid_blow = swing.heavy or caught_unaware
+	_in_swing = true
 	take_damage(damage, source, swing.type)
+	_in_swing = false
 	_solid_blow = false
 	RangerPaths.was_hit(self, source)  # Hard to Pin
 	Materials.struck(self, source, swing)  # Stormglass
@@ -1264,6 +1268,10 @@ func _can_block(source: Fighter, swing: Attack, matches: bool) -> bool:
 func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 	if not is_up():
 		return
+	if source and not _in_swing and amount > 0.0 and source.has_effect("reagent_lit"):
+		Alchemy.empowers(source, self)  # a spell's damage, with a Reagent lit
+		if not is_up():
+			return
 	last_type = type
 	Heritage.hurt(self, type, source)  # Heat stops a troll's Regeneration; a calmed foe comes on
 	if source and has_effect("frightened"):

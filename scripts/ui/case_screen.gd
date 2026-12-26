@@ -312,6 +312,9 @@ func put(id: String) -> void:
 			if held.kind == "material" and bits[1] == "main":
 				_oil()
 				return
+			if held.kind == "material" and bits[1] == "waist":
+				_ready_reagent()
+				return
 			if not Items.fits_slot(held, bits[1]):
 				_note = "%s isn't worn there" % Items.name_of(held)
 				return
@@ -349,6 +352,25 @@ func _oil() -> void:
 	Alchemy.oil(hero, held)
 	_note = "%s: the next hit carries it" % held.name
 	held = {}
+	Sfx.play("tick")
+
+
+## A material tied at the belt: the Reagent for the next spell (Alchemy). One at a time; the last comes back to hand.
+func _ready_reagent() -> void:
+	var hero: Fighter = level.heroes[who]
+	if remote:
+		_note = "Ready a reagent on the host's screen for now"
+		return
+	var why := Alchemy.can_ready(hero, held)
+	if why:
+		_note = why
+		return
+	var name: String = held.name
+	var had := Alchemy.ready_reagent(hero, held)
+	held = {}
+	if not had.is_empty():
+		_hold(had, 0, {"who": who})
+	_note = "%s at the belt: the next spell burns it" % name
 	Sfx.play("tick")
 
 

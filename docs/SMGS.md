@@ -745,6 +745,21 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 15. In play: Moon Pestle, and the Assassin's Tools of the Trade.
 - **Builds:** Poisoned now means something: blows a fifth weaker (the wiki's disadvantage on every d20), and spore traps poison. "Night Eyes" is already a heritage trait, so the potion is the Draught of Night Eyes, giving the trait's sight. The Antidote's 15 coin is three times its Junk material, not twice. An oil carries from node to node until it's used, as do a potion's minutes. A guest online can't oil a weapon from their own backpack yet.
 
+## Rulings (2026-12-25, Reagents)
+
+1. A caster readies one material at the belt (the backpack's waist slot), out of a fight; another readied in its place comes back to hand. It carries from place to place until it's burned.
+2. The spell decides: one that deals damage Empowers the first foe its damage reaches (the reagent stays lit up to 10 s for it); one that deals none Infuses. High makes the Infusion last half again; Amazing Empowers and Infuses both.
+3. A spell that deals no damage is Infused only by Body (the most hurt friend within 9 m heals the die), Earth (the die as extra health), Holy (friends within 3 m stand firm) or Realm (a step forward). Any other reagent is kept.
+4. What counts: levelled spells, Channel Divinity, Sacred Weapon and the Demolitionist's charges. Not cantrips, nor weapon features (they have Weapon Oils).
+5. Anyone who casts or has those features, no Alchemy needed.
+6. One every 6 s.
+7. An area spell Empowers one foe: the first it hurts.
+8. The effects are the Weapon Oils' table.
+9. Companions burn a reagent readied on them with their next spell that counts; they never ready one.
+10. The HUD shows the readied reagent and the weapon oil, under the stamina.
+11. Out: psionic powers, Junk, monsters burning reagents.
+- **Builds:** Whether a spell deals damage is read from its text. A weapon blow never burns a lit reagent; only a spell's own damage does. An online guest readies one on the host's screen for now.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -805,7 +820,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class) and Hybrid Class (with levels past 5). Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. A fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
 - Heritage traits still tagged "not in yet": those waiting on the Inquisitor lifestyle and alchemy.
-- Alchemy: Reagents (next), Crafting and Enchantments with materials, the Alchemy lifestyle, Cultivate Ingredients, the Herbalist crew post, blade poisons.
+- Alchemy: Crafting and Enchantments with materials, the Alchemy lifestyle, Cultivate Ingredients, the Herbalist crew post, blade poisons.
 - Mounts: saddles and other gear, mounted foes, flying mounts, Equine Shifter or centaur riders, and horses in dungeons (left out on purpose).
 - Rituals: Beast Messenger, Skyreading, Disenchant Magic Item, Leyline Passage, ritual books (a Wizard performing from the spellbook; the Ritualist buys a ritual outright). The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose) and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
