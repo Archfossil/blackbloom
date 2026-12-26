@@ -1274,8 +1274,8 @@ func _can_block(source: Fighter, swing: Attack, matches: bool) -> bool:
 
 ## type: one of the fourteen damage types. Vulnerable doubles it, resistant halves it.
 func take_damage(amount: float, source: Fighter = null, type := "") -> void:
-	if not is_up():
-		return
+	if not is_up() or Wings.aloft(self):
+		return  # a griffon circling high is out of everyone's reach
 	if source and not _in_swing and amount > 0.0 and source.has_effect("reagent_lit"):
 		Alchemy.empowers(source, self)  # a spell's damage, with a Reagent lit
 		if not is_up():

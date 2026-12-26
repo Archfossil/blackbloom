@@ -25,6 +25,8 @@ func setup(look: Dictionary, _weapon_id: String) -> void:
 	elif _form == "horse":
 		_build_model(look.model)  # tools/models/horse.py
 		_recolour(look)
+	elif _form == "beast":
+		_build_model(look.model)  # a Blender body as it is: lion, griffon, werewolf
 	else:
 		_build_rat(look)
 

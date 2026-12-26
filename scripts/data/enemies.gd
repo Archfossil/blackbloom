@@ -138,6 +138,43 @@ const DATA := {
 		"dirs": [1.0, 1.3, 1.3, 1.3], "courage": 0.8,
 		"look": {"form": "wolf", "body": Color("6a4a32"), "skin": Color("3a2a1e"), "scale": 0.8, "eyes": Color("d8b070")},
 	},
+	# --- The Grasslands and the Wolfswood, batch 2 ---
+	"house_soldier": {
+		"name": "House Soldier", "monster": "House Soldier", "attack": "Spear", "race": "house", "stamina": 110.0, "speed": 0.95,
+		"weapon": "gutting_spear", "block": 0.5, "parry": 0.1, "react": 0.25, "heavy": 0.35, "rest": [0.9, 1.8], "cost": 2,
+		"noise": 1.0, "dirs": [1.2, 1.0, 1.0, 1.0], "courage": 0.9, "shield_wall": true,
+		"look": {"body": Color("3a4a3a"), "trim": Color("c8b070"), "skin": Color("b08767"), "scale": 1.0, "bulk": 1.08, "helm": true, "eyes": Color(0, 0, 0), "tabard": true},
+	},
+	"lion": {
+		"monster": "Lion", "attack": "Claws", "race": "lion", "stamina": 100.0, "speed": 1.2, "weapon": "hound_jaws",
+		"block": 0.0, "parry": 0.0, "react": 0.26, "heavy": 0.35, "rest": [0.7, 1.5], "cost": 2, "noise": 0.4,
+		"dirs": [1.0, 1.3, 1.3, 1.3], "courage": 0.7, "pack_hunter": true, "pounces": true,
+		"look": {"form": "beast", "model": "lion", "body": Color("b08a50"), "skin": Color("6a4a28"), "scale": 1.0, "eyes": Color("e8c040")},
+	},
+	"centaur": {
+		"monster": "Centaur", "attack": "Lance", "race": "centaur", "stamina": 160.0, "speed": 1.15, "weapon": "gutting_spear",
+		"block": 0.2, "parry": 0.1, "react": 0.25, "heavy": 0.45, "rest": [0.8, 1.6], "cost": 3, "noise": 0.9,
+		"dirs": [1.3, 1.0, 1.0, 1.0], "courage": 0.8, "pounces": true,
+		"look": {"form": "horse", "model": "centaur", "body": Color("7a5a3a"), "skin": Color("3a2a1e"), "scale": 1.0, "eyes": Color("1a1410")},
+	},
+	"griffon": {
+		"monster": "Griffon", "attack": "Talons", "race": "griffon", "stamina": 180.0, "speed": 1.1, "weapon": "hound_jaws",
+		"block": 0.0, "parry": 0.0, "react": 0.24, "heavy": 0.5, "rest": [0.8, 1.6], "cost": 4, "noise": 0.8,
+		"dirs": [1.2, 1.1, 1.1, 1.1], "courage": 0.9, "flies": true,
+		"look": {"form": "beast", "model": "griffon", "body": Color("8a6a40"), "skin": Color("e8e0d0"), "scale": 1.0, "eyes": Color("e8a030")},
+	},
+	"werewolf": {
+		"name": "The Thing in the Wolfswood", "monster": "Werewolf", "attack": "Claws", "race": "werewolf", "stamina": 180.0, "speed": 1.2,
+		"weapon": "ghoul_claws", "block": 0.0, "parry": 0.0, "react": 0.22, "heavy": 0.45, "rest": [0.6, 1.3], "cost": 4, "noise": 0.6,
+		"dirs": [1.2, 1.2, 1.2, 1.2], "courage": 1.0, "pounces": true, "disease": "lycanthropy", "howls": true, "howl_word": "howls, and the woods go quiet",
+		"look": {"form": "beast", "model": "werewolf", "body": Color("3a3430"), "skin": Color("5a4a40"), "scale": 1.0, "eyes": Color("e8d040")},
+	},
+	"unicorn": {
+		"monster": "Unicorn", "attack": "Horn", "race": "unicorn", "stamina": 200.0, "speed": 1.2, "weapon": "horse_hooves",
+		"block": 0.0, "parry": 0.0, "react": 0.25, "heavy": 0.4, "rest": [0.8, 1.6], "cost": 4, "noise": 0.3,
+		"dirs": [1.0, 1.0, 1.0, 1.0], "courage": 1.0,
+		"look": {"form": "horse", "model": "unicorn", "body": Color("eeeae2"), "skin": Color("c8c8d8"), "scale": 1.0, "eyes": Color("4a5a8a")},
+	},
 	"giant_spider": {
 		"monster": "Giant Spider", "attack": "Bite", "race": "spider", "stamina": 100.0, "speed": 1.0, "weapon": "spider_fangs",
 		"block": 0.0, "parry": 0.0, "react": 0.3, "heavy": 0.4, "rest": [0.9, 1.8], "cost": 2, "noise": 0.3,
@@ -211,11 +248,12 @@ const LEADER := {"goblin": "goblin_boss", "bandit": "bandit_captain", "orc": "or
 ## What a group of them is called.
 const PEOPLE := {"goblin": "goblins", "bandit": "bandits", "orc": "orcs",
 	"rat": "rats", "undead": "dead", "ooze": "Bloom ooze", "wight": "barrow-king", "nemesis": "Nemesis",
-	"wolf": "wolves", "hound": "hounds", "horse": "horses", "spider": "giant spiders", "keeper": "seed-keeper's household", "watch": "the watch"}
+	"wolf": "wolves", "hound": "hounds", "horse": "horses", "spider": "giant spiders", "keeper": "seed-keeper's household", "watch": "the watch",
+	"house": "House soldiers", "lion": "lions", "centaur": "centaurs", "griffon": "griffon", "werewolf": "wolves of the Wolfswood", "unicorn": "unicorn"}
 ## The Bloom made these orcs. They can't speak, so they can't be talked to. (Free orcs are a playable people.)
 ## Nor can beasts, slime or most of the dead. A wight keeps his wits.
 ## The watch speaks, but not to bargain: you pay, serve or fight, at the moment they come for you.
-const SPEECHLESS := ["orc", "rat", "undead", "ooze", "nemesis", "wolf", "spider", "watch"]
+const SPEECHLESS := ["orc", "rat", "undead", "ooze", "nemesis", "wolf", "spider", "watch", "house", "lion", "griffon", "werewolf", "unicorn"]
 
 static var _built := {}
 

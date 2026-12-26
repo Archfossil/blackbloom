@@ -392,6 +392,9 @@ func _combat(delta: float) -> void:
 	var foe := _pick_target(delta)
 	if fighter.has_effect("howling"):
 		return  # a swarm's howl: it holds its ground a moment before it rushes
+	if foe and Wings.fly(fighter, foe, delta):  # a griffon circling, or diving
+		_last_seen = foe.global_position
+		return
 	if foe:
 		_last_seen = foe.global_position
 		if _through_the_wall(foe, delta):

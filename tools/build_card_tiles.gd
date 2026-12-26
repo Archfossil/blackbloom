@@ -26,6 +26,9 @@ func _init() -> void:
 	_mats.rust = _tinted("rust", Color("7a4a32"))
 	_mats.cloth = _tinted("cloth", Color("8a2a2a"))
 	_mats.storm = _tinted("storm", Color("4a2a6a"))
+	_mats.tallgrass = _tinted("tallgrass", Color("a89a58"))
+	_mats.pale = _tinted("pale_bark", Color("b8b0a0"))
+	_mats.clear = _tinted("spring_water", Color("6a9ab8"))
 	var tiles := {
 		"farmsteads": _farmsteads.bind("field"), "ford": _ford.bind("field"), "battlefield": _battlefield.bind("field"),
 		"market": _market.bind("field"),
@@ -34,7 +37,10 @@ func _init() -> void:
 		"gatestorm": _gatestorm.bind("field"), "gatestorm_forest": _gatestorm.bind("forest"),
 		"bridge": _bridge.bind("field"), "bridge_forest": _bridge.bind("forest"),
 		"travellers_forest": _travellers.bind("forest"), "rutted_road_forest": _rutted_road.bind("forest"),
-		"waystone_forest": _waystone.bind("forest"), "crossroads_shrine_field": _shrine.bind("field")}
+		"waystone_forest": _waystone.bind("forest"), "crossroads_shrine_field": _shrine.bind("field"),
+		"pride": _pride.bind("field"), "herd": _herd.bind("field"), "outcrop": _outcrop.bind("field"),
+		"patrol": _patrol.bind("field"), "patrol_forest": _patrol.bind("forest"),
+		"silent_wood": _silent_wood.bind("forest"), "spring": _spring.bind("forest")}
 	var asked := OS.get_cmdline_user_args()
 	for id: String in tiles:
 		if asked.is_empty() or id in asked:
@@ -103,6 +109,96 @@ func _market(look: String) -> void:
 	_spot("Market", SPOT, Vector3(3.6, 0, -5.4), -PI / 2)
 	_spot("Fire", SPOT, Vector3(-3.6, 0, -6.0))
 	_spot("Wagon", SPOT, Vector3(-2.8, 0, 8.5))
+	_save()
+
+
+## Long grass either side of the road, higher than a man's waist, and a flattened place where the pride lies up.
+func _pride(look: String) -> void:
+	_ground("pride", look)
+	for i in 14:
+		var x := (-6.0 + (i % 7) * 0.7) if i < 7 else (2.0 + (i % 7) * 0.7)
+		var z := -11.0 + float(i % 5) * 2.2 + (0.6 if i % 2 else 0.0)
+		_decor("Grass", Vector3(x - 0.5, 0, z - 0.8), Vector3(x + 0.5, 1.3 + 0.2 * (i % 3), z + 0.8), "tallgrass")
+	_decor("LyingUp", Vector3(2.2, 0.01, -6.2), Vector3(5.4, 0.03, -3.4), "mud")
+	_spot("Pride", SPOT, Vector3(0, 0, 1.0), PI)
+	_spot("Wagon", SPOT, Vector3(0, 0, 4.6))
+	for i in 2:
+		_spot("Foe%d" % (i + 1), ENEMY, Vector3(3.0 + 1.6 * i, 0, -5.0 + 0.6 * i))
+	_save()
+
+
+## Open grazing land, cropped short, with a herd-clan's marker of stacked stones and a pole of horsetails.
+func _herd(look: String) -> void:
+	_ground("herd", look)
+	_decor("Cropped", Vector3(-6.5, 0.006, -14.0), Vector3(6.5, 0.02, -3.0), "road")
+	_box("Marker", Vector3(-4.0, 0, -6.0), Vector3(-3.0, 1.4, -5.0), "wall")
+	_decor("Pole", Vector3(-3.6, 1.4, -5.6), Vector3(-3.4, 4.2, -5.4), "wood")
+	for i in 3:
+		_decor("Horsetail", Vector3(-3.3, 3.2 - 0.3 * i, -5.55), Vector3(-3.25, 4.0 - 0.3 * i, -5.45), "mud")
+	_spot("Herd", SPOT, Vector3(0, 0, -1.0), PI)
+	_spot("Wagon", SPOT, Vector3(0, 0, 4.6))
+	for i in 3:
+		_spot("Foe%d" % (i + 1), ENEMY, Vector3(-2.0 + 2.0 * i, 0, -11.0 + absf(i - 1) * 1.0))
+	_save()
+
+
+## A crag of rock beside the road with a nest of sticks on top, and old horse bones under it.
+func _outcrop(look: String) -> void:
+	_ground("outcrop", look)
+	_box("Crag", Vector3(2.4, 0, -9.0), Vector3(6.2, 3.6, -4.6), "wall")
+	_box("CragTop", Vector3(3.0, 3.6, -8.4), Vector3(5.6, 5.0, -5.4), "wall")
+	_decor("Nest", Vector3(3.4, 5.0, -7.8), Vector3(5.2, 5.5, -6.0), "bark")
+	for i in 5:
+		_decor("Bones", Vector3(0.8 + 0.5 * i, 0.03, -3.6 + 0.3 * (i % 2)), Vector3(1.3 + 0.5 * i, 0.1, -3.45 + 0.3 * (i % 2)), "bone")
+	_spot("Outcrop", SPOT, Vector3(0, 0, 0.5), PI)
+	_spot("Wagon", SPOT, Vector3(0, 0, 4.6))
+	_spot("Foe1", ENEMY, Vector3(4.3, 0, -3.6))
+	_save()
+
+
+## A House's checkpoint: a barrier across the road, a banner on a pole, a brazier.
+func _patrol(look: String) -> void:
+	_ground("patrol" if look == "field" else "patrol_forest", look)
+	_decor("Barrier", Vector3(-1.8, 0.9, -5.0), Vector3(1.8, 1.05, -4.8), "wood")
+	for x: float in [-1.9, 1.7]:
+		_decor("Trestle", Vector3(x, 0, -5.1), Vector3(x + 0.2, 1.1, -4.7), "wood")
+	_decor("Pole", Vector3(2.6, 0, -5.6), Vector3(2.75, 4.0, -5.45), "wood")
+	_spot("Banner", SPOT, Vector3(2.7, 3.0, -5.5))
+	_box("Brazier", Vector3(-3.0, 0, -6.0), Vector3(-2.4, 0.9, -5.4), "wall")
+	_spot("Patrol", SPOT, Vector3(0, 0, -2.4), PI)
+	_spot("Wagon", SPOT, Vector3(0, 0, 4.6))
+	var soldiers: Array[Vector3] = [Vector3(-1.0, 0, -6.4), Vector3(1.0, 0, -6.4), Vector3(-2.6, 0, -7.4), Vector3(2.6, 0, -7.4), Vector3(-0.4, 0, -8.6)]
+	for i in soldiers.size():
+		_spot("Foe%d" % (i + 1), ENEMY, soldiers[i])
+	_save()
+
+
+## Dead quiet: pale trunks close to the road, claw marks on them, and a deer half under the ferns.
+func _silent_wood(look: String) -> void:
+	_ground("silent_wood", look)
+	for at: Vector3 in [Vector3(-3.4, 0, -4.0), Vector3(3.6, 0, -6.5), Vector3(-4.0, 0, -9.5), Vector3(3.2, 0, -11.0), Vector3(-3.0, 0, 2.0)]:
+		_box("PaleTrunk", at + Vector3(-0.35, 0, -0.35), at + Vector3(0.35, 4.2, 0.35), "pale")
+		_decor("Claws", at + Vector3(0.36, 1.4, -0.2), at + Vector3(0.38, 2.0, 0.2), "mud")
+	_decor("Deer", Vector3(2.0, 0, -2.4), Vector3(3.2, 0.4, -1.8), "bark")
+	_spot("Silence", SPOT, Vector3(0, 0, 1.4), PI)
+	_spot("Wagon", SPOT, Vector3(0, 0, 4.8))
+	var foes: Array[Vector3] = [Vector3(0.0, 0, -12.0), Vector3(-3.0, 0, -10.0), Vector3(3.0, 0, -10.5)]
+	for i in foes.size():
+		_spot("Foe%d" % (i + 1), ENEMY, foes[i])
+	_save()
+
+
+## A clear spring in a ring of white stones just off the road, the trees standing back from it.
+func _spring(look: String) -> void:
+	_ground("spring", look)
+	_decor("Pool", Vector3(2.2, 0.02, -7.8), Vector3(5.6, 0.05, -4.4), "clear")
+	for i in 8:
+		var a := TAU * i / 8.0
+		var at := Vector3(3.9 + cos(a) * 2.1, 0, -6.1 + sin(a) * 2.1)
+		_box("WhiteStone", at + Vector3(-0.25, 0, -0.25), at + Vector3(0.25, 0.4, 0.25), "bone")
+	_spot("Unicorn", SPOT, Vector3(4.0, 0, -9.2), PI * 0.8)
+	_spot("Spring", SPOT, Vector3(1.6, 0, -3.6), -PI / 2)
+	_spot("Wagon", SPOT, Vector3(0, 0, 4.6))
 	_save()
 
 

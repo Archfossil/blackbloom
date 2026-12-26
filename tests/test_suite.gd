@@ -32,6 +32,7 @@ const PARTS := {
 	"sideroads": ["_test_side_road_ground", "_test_side_roads"],
 	"encounters": ["_test_encounter_odds", "_test_encounters"],
 	"cards": ["_test_deal", "_test_grassland_cards", "_test_road_cards"],
+	"cards2": ["_test_beast_cards", "_test_wood_cards"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -6167,6 +6168,195 @@ func _test_road_cards() -> void:
 	var food := j.supplies
 	main._ford_below()
 	check(j.supplies == maxi(food - JourneyCards.TOLL_LOSS, 0) and not level.blocked(), "or the ford below, and the water gets into the sacks")
+	main.free()
+	Run.start("warrior", 5)
+
+
+func _wood_main() -> Node:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 31, false)
+	await ticks(2)
+	Run.journey.time = Journey.Hour.DAY
+	return main
+
+
+func _test_beast_cards() -> void:
+	section("lions, centaurs, a griffon and a House patrol")
+	var main: Node = await _grass_main()
+	var j := Run.journey
+	j.time = Journey.Hour.NIGHT
+	var level := await _road_card(main, "lion_pride")
+	check(level.blocked() and level.marks.has("pride"), "Lion Pride: the wagon waits at the long grass")
+	main._pride()
+	await ticks(1)
+	var labels: Array = main._pause_menu.buttons.map(func(e: Array) -> String: return e[0])
+	check(not labels.any(func(l: String) -> bool: return "leads the wagon past" in l), "by night there's no slipping past the pride")
+	main.resume()
+	main._fight_threat(false)
+	check(level.threat.members.size() == JourneyCards.LIONS and level.threat.members.all(func(m: Fighter) -> bool: return m.id == "lion"), "two lions")
+	j.time = Journey.Hour.DAY
+	level = await _road_card(main, "lion_pride")
+	main._pride()
+	await ticks(1)
+	labels = main._pause_menu.buttons.map(func(e: Array) -> String: return e[0])
+	check(labels.any(func(l: String) -> bool: return "leads the wagon past" in l), "by day one of you can lead the wagon past the sleeping pride")
+	main.resume()
+	main._slip_past_pride(0)
+	check(j.done.has("crossed") and (j.cleared.has("lion_pride") or level.threat != null), "and it works, or wakes them")
+	main.resume()
+	level = await _road_card(main, "lion_pride")
+	j.armor = -100
+	var mobility := j.mobility
+	var food := j.supplies
+	main._defend_wagon()
+	check(j.mobility == mobility - 1 and j.supplies == maxi(food - JourneyCards.PRIDE_LOSS, 0), "defending and failing: a horse and 20 Camp Supplies")
+	main.resume()
+	j.armor = 5
+	j.mobility = 5
+
+	level = await _road_card(main, "centaur_herd")
+	check(level.blocked(), "Centaur Herd: lances across the road")
+	j.supplies = 100
+	main._herd()
+	await ticks(1)
+	main._pause_menu.buttons[0][1].call()
+	await ticks(1)
+	check(j.supplies == 100 - JourneyCards.CENTAUR_TOLL and not level.blocked(), "a toll of 30 Camp Supplies, and through")
+	main.resume()
+	level = await _road_card(main, "centaur_herd")
+	j.profile = 30
+	main._talk_to_herd()
+	await ticks(1)
+	labels = main._pause_menu.buttons.map(func(e: Array) -> String: return e[0])
+	check(j.done.has("driven") and "Fight" in labels and "Be driven off" in labels, "hostile: fight, or be driven off")
+	j.supplies = 100
+	main._pause_menu.buttons[labels.find("Be driven off")][1].call()
+	await ticks(1)
+	check(j.supplies == 100 - JourneyCards.CENTAUR_TOLL and main._lose_way, "driven off: the toll gone, and Lost")
+	main._lose_way = false
+	main.resume()
+	level = await _road_card(main, "centaur_herd")
+	main._talk_to_herd()
+	main.resume()
+	main._fight_threat(false)
+	check(level.threat.members.size() == JourneyCards.CENTAURS and level.threat.members.all(func(m: Fighter) -> bool: return m.id == "centaur"), "or fight three centaurs")
+	j.profile = 3
+
+	level = await _road_card(main, "griffon_hunt")
+	j.armor = -100
+	mobility = j.mobility
+	var crew := j.crew
+	main._defend_wagon()
+	check(j.mobility == mobility - 1 and j.crew == crew, "Griffon Hunt, defended and failed: a horse carried off, Mobility -1")
+	main.resume()
+	j.armor = 5
+	level = await _road_card(main, "griffon_hunt")
+	main._fight_threat(false)
+	var griffon: Fighter = level.threat.members[0]
+	var hero: Fighter = level.heroes[0]
+	griffon.global_position = hero.global_position + Vector3(0, 0, 10)
+	check(Wings.flies(griffon), "a griffon flies")
+	Wings.fly(griffon, hero, 0.1)
+	var hp := griffon.hp
+	griffon.take_damage(50.0, hero, "Slash")
+	check(Wings.aloft(griffon) and griffon.hp == hp and griffon.collision_layer == 0, "aloft, nothing reaches it")
+	griffon.set_meta("wing_t", 0.0)
+	griffon.global_position = hero.global_position + Vector3(0, 0, 1)
+	Wings.fly(griffon, hero, 0.1)
+	check(not Wings.aloft(griffon) and griffon.collision_layer != 0, "it dives, and lands beside its prey")
+	griffon.take_damage(griffon.max_hp * 0.3, hero, "Slash")
+	check(griffon.hp < hp, "landed, it can be hit")
+	Wings.fly(griffon, hero, 0.1)
+	check(not Wings.flies(griffon) and not Wings.fly(griffon, hero, 0.1), "a quarter of its health in one landing: a wing breaks, and it fights on the ground")
+	j.mobility = 5
+
+	level = await _road_card(main, "house_patrol")
+	check(level.blocked() and level.marks.has("patrol"), "House Patrol: a barrier across the road")
+	j.profile = -30
+	main._patrol()
+	check(j.done.has("crossed") and not level.blocked(), "friendly: waved through")
+	main.resume()
+	level = await _road_card(main, "house_patrol")
+	j.profile = 30
+	Run.coins = 100
+	main._patrol()
+	await ticks(1)
+	labels = main._pause_menu.buttons.map(func(e: Array) -> String: return e[0])
+	check(labels.has("Pay the fine (%d coin)" % JourneyCards.PATROL_FINE) and "Fight" in labels, "hostile: an arrest, a fine or a fight")
+	main._pause_menu.buttons[0][1].call()
+	await ticks(1)
+	check(Run.coins == 100 - JourneyCards.PATROL_FINE and j.done.has("crossed"), "the fine paid")
+	main.resume()
+	level = await _road_card(main, "house_patrol")
+	main._patrol()
+	main.resume()
+	main._fight_threat(false)
+	var soldiers := level.threat.members.filter(func(m: Fighter) -> bool: return m.id == "house_soldier").size()
+	check(soldiers == 4 and level.threat.members.size() == 6, "four House Soldiers and two hounds")
+	check(int(Run.grudges.get("Oakenhart", 0)) == 1, "and House Oakenhart holds a grudge")
+	j.profile = 3
+	main.free()
+	Run.start("warrior", 5)
+
+
+func _test_wood_cards() -> void:
+	section("the Thing in the Wolfswood, its curse, and a unicorn")
+	var main: Node = await _wood_main()
+	var j := Run.journey
+	j.profile = 2
+	var level := await _road_card(main, "thing_in_the_wolfswood")
+	check(not level.blocked() and j.profile == 3, "the Thing by day: only watching, Profile +1")
+	main.resume()
+	j.time = Journey.Hour.NIGHT
+	level = await _road_card(main, "thing_in_the_wolfswood")
+	check(level.blocked(), "by night it's in the way")
+	main._fight_threat(false)
+	var wolf: Fighter = level.threat.members[0]
+	check(wolf.id == "werewolf" and level.threat.members.size() == 3, "a werewolf and two wolves")
+	var hp := wolf.hp
+	var hero: Fighter = level.heroes[0]
+	wolf.take_damage(10.0, hero, "Slash")
+	check(wolf.hp > hp - 10.0, "ordinary blades hardly bite it (%.1f of 10)" % (hp - wolf.hp))
+	level = await _road_card(main, "thing_in_the_wolfswood")
+	j.armor = -100
+	var crew := j.crew
+	main._defend_wagon()
+	check(j.crew == maxi(crew - JourneyCards.THING_CREW, 0), "defending and failing: two crew")
+	main.resume()
+	j.armor = 5
+	j.time = Journey.Hour.DAY
+	# The curse, on hero 0.
+	hero = main._level.heroes[0]
+	hero.disease = "lycanthropy"
+	Run.party[0]["disease"] = "lycanthropy"
+	Disease.cure(hero)
+	check(hero.disease == "lycanthropy", "Lycanthropy: Tend and Lay on Hands don't cure a curse")
+	check(Disease.price("lycanthropy") == Disease.CURSE_PRICE and Disease.price("rat_fever") == Disease.HEALER_PRICE, "the healer can, for a big fee")
+	var changes := 0
+	for n in 40:
+		changes += main._changes(j).size()
+	check(changes > 0 and changes < 40, "one night in four the change comes (%d of 40)" % changes)
+	# Unicorn: whom it chooses, and leaving when struck.
+	main.resume()
+	level = await _road_card(main, "unicorn_sighting")
+	check(level.unicorn != null and level.marks.has("unicorn"), "Unicorn Sighting: it stands at the spring")
+	hero = level.heroes[0]
+	hero.disease = "lycanthropy"
+	Run.party[0]["disease"] = "lycanthropy"
+	hero.hp = hero.max_hp * 0.2
+	j.profile = -30
+	main._unicorn()
+	check(hero.disease == "" and String(Run.party[0].disease) == "" and is_equal_approx(hero.hp, hero.max_hp) and level.unicorn == null and j.done.has("unicorn"),
+		"friendly: it heals the cursed hero to full and lifts the curse, then goes")
+	main.resume()
+	j.profile = 2
+	level = await _road_card(main, "unicorn_sighting")
+	var horn: Fighter = level.unicorn.members[0]
+	Events.hit_resolved.emit(level.heroes[0], horn, 0, horn.global_position)
+	check(level.unicorn == null and j.profile == 3 and not horn.visible, "struck: it vanishes, Profile +1")
 	main.free()
 	Run.start("warrior", 5)
 

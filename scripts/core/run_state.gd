@@ -196,6 +196,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	wagon.clear()
 	commissions.clear()
 	settled.clear()
+	grudges.clear()
 	visited.clear()
 	word_sent = ""
 	wagon_damage = 0
@@ -346,6 +347,8 @@ var wagon_damage := 0
 var rescue_owed := 0
 ## The campaign: how each town's job ended, by contract, for the towns already left behind.
 var settled := {}
+## Great Houses whose soldiers the party has fought, and how often: for the Quarters to remember.
+var grudges := {}
 ## The towns the party has been in, by contract: Leyline Passage can take them back.
 var visited: Array[String] = []
 ## Beast Messenger: the contract whose client has had word this job, or "".

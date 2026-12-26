@@ -5,7 +5,11 @@ class_name Disease
 
 const DATA := {
 	"rat_fever": {"name": "Rat Fever", "dc": 12, "text": "Rests don't take Exhaustion off until it's gone"},
+	# A curse, not a fever: no rest shakes it, no Tend or Lay on Hands cures it. The healer can, dearly; so can a unicorn.
+	"lycanthropy": {"name": "Lycanthropy", "dc": 14, "curse": true, "text": "One night in four at camp, the change comes"},
 }
+const CURSE_PRICE := 100           ## the town healer, for a curse
+const CHANGE_DIE := 4              ## a cursed hero changes on a 1 of this, each night at camp
 const SKILL := "CON (Endurance)"
 ## Advantage on the save, and on shaking it off.
 const HARDY: Array[String] = ["Grave-Wary", "Carrion Stomach", "Deathless Nature", "Plague-Proof"]
@@ -64,17 +68,31 @@ static func bitten(source: Fighter, victim: Fighter, hurt: float) -> void:
 	Luck.failed(victim, "a failed save")
 
 
-## Cured: by Lay on Hands, the healer, Tend.
+## Cured: by Lay on Hands, the healer, Tend. Not a curse: only the healer or a unicorn (`lift`) ends that.
 static func cure(f: Fighter) -> void:
+	if not is_curse(f.disease):
+		f.disease = ""
+
+
+static func lift(f: Fighter) -> void:
 	f.disease = ""
+
+
+static func is_curse(id: String) -> bool:
+	return bool(DATA.get(id, {}).get("curse", false))
+
+
+## The healer's price for it.
+static func price(id: String) -> int:
+	return CURSE_PRICE if is_curse(id) else HEALER_PRICE
 
 
 ## A long rest: a CON (Endurance) check against the disease's DC, on the tray when the road has one.
 ## True if it's gone. member: the party member, i: their place in the party.
 static func shake_off(member: Dictionary, i: int, rng: RandomNumberGenerator) -> bool:
 	var id := String(member.get("disease", ""))
-	if id.is_empty():
-		return true
+	if id.is_empty() or is_curse(id):
+		return true  # a curse doesn't keep the Exhaustion on; it isn't shaken off either
 	var dc := int(DATA[id].dc)
 	var passed := false
 	if Run.journey:

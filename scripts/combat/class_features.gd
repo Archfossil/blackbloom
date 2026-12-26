@@ -200,7 +200,7 @@ static func lay_on_hands(f: Fighter) -> String:
 
 
 static func _ailing(hero: Fighter) -> bool:
-	return AILMENTS.any(func(a: String) -> bool: return hero.has_effect(a)) or not hero.disease.is_empty()
+	return AILMENTS.any(func(a: String) -> bool: return hero.has_effect(a)) or not hero.disease.is_empty() and not Disease.is_curse(hero.disease)
 
 
 static func pool(f: Fighter) -> float:

@@ -595,6 +595,25 @@ func _spawn_props() -> void:
 		"toll_bridge":
 			_mark("Bridge", "bridge", "Hold to talk to the man on the bridge")
 			_folk_at(event_tile().node.spot("Keeper"), [Color("6a5a48")], false)
+		"lion_pride":
+			_mark("Pride", "pride", "Hold to decide what to do about the lions")
+		"centaur_herd":
+			_mark("Herd", "herd", "Hold to meet the herd")
+		"griffon_hunt":
+			_mark("Outcrop", "griffon", "Hold to decide what to do about the griffon")
+		"house_patrol":
+			_mark("Patrol", "patrol", "Hold to speak to the patrol")
+			_house_banner()
+		"thing_in_the_wolfswood":
+			_mark("Silence", "thing", "Hold to listen to the silence")
+			var j := Run.journey
+			if not mirror and j and j.now == Journey.Hour.DAY and not j.done.has("watched"):
+				j.done.append("watched")  # by day it only watches, and knows you came
+				j.raise(1)
+				Events.say("The birds have stopped. Something in the trees is watching the road: Profile +1.", Color("c2452d"))
+		"unicorn_sighting":
+			_mark("Spring", "unicorn", "Hold to go to it quietly")
+			_spawn_unicorn()
 	if Run.journey and Run.journey.wrecked:
 		stow_wagon(Run.journey.wreck_card == card)
 
@@ -651,6 +670,54 @@ func _mark(spot: String, what: String, words: String, fire := false, shift := Ve
 	mark.global_transform = event_tile().node.spot(spot) * Transform3D(Basis.IDENTITY, shift)
 	marks[what] = mark
 	return mark
+
+
+## The House's colours over its checkpoint.
+func _house_banner() -> void:
+	var house: String = JourneyCards.HOUSE.get(Run.journey.contract if Run.journey else "", "Oakenhart")
+	var colours: Array = JourneyCards.HOUSE_COLOURS.get(house, [Color("5a5a5a"), Color("c8c8c8")])
+	var flag := RoadFinds._box(self, Vector3(1.0, 1.4, 0.05), Vector3.ZERO, colours[0])
+	flag.global_transform = event_tile().node.spot("Banner") * Transform3D(Basis.IDENTITY, Vector3(0.55, 0, 0))
+	var charge := RoadFinds._box(flag, Vector3(0.4, 0.4, 0.06), Vector3.ZERO, colours[1])
+	charge.position = Vector3.ZERO
+
+
+## The unicorn at the spring, watching: it won't fight, and it leaves if anyone strikes it.
+var unicorn: Pack
+
+
+func _spawn_unicorn() -> void:
+	if mirror or Run.journey.done.has("unicorn"):
+		return
+	var ids: Array[String] = ["unicorn"]
+	unicorn = _make_pack("unicorn", ids, [event_tile().node.spot("Unicorn").origin])
+	unicorn.state = Pack.State.PACIFIED
+	for member in unicorn.members:
+		member.brain.patrol.clear()
+		member.brain.pacify()
+	if not Events.hit_resolved.is_connected(_unicorn_struck):
+		Events.hit_resolved.connect(_unicorn_struck)
+
+
+func _unicorn_struck(attacker: Node3D, victim: Node3D, _result: int, _at: Vector3) -> void:
+	if unicorn == null or not victim in unicorn.members or not attacker is Fighter or (attacker as Fighter).faction != Fighter.Faction.PARTY:
+		return
+	unicorn_leaves("struck")
+
+
+## Gone: struck, or it's given what it gives. Struck, the land hears of it.
+func unicorn_leaves(how: String) -> void:
+	if unicorn == null:
+		return
+	for member in unicorn.members:
+		if is_instance_valid(member) and member.is_up():
+			member.retire()
+	unicorn = null
+	if not Run.journey.done.has("unicorn"):
+		Run.journey.done.append("unicorn")
+	if how == "struck":
+		Run.journey.raise(1)
+		Events.say("The unicorn is gone between one blink and the next. Something in the trees saw: Profile +1", Color("c2452d"))
 
 
 ## People who aren't fighters: a few greybox figures standing about.
@@ -746,6 +813,9 @@ func objective() -> String:
 			"swollen_ford": "The river is up over the ford. Decide how to cross.", "bandit_ambush": "Bandits block the road. Decide what to do.",
 			"bloom_seep": "The Bloom has broken through across the road. Decide how to get past.",
 			"gatestorm": "A storm from somewhere else is coming. Decide what to do.", "toll_bridge": "A man wants a toll for the bridge. Pay, or ford the river.",
+			"lion_pride": "Lions in the long grass. Decide what to do.", "centaur_herd": "Centaurs bar the road. Meet them.",
+			"griffon_hunt": "A griffon circles the caravan. Decide what to do.", "house_patrol": "A House patrol blocks the road. Speak to them.",
+			"thing_in_the_wolfswood": "Something in the trees. Decide what to do.",
 			"the_grove": "Rest at the fire, or take the road on."}.get(card, "")
 	if stitched() and wagon and not wagon_gone() and not wagon.at_end():
 		return "Walk with the wagon to the far end of the road."
@@ -754,7 +824,8 @@ func objective() -> String:
 
 ## The cards whose place the wagon can't pass until you've chosen how.
 const BLOCKING: Array[String] = ["rutted_road", "deadfall", "wolf_pack", "webbed_hollow", "tangled_trails", "collectors",
-	"swollen_ford", "bandit_ambush", "bloom_seep", "gatestorm", "toll_bridge"]
+	"swollen_ford", "bandit_ambush", "bloom_seep", "gatestorm", "toll_bridge", "lion_pride", "centaur_herd", "griffon_hunt",
+	"house_patrol", "thing_in_the_wolfswood"]
 
 
 ## Whether the wagon has to wait for a choice before going on.
@@ -764,6 +835,8 @@ func blocked() -> bool:
 	var j := Run.journey
 	if threat and not j.done.has("fought"):
 		return true
+	if card == "thing_in_the_wolfswood" and hour() == Journey.Hour.DAY:
+		return false  # by day it only watches
 	return card in BLOCKING and not j.done.has("crossed")
 
 

@@ -54,6 +54,22 @@ const DATA := {
 	"market_town": {"name": "Market Town", "suit": "Wayfarer", "rank": 1, "biome": "Grasslands", "tile": "market",
 		"text": "A little town having its market day.",
 		"how": "Buy supplies and light, sell Treasure, hire Crew. Resting here counts as a night's camp, but people talk: Profile +1."},
+	"lion_pride": {"name": "Lion Pride", "suit": "Threat", "rank": 4, "biome": "Grasslands", "tile": "pride",
+		"text": "The long grass moves against the wind.",
+		"how": "Fight two lions, defend the wagon, or run. By day the pride sleeps: a DEX (Stealth) test gets the wagon past."},
+	"centaur_herd": {"name": "Centaur Herd", "suit": "Wayfarer", "rank": 3, "biome": "Grasslands", "tile": "herd",
+		"text": "Hoofbeats, then riders who are also the horses.",
+		"how": "Their grazing land: pay a toll of 30 Camp Supplies, or roll their mood. Hostile, they drive you off: fight, or lose the toll and get Lost."},
+	"griffon_hunt": {"name": "Griffon Hunt", "suit": "Threat", "rank": 5, "biome": "Grasslands", "tile": "outcrop",
+		"text": "A shadow crosses the caravan, then comes round again.",
+		"how": "A griffon wants your horses. Fight it as it dives, defend the wagon, or run."},
+	# --- The Wolfswood, batch 2 ---
+	"thing_in_the_wolfswood": {"name": "The Thing in the Wolfswood", "suit": "Threat", "rank": 6, "biome": "Forest", "tile": "silent_wood",
+		"text": "The birds stop singing, all at once.",
+		"how": "A werewolf and two wolves. Fight (only silver or magic bites deep), defend the wagon, or run. By day it only watches."},
+	"unicorn_sighting": {"name": "Unicorn Sighting", "suit": "Wonder", "rank": 5, "biome": "Forest", "tile": "spring",
+		"text": "White, at the edge of the trees, watching.",
+		"how": "Go to it quietly. If it's friendly, it heals one of you and lifts every disease and curse."},
 	# --- Road Cards: any biome ---
 	"bandit_ambush": {"name": "Bandit Ambush", "suit": "Threat", "rank": 3, "biome": "Road", "tile": "ambush", "forest_tile": "ambush_forest",
 		"text": "A tree across the road, and figures stepping out from behind it.",
@@ -64,6 +80,9 @@ const DATA := {
 	"gatestorm": {"name": "Gatestorm", "suit": "Hazard", "rank": 6, "biome": "Road", "tile": "gatestorm", "forest_tile": "gatestorm_forest",
 		"text": "On the horizon the sky splits, and something else's weather pours through, heading your way.",
 		"how": "Take shelter and lose eight hours, race it (Mobility), or chase it for what it leaves behind."},
+	"house_patrol": {"name": "House Patrol", "suit": "Wayfarer", "rank": 4, "biome": "Road", "tile": "patrol", "forest_tile": "patrol_forest",
+		"text": "Riders in House colours, wanting to see your papers.",
+		"how": "Their mood decides: waved through, a toll or a search, or an arrest. Fighting them makes that House an enemy."},
 	"toll_bridge": {"name": "Toll Bridge", "suit": "Wayfarer", "rank": 2, "biome": "Road", "tile": "bridge", "forest_tile": "bridge_forest",
 		"text": "The only bridge for miles, and a man in a chair in the middle of it.",
 		"how": "Pay 10 coin for the wagon, or ford the river below (Mobility) and risk the Camp Supplies."},
@@ -97,6 +116,20 @@ const MEMENTO_ON := 20
 const BLIGHT := 0.2              ## a share of health the Blight holds back until camp (Blighted 2)
 const STORM_DIE := 10            ## 2d10 Shock to each hero racing a Gatestorm
 const STORM_FIND := 5            ## a d6 of this or more: the storm leaves something behind
+const LIONS := 2
+const PRIDE_LOSS := 20           ## Camp Supplies, with the horse, when the lions get to the wagon
+const CENTAURS := 3
+const CENTAUR_TOLL := 30         ## Camp Supplies
+const PATROL := ["house_soldier", "house_soldier", "house_soldier", "house_soldier", "hound", "hound"]
+const PATROL_TOLL := 25
+const PATROL_FINE := 50          ## to have an arrest dropped
+const THING := ["werewolf", "wolf", "wolf"]
+const THING_CREW := 2            ## lost when it gets to the wagon
+## Who holds each road (the wiki's Great Houses): their soldiers patrol it.
+const HOUSE := {"barrow": "Oakenhart", "between": "Oakenhart", "fernhollow": "Umber"}
+const HOUSE_COLOURS := {"Oakenhart": [Color("3a5a2a"), Color("d8c070")], "Umber": [Color("4a3424"), Color("9a2a22")]}
+## Bloom-touched spoils a unicorn won't come near.
+const BLOOM_AFFINITIES: Array[String] = ["Void", "Umbra"]
 
 
 ## A road's deck, dealt from its seed: Road Cards and the biome's, no card twice, the debt's own cards left out.

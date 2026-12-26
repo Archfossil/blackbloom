@@ -683,7 +683,7 @@ func _fight_like_a_cleric(foe: Fighter, distance: float, crowd: int) -> void:
 func _use_class_ability(foe: Fighter) -> bool:
 	if fighter.feature("lay_on_hands") > 0.0 and ClassFeatures.pool(fighter) >= 8.0:
 		for friend in AbilityRunner.to_heal(fighter, ClassFeatures.TOUCH):
-			if friend.hp < friend.max_hp * 0.45 or not friend.disease.is_empty() and ClassFeatures.pool(fighter) >= ClassFeatures.CURE:
+			if friend.hp < friend.max_hp * 0.45 or not friend.disease.is_empty() and not Disease.is_curse(friend.disease) and ClassFeatures.pool(fighter) >= ClassFeatures.CURE:
 				_try("lay_on_hands")  # wounds, or a disease to cure
 				return true
 	# Lesser foes die too fast to be worth naming.
