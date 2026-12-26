@@ -577,6 +577,7 @@ func pause() -> void:
 		["Backpack", func() -> void:
 			resume()
 			open_case(_level.player)],
+	] + ([["The road chart", show_road_chart.bind(_reopen.bind(pause))]] if _level is JourneyLevel and not _level is TownLevel and Run.journey else []) + [
 		["Lock-on: %s" % ("toggle" if Controls.lock_is_toggle else "hold"), _toggle_lock_mode],
 		["Graphics: %s" % Graphics.label(), _choose_graphics.bind(pause), "How the world is lit and graded.\n\n" + Graphics.TEXT[Graphics.current()]],
 		["Sound", _choose_sound.bind(pause, 0), SOUND_TEXT],
@@ -1136,6 +1137,8 @@ var _grove_rest := false
 var _welcome := -1                ## who casts Hearth's Welcome at tonight's camp, or -1
 ## Someone spotted the webs in time to go round.
 var _webs_seen := false
+## Taking the road on from the end of a card: the next card follows the leg straight away.
+var _go_on := false
 ## What the night brought: Journey.camp()'s answer.
 var _night := {}
 ## Tonight's Tend rolls, to heal after the rest: [tender, roll, patient or -1 for the worst hurt].
@@ -1219,7 +1222,7 @@ func _choose_post(post: String) -> void:
 	_ui.add_child(MenuScreen.create("Who is %s?" % _post_name(post), lines, entries, show_caravan))
 
 
-## Between legs: the road so far, and what's next.
+## Between legs: the road chart, the road so far, and what's next.
 func _next_leg() -> void:
 	var j := Run.journey
 	if j.arrived():
@@ -1227,17 +1230,7 @@ func _next_leg() -> void:
 		return
 	_clear()
 	_mouse(false)
-	var lines: Array[String] = ["%s. Profile %d of %d. %d Camp Supplies. %d card%s to go." % [Journey.TIME_NAME[j.time], j.profile, j.die,
-		j.supplies, j.deck.size(), "" if j.deck.size() == 1 else "s"]]
-	for i in mini(j.known, j.deck.size()):
-		var card: Dictionary = JourneyCards.DATA[j.deck[i]]
-		lines.append("%s: %s (%s, Rank %d)" % ["Next" if i == 0 else "Then", card.name, card.suit, card.rank])
-	if j.known == 0 and not j.deck.is_empty() and j.land_read == j.deck[0] and j.land_read_on == Run.day():
-		lines.append("Next: a %s card. The land says so." % JourneyCards.DATA[j.deck[0]].suit)
-	if j.known == 0 and not j.deck.is_empty() and j.augury == j.deck[0]:
-		lines.append("Next: %s. The moon said so%s." % [Rituals.omen_of(j.augury), ": %s" % JourneyCards.DATA[j.augury].name if j.augury_named else ""])
-	if j.legs > 0:
-		lines.append("Another leg before camp costs everyone %d Exhaustion." % j.next_cost())
+	var lines := _road_lines(j)
 	if _outrider() >= 0:
 		_ride_ahead()
 		return
@@ -1252,7 +1245,101 @@ func _next_leg() -> void:
 		entries.append(["Make camp", func() -> void: _enter_road("camp")])
 	if j.can_take_side_path():
 		entries.append(["Take a side path", _side_path])
-	_ui.add_child(MenuScreen.create("The way home" if j.home else "The road to %s" % _road_end(j) if j.to else _job("road"), lines, entries))
+	_ui.add_child(RoadChart.make(_road_heading(j), lines, entries, j))
+
+
+func _road_heading(j: Journey) -> String:
+	return "The way home" if j.home else "The road to %s" % _road_end(j) if j.to else _job("road")
+
+
+## What the chart's side says: the hour, the Profile, supplies, the cards known ahead, the next leg's cost.
+func _road_lines(j: Journey) -> Array[String]:
+	var lines: Array[String] = ["%s. Profile %d of %d. %d Camp Supplies. %d card%s to go." % [Journey.TIME_NAME[j.time], j.profile, j.die,
+		j.supplies, j.deck.size(), "" if j.deck.size() == 1 else "s"]]
+	for i in mini(j.known, j.deck.size()):
+		var card: Dictionary = JourneyCards.DATA[j.deck[i]]
+		lines.append("%s: %s (%s, Rank %d)" % ["Next" if i == 0 else "Then", card.name, card.suit, card.rank])
+	if j.known == 0 and not j.deck.is_empty() and j.land_read == j.deck[0] and j.land_read_on == Run.day():
+		lines.append("Next: a %s card. The land says so." % JourneyCards.DATA[j.deck[0]].suit)
+	if j.known == 0 and not j.deck.is_empty() and j.augury == j.deck[0]:
+		lines.append("Next: %s. The moon said so%s." % [Rituals.omen_of(j.augury), ": %s" % JourneyCards.DATA[j.augury].name if j.augury_named else ""])
+	if j.legs > 0:
+		lines.append("Another leg before camp costs everyone %d Exhaustion." % j.next_cost())
+	lines.append("The wagon: Armor %d, Hold %d, Mobility %d, %d crew%s." % [j.armor, j.wagon_hold(), j.mobility, j.crew,
+		". Torn up: it limps at half pace until a camp mends it" if j.limping else ""])
+	return lines
+
+
+## At the far end of a card, the wagon and everyone with it: camp here, or take the road on. The chart
+## over the paused road. Backing out goes back to the road (hold the way on, or the wagon's chart, to return).
+func _end_of_card() -> void:
+	var j := Run.journey
+	var level := _level as JourneyLevel
+	if level == null or not is_instance_valid(level):
+		return
+	_note_card(level)
+	get_tree().paused = true
+	_mouse(false)
+	var lines := _road_lines(j)
+	lines.push_front("The end of the %s. Camp here, or take the road on." % level.banner())
+	var entries: Array = []
+	if j.arrived():
+		entries.append(["Go on to %s" % j.goal, _onward])
+	else:
+		entries.append(["Take the road on", _onward])
+		entries.append(["Make camp here", _camp_here])
+	var reader := _land_reader()
+	if reader >= 0:
+		entries.append(["%s reads the land (Primeval Awareness, once a day)" % Run.party[reader].data.name, func() -> void:
+			j.land_read_on = Run.day()
+			j.land_read = j.deck[0]
+			_end_of_card.call_deferred()])
+	if j.can_take_side_path():
+		entries.append(["Take a side path", _side_path.bind(true)])
+	entries.append(["Not yet: back to the road", resume])
+	_paused_with(RoadChart.make(_road_heading(j), lines, entries, j, level, resume, 0.92))
+
+
+## On from the end of a card: the leg is done, and the next card is turned over (or the road's end reached).
+func _onward() -> void:
+	resume()
+	_go_on = true
+	(_level as JourneyLevel).travel_on()
+
+
+## Camp at the end of this card, in the same place: the wagon pulls into the clearing past the road's end.
+func _camp_here() -> void:
+	resume()
+	var level := _level as JourneyLevel
+	_new_area("camp")
+	level.make_camp_here()
+	if not Run.journey.log.is_empty():
+		Run.journey.log[-1] += " Camped."
+	Events.say("The wagon pulls off the road into a clearing. Make camp at the fire.", Color("d9cfc0"))
+
+
+## What became of a card, for the chart and the trip's log: once a card.
+func _note_card(level: JourneyLevel) -> void:
+	var j := Run.journey
+	if j == null or level.card == "camp" or level.has_meta("noted") or not JourneyCards.DATA.has(level.card):
+		return
+	level.set_meta("noted", true)
+	var id := level.card
+	var word := "fought off" if j.done.has("fought") else "settled" if j.settled.has(id) else "crossed" if j.done.has("crossed") else "passed"
+	j.notes[id] = word
+	j.log.append("Day %d, %s: %s, %s. %d Camp Supplies." % [Run.day(), Journey.TIME_NAME[j.now], JourneyCards.DATA[id].name, word, j.supplies])
+
+
+## The chart, to look at: from the pause menu or the wagon. back: what closing it does.
+func show_road_chart(back: Callable) -> void:
+	var j := Run.journey
+	if j == null:
+		back.call()
+		return
+	get_tree().paused = true
+	_mouse(false)
+	var level := _level as JourneyLevel if _level is JourneyLevel and not _level is TownLevel else null
+	_paused_with(RoadChart.make(_road_heading(j), _road_lines(j), [["Back", back]], j, level, back, 0.92))
 
 
 func _road_end(j: Journey) -> String:
@@ -1307,9 +1394,12 @@ func _land_reader() -> int:
 
 
 ## Off the road: the next card is set aside, and you choose which way through the trees.
-func _side_path() -> void:
+## at_end: chosen at the end of a card, over the paused road, and back to that choice after.
+func _side_path(at_end := false) -> void:
 	var j := Run.journey
-	_clear()
+	var back: Callable = _end_of_card if at_end else _next_leg
+	if not at_end:
+		_clear()
 	if j.side_offer.is_empty():
 		j.offer_side_path()
 	var lines: Array[String] = ["Leave the road and the next card is set aside for good. Choose one of these paths; another card follows it, face down.",
@@ -1320,9 +1410,13 @@ func _side_path() -> void:
 		lines.append("%s (%s, Rank %d): %s" % [card.name, card.suit, card.rank, card.text])
 		entries.append([card.name, func() -> void:
 			j.take_side_path(id)
-			_next_leg()])
-	entries.append(["Stay on the road", _next_leg])
-	_ui.add_child(MenuScreen.create("A side path", lines, entries, _next_leg))
+			back.call_deferred()])
+	entries.append(["Stay on the road", func() -> void: back.call_deferred()])
+	var menu := MenuScreen.create("A side path", lines, entries, func() -> void: back.call_deferred())
+	if at_end:
+		_paused_with(menu)
+	else:
+		_ui.add_child(menu)
 
 
 ## The card turned over: what's on the road ahead.
@@ -1341,6 +1435,31 @@ func _show_card(id: String) -> void:
 func _enter_road(id: String) -> void:
 	_clear()
 	_mouse(true)
+	_new_area(id)
+	if id == "camp" and not Run.journey.log.is_empty():
+		Run.journey.log[-1] += " Camped."
+	var level := JourneyLevel.open_leg(id)
+	level.finished.connect(func(_secured: bool) -> void:
+		_note_card(level)
+		var j := Run.journey
+		if _go_on and j and not j.arrived():
+			_go_on = false
+			(func() -> void: _show_card(j.draw())).call_deferred()
+		else:
+			_go_on = false
+			_next_leg.call_deferred())
+	level.road_end.connect(func() -> void: _end_of_card.call_deferred())
+	level.chart_requested.connect(func() -> void: show_road_chart(resume))
+	level.party_lost.connect(_on_party_lost)
+	level.landmark_requested.connect(_on_landmark)
+	level.rout_requested.connect(_on_rout)
+	_play(level)
+	if Run.journey.passed_free(id):
+		Run.journey.done.append("crossed")
+
+
+## A fresh area on the road, or a camp made: what was done there, and the one-a-place choices, start over.
+func _new_area(id: String) -> void:
 	Run.journey.done.clear()
 	if id == "camp":
 		Run.journey.now = Run.journey.time  # camp is made at the hour you stop
@@ -1351,14 +1470,6 @@ func _enter_road(id: String) -> void:
 	_rites.clear()
 	_calling_back = -1
 	_webs_seen = false
-	var level := JourneyLevel.open_leg(id)
-	level.finished.connect(func(_secured: bool) -> void: _next_leg.call_deferred())
-	level.party_lost.connect(_on_party_lost)
-	level.landmark_requested.connect(_on_landmark)
-	level.rout_requested.connect(_on_rout)
-	_play(level)
-	if Run.journey.passed_free(id):
-		Run.journey.done.append("crossed")
 
 
 ## An open-air level and its HUD.

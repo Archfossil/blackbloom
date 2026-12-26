@@ -19,11 +19,15 @@ var hold_at := INF
 var level: JourneyLevel
 var rolling := false
 var _through := false
+## On the ground round it: how near a hero has to be to keep it rolling.
+var ring: MeshInstance3D
+var _ring_mat: StandardMaterial3D
 
 
 func _ready() -> void:
 	collision_layer = 1
 	sync_to_physics = false  # synced, the physics body keeps putting it back where it was
+	_make_ring()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(1.8, 1.6, 3.4)
@@ -47,6 +51,34 @@ func _ready() -> void:
 		_block(Vector3(0.28, 0.28, 0.28), at + Vector3(0, 1.65, 0), Color("c8a888"))
 		_block(Vector3(0.14, 0.8, 0.14), at + Vector3(-0.1, 0.4, 0), Color("3a3028"))
 		_block(Vector3(0.14, 0.8, 0.14), at + Vector3(0.1, 0.4, 0), Color("3a3028"))
+
+
+func _make_ring() -> void:
+	ring = MeshInstance3D.new()
+	var band := SurfaceTool.new()  # a flat band on the ground, 40 cm wide
+	band.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steps := 96
+	for i in steps:
+		var a := TAU * i / steps
+		var b := TAU * (i + 1) / steps
+		var inner_a := Vector3(cos(a), 0, sin(a)) * (NEAR - 0.2)
+		var outer_a := Vector3(cos(a), 0, sin(a)) * (NEAR + 0.2)
+		var inner_b := Vector3(cos(b), 0, sin(b)) * (NEAR - 0.2)
+		var outer_b := Vector3(cos(b), 0, sin(b)) * (NEAR + 0.2)
+		for v: Vector3 in [inner_a, outer_b, outer_a, inner_a, inner_b, outer_b]:
+			band.set_normal(Vector3.UP)
+			band.add_vertex(v)
+	ring.mesh = band.commit()
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring_mat = StandardMaterial3D.new()
+	_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ring_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_ring_mat.albedo_color = Color(1.0, 0.86, 0.45, 0.55)
+	ring.material_override = _ring_mat
+	ring.visible = false
+	ring.top_level = true  # flat on the ground whichever way the wagon leans
+	add_child(ring)
 
 
 ## The length of its way.
@@ -90,16 +122,21 @@ func limit() -> float:
 
 func _physics_process(delta: float) -> void:
 	rolling = false
+	if ring:
+		ring.visible = road.size() >= 2 and not at_end()
+		ring.global_position = global_position + Vector3.UP * 0.07
 	if road.size() < 2 or level == null or not level.ready_to_play:
 		return
 	for horse in level.horses:
 		if is_instance_valid(horse) and horse.brain is HorseBrain:
 			(horse.brain as HorseBrain).wagon = global_position
+	if ring:  # bright while it rolls, faint while it waits
+		_ring_mat.albedo_color.a = move_toward(_ring_mat.albedo_color.a, 0.6 if along < limit() and not _fight_near() and _hero_near() else 0.28, delta)
 	if _fight_near() or not _hero_near():
 		return
 	var to := limit()
 	if along < to:
-		along = minf(along + PACE * delta, to)
+		along = minf(along + PACE * delta * (0.5 if Run.journey and Run.journey.limping else 1.0), to)
 		rolling = true
 		var here: Array = point_at(along)
 		global_position = here[0]

@@ -25,7 +25,7 @@ const PARTS := {
 	"king": ["_test_barrow_king", "_test_banishing", "_test_barrow_contract"],
 	"treasure": ["_test_treasure", "_test_selling", "_test_packs"],
 	"journey": ["_test_journey_rules", "_test_journey_road"],
-	"wilds": ["_test_wilds", "_test_wilds_road"],
+	"wilds": ["_test_wilds", "_test_wilds_road", "_test_road_chart"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -4583,8 +4583,8 @@ func _test_journey_road() -> void:
 		await get_tree().process_frame
 	var level: JourneyLevel = main._level
 	check(level.outdoors() and level.packs.is_empty() and level.marks.has("read"), "the waystone is a place to walk up to")
-	var far: Stitcher.Placed = level.tiles[level.info.chain - 1]
-	var gap := Stitcher.door(far, far.exit)
+	var far: Stitcher.Placed = level.camp_tile()  # past the road's end, the camp clearing, and past that nothing
+	var gap := Stitcher.door(far, Stitcher.blueprint(far.path).names.find("DoorN"))
 	var ray := PhysicsRayQueryParameters3D.create(gap * Vector3(0, 1.0, 1.5), gap * Vector3(0, 1.0, -2.0), 1)
 	check(not level.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(), "you can't walk off the end of the road")
 	check(not Tension.ticking and not level.burns_light(), "no Tension and no lamp oil burned by day")
@@ -5049,7 +5049,7 @@ func _test_wilds_road() -> void:
 	await ticks(30)
 	check(wagon.along == held, "nobody near it: it waits")
 	var ended := [false]
-	level.finished.connect(func(_s: bool) -> void: ended[0] = true)
+	level.road_end.connect(func() -> void: ended[0] = true)
 	wagon.set_along(wagon.length() - CaravanWagon.END_SHORT - 0.5)
 	for hero in level.heroes:
 		hero.global_position = wagon.global_position + Vector3(2.0, 0.1, 0)
@@ -5059,9 +5059,101 @@ func _test_wilds_road() -> void:
 			break
 	check(ended[0], "at the far end, with everyone by it, the leg is done")
 	await ticks(3)
+	var chart: MenuScreen = main._pause_menu
+	check(chart is RoadChart and get_tree().paused and chart.buttons[0][0] == "Take the road on" and chart.buttons[1][0] == "Make camp here",
+		"and the chart asks: camp here, or take the road on")
+	check(j.notes.get("deadfall", "") == "crossed" and j.log[-1].contains("Deadfall, crossed"), "the trip's log has the Deadfall crossed")
+	chart.buttons[1][1].call()
+	await ticks(3)
+	var camp_spot: Vector3 = level.camp_tile().node.spot("Wagon").origin
+	check(main._level == level and level.card == "camp" and level.marks.has("camp") and j.camp_here and not get_tree().paused,
+		"camping here: the same place, with a fire laid in the clearing past the road")
+	check(level.wagon.global_position.distance_to(camp_spot) < 0.5 and not level.blocked(), "and the wagon pulled in beside it")
+	check(j.log[-1].ends_with("Camped."), "the log says so")
+	j.done.append("camped")
+	level.travel_on()
+	await ticks(3)
+	check(main._ui.get_child(-1) is RoadChart and Run.journey.camp_here == true, "in the morning, the chart again")
 	j.home = true
 	level = await _road_card(main, "deadfall")
 	check(level.tiles[0].path == last and level.tiles[level.info.chain - 1].path == first, "on the way home, the same country from the other end")
+	main.queue_free()
+	await ticks(2)
+
+
+func _test_road_chart() -> void:
+	section("the road chart")
+	var j := Journey.new()
+	j.start = "Thornwick"
+	j.goal = "Fernhollow"
+	j.behind.assign(["crossroads_shrine", "deadfall"])
+	j.deck.assign(["woodcutters_camp", "wolf_pack"])
+	j.known = 1
+	j.notes = {"crossroads_shrine": "passed", "deadfall": "crossed"}
+	var steps := RoadChart.steps(j, false)
+	check(steps.map(func(s: Dictionary) -> String: return s.state) == ["walked", "walked", "known", "unknown"], "walked, known and face down")
+	check(steps[1].note == "crossed" and steps[2].label == "Woodcutters' Camp" and steps[3].label == "?", "with what became of each, and names only when known")
+	check(RoadChart.steps(j, true)[1].state == "here", "the card underway is marked")
+	j.known = 0
+	j.land_read = "woodcutters_camp"
+	j.land_read_on = Run.day()
+	check(RoadChart.steps(j, false)[2].label == "a Wayfarer", "reading the land shows the next card's kind")
+	j.home = true
+	check(RoadChart.steps(j, false).all(func(s: Dictionary) -> bool: return s.state != "unknown"), "on the way home, every card is known")
+	check(RoadChart.wagon_at(j, null) == 2.0, "between cards, the wagon is past the cards walked")
+
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 21, false)
+	await ticks(2)
+	j = Run.journey
+	check(j.start == "Thornwick" and j.goal == "Fernhollow", "the road runs from Thornwick to Fernhollow")
+	main._next_leg()
+	await ticks(2)
+	var screen: MenuScreen = main._ui.get_child(-1)
+	check(screen is RoadChart and screen.buttons[0][0] == "Take the road", "between cards, the chart, with the choices beside it")
+	j.now = Journey.Hour.DAY
+	var level := await _road_card(main, "wolf_pack")
+	main.pause()
+	await ticks(1)
+	var labels: Array = main._pause_menu.buttons.map(func(e: Array) -> String: return e[0])
+	check("The road chart" in labels, "the pause menu has the road chart")
+	main._pause_menu.buttons[labels.find("The road chart")][1].call()
+	await ticks(1)
+	check(main._pause_menu is RoadChart and main._pause_menu.level == level, "which shows the wagon on the card underway")
+	main.resume()
+	check(RoadChart.wagon_at(j, level) > float(j.behind.size()) - 1.0 and RoadChart.wagon_at(j, level) < float(j.behind.size()), "partway through it")
+
+	# Beasts at the wagon.
+	var ids: Array[String] = ["wolf", "wolf"]
+	level.set_on(ids, false)
+	var wolf: Fighter = level.threat.members[0]
+	for hero in level.heroes:
+		hero.global_position = level.wagon.global_position + Vector3(30, 0.1, 30)
+	wolf.global_position = level.wagon.global_position + Vector3(3, 0.1, 0)
+	check(level.wagon_prey(wolf) != Vector3.INF, "an unguarded wagon nearer than any hero: the wolf goes for it")
+	level.heroes[0].global_position = level.wagon.global_position + Vector3(1.5, 0.1, 0)
+	check(level.wagon_prey(wolf) == Vector3.INF, "a hero beside it keeps it off")
+	var crew := j.crew
+	var mobility := j.mobility
+	j.supplies = 200
+	for blow in j.armor * Journey.HOLD_EACH:
+		level.worry_wagon(wolf)
+	check(j.limping and j.crew == crew - 1 and j.mobility == mobility - 1 and j.supplies < 200, "Hold gone: torn up, a crewman and a horse lost, sacks torn")
+	j.rest()
+	check(not j.limping and j.wagon_hold() == j.armor * Journey.HOLD_EACH, "a night's camp mends it")
+
+	# On from the end of a card: the next card is turned over.
+	j.deck.push_front("woodcutters_camp")
+	j.done.append_array(["fought", "crossed"])  # the wolves dealt with
+	main._end_of_card()
+	await ticks(1)
+	main._pause_menu.buttons[0][1].call()
+	await ticks(4)
+	screen = main._ui.get_child(-1)
+	check(screen.heading == "Woodcutters' Camp", "taking the road on turns the next card over")
 	main.queue_free()
 	await ticks(2)
 

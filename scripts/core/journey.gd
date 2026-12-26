@@ -62,6 +62,19 @@ var side_offer: Array[String] = []
 var share_road := false
 ## Each card's country, by card: the seed its ground (Wilds) was stitched from, so the way home is the same.
 var grounds := {}
+## Where the road runs from and to, for the chart: a town, a dungeon. Swapped on the way home.
+var start := ""
+var goal := ""
+## What became of each card walked, by card: "crossed", "settled", "fought off", "passed".
+var notes := {}
+## The trip so far, a line a card.
+var log: Array[String] = []
+## The party made camp at the end of the card they're on, in the same place.
+var camp_here := false
+## The wagon's Hold: blows it can take before it's torn up. -1: whole (Armor x HOLD_EACH).
+var hold := -1
+## Torn up: a crewman and a horse lost, and it limps on at half pace until a camp mends it.
+var limping := false
 var rng := RandomNumberGenerator.new()
 
 ## Checks made since the dice tray last showed them, for it to show: [{label, dice: [[sides, value, kept]],
@@ -99,6 +112,8 @@ static func out_to(p_contract: String, seed_value: int) -> Journey:
 	j.time = Run.hour()
 	j.now = j.time
 	j.now_day = Run.day()
+	j.start = str(Run.CONTRACTS[p_contract].get("town", "Town"))
+	j.goal = str(Run.CONTRACTS[p_contract].name)
 	j.supplies = Run.extra_supplies + (SUPPLIES_PER_HERO * Run.party.size() if "supplies" in Run.terms else 0)
 	j.crew += Run.extra_crew + Run.crew.people()  # Soldiers and Followers ride with the wagon too
 	j.low = j.caravan_profile()
@@ -122,6 +137,8 @@ static func between(from_contract: String, to_contract: String, seed_value: int)
 	if to_contract < from_contract:
 		j.deck.reverse()  # the other way along it
 	j.rng.seed = hash([seed_value, "between", Run.watch])
+	j.start = str(Run.CONTRACTS[from_contract].get("town", "Town"))
+	j.goal = str(Run.CONTRACTS[to_contract].get("town", "Town"))
 	j.time = Run.hour()
 	j.now = j.time
 	j.now_day = Run.day()
@@ -144,6 +161,10 @@ func way_home(tension: float) -> void:
 	behind.clear()
 	known = 0
 	legs = 0
+	camp_here = false
+	var held := start
+	start = goal
+	goal = held
 	low = caravan_profile()
 	profile = clampi(maxi(face_for(tension), low), 1, die)
 	done.clear()
@@ -292,6 +313,14 @@ func ground(id: String) -> int:
 	return int(grounds[id])
 
 
+const HOLD_EACH := 4             ## the wagon's Hold for each point of Armor
+
+
+## Blows the wagon can still take.
+func wagon_hold() -> int:
+	return armor * HOLD_EACH if hold < 0 else hold
+
+
 func current() -> String:
 	return behind[-1] if not behind.is_empty() else ""
 
@@ -303,6 +332,7 @@ func draw() -> String:
 	now_day = Run.day()
 	behind.append(id)
 	done.clear()
+	camp_here = false
 	known = maxi(known - 1, 0)
 	helped = share_road
 	share_road = false
@@ -400,6 +430,8 @@ func knows_north() -> bool:
 func rest() -> void:
 	legs = 0
 	sunlit = false
+	hold = -1  # a night's work mends the wagon
+	limping = false
 	if level_of("wainwright") > 0 and armor < 5:
 		armor += 1
 

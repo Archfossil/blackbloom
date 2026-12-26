@@ -204,6 +204,16 @@ func _lay_out() -> Array[Stitcher.Placed]:
 	return Stitcher.plan(_rng, info.chain, info.kind == "camp")
 
 
+## Where a beast would go to tear at the wagon instead of a hero, or INF. Only the road has one (JourneyLevel).
+func wagon_prey(_beast: Fighter) -> Vector3:
+	return Vector3.INF
+
+
+## A beast's blow on the wagon.
+func worry_wagon(_beast: Fighter) -> void:
+	pass
+
+
 func _arrive() -> void:
 	if Run.approach == Run.Approach.BACK_WAY and not _assaulted and not crawlways.is_empty():
 		_come_the_back_way()

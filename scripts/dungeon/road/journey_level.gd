@@ -8,6 +8,10 @@ extends NodeLevel
 ## Out here there is no Bloom: Tension sleeps, nothing patrols, and dread doesn't grow.
 
 signal landmark_requested(what: String, hero: Fighter)
+## The wagon is at the far end of a stitched leg with everyone: camp here, or on to the next card.
+signal road_end
+## A hero held the wagon's chart mark.
+signal chart_requested
 
 const TILES := "res://scenes/tiles/road/"
 const RAIDERS: Array[String] = ["giant_rat", "giant_rat", "giant_rat", "giant_rat"]
@@ -24,8 +28,9 @@ var raiders: Pack
 var threat: Pack
 var wagon: CaravanWagon
 var _on: RoadMark
-## On a stitched leg: which of `tiles` is the card's own place.
+## On a stitched leg: which of `tiles` is the card's own place, and the camp clearing past the far end (-1: none).
 var _event := 0
+var _camp_at := -1
 
 
 static func open_leg(id: String) -> JourneyLevel:
@@ -87,10 +92,41 @@ func _tiles_path() -> String:
 func _lay_out() -> Array[Stitcher.Placed]:
 	if not stitched():
 		return Stitcher.fixed([{"path": _tiles_path() + _tile() + ".tscn", "entry": "DoorS", "exit": "DoorN"}])
-	var ground := Wilds.plan(int(info.ground), _tiles_path() + _tile() + ".tscn", Wilds.look(card), bool(info.get("back", false)))
+	var camp := TILES + JourneyCards.camp_tile(Run.journey.contract if Run.journey else "") + ".tscn"
+	var ground := Wilds.plan(int(info.ground), _tiles_path() + _tile() + ".tscn", Wilds.look(card), bool(info.get("back", false)), camp)
 	info.chain = ground.chain
 	_event = ground.event
+	_camp_at = ground.camp
 	return ground.tiles
+
+
+## The camp clearing past the far end, or null.
+func camp_tile() -> Stitcher.Placed:
+	return tiles[_camp_at] if _camp_at >= 0 else null
+
+
+## The party makes camp at the end of this card: the wagon pulls into the clearing and the fire is laid.
+## On a guest's screen it follows the host's journey (`Journey.camp_here`).
+func make_camp_here() -> void:
+	if card == "camp" or camp_tile() == null:
+		return
+	card = "camp"
+	info.name = JourneyCards.CAMP.name
+	_event = _camp_at
+	if not mirror and Run.journey:
+		Run.journey.camp_here = true
+	marks.fire = _mark("Fire", "camp", "Hold to make camp", true)
+	wagon.road = PackedVector3Array()
+	wagon.global_transform = camp_tile().node.spot("Wagon")
+	for horse in horses:
+		if is_instance_valid(horse) and horse.brain is HorseBrain:
+			(horse.brain as HorseBrain).wagon = wagon.global_position
+
+
+func _physics_process(delta: float) -> void:
+	super(delta)
+	if mirror and stitched() and card != "camp" and Run.journey and Run.journey.camp_here and ready_to_play:
+		make_camp_here()
 
 
 ## A card's leg, stitched from the wild kit; not a camp or a town.
@@ -142,14 +178,14 @@ func _seal_doors() -> void:
 	if stitched():
 		for placed in tiles:  # openings nothing joins: growth across them
 			for index in Stitcher.blueprint(placed.path).doors.size():
-				var last: bool = placed == tiles[info.chain - 1] and index == placed.exit
-				if not index in placed.used or (index == placed.exit and last):
+				var last: bool = placed == tiles[info.chain - 1] and index == placed.exit and _camp_at < 0
+				if not index in placed.used or last:
 					if not (placed == tiles[0] and index == placed.entry):
 						_hedge(Stitcher.door(placed, index))
 		# The way on, at the far end: the leg ends when the wagon gets there with everyone, or here once it has.
 		var last: Stitcher.Placed = tiles[info.chain - 1]
 		_on = RoadMark.new()
-		_on.words = "Hold to take the road on"
+		_on.words = "Hold to see the road ahead"
 		_on.on_use = func(_hero: Fighter) -> void: _road_on()
 		_region.add_child(_on)
 		_on.global_transform = Stitcher.door(last, last.exit) * Transform3D(Basis.IDENTITY, Vector3(0, 0, 1.6))
@@ -208,6 +244,12 @@ func _spawn_props() -> void:
 		wagon.hold_at = maxf(to_place + HOLD_INTO, WAGON_START)
 	else:
 		wagon.global_transform = tiles[0].node.spot("Wagon")
+	var chart := RoadMark.new()  # the chart is kept in the wagon
+	chart.words = "Hold to look at the road chart"
+	chart.radius = 2.4
+	chart.on_use = func(_hero: Fighter) -> void: chart_requested.emit()
+	wagon.add_child(chart)
+	chart.position = Vector3(1.4, 0, 1.2)
 	_spawn_horses()
 	match card:
 		"waystone":
@@ -382,6 +424,8 @@ func objective() -> String:
 
 ## Whether the wagon has to wait for a choice before going on.
 func blocked() -> bool:
+	if card == "camp":
+		return false
 	var j := Run.journey
 	if threat and not j.done.has("fought"):
 		return true
@@ -503,17 +547,64 @@ func tire(points: float) -> void:
 
 ## The wagon is at the far end with everyone by it.
 func wagon_through() -> void:
-	travel_on()
+	road_end.emit()
 
 
-## At the far end of a stitched leg: on, if the wagon is here too.
+## At the far end of a stitched leg: the choice of camp or road, if the wagon is here too.
 func _road_on() -> void:
+	if card == "camp":
+		travel_on()
+		return
 	if wagon and not wagon.at_end():
 		var back := wagon.length() - CaravanWagon.END_SHORT - wagon.along
 		Events.say("The wagon is %d m back down the road. It rolls while someone walks with it%s" % [int(back),
 			": %s" % objective().to_lower() if blocked() else "."], Color("d9cfc0"))
 		return
-	travel_on()
+	road_end.emit()
+
+
+# --- Beasts at the wagon ---
+
+const WAGON_GUARD := 4.0           ## a hero this near the wagon keeps beasts off it
+const SUPPLIES_TORN := 5           ## Camp Supplies lost to a blow the wagon's Armor doesn't turn
+const RAID_DC := 12                ## a camp raider's attack, against the wagon's Armor
+
+
+## Where a beast would go to tear at the wagon, or INF: a Threat's or a raid's, with nobody guarding the
+## wagon and the wagon nearer than any hero.
+func wagon_prey(beast: Fighter) -> Vector3:
+	if wagon == null or not beast.is_up() or not (beast.brain is EnemyBrain):
+		return Vector3.INF
+	var pack: Pack = (beast.brain as EnemyBrain).pack
+	if pack == null or not (pack == threat or pack == raiders) or pack.state != Pack.State.HOSTILE:
+		return Vector3.INF
+	var at := wagon.global_position
+	var to_wagon := beast.global_position.distance_to(at)
+	for hero in heroes:
+		if hero.is_up() and (hero.global_position.distance_to(at) < WAGON_GUARD or beast.global_position.distance_to(hero.global_position) < to_wagon):
+			return Vector3.INF
+	return at + (beast.global_position - at).normalized() * 1.8
+
+
+## A beast's blow on the wagon: d20 + Armor against the card's DC. Every blow wears its Hold down; one the
+## Armor doesn't turn tears the sacks. Out of Hold, it's torn up: a crewman and a horse lost, and it limps.
+func worry_wagon(beast: Fighter) -> void:
+	var j := Run.journey
+	if j == null or mirror:
+		return
+	var dc: int = JourneyCards.dc(card) if JourneyCards.DATA.has(card) else RAID_DC
+	var turned := j.rng.randi_range(1, 20) + j.armor >= dc
+	j.hold = maxi(j.wagon_hold() - 1, 0)
+	if not turned and j.supplies > 0:
+		j.supplies = maxi(j.supplies - SUPPLIES_TORN, 0)
+		Events.feature_used.emit(beast, beast, "Tears at the sacks: -%d supplies" % SUPPLIES_TORN, Color("c2452d"))
+	else:
+		Events.feature_used.emit(beast, beast, "Worries the wagon", Color("c8a070"))
+	if j.hold == 0 and not j.limping:
+		j.limping = true
+		j.crew = maxi(j.crew - 1, 0)
+		j.mobility -= 1
+		Events.say("The wagon is torn up: a crewman and a horse are lost (Mobility -1). It limps on at half pace until a camp mends it.", Color("c2452d"))
 
 
 ## Everyone climbs on the wagon, and the leg is done.

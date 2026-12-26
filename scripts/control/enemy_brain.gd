@@ -44,6 +44,8 @@ var sworn: Fighter
 var hurt_by := {}
 ## The Stone Warden: how long its foe has been out of sight or far off.
 var _walled := 0.0
+var _gnaw := 0.0
+const GNAW_EVERY := 2.0           ## seconds between a beast's blows on the wagon
 
 const WAKES_WITHIN := {false: 2.0, true: 3.2}   ## how near a dormant one lets you come; true: a lurker
 const WAKING_NOISE := 12.0        ## footsteps don't wake it. Fights, bells and falling stone do.
@@ -377,6 +379,15 @@ func _combat(delta: float) -> void:
 	if MonsterMoves.steer(fighter, self):  # Scatter, Form Up
 		return
 	if _loose_volley():
+		return
+	var cart := level.wagon_prey(fighter)  # on the road, an unguarded wagon
+	if cart != Vector3.INF:
+		fighter.target = null
+		if steer_to(cart, 0.6):
+			_gnaw -= delta
+			if _gnaw <= 0.0:
+				_gnaw = GNAW_EVERY
+				level.worry_wagon(fighter)
 		return
 	var foe := _pick_target(delta)
 	if fighter.has_effect("howling"):

@@ -437,29 +437,46 @@ def dungeon_air(r):
 
 
 def road_air(r):
-    secs = 12.0
-    wind = band(noise(secs + 1, r), lambda t: 500 + 300 * math.sin(t * 0.7) + 150 * math.sin(t * 1.9), 1.2)
-    birds = silence(secs + 1)
-    for _ in range(6):
-        at = r.uniform(0.3, secs - 1.0)
-        base = r.uniform(2600, 4200)
-        for j in range(r.randint(2, 4)):
-            chirp = env(tone(0.09, lambda t, b=base: b * (1.0 + 2.0 * t) + 300 * math.sin(t * 160)), 0.005, 0.07)
-            birds = mix((birds, 1.0), (chirp, 0.12, at + 0.12 * j))
-    return loop(mix((wind, 0.5), (birds, 1.0))[:int((secs + 1) * RATE)], 1.0)
+    """Soft and low: wind in gusts, leaves stirring when it blows, and now and then a bird some way off."""
+    secs = 20.0
+    n = secs + 1
+    gust = lambda t: 0.45 + 0.55 * (0.5 + 0.5 * math.sin(TAU * t * 2 / n + 0.7)) * (0.6 + 0.4 * math.sin(TAU * t * 3 / n + 2.1))
+    wind = lowpass(lowpass(brown(n, r), 260), 400)
+    wind = [x * gust(i / RATE) for i, x in enumerate(wind)]
+    leaves = lowpass(highpass(noise(n, r), 1200), 3500)
+    leaves = [x * gust(i / RATE) ** 3 for i, x in enumerate(leaves)]
+    birds = silence(n)
+    for _ in range(4):
+        at = r.uniform(1.0, secs - 2.0)
+        base = r.uniform(1700, 2600)
+        for j in range(r.randint(2, 3)):
+            note = env(tone(0.16, lambda t, b=base: b * (1.0 - 0.25 * t / 0.16)), 0.02, 0.14)
+            birds = mix((birds, 1.0), (note, 1.0, at + 0.22 * j))
+    birds = reverb(birds[:int(n * RATE)], 0.8, 0.45, 0.0)
+    return loop(mix((wind, 1.0), (leaves, 0.05), (birds, 0.035))[:int(n * RATE)], 1.5)
 
 
 def town_air(r):
-    secs = 12.0
-    babble = silence(secs + 1)
-    for k in range(5):
-        talk = rough(formants(mix((tone(secs + 1, r.uniform(110, 210), "saw"), 0.4), (noise(secs + 1, r), 0.3)),
-                              [r.choice(v) for v in ((530, 730, 390), (1090, 1840, 870), (2440,))], 4.0), 3.5, 0.9, r)
-        babble = mix((babble, 1.0), (lowpass(talk, 1500), 0.18))
-    clinks = silence(secs + 1)
-    for _ in range(4):
-        clinks = mix((clinks, 1.0), (env(partials(0.3, [2400, 3600], [0.15, 0.1]), 0.001, 0.15), 0.08, r.uniform(0.3, secs - 0.5)))
-    return loop(mix((babble, 1.0), (clinks, 1.0), (lowpass(brown(secs + 1, r), 200), 0.2))[:int((secs + 1) * RATE)], 1.0)
+    """A low murmur of people somewhere near, no words in it, and far off now and then a hammer on iron."""
+    secs = 20.0
+    n = secs + 1
+    murmur = silence(n)
+    for k in range(4):
+        voice = band(brown(n, r), r.uniform(280, 520), 1.5)
+        rate = r.uniform(0.15, 0.35)
+        ph = r.uniform(0, TAU)
+        swell = [x * (0.5 + 0.5 * math.sin(TAU * rate * i / RATE + ph)) ** 2 for i, x in enumerate(voice)]
+        murmur = mix((murmur, 1.0), (lowpass(swell, 800), 0.25))
+    hammer = silence(n)
+    at = r.uniform(1.0, 4.0)
+    while at < secs - 1.0:
+        for j in range(3):
+            strike = lowpass(env(partials(0.4, [1200, 1900, 2700], [0.3, 0.22, 0.15]), 0.001, 0.3), 2200)
+            hammer = mix((hammer, 1.0), (strike, 1.0, at + 0.55 * j))
+        at += r.uniform(6.0, 9.0)
+    hammer = reverb(hammer[:int(n * RATE)], 0.85, 0.5, 0.0)
+    air = lowpass(lowpass(brown(n, r), 200), 300)
+    return loop(mix((murmur, 1.0), (hammer, 0.04), (air, 0.4))[:int(n * RATE)], 1.5)
 
 
 def drone(r):

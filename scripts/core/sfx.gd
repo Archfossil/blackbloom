@@ -172,7 +172,7 @@ func ambience(kind: String) -> void:
 	_drone = null
 	if kind.is_empty() or DisplayServer.get_name() == "headless":
 		return
-	_ambience = _loop("amb_" + kind, -12.0)
+	_ambience = _loop("amb_" + kind, -12.0 if kind == "dungeon" else -15.0)  # the open air soft enough to sit under a headset
 	if kind == "dungeon":
 		_drone = _loop("drone", _drone_db())
 

@@ -19,24 +19,36 @@ static func look(card: String) -> String:
 	return "forest" if String(JourneyCards.DATA.get(card, {}).get("biome", "")) == "Forest" else "field"
 
 
-## {tiles: the road in order then the side ground, chain: how many are road, event: the card's place's index}.
-## back: the way home, the same road walked from its far end.
-static func plan(seed_value: int, place: String, card_look: String, back := false) -> Dictionary:
+## {tiles: the road in order, then a camp if asked for, then the side ground; chain: how many are road;
+## event: the card's place's index; camp: the camp's index, or -1}.
+## back: the way home, the same road walked from its far end. camp: a camp clearing's tile, to put
+## just past the far end. Room is kept for one at both ends, so either way the ground is the same.
+static func plan(seed_value: int, place: String, card_look: String, back := false, camp := "") -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var length := rng.randi_range(LENGTH.x, LENGTH.y)
 	var event := rng.randi_range(2, length - 3)
 	var chain: Array[Stitcher.Placed] = []
+	var ends: Array[Stitcher.Placed] = []  # the camps: past the far end, and before the near one
 	for attempt in ATTEMPTS:
 		chain = _road(rng, length, event, place, card_look)
 		if chain.size() == length:
-			break
+			ends = _camps(chain, camp, rng)
+			if camp == "" or ends.size() == 2:
+				break
+			chain.clear()
 	if chain.size() != length:  # never seen, but a card's place alone is still a road
 		push_error("Wilds: no road of %d pieces" % length)
 		chain = Stitcher.fixed([{"path": place, "entry": "DoorS", "exit": "DoorN"}])
 		event = 0
+		ends.clear()
 	var tiles: Array[Stitcher.Placed] = chain.duplicate()
+	tiles.append_array(ends)
 	_side_ground(rng, tiles, chain.size(), event, card_look)
+	var camp_at := -1
+	if ends.size() == 2:
+		tiles.remove_at(chain.size() + (0 if back else 1))  # only the camp ahead is built
+		camp_at = chain.size()
 	if back:
 		var road := tiles.slice(0, chain.size())
 		road.reverse()
@@ -47,7 +59,24 @@ static func plan(seed_value: int, place: String, card_look: String, back := fals
 		for i in road.size():
 			tiles[i] = road[i]
 		event = chain.size() - 1 - event
-	return {"tiles": tiles, "chain": chain.size(), "event": event}
+	return {"tiles": tiles, "chain": chain.size(), "event": event, "camp": camp_at}
+
+
+## A camp clearing at each end of the road, entered by its DoorS, or [] if one won't fit.
+static func _camps(chain: Array[Stitcher.Placed], camp: String, rng: RandomNumberGenerator) -> Array[Stitcher.Placed]:
+	var out: Array[Stitcher.Placed] = []
+	if camp == "":
+		return out
+	var entry: Array[int] = [Stitcher.blueprint(camp).names.find("DoorS")]
+	var others: Array[Stitcher.Placed] = chain.duplicate()
+	for socket: Transform3D in [Stitcher.door(chain[-1], chain[-1].exit), Stitcher.door(chain[0], chain[0].entry)]:
+		var placed := _fit(camp, socket, entry, others, rng)
+		if placed == null:
+			return []
+		placed.used.append(placed.entry)
+		out.append(placed)
+		others.append(placed)
+	return out
 
 
 ## Names of a piece's doorways that carry the road: "Road" on the kit, "Door" on a card's own place.
@@ -108,7 +137,8 @@ static func _side_ground(rng: RandomNumberGenerator, tiles: Array[Stitcher.Place
 		if i == event:
 			continue
 		for index in Stitcher.blueprint(tiles[i].path).doors.size():
-			if not index in tiles[i].used:
+			var at_end: bool = (i == 0 and index == tiles[i].entry) or (i == chain - 1 and index == tiles[i].exit)
+			if not index in tiles[i].used and not at_end:
 				hosts.append([tiles[i], index])
 	Stitcher._shuffle(hosts, rng)
 	var made := 0

@@ -30,6 +30,8 @@ func _ready() -> void:
 			hero.brain.process_mode = Node.PROCESS_MODE_DISABLED
 		await wait(1.0)
 		await _views(level, job[1])
+		if job[1] == "deadfall":
+			await _charts(level)
 		main.queue_free()
 		await wait(0.3)
 	get_tree().quit()
@@ -61,6 +63,8 @@ func _views(level: JourneyLevel, id: String) -> void:
 	var w := level.wagon.global_position
 	await _look(hero, cam, w + level.wagon.global_basis.z * 7.0 + level.wagon.global_basis.x * 2.0, w)
 	await shot("%s_3_wagon" % id)
+	await _look(hero, cam, w + level.wagon.global_basis.z * 18.0, w)
+	await shot("%s_3b_ring" % id)
 	var place := level.event_tile()
 	var entry := Stitcher.door(place, place.entry)
 	await _look(hero, cam, entry * Vector3(1.5, 0, 3.0), place.at.origin)
@@ -71,6 +75,29 @@ func _views(level: JourneyLevel, id: String) -> void:
 			await _look(hero, cam, door * Vector3(0, 0, -1.5), placed.at.origin)
 			await shot("%s_5_side" % id)
 			break
+
+
+func _charts(level: JourneyLevel) -> void:
+	Run.journey.done.append("crossed")
+	level.wagon.set_along(level.wagon.length() * 0.4)
+	main.show_road_chart(main.resume)
+	await wait(0.4)
+	await shot("chart_1_underway")
+	main.resume()
+	Run.journey.side_offer.clear()
+	main._end_of_card()
+	await wait(0.4)
+	await shot("chart_2_end_of_card")
+	main._camp_here()
+	await wait(1.0)
+	var hero := level.player.fighter
+	var fire: Vector3 = level.marks.fire.global_position
+	await _look(hero, level.player.camera, fire + Vector3(4, 0, 4), fire)
+	await shot("chart_3_camp_here")
+	Run.journey.done.append("camped")
+	level.travel_on()
+	await wait(0.6)
+	await shot("chart_4_morning")
 
 
 func _look(hero: Fighter, cam: Node, from: Vector3, at: Vector3) -> void:
