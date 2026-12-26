@@ -110,6 +110,10 @@ Every blow, shot, spell and trap has one of the wiki's damage types. A monster's
 
 A stat block's "resistant unless magical" is `resists_mundane`; `silver_bites` marks the ones whose stat block names silver too, for Monster Lore (a Silvered arrow counts as magic anyway). `Fighter.type_share` halves those types unless `_magical(source)`: a hit through `take_magic` (spells, oils, reagents, heritage magic), a Silvered arrow, or an attacker under Sacred Weapon, Searing Smite or an oil. Damage that should count as magic calls `take_magic` instead of `take_damage`.
 
+### Ammunition: `scripts/data/ammo.gd`
+
+A case is gear with a count: `{kind: "gear", name, shots}`, full without `shots`; `Ammo.CASES` gives each the weapon group it feeds (the ranged mode's `label`), what it holds and its price. Only a fighter with a pack and a sheet counts (`Ammo.counts`). `Fighter._land_attack` calls `Ammo.spend` after any shot that isn't `magic`; `can_shoot` asks `Ammo.has_shot`, so Ready Bow refuses and `AllyBrain` stays in melee when it's dry. `NodeLevel.short_rest` calls `Ammo.recover` (half the fighter's `loosed` meta); `Run.rest` and the road's morning call `Ammo.fletch_party`. `Ammo.show` sets the arrows on the rig's quiver (`Rig.show_arrows`), from `Exploits.refit` and every spend. `main._ammo_shop` is the outfitter's shelf.
+
 ### Friendly fire: `scripts/combat/friendly_fire.gd`
 
 Heroes hurt each other with swings, shots, throws and bursts, for half damage, stagger and effect time (`SHARE`). Denizens don't hit their own.

@@ -38,6 +38,7 @@ const PARTS := {
 	"rituals": ["_test_rituals_sheet", "_test_rituals_camp"],
 	"mounts": ["_test_mounts_duel", "_test_mounts_road"],
 	"omen_dice": ["_test_omen_dice"],
+	"ammo": ["_test_ammo"],
 	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp", "_test_reagents"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
@@ -5910,6 +5911,7 @@ func _test_ranged_in_hand() -> void:
 	check(pack.in_slot("main") == "Javelin" and pack.holds(spare) and hero.thrown_items.is_empty() and "throw_weapon" in hero.abilities, "the node secured: both found, one back in hand")
 	var crossbow := Backpack.new()
 	crossbow.wear(Items.gear("Cranequin"), "main")
+	crossbow.wear(Ammo.case("Quarrel case"), "waist")
 	hero.pack = crossbow
 	Thrown.redress(hero)
 	check(hero.can_shoot() and hero.weapon.ranged.label == "Crossbow" and "draw_crossbow" in hero.abilities, "a Cranequin in hand: Ready Crossbow, and shots")
@@ -7884,6 +7886,52 @@ func _test_resists_mundane() -> void:
 	foe.data["silver_bites"] = true
 	check(ClassFeatures.lore(foe).contains("ordinary weapons") and ClassFeatures.lore(foe).contains("silver"), "Monster Lore says so")
 	arena.queue_free()
+
+
+func _test_ammo() -> void:
+	section("ammunition, counted")
+	var arena := _arena()
+	var hero := Fighter.spawn("warrior", HeroKits.fighter_data(_ranger()), Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	await ticks(2)
+	var pack := Backpack.for_hero(hero.data)
+	hero.pack = pack
+	Thrown.redress(hero)
+	var quiver: Dictionary = pack.worn.get("waist", {})
+	check(Ammo.is_case(quiver) and Ammo.counts(hero) and Ammo.left(hero) == 20 and hero.can_shoot(), "a Ranger's quiver at the waist: 20 arrows")
+	check(Items.name_of(quiver) == "Arrow quiver (20)", "the count is in its name")
+	for i in 15:
+		Ammo.spend(hero)
+	check(Ammo.left(hero) == 5 and Items.name_of(quiver) == "Arrow quiver (5)", "15 loosed, 5 left")
+	hero.ranged_mode = true
+	for i in 5:
+		Ammo.spend(hero)
+	check(Ammo.left(hero) == 0 and not hero.ranged_mode and not hero.can_shoot(), "the last one drops the bow out of the stance")
+	hero.use_ability("draw_bow")
+	await ticks(30)
+	check(not hero.ranged_mode, "and Ready Bow won't take it back up")
+	check(Ammo.recover(hero) == 10 and Ammo.left(hero) == 10 and hero.can_shoot(), "the place secured: half the arrows found again")
+	var spare := Ammo.case("Arrow quiver", 3)
+	pack.stow(spare)
+	Ammo.spend(hero)
+	check(Ammo.shots_in(quiver) == 9 and Ammo.shots_in(spare) == 3 and Ammo.left(hero) == 12, "the worn quiver goes first, then the spare")
+	var line := Ammo.fletch({"case": pack, "alive": true, "data": {"name": "Wren"}})
+	check(Ammo.shots_in(spare) == 13 and line.contains("Wren"), "a blade at camp: 10 more, into the emptiest (%s)" % line)
+	var cost: Array[int] = Ammo.refill_cost([{"case": pack, "alive": true}])
+	check(cost == [5, 18], "topping up 18 arrows costs 5 coin (%s)" % str(cost))
+	var wizard := Backpack.new()
+	wizard.wear(Items.gear("Quarterstaff"), "main")
+	var bolts := Ammo.case("Bolt case", 0)
+	wizard.wear(bolts, "waist")
+	check(Ammo.fletch({"case": wizard, "alive": true, "data": {"name": "Ash"}}) == "" and Ammo.shots_in(bolts) == 0, "no blade: no bolts made")
+	var pouch := Ammo.case("Bullet pouch", 0)
+	wizard.stow(pouch)
+	check(Ammo.fletch({"case": wizard, "alive": true, "data": {"name": "Ash"}}) != "" and Ammo.shots_in(pouch) == 30, "but stones fill a bullet pouch")
+	check(Catalog.usable("Bolt case", {"job": "Cleric"}) and Catalog.usable("Arrow quiver", {"job": "Wizard"}), "anyone can carry any case")
+	hero.pack = null
+	check(not Ammo.counts(hero) and Ammo.has_shot(hero), "a fighter with no pack shoots freely, like a monster")
+	hero.retire()
+	arena.free()
 
 
 func _test_omen_dice() -> void:

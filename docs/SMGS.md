@@ -797,6 +797,18 @@ The wiki names an Inquisitor lifestyle only in the Dead Drops trait, so this one
 5. Companions are unchanged.
 - **Builds:** an ordinary blow of a type the monster resists this way does half. Slayer's Mark on its quarry and anything that already pierces resistance (Heavy Weapon Mastery) still get through.
 
+## Rulings (2026-12-25, ammunition)
+
+1. Shots are counted, not rolled: the Ammo Die only stood in for counting at the table. An Arrow quiver holds 20 (three squares of the pack), a Bolt case 15 (two; the Quarrel case is one), a Bullet pouch 30 (one). Each is worn at the waist or carried. The Powder Pouch waits for firearms.
+2. Every arrow, bolt or bullet loosed uses one. Spells, wands and thrown weapons don't.
+3. The worn case empties first, then spares in the pack. The count is in the case's name. An empty case is kept, to fill again.
+4. The last shot drops the hero out of the shooting stance; Ready Bow then refuses ("NO ARROWS"), and the bow swings as a club. AI companions fight in melee.
+5. The Ranger's quiver thins as it empties; a word at 5 left and at none.
+6. Half the shots loosed in a place come back when it's secured, rounded down.
+7. At every camp, a hero with a blade (a Slash or Pierce weapon that isn't shot from) makes 10 shots for their emptiest case. A bullet pouch fills: stones are everywhere.
+8. The outfitter sells each case full (5, 5 and 1 coin) to anyone, and tops up every case the party carries for the shots missing.
+9. Monsters and Followers shoot without counting.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -854,7 +866,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 ## Not in yet
 
 - Elite sections that need a monster not in the game yet.
-- Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class) and Hybrid Class (with levels past 5). Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
+- Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class) and Hybrid Class (with levels past 5). Elite weapons (none written yet). Enchanted ammunition. Companions throwing their weapons.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. A fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
 - Alchemy: Crafting and Enchantments with materials, the Alchemy lifestyle, Cultivate Ingredients, the Herbalist crew post, blade poisons.
 - Mounts: saddles and other gear, mounted foes, flying mounts, Equine Shifter or centaur riders, and horses in dungeons (left out on purpose).

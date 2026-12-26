@@ -585,7 +585,7 @@ func feel_the_dark(delta: float, fill: float, ease_off: float) -> void:
 
 
 func can_shoot() -> bool:
-	return weapon.has("ranged") and not hand_on_torch()
+	return weapon.has("ranged") and not hand_on_torch() and Ammo.has_shot(self)
 
 
 ## The torch fills a hand, unless a Prehensile Tail holds it.
@@ -935,6 +935,8 @@ func _land_attack() -> void:
 	if swing.ranged:
 		make_noise(swing.shot.noise)
 		Projectile.loose(self, swing)
+		if not swing.shot.get("magic", false):
+			Ammo.spend(self)  # an arrow, a bolt, a bullet gone from the case
 		return
 	make_noise(7.0)
 	if _prey:

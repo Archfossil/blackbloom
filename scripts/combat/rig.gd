@@ -70,6 +70,7 @@ var _crystal: StandardMaterial3D
 var _off_gear: Array[MeshInstance3D] = []   ## shield or second blade, put away while a torch is out
 var _torch: MeshInstance3D
 var _belt: MeshInstance3D
+var _arrows: Array[MeshInstance3D] = []   ## in the quiver on the back, thinning as it empties (Ammo.show)
 var _flash := 0.0
 ## A blow's jolt: x leans back (+) or forward, y leans to the side. It springs back by itself.
 var _recoil := Vector2.ZERO
@@ -204,8 +205,8 @@ func setup(look: Dictionary, weapon_id: String) -> void:
 	if look.get("quiver", false):
 		var quiver := _box(_spine, Vector3(0.12, 0.5, 0.1), Vector3(0.08, 0.37, 0.19 * w), trim)
 		quiver.rotation.z = -0.35
-		for x: float in [-0.03, 0.0, 0.03]:
-			_box(quiver, Vector3(0.012, 0.16, 0.012), Vector3(x, 0.32, 0), bone)
+		for x: float in [-0.036, -0.018, 0.0, 0.018, 0.036]:
+			_arrows.append(_box(quiver, Vector3(0.012, 0.16, 0.012), Vector3(x, 0.32, 0), bone))
 	var cloak_length := float(look.get("cloak", {"Ranger": 1.15, "Rogue": 0.7, "Paladin": 0.95}.get(calling, 0.0)))
 	if cloak_length > 0.0:
 		_cloak = Node3D.new()
@@ -228,6 +229,12 @@ func setup(look: Dictionary, weapon_id: String) -> void:
 		_wear_model(look.model)
 	_build_weapon(weapon_id)
 	_build_lights()
+
+
+## How many arrows stick out of the quiver, 0 to 5.
+func show_arrows(n: int) -> void:
+	for i in _arrows.size():
+		_arrows[i].visible = i < n
 
 
 func flash() -> void:

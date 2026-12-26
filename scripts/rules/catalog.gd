@@ -156,8 +156,8 @@ static func catalogue_of(e: Dictionary) -> String:
 ## Can someone with this proficiency (CharacterSheet.proficiency()) wear it? Only pieces from their
 ## own class's catalogues, and only tiers they've reached. Things in no catalogue are anyone's.
 static func usable(name: String, proficiency: Dictionary) -> bool:
-	if proficiency.is_empty():
-		return true
+	if proficiency.is_empty() or Ammo.CASES.has(Ammo.case_name(name)):
+		return true  # anyone can carry the cases for their shots
 	var own: Dictionary = Rulebook.classes().get(proficiency.get("job", ""), {}).get("gear", {})
 	if not own.has(name):
 		var other := entry(name)

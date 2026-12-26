@@ -103,6 +103,8 @@ static func fire(f: Fighter, id: String) -> void:
 		"sleep_dart":
 			_throw(f, {"damage": 1.0, "stagger": 0.6, "speed": 20.0, "sleep": true, "color": Color("7fb6c9")})
 		"channel", "draw_bow", "draw_crossbow", "draw_sling":
+			if id != "channel" and not f.ranged_mode and not Ammo.has_shot(f):
+				Ammo.refused(f)
 			f.ranged_mode = not f.ranged_mode and (id == "channel" or f.can_shoot())
 		"throw_weapon":
 			_or_refund(f, id, Thrown.throw(f))

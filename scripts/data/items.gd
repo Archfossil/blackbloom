@@ -63,6 +63,7 @@ const GEAR := {
 	"Light Crossbow": {"shape": BOW, "slots": ["holster", "main"]},
 	"Arrow quiver": {"shape": ROD, "slots": ["waist"]},
 	"Bolt case": {"shape": PAIR, "slots": ["waist"]},
+	"Bullet pouch": {"shape": SQUARE, "slots": ["waist"]},
 	"Basic Holy Symbol": {"shape": SQUARE, "slots": ["neck"]},
 	"Healer's Satchel": {"shape": BLOCK, "slots": ["waist"]},
 	"Oath Tabard": {"shape": BLOCK, "slots": []},
@@ -168,6 +169,8 @@ static func name_of(item: Dictionary) -> String:
 		"lantern":
 			return "Lantern"
 		"gear":
+			if Ammo.is_case(item):
+				return "%s (%d)" % [Materials.title(item), Ammo.shots_in(item)]
 			return Materials.title(item)
 	return item.name
 
@@ -181,6 +184,9 @@ static func describe(item: Dictionary) -> String:
 			var material := Materials.material_of(item)
 			if material:
 				return "Masterwork (Elite: needs Expert to work). %s, +1. %s. %s" % [gear_line(item.name), Materials.DATA[material].text, "Worth %d" % Materials.price(item)]
+			if Ammo.is_case(item):
+				var c := Ammo.info(item)
+				return "%d of %d %s, for a %s. Half of what's loosed is found again when a place is secured; a blade makes %d more at camp" % [Ammo.shots_in(item), c.holds, c.shots, String(c["for"]).to_lower(), Ammo.FLETCH]
 			return gear_line(item.name)
 		"torch":
 			return "Ten minutes of bright light. Goes in the torch tubes"

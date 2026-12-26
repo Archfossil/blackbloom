@@ -1507,6 +1507,7 @@ func short_rest() -> void:
 		RangerPaths.secured(hero)  # Starfall, Spellbreaking Shot
 		ArcanePaths.secured(hero)  # Bladesong
 		Thrown.secured(hero, _piles)  # thrown weapons found again
+		Ammo.recover(hero)  # and half the arrows
 		Talents.secured(hero)  # Drill Routine
 		Heritage.secured(hero)  # Draconic Breath, Quick Escape
 		HitDice.short_rest(hero)  # wounds bound, after the traits that heal

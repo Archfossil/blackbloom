@@ -1823,6 +1823,7 @@ func _after_the_night() -> void:
 		if _work[key] == CALL_BACK_TASK and key < KEEPER_TASK:
 			lines.append(_call_back(key, j))
 			break
+	lines.append_array(Ammo.fletch_party(Run.party))  # arrows whittled by the fire
 	j.rest()
 	lines.append("Dawn. Profile %d. %d Camp Supplies left." % [j.profile, j.supplies])
 	_ask("Morning", lines, [["Go on", func() -> void: pass], ["Stay another 8 hours (%d Camp Supplies, Profile -1)" % j.needed(j.eats()), _linger]])
@@ -3030,6 +3031,7 @@ func _outfitter(note := "") -> void:
 			entries.append(["Arms and armour for %s (%s)" % [sheet.name, sheet.job], _arms.bind(i, "")])
 	entries.append(["Ritual scrolls", _scroll_shop.bind("")])
 	entries.append(["Potions and the Alchemy Kit", _apothecary.bind("")])
+	entries.append(["Arrows, bolts and bullets", _ammo_shop.bind("")])
 	for i in Run.party.size():
 		if Run.party[i].alive and Run.party[i].data.has("sheet") and not Rituals.for_sale(Run.party[i].data.sheet).is_empty():
 			entries.append(["Ritual books for %s (Ritualist)" % Run.party[i].data.name, _ritual_books.bind(i, "")])
@@ -3065,6 +3067,43 @@ func _scroll_shop(note: String) -> void:
 				{"road": "road", "dungeon": "dungeon", "any": "road or dungeon"}[r.where], r.coin]])
 	entries.append(["Back", _outfitter.bind("")])
 	_ask("Ritual scrolls", lines, entries, _outfitter.bind(""))
+
+
+## Cases of shots (Ammo.CASES), new or topped up. Anyone can carry any of them.
+func _ammo_shop(note: String) -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("A quiver holds %d arrows, a bolt case %d bolts, a bullet pouch %d. You have %d coin." % [Ammo.CASES["Arrow quiver"].holds,
+		Ammo.CASES["Bolt case"].holds, Ammo.CASES["Bullet pouch"].holds, Run.coins])
+	var entries: Array = []
+	var top: Array[int] = Ammo.refill_cost(Run.party)
+	if top[1] > 0:
+		var price := _cost(top[0])
+		entries.append(["Fill every case you carry: %d shots (%d coin)" % [top[1], price], func() -> void:
+			if Run.coins < price:
+				_ammo_shop.call_deferred("You can't pay for that.")
+				return
+			Run.coins -= price
+			Ammo.refill(Run.party)
+			Sfx.play("coin")
+			_ammo_shop.call_deferred("Every case is full.")])
+	for name: String in Ammo.CASES:
+		var price := _cost(int(Ammo.CASES[name].price))
+		entries.append(["%s, full (%d coin)" % [name, price], func() -> void:
+			if Run.coins < price:
+				_ammo_shop.call_deferred("You can't pay for that.")
+				return
+			var who := _spread(Ammo.case(name))
+			if who < 0:
+				_ammo_shop.call_deferred("There's no room for it in anyone's pack.")
+				return
+			Run.coins -= price
+			Sfx.play("coin")
+			_ammo_shop.call_deferred("Bought: a %s, in %s's pack." % [name.to_lower(), Run.party[who].data.name]),
+			"[color=#d8b65a]%s[/color]\n%s" % [name, Items.describe(Ammo.case(name))]])
+	entries.append(["Back", _outfitter.bind("")])
+	_ask("Arrows, bolts and bullets", lines, entries, _outfitter.bind(""))
 
 
 ## The outfitter's shelf of potions (Alchemy.SOLD) and Alchemy Kits. The rest have to be brewed.
