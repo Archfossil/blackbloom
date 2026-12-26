@@ -1139,6 +1139,12 @@ var _welcome := -1                ## who casts Hearth's Welcome at tonight's cam
 var _webs_seen := false
 ## Taking the road on from the end of a card: the next card follows the leg straight away.
 var _go_on := false
+## Who finds the way to the next card when it's dark enough to get Lost (party index), or -1: the best.
+var _finder := -1
+## A wrong path on the tangled trails: the leg ends in a Lost area.
+var _lose_way := false
+## How a Lost area ended: "road", "lost" (deeper in), "camp", or "" (still lost, somehow).
+var _lost_next := ""
 ## What the night brought: Journey.camp()'s answer.
 var _night := {}
 ## Tonight's Tend rolls, to heal after the rest: [tender, roll, patient or -1 for the worst hurt].
@@ -1225,6 +1231,9 @@ func _choose_post(post: String) -> void:
 ## Between legs: the road chart, the road so far, and what's next.
 func _next_leg() -> void:
 	var j := Run.journey
+	if j.lost > 0:
+		_deeper(["You break camp no wiser than you made it. The trees all look the same in the morning."] as Array[String])
+		return
 	if j.arrived():
 		_arrive()
 		return
@@ -1234,7 +1243,7 @@ func _next_leg() -> void:
 	if _outrider() >= 0:
 		_ride_ahead()
 		return
-	var entries: Array = [["Take the road", func() -> void: _show_card(j.draw())]]
+	var entries: Array = _road_on_entries("Take the road", _take_road)
 	var reader := _land_reader()
 	if reader >= 0:
 		entries.append(["%s reads the land (Primeval Awareness, once a day)" % Run.party[reader].data.name, func() -> void:
@@ -1265,6 +1274,9 @@ func _road_lines(j: Journey) -> Array[String]:
 		lines.append("Next: %s. The moon said so%s." % [Rituals.omen_of(j.augury), ": %s" % JourneyCards.DATA[j.augury].name if j.augury_named else ""])
 	if j.legs > 0:
 		lines.append("Another leg before camp costs everyone %d Exhaustion." % j.next_cost())
+	if j.lost_dc() > 0 and not j.deck.is_empty():
+		lines.append("It's %s: someone has to find the way to the next card, INT (Survival) against DC %d, or you're Lost. A Guide or knowing north keeps you on the road." % [
+			Journey.TIME_NAME[j.time].to_lower(), j.lost_dc()])
 	lines.append("The wagon: Armor %d, Hold %d, Mobility %d, %d crew%s." % [j.armor, j.wagon_hold(), j.mobility, j.crew,
 		". Torn up: it limps at half pace until a camp mends it" if j.limping else ""])
 	return lines
@@ -1286,7 +1298,7 @@ func _end_of_card() -> void:
 	if j.arrived():
 		entries.append(["Go on to %s" % j.goal, _onward])
 	else:
-		entries.append(["Take the road on", _onward])
+		entries.append_array(_road_on_entries("Take the road on", _onward))
 		entries.append(["Make camp here", _camp_here])
 	var reader := _land_reader()
 	if reader >= 0:
@@ -1301,9 +1313,10 @@ func _end_of_card() -> void:
 
 
 ## On from the end of a card: the leg is done, and the next card is turned over (or the road's end reached).
-func _onward() -> void:
+func _onward(finder := -1) -> void:
 	resume()
 	_go_on = true
+	_finder = finder
 	(_level as JourneyLevel).travel_on()
 
 
@@ -1451,7 +1464,13 @@ func _on_find(index: int, hero: Fighter) -> void:
 					j.supplies += RoadFinds.HERMIT_SUPPLIES
 					level.take_find(index)
 					_tell(data.name, ["The hermit counts the coin twice and hands over a sack."] as Array[String])])
-			if not j.deck.is_empty() and j.known == 0:
+			if level is LostLevel:
+				entries.append(["Ask the way out", func() -> void:
+					level.take_find(index)
+					var best: Dictionary = (level as LostLevel).ways[(level as LostLevel).show_best_way()]
+					_tell(data.name, ["\"Out of here? Past %s, and keep the sun on your left.\" They're sure of it: %s." % [
+						RoadFinds.SIGN_NAME[best.sign], LostLevel.odds_text(best)]] as Array[String])])
+			elif not j.deck.is_empty() and j.known == 0:
 				entries.append(["Ask what's down the road", func() -> void:
 					j.known = 1
 					level.take_find(index)
@@ -1488,6 +1507,169 @@ func _gather_herbs(index: int, hero: Fighter, who: int) -> void:
 	_tell("Herb patch", ["%s %s (%d): %s." % [hero.display_name, "knows what to pick" if result[0] else "takes what looks useful", result[1], ", ".join(names)]] as Array[String])
 
 
+# --- Lost ---
+
+const SURVIVAL := "INT (Survival)"
+const VANTAGE_READ := 5            ## climbing a vantage rock when Lost reads every way out, with this much more
+
+
+## The way on: one entry, or when it's dark enough to get Lost, one for each hero who could find the way, the best first.
+func _road_on_entries(label: String, act: Callable) -> Array:
+	var j := Run.journey
+	var dc := j.lost_dc()
+	if dc == 0 or j.deck.is_empty():
+		return [[label, act.bind(-1)]]
+	var out: Array = []
+	for i in _finders():
+		out.append(["%s: %s finds the way (%s, DC %d)" % [label, Run.party[i].data.name, Journey.bonus_text(Run.party[i].data, SURVIVAL), dc], act.bind(i)])
+	return out
+
+
+## Who could find the way, the best first.
+func _finders() -> Array:
+	var who: Array = []
+	for i in Run.party.size():
+		if Run.party[i].alive:
+			who.append(i)
+	who.sort_custom(func(a: int, b: int) -> bool:
+		return Run.journey.roll_bonus(Run.party[a].data, SURVIVAL) > Run.journey.roll_bonus(Run.party[b].data, SURVIVAL))
+	return who
+
+
+## On to the next card, finding the way first if it's dark enough to lose it.
+func _take_road(finder := -1) -> void:
+	var j := Run.journey
+	var dc := j.lost_dc()
+	if dc > 0 and not j.deck.is_empty():
+		if finder < 0 or finder >= Run.party.size() or not Run.party[finder].alive:
+			finder = _finders()[0] if not _finders().is_empty() else 0
+		var name: String = Run.party[finder].data.name
+		var result := j.hero_test(finder, SURVIVAL, dc, Journey.explorer(finder))
+		if not result[0]:
+			_get_lost(["%s leads the way in the %s and loses it (%d against %d). By the time anyone says so, the road is nowhere." % [
+				name, Journey.TIME_NAME[j.time].to_lower(), result[1], dc]] as Array[String])
+			return
+		Events.say("%s finds the way in the %s (%d)" % [name, Journey.TIME_NAME[j.time].to_lower(), result[1]], Color("9fc08a"))
+	_show_card(j.draw())
+
+
+## Off the road: the whole Caravan, wagon and all, into a Lost area.
+func _get_lost(lines: Array[String]) -> void:
+	Run.journey.log.append("Day %d, %s: Lost off the road." % [Run.day(), Journey.TIME_NAME[Run.journey.time]])
+	_deeper(lines)
+
+
+## Into a Lost area (another one, if you're already lost): eight hours among the trees.
+func _deeper(lines: Array[String]) -> void:
+	var j := Run.journey
+	j.wander()
+	_clear()
+	_mouse(false)
+	lines.append("You're Lost: eight hours among the trees%s. It's %s. Each way out has a sign at its edge: read the signs (%s), then pick one." % [
+		"" if j.lost <= 1 else ", %d areas in, and every way out a little likelier (+%d%%)" % [j.lost, roundi(Journey.LOST_STREAK * (j.lost - 1) * 100.0)],
+		Journey.TIME_NAME[j.now].to_lower(), SURVIVAL])
+	if j.legs > 1:
+		lines.append("Everyone takes %d Exhaustion." % (j.legs - 1))
+	_ui.add_child(MenuScreen.create("Lost", lines, [["Go on", _enter_lost]]))
+
+
+## The look of the country you're lost in: the next card's, or the last one's.
+func _lost_look() -> String:
+	var j := Run.journey
+	if not j.deck.is_empty():
+		return Wilds.look(j.deck[0])
+	return Wilds.look(j.behind[-1]) if not j.behind.is_empty() else "field"
+
+
+func _enter_lost() -> void:
+	_clear()
+	_mouse(true)
+	_new_area("lost")
+	var level := LostLevel.open_lost(_lost_look())
+	_lost_next = ""
+	level.finished.connect(func(_secured: bool) -> void:
+		var next := _lost_next
+		_lost_next = ""
+		if next == "road":
+			_back_on_road.call_deferred()
+		elif next == "camp":
+			_enter_road.call_deferred("camp")
+		else:
+			_deeper.call_deferred(["This way only goes deeper into the trees. Nothing looks like the road."] as Array[String]))
+	level.way_requested.connect(_on_way)
+	level.chart_requested.connect(func() -> void: show_road_chart(resume))
+	level.find_requested.connect(_on_find)
+	level.party_lost.connect(_on_party_lost)
+	level.landmark_requested.connect(func(what: String, hero: Fighter) -> void:
+		if what == "lost_camp":
+			_lost_camp()
+		else:
+			_on_landmark(what, hero))
+	level.rout_requested.connect(_on_rout)
+	_play(level)
+
+
+## At a way out of a Lost area: read its signs, or take it.
+func _on_way(index: int, _hero: Fighter) -> void:
+	var level := _level as LostLevel
+	if level == null:
+		return
+	var way: Dictionary = level.ways[index]
+	var name: String = RoadFinds.SIGN_NAME[way.sign]
+	var lines: Array[String] = [RoadFinds.SIGN_TEXT[way.sign]]
+	if way.read.is_empty():
+		lines.append("Nobody has read the signs here yet. Reading them takes a moment: %s, the higher the roll, the narrower the guess." % SURVIVAL)
+	else:
+		lines.append("Its chance of reaching the road: %s." % LostLevel.odds_text(way))
+	var entries: Array = []
+	for i in mini(level.heroes.size(), Run.party.size()):
+		if Run.party[i].alive and level.heroes[i].is_up() and not i in way.read:
+			entries.append(["%s reads the signs (%s)" % [Run.party[i].data.name, Journey.bonus_text(Run.party[i].data, SURVIVAL)], _read_way.bind(index, i)])
+	entries.append(["Take this way, past %s" % name, _take_way.bind(index)])
+	entries.append(["Not yet", func() -> void: pass])
+	_ask("The way past %s" % name, lines, entries)
+
+
+func _read_way(index: int, who: int) -> void:
+	var level := _level as LostLevel
+	var j := Run.journey
+	var result := j.hero_test(who, SURVIVAL, 0, Journey.explorer(who))
+	level.read_way(index, who, int(result[1]), j.rng)
+	_on_way.call_deferred(index, null)
+
+
+## Off through the gap: the road, or deeper in. The way's true chance decides.
+func _take_way(index: int) -> void:
+	var level := _level as LostLevel
+	var j := Run.journey
+	_lost_next = "road" if j.rng.randf() < float(level.ways[index].odds) else "lost"
+	level.leave()
+
+
+## Out of the trees and onto the road, at the start of the next card.
+func _back_on_road() -> void:
+	var j := Run.journey
+	var areas := j.lost
+	j.found_way()
+	j.log.append("Day %d, %s: back on the road after %d Lost area%s." % [Run.day(), Journey.TIME_NAME[j.time], areas, "" if areas == 1 else "s"])
+	_clear()
+	_mouse(false)
+	var lines: Array[String] = ["Through the gap, down a bank, and there are ruts under your feet: the road. Nobody knows what's along it now."]
+	_ui.add_child(MenuScreen.create("The road", lines, [["Go on", func() -> void:
+		if j.arrived():
+			_arrive()
+		else:
+			_show_card(j.draw())]]))
+
+
+## Camp where you're lost: the night's camp as ever, and in the morning you're still lost.
+func _lost_camp() -> void:
+	_ask("Make camp", ["Make camp here, lost? The night is the same as on the road. You'll still be lost in the morning."] as Array[String],
+		[["Make camp", func() -> void:
+			_lost_next = "camp"
+			(_level as JourneyLevel).leave()], ["Not yet", func() -> void: pass]])
+
+
 func _search_traveller(index: int, hero: Fighter) -> void:
 	var level := _level as JourneyLevel
 	level.take_find(index)
@@ -1515,6 +1697,12 @@ func _climb_vantage(index: int, hero: Fighter, who: int) -> void:
 	if not result[0]:
 		hero.take_damage(hero.max_hp * RoadFinds.HURT)
 		_tell("Vantage rock", ["%s slips halfway up and comes down hard (%d)." % [hero.display_name, result[1]]] as Array[String])
+		return
+	if level is LostLevel:  # high ground: every way out is read, and read well
+		for k in (level as LostLevel).ways.size():
+			(level as LostLevel).read_way(k, who, int(result[1]) + VANTAGE_READ, j.rng)
+		_tell("Vantage rock", ["From the top, %s sees over the trees, and where each way out goes (%d, +%d to read them all)." % [
+			hero.display_name, result[1], VANTAGE_READ]] as Array[String])
 		return
 	if j.deck.is_empty():
 		_tell("Vantage rock", ["From the top, %s sees %s, not far now (%d)." % [hero.display_name, j.goal, result[1]]] as Array[String])
@@ -1669,11 +1857,16 @@ func _enter_road(id: String) -> void:
 		Run.journey.log[-1] += " Camped."
 	var level := JourneyLevel.open_leg(id)
 	level.finished.connect(func(_secured: bool) -> void:
+		if _lose_way:
+			_lose_way = false
+			_go_on = false
+			_get_lost.call_deferred(["Deer paths, and more deer paths. The trails are still ahead of you somewhere."] as Array[String])
+			return
 		_note_card(level)
 		var j := Run.journey
 		if _go_on and j and not j.arrived():
 			_go_on = false
-			(func() -> void: _show_card(j.draw())).call_deferred()
+			_take_road.call_deferred(_finder)
 		else:
 			_go_on = false
 			_next_leg.call_deferred())
@@ -2579,7 +2772,7 @@ func _trails() -> void:
 	var dc := JourneyCards.dc("tangled_trails")
 	var night := j.now == Journey.Hour.NIGHT
 	var lines: Array[String] = ["Blaze a trail: mark the trees as you go. You're Stuck for eight hours, but you can't get lost.",
-		"Pick a path: INT (Survival) against DC %d%s. If it fails, you're Lost: the leg is spent and these trails are still ahead of you somewhere%s." % [
+		"Pick a path: INT (Survival) against DC %d%s. If it fails, you're Lost off the road, and these trails are still ahead of you somewhere%s." % [
 			dc, ", with disadvantage in the dark" if night else "", ". Your Guide keeps you from getting lost: you're only Stuck" if j.level_of("guide") > 0 else ". You know north from the sky: you're only Stuck" if j.knows_north() else ""]]
 	var entries: Array = [["Blaze a trail", func() -> void:
 		j.done.append("crossed")
@@ -2610,7 +2803,9 @@ func _pick_path(who: int) -> void:
 		_stuck("The trails", "%s picks wrong (%d), but you know which way north is, and find the road again." % [name, result[1]])
 		return
 	j.lose_way()
-	_tell("The trails", ["%s picks wrong (%d). You're Lost: eight hours of deer paths, and you come out somewhere you've been. The trails are still ahead of you." % [name, result[1]]] as Array[String])
+	_lose_way = true
+	_ask("The trails", ["%s picks wrong (%d). The deer paths close in behind you." % [name, result[1]]] as Array[String],
+		[["Go on", func() -> void: (_level as JourneyLevel).leave()]])
 
 
 ## The end of the deck: the barrow, or home.

@@ -84,6 +84,10 @@ var double := false
 var hurried := false
 ## What's been taken off the road, by card: the side pieces' finds already found.
 var taken := {}
+## Lost: how many Lost areas in a row the Caravan has wandered through (0: on the road).
+var lost := 0
+## Where the Caravan wandered off the road, for the chart: [[cards walked by then, Lost areas]].
+var strays: Array = []
 var rng := RandomNumberGenerator.new()
 
 ## Checks made since the dice tray last showed them, for it to show: [{label, dice: [[sides, value, kept]],
@@ -311,6 +315,77 @@ func lose_way() -> void:
 	var id: String = behind.pop_back()
 	deck.insert(rng.randi_range(0, deck.size()), id)
 	known = 0
+
+
+# --- Lost ---
+
+const LOST_DC: Array[int] = [0, 10, 15]   ## finding the way to the next card, by hour: by day there's no getting lost
+const LOST_HOME := 5             ## the way home is a road you've walked: the DC is this much lower
+const LOST_ODDS := Vector2(0.10, 0.80)  ## a Lost area's way out: its true chance of reaching the road
+const LOST_STREAK := 0.15        ## added to every way out for each Lost area in a row after the first
+const LOST_CAP := 0.95
+## A reading's window by the roll's total: [total, width]. In between, it's in between.
+const WINDOWS := [[5, 1.0], [10, 0.8], [15, 0.6], [20, 0.3], [25, 0.0]]
+
+
+## The DC to find the way to the next card, or 0 when there's no getting lost: by day, with a Guide, or
+## knowing north. A Star Navigator makes a clear night no worse than twilight.
+func lost_dc() -> int:
+	if level_of("guide") > 0 or knows_north():
+		return 0
+	var hour := time
+	if hour == Hour.NIGHT and Heritage.party_has("Star Navigator"):
+		hour = Hour.TWILIGHT
+	var dc: int = LOST_DC[hour]
+	return maxi(dc - LOST_HOME, 1) if dc > 0 and home else dc
+
+
+## Off the road into a Lost area: a leg spent, like a card's, and nobody knows what's ahead now.
+func wander() -> void:
+	if lost == 0:
+		strays.append([behind.size(), 0])
+	lost += 1
+	strays[-1][1] = lost
+	known = 0
+	now = time
+	now_day = Run.day()
+	done.clear()
+	camp_here = false
+	hurried = false
+	var cost := maxf(_leg() - Talents.road_spared(Run.party), 0.0)
+	for member in Run.party:
+		if member.alive:
+			member.exhaustion = minf(float(member.exhaustion) + cost, Fighter.MAX_STRAIN)
+
+
+## Back on the road.
+func found_way() -> void:
+	lost = 0
+
+
+## A way out's true chance, this many Lost areas in.
+func way_odds(base: float) -> float:
+	return minf(base + LOST_STREAK * maxi(lost - 1, 0), LOST_CAP)
+
+
+## A reading of a way out: [low, high], holding the truth but not centred on it, in steps of 5%.
+static func window(total: int, truth: float, roll_rng: RandomNumberGenerator) -> Vector2:
+	var width := 1.0
+	for k in WINDOWS.size():
+		if total >= int(WINDOWS[k][0]):
+			width = float(WINDOWS[k][1])
+			if k + 1 < WINDOWS.size() and total < int(WINDOWS[k + 1][0]):
+				var t := float(total - int(WINDOWS[k][0])) / float(int(WINDOWS[k + 1][0]) - int(WINDOWS[k][0]))
+				width = lerpf(float(WINDOWS[k][1]), float(WINDOWS[k + 1][1]), t)
+	if width <= 0.0:
+		return Vector2(truth, truth)
+	width = snappedf(width, 0.05)
+	var low := clampf(truth - roll_rng.randf() * width, 0.0, 1.0 - width)
+	low = floorf(low * 20.0) / 20.0
+	var high := minf(low + width, 1.0)
+	if high < truth:  # rounding never leaves the truth outside
+		high = ceilf(truth * 20.0) / 20.0
+	return Vector2(low, high)
 
 
 # --- Legs ---

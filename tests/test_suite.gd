@@ -27,6 +27,7 @@ const PARTS := {
 	"journey": ["_test_journey_rules", "_test_journey_road"],
 	"wilds": ["_test_wilds", "_test_wilds_road", "_test_road_chart"],
 	"caravan": ["_test_road_finds", "_test_caravan_orders"],
+	"lost": ["_test_lost_rules", "_test_lost_road"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -5050,6 +5051,7 @@ func _test_wilds_road() -> void:
 	await ticks(30)
 	check(wagon.along == held, "nobody near it: it waits")
 	var ended := [false]
+	j.time = Journey.Hour.DAY  # by day: no finding the way first
 	level.road_end.connect(func() -> void: ended[0] = true)
 	wagon.set_along(wagon.length() - CaravanWagon.END_SHORT - 0.5)
 	for hero in level.heroes:
@@ -5149,6 +5151,7 @@ func _test_road_chart() -> void:
 	# On from the end of a card: the next card is turned over.
 	j.deck.push_front("woodcutters_camp")
 	j.done.append_array(["fought", "crossed"])  # the wolves dealt with
+	j.time = Journey.Hour.DAY
 	main._end_of_card()
 	await ticks(1)
 	main._pause_menu.buttons[0][1].call()
@@ -5157,6 +5160,189 @@ func _test_road_chart() -> void:
 	check(screen.heading == "Woodcutters' Camp", "taking the road on turns the next card over")
 	main.queue_free()
 	await ticks(2)
+
+
+func _test_lost_rules() -> void:
+	section("getting Lost: the rules")
+	var j := Journey.new()
+	Run.party.clear()
+	j.time = Journey.Hour.DAY
+	check(j.lost_dc() == 0, "by day there's no getting lost")
+	j.time = Journey.Hour.TWILIGHT
+	check(j.lost_dc() == 10, "at twilight, DC 10")
+	j.time = Journey.Hour.NIGHT
+	check(j.lost_dc() == 15, "at night, DC 15")
+	j.home = true
+	check(j.lost_dc() == 10, "the way home is a road you've walked: 5 lower")
+	j.north_rests = Run.rests
+	check(j.lost_dc() == 0, "knowing north, no getting lost")
+	j.north_rests = -1
+	var rng := RandomNumberGenerator.new()
+	var holds := true
+	var narrows := true
+	for k in 200:
+		rng.seed = k
+		var truth := rng.randf_range(0.1, 0.95)
+		var total := rng.randi_range(-2, 30)
+		var seen := Journey.window(total, truth, rng)
+		holds = holds and seen.x <= truth + 0.0001 and seen.y >= truth - 0.0001 and seen.x >= 0.0 and seen.y <= 1.0
+		if total >= 25:
+			narrows = narrows and is_equal_approx(seen.x, seen.y)
+		elif total <= 5:
+			narrows = narrows and seen.x == 0.0 and seen.y == 1.0
+		elif total == 15:
+			narrows = narrows and absf(seen.y - seen.x - 0.6) < 0.06
+	check(holds, "a reading's window always holds the truth")
+	check(narrows, "exact at 25, sixty points at 15, anything at 5")
+	var centred := 0
+	for k in 100:
+		rng.seed = k
+		var seen := Journey.window(15, 0.5, rng)
+		if absf((seen.x + seen.y) * 0.5 - 0.5) < 0.03:
+			centred += 1
+	check(centred < 40, "and isn't centred on it (%d of 100 were)" % centred)
+	j.lost = 3
+	check(is_equal_approx(j.way_odds(0.4), 0.7) and j.way_odds(0.8) == Journey.LOST_CAP, "+15% a Lost area after the first, never past 95%")
+
+	var sizes := true
+	var steady := true
+	var signs := {}
+	for seed_value in 24:
+		var look := "forest" if seed_value % 2 == 0 else "field"
+		var area := Wilds.lost(seed_value * 17, look)
+		var tiles: Array = area.tiles
+		var ways: Array = area.ways
+		sizes = sizes and tiles.size() >= Wilds.LOST_LENGTH.x and tiles.size() <= Wilds.LOST_LENGTH.y \
+			and ways.size() >= Wilds.LOST_WAYS.x and ways.size() <= Wilds.LOST_WAYS.y and not (area.finds as Array).is_empty()
+		for way: Dictionary in ways:
+			sizes = sizes and float(way.odds) >= Journey.LOST_ODDS.x and float(way.odds) <= Journey.LOST_ODDS.y and int(way.tile) > 0
+			signs[way.sign] = true
+		var again := Wilds.lost(seed_value * 17, look)
+		steady = steady and (again.ways as Array).map(func(w: Dictionary) -> float: return w.odds) == ways.map(func(w: Dictionary) -> float: return w.odds)
+	check(sizes, "a Lost area: 5 to 8 pieces, 2 to 4 ways out at its edges, and something to find")
+	check(steady, "the same from the same seed")
+	check(signs.size() >= 4, "each way out has a sign to walk to (%s)" % ", ".join(signs.keys()))
+
+
+func _test_lost_road() -> void:
+	section("getting Lost")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 21, false)
+	await ticks(2)
+	var j := Run.journey
+	j.time = Journey.Hour.DAY
+	check(main._road_on_entries("Take the road", main._take_road).size() == 1, "by day, one way on")
+	j.time = Journey.Hour.NIGHT
+	var entries: Array = main._road_on_entries("Take the road", main._take_road)
+	check(entries.size() == Run.party.size() and str(entries[0][0]).contains("finds the way") and str(entries[0][0]).contains("DC 15"),
+		"at night, a way on for each hero who could find it")
+	main._next_leg()
+	await ticks(2)
+	var chart: MenuScreen = main._ui.get_child(-1)
+	check(chart.lines.any(func(l: String) -> bool: return l.contains("or you're Lost")), "the chart says so")
+	j.posts.guide = 0
+	var drawn := j.behind.size()
+	main._take_road(0)
+	await ticks(1)
+	check(j.lost == 0 and j.behind.size() == drawn + 1, "with a Guide, the road is never lost")
+	j.posts.erase("guide")
+
+	var legs := j.legs
+	var next := j.deck[0]
+	main._get_lost(["Test."] as Array[String])
+	await ticks(1)
+	var screen: MenuScreen = main._ui.get_child(-1)
+	check(screen.heading == "Lost" and j.lost == 1 and j.legs == legs + 1 and j.known == 0 and j.deck[0] == next, "Lost: a leg spent, the next card still next but unknown")
+	check(j.strays.size() == 1 and j.log[-1].contains("Lost"), "the chart and the log know")
+	screen.buttons[0][1].call()
+	var level := await _lost_ready(main)
+	check(level is LostLevel and level.ways.size() >= 2 and level.ways.all(func(w: Dictionary) -> bool:
+		return is_instance_valid(w.mark) and is_instance_valid(w.label) and w.label.text == "?"), "a Lost area, ways out at the edges, unread")
+	check(not level.finds.is_empty() and level.finds.all(func(f: Dictionary) -> bool: return is_instance_valid(f.lure)), "with finds to see over the trees")
+	check(level.ways.all(func(w: Dictionary) -> bool: return is_instance_valid(w.sign_node) and w.sign_node.get_child_count() > 1), "and a sign at every way out")
+	check(level.wagon != null and level.marks.has("fire"), "the wagon came too, and there's somewhere to camp")
+	main._on_way(0, level.heroes[0])
+	await ticks(1)
+	check(main._pause_menu.buttons[0][0].contains("reads the signs"), "at a way out: read the signs, or take it")
+	main._pause_menu.buttons[0][1].call()
+	await ticks(2)
+	var way: Dictionary = level.ways[0]
+	check(way.read.has(0) and way.label.text != "?" and float(way.low) <= float(way.odds) + 0.0001 and float(way.high) >= float(way.odds) - 0.0001,
+		"read: a window over the sign, holding its chance (%s)" % way.label.text)
+	check(not main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with(level.heroes[0].display_name)), "a hero reads a way once")
+	main.resume()
+
+	level.finds[0].kind = "hermit"
+	main._on_find(0, level.heroes[0])
+	await ticks(1)
+	var ask: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return b[0] == "Ask the way out")
+	check(not ask.is_empty(), "a hermit out here knows the way out")
+	ask[0][1].call()
+	await ticks(1)
+	var best: Dictionary = level.ways.reduce(func(a: Dictionary, b: Dictionary) -> Dictionary: return a if float(a.odds) >= float(b.odds) else b)
+	check(is_equal_approx(float(best.low), float(best.odds)) and is_equal_approx(float(best.high), float(best.odds)), "and says exactly how good the best one is")
+	main.resume()
+
+	for w: Dictionary in level.ways:
+		w.odds = 0.0
+	main._take_way(0)
+	await ticks(3)
+	screen = main._ui.get_child(-1)
+	check(screen.heading == "Lost", "the way goes nowhere")
+	screen.buttons[0][1].call()
+	level = await _lost_ready(main, level)
+	check(level is LostLevel and j.lost == 2 and int(level.info.lost.streak) == 2, "a bad way: deeper in, another Lost area")
+	var base: Dictionary = Wilds.lost(int(level.info.lost.seed), level.look()).ways[0]
+	check(is_equal_approx(float(level.ways[0].odds), float(base.odds) + Journey.LOST_STREAK), "where every way is 15% likelier")
+
+	main._lost_camp()
+	await ticks(1)
+	main._pause_menu.buttons[0][1].call()
+	var camp := await _lost_ready(main, level)
+	check(not camp is LostLevel and camp.card == "camp" and j.lost == 2, "camping lost: a night as ever")
+	j.done.append("camped")
+	camp.travel_on()
+	await ticks(3)
+	screen = main._ui.get_child(-1)
+	check(screen.heading == "Lost" and j.lost == 3, "and in the morning, still lost")
+	screen.buttons[0][1].call()
+	level = await _lost_ready(main, camp)
+	for w: Dictionary in level.ways:
+		w.odds = 1.0
+	var behind := j.behind.size()
+	main._take_way(0)
+	await ticks(3)
+	screen = main._ui.get_child(-1)
+	check(screen.heading == "The road" and j.lost == 0 and j.log[-1].contains("after 3 Lost areas"), "a good way: back on the road")
+	check(j.strays[-1] == [behind, 3], "the chart keeps the scrawl")
+	screen.buttons[0][1].call()
+	await ticks(2)
+	check(j.behind.size() == behind + 1, "at the start of the next card")
+
+	# A wrong path on the tangled trails: Lost, and the trails still ahead.
+	j.time = Journey.Hour.DAY
+	var trails := await _road_card(main, "tangled_trails")
+	j.lose_way()
+	main._lose_way = true
+	trails.leave()
+	await ticks(3)
+	screen = main._ui.get_child(-1)
+	check(screen.heading == "Lost" and j.lost == 1 and j.deck.has("tangled_trails"), "the tangled trails: picking wrong, you're Lost, the trails still ahead")
+	main.queue_free()
+	await ticks(2)
+
+
+## The level after `old`, once it's ready.
+func _lost_ready(main: Node, old: Variant = null) -> JourneyLevel:
+	var old_id := (old as Object).get_instance_id() if is_instance_valid(old) else 0
+	for i in 600:
+		await get_tree().process_frame
+		if is_instance_valid(main._level) and main._level.get_instance_id() != old_id and main._level.ready_to_play:
+			return main._level
+	return main._level
 
 
 func _test_road_finds() -> void:

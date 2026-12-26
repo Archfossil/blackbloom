@@ -38,6 +38,78 @@ const TREASURE_TENSION := 15.0    ## finds off the road are from the low end of 
 const DEN_BEAST := {"forest": "wolf", "field": "giant_rat"}
 
 
+## Off the road and Lost, what turns up: high ground to see from, others who lost their way, beasts' places.
+const LOST_WEIGHTS := {"vantage": 3, "traveller": 3, "camp": 2, "den": 2, "herbs": 2, "hermit": 1, "shrine": 1, "ruin": 1}
+## The signs at a Lost area's ways out: what each is, as the reading names it.
+const SIGN_NAME := {"cairn": "the cairn", "blazed_tree": "the blazed tree", "stream": "the stream", "smoke": "the smoke",
+	"birds": "the birds", "antlers": "the antlered post"}
+const SIGN_TEXT := {"cairn": "Stones stacked by someone, a rag tied to a stick on top.", "blazed_tree": "A tall pine with an old axe blaze, white in the bark.",
+	"stream": "Water running somewhere: streams go downhill, and roads follow them.", "smoke": "Smoke above the trees, far off. A fire means people.",
+	"birds": "Birds wheeling over something past the trees.", "antlers": "A post with antlers nailed to it: a hunter's mark, or a warning."}
+
+
+## A kind of find for a Lost area.
+static func pick_lost(rng: RandomNumberGenerator, _look: String) -> String:
+	var total := 0
+	for kind: String in LOST_WEIGHTS:
+		total += int(LOST_WEIGHTS[kind])
+	var roll := rng.randi_range(1, total)
+	for kind: String in LOST_WEIGHTS:
+		roll -= int(LOST_WEIGHTS[kind])
+		if roll <= 0:
+			return kind
+	return "vantage"
+
+
+## A sign at a way out of a Lost area: greybox, no collision, tall enough to see from across the trees.
+## Turning parts (smoke, birds, a rag) as meta "spin". At night each has a faint light, so it's still there to walk to.
+static func way_sign(kind: String, night: bool) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Sign"
+	var spin := Node3D.new()
+	root.add_child(spin)
+	root.set_meta("spin", spin)
+	match kind:
+		"cairn":
+			for i in 5:
+				_box(root, Vector3(1.6 - 0.25 * i, 0.7, 1.4 - 0.22 * i), Vector3(0.05 * i, 0.35 + 0.7 * i, 0), Color("8a867c").darkened(0.05 * i)).rotation.y = i * 0.7
+			_box(root, Vector3(0.12, 3.0, 0.12), Vector3(0, 4.9, 0), Color("6b4a2b"))
+			_box(spin, Vector3(0.9, 0.5, 0.04), Vector3(0.45, 6.1, 0), Color("c8b070"))
+		"blazed_tree":
+			_box(root, Vector3(0.7, 11.0, 0.7), Vector3(0, 5.5, 0), Color("4a3a2a"))
+			_box(root, Vector3(0.5, 0.9, 0.05), Vector3(0, 1.8, 0.36), Color("e8e0d0"))
+			for i in 4:
+				_box(root, Vector3(3.6 - 0.7 * i, 1.4, 3.6 - 0.7 * i), Vector3(0, 7.0 + 1.3 * i, 0), Color("2f4a2a"))
+		"stream":
+			_box(root, Vector3(1.6, 0.06, 4.0), Vector3(0, 0.03, -0.5), Color("3a6a8a"))
+			for s: float in [-1.0, 1.0]:
+				var trunk := _box(root, Vector3(0.45, 7.0, 0.45), Vector3(1.8 * s, 3.3, -0.6), Color("5a4a3a"))
+				trunk.rotation.z = -0.18 * s
+				_box(root, Vector3(3.0, 2.4, 3.0), Vector3(2.9 * s, 7.0, -0.6), Color("8aa070"))
+		"smoke":
+			for i in 8:
+				var puff := _box(spin, Vector3(0.8 + 0.35 * i, 0.9, 0.8 + 0.35 * i), Vector3(0.3 * sin(i * 1.3), 1.0 + 1.9 * i, 0), Color(0.72, 0.72, 0.74, 0.5 - 0.05 * i))
+				puff.rotation.y = i * 0.5
+		"birds":
+			_box(root, Vector3(0.5, 4.0, 0.5), Vector3(0, 2.0, 0), Color("3a3028"))
+			for i in 6:
+				var bird := _box(spin, Vector3(0.6, 0.12, 0.25), Vector3(cos(TAU * i / 6.0) * 3.0, 10.0 + 0.8 * (i % 3), sin(TAU * i / 6.0) * 3.0), Color("15151a"))
+				bird.rotation.y = -TAU * i / 6.0
+		"antlers":
+			_box(root, Vector3(0.3, 5.0, 0.3), Vector3(0, 2.5, 0), Color("5a4a3a"))
+			for s: float in [-1.0, 1.0]:
+				_box(root, Vector3(1.6, 0.14, 0.14), Vector3(0.7 * s, 5.2, 0), Color("e0d8c4")).rotation.z = 0.6 * s
+				_box(root, Vector3(0.9, 0.12, 0.12), Vector3(1.2 * s, 5.9, 0), Color("e0d8c4")).rotation.z = 1.1 * s
+	if night:
+		var glow := OmniLight3D.new()
+		glow.light_color = Color("9fb0d8") if kind != "smoke" else Color("ff9a4a")
+		glow.light_energy = 0.9
+		glow.omni_range = 7.0
+		glow.position = Vector3(0, 2.5, 0)
+		root.add_child(glow)
+	return root
+
+
 ## A kind of find for a piece of side ground in this look of country.
 static func pick(rng: RandomNumberGenerator, look: String) -> String:
 	var total := 0

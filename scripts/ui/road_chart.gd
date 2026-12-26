@@ -89,7 +89,7 @@ func _draw() -> void:
 	var rect := _chart_rect()
 	draw_rect(rect.grow(16.0), Color(0.12, 0.1, 0.08, 0.85))
 	draw_rect(rect.grow(16.0), Color(GOLD, 0.35), false, 2.0)
-	var list := steps(journey, level != null and is_instance_valid(level) and level.card != "camp")
+	var list := steps(journey, level != null and is_instance_valid(level) and not level.card in ["camp", "lost"])
 	var count := list.size()
 	var a := Vector2(rect.position.x + 40.0, rect.get_center().y)
 	var b := Vector2(rect.end.x - 40.0, rect.get_center().y)
@@ -106,8 +106,17 @@ func _draw() -> void:
 		_step(_road_point(a, b, t, rect), list[k], k % 2 == 0)
 	if journey.can_take_side_path():
 		_fork(a, b, rect, count, journey.behind.size())
-	var t_wagon := (wagon_at(journey, level) + 0.5) / float(count + 1)
-	_wagon(_road_point(a, b, clampf(t_wagon, 0.02, 0.98), rect))
+	var lost_at := Vector2.INF
+	for k in journey.strays.size():
+		var stray: Array = journey.strays[k]
+		var end := _stray(_road_point(a, b, (float(stray[0]) + 0.5) / float(count + 1), rect), int(stray[1]), rect, k)
+		if k == journey.strays.size() - 1 and journey.lost > 0:
+			lost_at = end
+	if lost_at != Vector2.INF:
+		_wagon(lost_at)
+	else:
+		var t_wagon := (wagon_at(journey, level) + 0.5) / float(count + 1)
+		_wagon(_road_point(a, b, clampf(t_wagon, 0.02, 0.98), rect))
 	# The trip so far.
 	var y := rect.end.y + 44.0
 	Ui.text(self, Vector2(rect.position.x, y), "The trip so far", 18, GOLD)
@@ -169,6 +178,26 @@ func _fork(a: Vector2, b: Vector2, rect: Rect2, count: int, next: int) -> void:
 		var label := _name(str(offer[i])) if i < offer.size() else "?"
 		Ui.text(self, to + Vector2(0, -6), label, 13, Color(INK, 0.7), Ui.CENTER)
 	Ui.text(self, from + Vector2(0, -rect.size.y * 0.32 - 26.0), "side paths", 13, Color(GOLD, 0.7), Ui.CENTER)
+
+
+## Where the Caravan wandered off the road: a dotted scrawl into the margin, a loop for each Lost area,
+## and back. Returns where it ends (where the wagon is, while you're still lost).
+func _stray(from: Vector2, areas: int, rect: Rect2, k: int) -> Vector2:
+	var down := 1.0 if k % 2 == 0 else -1.0
+	var reach := rect.size.y * 0.36
+	var points := PackedVector2Array()
+	var steps_in := 10 + areas * 8
+	for s in steps_in + 1:
+		var t := float(s) / float(steps_in)
+		var loop := t * areas * TAU
+		points.append(from + Vector2(sin(loop) * 16.0 + sin(t * 9.0 + k) * 5.0, down * (sin(t * PI) * reach * 0.5 + (1.0 - cos(loop)) * 7.0 + t * reach * 0.5)))
+	for s in points.size() - 1:
+		if s % 2 == 0:
+			draw_line(points[s], points[s + 1], Color("c8a070", 0.85), 2.0, true)
+	var end := points[-1]
+	var label := "Lost" if areas == 1 else "Lost, %d areas" % areas
+	Ui.text(self, end + Vector2(0, 30.0 * down if down > 0 else -22.0), label, 13, Color("c8a070"), Ui.CENTER)
+	return end
 
 
 func _wagon(at: Vector2) -> void:

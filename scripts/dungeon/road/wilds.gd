@@ -165,6 +165,76 @@ static func _side_ground(rng: RandomNumberGenerator, tiles: Array[Stitcher.Place
 					hosts.push_front([side, index])
 
 
+# --- Lost ---
+
+const LOST_PIECES: Array[String] = ["clearing", "gully", "thicket", "ruin", "fork", "bend", "straight", "rise"]
+const LOST_LENGTH := Vector2i(5, 8)
+const LOST_WAYS := Vector2i(2, 4)
+const LOST_FINDS := Vector2i(1, 2)
+## The signs at a Lost area's ways out: the weenies that draw you to each edge. Each tall enough to see over the trees.
+const SIGNS: Array[String] = ["cairn", "blazed_tree", "stream", "smoke", "birds", "antlers"]
+
+
+## A Lost area: pieces of the wild kit joined every which way, with no road through them, the way you came
+## in grown over behind you. {tiles; ways: [{tile, door, odds (before the streak), sign}]; finds: as plan()'s}.
+static func lost(seed_value: int, card_look: String) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var want := rng.randi_range(LOST_LENGTH.x, LOST_LENGTH.y)
+	var tiles: Array[Stitcher.Placed] = []
+	var open: Array = []
+	for attempt in ATTEMPTS:
+		tiles = []
+		var first := Stitcher.Placed.new()
+		first.path = FOLDER + "%s_clearing.tscn" % card_look
+		first.entry = Stitcher.blueprint(first.path).names.find("PathS")
+		first.box = Stitcher.blueprint(first.path).bounds
+		first.used.append(first.entry)
+		tiles.append(first)
+		var hosts: Array = [[first, Stitcher.blueprint(first.path).names.find("PathN")]]
+		while not hosts.is_empty() and tiles.size() < want:
+			var host: Array = hosts.pop_at(rng.randi_range(0, hosts.size() - 1))
+			var kind := LOST_PIECES[rng.randi_range(0, LOST_PIECES.size() - 1)]
+			if tiles.size() < 3 and kind in ["thicket", "ruin"]:
+				kind = "gully"  # not a dead end so soon
+			var path := FOLDER + "%s_%s.tscn" % [card_look, kind]
+			var entries: Array[int] = []
+			entries.assign(range(Stitcher.blueprint(path).doors.size()))
+			var placed := _fit(path, Stitcher.door(host[0], host[1]), entries, tiles, rng)
+			if placed == null:
+				continue
+			placed.used.append(placed.entry)
+			(host[0] as Stitcher.Placed).used.append(host[1])
+			tiles.append(placed)
+			for index in Stitcher.blueprint(path).doors.size():
+				if index != placed.entry:
+					hosts.append([placed, index])
+		open = []
+		for placed in tiles:
+			for index in Stitcher.blueprint(placed.path).doors.size():
+				if not index in placed.used and placed != tiles[0]:
+					open.append([tiles.find(placed), index])
+		if tiles.size() >= LOST_LENGTH.x and open.size() >= LOST_WAYS.x:
+			break
+	Stitcher._shuffle(open, rng)
+	var ways: Array = []
+	var signs := SIGNS.duplicate()
+	Stitcher._shuffle(signs, rng)
+	for k in mini(rng.randi_range(LOST_WAYS.x, LOST_WAYS.y), open.size()):
+		ways.append({"tile": open[k][0], "door": open[k][1], "odds": snappedf(rng.randf_range(Journey.LOST_ODDS.x, Journey.LOST_ODDS.y), 0.01),
+			"sign": signs[k % signs.size()]})
+	# Something worth the walk: on pieces away from where you came in, dead ends first.
+	var spots: Array = []
+	for i in range(1, tiles.size()):
+		spots.append(i)
+	Stitcher._shuffle(spots, rng)
+	spots.sort_custom(func(a: int, b: int) -> bool: return Stitcher.blueprint(tiles[a].path).doors.size() < Stitcher.blueprint(tiles[b].path).doors.size())
+	var finds: Array = []
+	for k in mini(rng.randi_range(LOST_FINDS.x, LOST_FINDS.y), spots.size()):
+		finds.append({"tile": spots[k], "side": k, "kind": RoadFinds.pick_lost(rng, card_look)})
+	return {"tiles": tiles, "ways": ways, "finds": finds}
+
+
 static func _fit(path: String, socket: Transform3D, entries: Array[int], others: Array[Stitcher.Placed], rng: RandomNumberGenerator) -> Stitcher.Placed:
 	var print_data := Stitcher.blueprint(path)
 	var order := entries.duplicate()

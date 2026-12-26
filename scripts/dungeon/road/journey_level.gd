@@ -56,7 +56,11 @@ static func open_leg(id: String) -> JourneyLevel:
 ## Online, on a guest's screen: the host's leg or town, built from what the host sent.
 static func open_mirror(message: Dictionary) -> JourneyLevel:
 	var level: JourneyLevel
-	if message.place == "town":
+	if message.info.has("lost"):
+		var lost := LostLevel.new()
+		lost.card = "lost"
+		level = lost
+	elif message.place == "town":
 		var town := TownLevel.new()
 		town.town = message.town
 		level = town
@@ -234,7 +238,7 @@ func _mind_the_riders() -> void:
 # --- Things off the road ---
 
 func _spawn_finds() -> void:
-	var taken: Array = Run.journey.taken.get(ground_card, []) if Run.journey else []
+	var taken: Array = Run.journey.taken.get(ground_card, []) if Run.journey and ground_card != "" else []
 	for i in finds.size():
 		var find: Dictionary = finds[i]
 		var placed: Stitcher.Placed = tiles[find.tile]
@@ -258,7 +262,7 @@ func _spawn_finds() -> void:
 ## A find dealt with: it stays dealt with, on the way home too.
 func take_find(index: int) -> void:
 	var find: Dictionary = finds[index]
-	if Run.journey:
+	if Run.journey and ground_card != "":
 		if not Run.journey.taken.has(ground_card):
 			Run.journey.taken[ground_card] = []
 		if not int(find.side) in Run.journey.taken[ground_card]:
@@ -275,11 +279,16 @@ func find_spot(index: int) -> Vector3:
 
 ## The den's beast wakes and comes out at whoever looked in.
 func wake_den(index: int, hero: Fighter) -> Pack:
-	var id: String = RoadFinds.DEN_BEAST[Wilds.look(ground_card)]
+	var id: String = RoadFinds.DEN_BEAST[look()]
 	var ids: Array[String] = [id]
 	var pack := _make_pack(Enemies.DATA[id].race, ids, [find_spot(index) + Vector3(0.0, 0.0, 0.8)])
 	pack.turn_hostile(hero)
 	return pack
+
+
+## "forest" or "field": what this ground looks like.
+func look() -> String:
+	return Wilds.look(ground_card if ground_card != "" else card)
 
 
 ## A card's leg, stitched from the wild kit; not a camp or a town.
@@ -366,7 +375,7 @@ func _hedge(at: Transform3D) -> void:
 	hedge.size = Vector3(3.2, 2.6, 0.5)
 	hedge.use_collision = true
 	hedge.collision_layer = 1
-	hedge.material = load("res://materials/%s.tres" % ("thicket" if stitched() and Wilds.look(card) == "forest" else "hedge"))
+	hedge.material = load("res://materials/%s.tres" % ("thicket" if stitched() and look() == "forest" else "hedge"))
 	_region.add_child(hedge)
 	hedge.global_transform = at * Transform3D(Basis.IDENTITY, Vector3(0, 1.3, 0.25))
 
