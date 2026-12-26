@@ -491,7 +491,7 @@ static func unsurprised(f: Fighter) -> bool:
 ## On the road, on a Forest card.
 static func in_forest() -> bool:
 	return Run.journey != null and not Run.journey.current().is_empty() \
-		and String(JourneyCards.DATA.get(Run.journey.current(), {}).get("biome", "")) == "Forest"
+		and JourneyCards.biome_of(Run.journey.current(), Run.journey.contract) == "Forest"
 
 
 ## What a fall of this many metres does to them, as a share.

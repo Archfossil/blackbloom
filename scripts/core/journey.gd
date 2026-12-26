@@ -140,8 +140,8 @@ static func from_net(d: Dictionary) -> Journey:
 static func out_to(p_contract: String, seed_value: int) -> Journey:
 	var j := Journey.new()
 	j.contract = p_contract
-	j.deck.assign(JourneyCards.DECKS[p_contract])
 	j.rng.seed = hash([seed_value, "road", Run.watch])
+	j.deck.assign(JourneyCards.deal(p_contract, j.rng))
 	j.time = Run.hour()
 	j.now = j.time
 	j.now_day = Run.day()
@@ -166,10 +166,8 @@ static func between(from_contract: String, to_contract: String, seed_value: int)
 	var j := Journey.new()
 	j.contract = "between"
 	j.to = to_contract
-	j.deck.assign(JourneyCards.DECKS.between)
-	if to_contract < from_contract:
-		j.deck.reverse()  # the other way along it
 	j.rng.seed = hash([seed_value, "between", Run.watch])
+	j.deck.assign(JourneyCards.deal("between", j.rng))
 	j.start = str(Run.CONTRACTS[from_contract].get("town", "Town"))
 	j.goal = str(Run.CONTRACTS[to_contract].get("town", "Town"))
 	j.time = Run.hour()
@@ -277,7 +275,7 @@ func needed(each: int) -> int:
 		total += Heritage.eats(member.data, each, sunlit)
 	if heroes.size() > 1 and heroes.any(func(m: Dictionary) -> bool: return Heritage.trait_in(m.data, "Harvest Hands")):
 		total -= 1  # one ally eats one less
-	total += Mounts.eats(String(JourneyCards.DATA.get(current(), {}).get("biome", "")))  # the heroes' horses, where they can't graze
+	total += Mounts.eats(JourneyCards.biome_of(current(), contract))  # the heroes' horses, where they can't graze
 	return maxi(total, 0)
 
 
@@ -297,9 +295,12 @@ func passed_free(id: String) -> bool:
 
 # --- Side paths ---
 
+## The side cards: the biome's cards that aren't in the deck (not Road Cards: you've left the road).
 func side_paths() -> Array[String]:
 	var out: Array[String] = []
-	out.assign(JourneyCards.SIDES.get(contract, []))
+	for id in JourneyCards.biome(String(JourneyCards.BIOME.get(contract, ""))):
+		if not id in deck:
+			out.append(id)
 	return out
 
 
@@ -320,8 +321,12 @@ func offer_side_path() -> Array[String]:
 ## The skipped card is gone for good. Returns the face-down card.
 func take_side_path(chosen: String) -> String:
 	var skipped: String = deck.pop_front()
-	var biome := JourneyCards.biome(JourneyCards.DATA[chosen].biome)
+	var biome := side_paths()
 	biome.erase(chosen)
+	biome.erase(skipped)
+	if biome.is_empty():
+		biome = JourneyCards.biome(JourneyCards.biome_of(chosen, contract))
+		biome.erase(chosen)
 	var hidden: String = biome[rng.randi_range(0, biome.size() - 1)]
 	deck.push_front(hidden)
 	deck.push_front(chosen)
@@ -333,7 +338,7 @@ func take_side_path(chosen: String) -> String:
 
 ## Whether this card has a side road: any card of a road with side paths. The same both ways.
 func forks() -> bool:
-	return not side_paths().is_empty()
+	return JourneyCards.BIOME.has(contract) and JourneyCards.biome(String(JourneyCards.BIOME[contract])).size() > JourneyCards.LENGTH.get(contract, 0)
 
 
 ## On the way home, the detour whose two cards are next (in the order you meet them now), or -1.
@@ -577,7 +582,7 @@ func draw() -> String:
 	helped = share_road
 	share_road = false
 	var cost := maxf(_leg() - Talents.road_spared(Run.party), 0.0)  # Horizon Walker
-	var forest := String(JourneyCards.DATA.get(id, {}).get("biome", "")) == "Forest"
+	var forest := JourneyCards.biome_of(id, contract) == "Forest"
 	if now == Hour.DAY:
 		sunlit = true  # Photosynthesis
 	for member in Run.party:

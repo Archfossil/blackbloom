@@ -100,7 +100,7 @@ func burns_light() -> bool:
 
 
 func _tile() -> String:
-	return JourneyCards.camp_tile(Run.journey.contract) if card == "camp" else JourneyCards.DATA[card].tile
+	return JourneyCards.camp_tile(Run.journey.contract) if card == "camp" else JourneyCards.tile_for(card, Wilds.look(card))
 
 
 func _tiles_path() -> String:
@@ -576,6 +576,25 @@ func _spawn_props() -> void:
 			_mark("Trails", "trails", "Hold to decide which way to go")
 		"collectors":
 			_mark("Stone", "collectors", "Hold to face the riders at the waystone")
+		"burned_farmsteads":
+			_mark("Ruins", "farmsteads", "Hold to look over the burned houses")
+		"swollen_ford":
+			_mark("Ford", "ford", "Hold to decide how to cross the river")
+		"battlefield":
+			_mark("Field", "battlefield", "Hold to look over the battlefield")
+		"market_town":
+			_mark("Market", "market", "Hold to go round the stalls")
+			marks.fire = _mark("Fire", "market_rest", "Hold to rest here tonight", true)
+			_folk(event_tile().node.spot("Market"), [Color("8a6a3a"), Color("5a6a4a"), Color("a05a4a"), Color("6a5a7a")])
+		"bandit_ambush":
+			_mark("Ambush", "ambush", "Hold to face the bandits")
+		"bloom_seep":
+			_mark("Seep", "seep", "Hold to decide how to get past the seep")
+		"gatestorm":
+			_mark("Storm", "storm", "Hold to decide what to do about the storm")
+		"toll_bridge":
+			_mark("Bridge", "bridge", "Hold to talk to the man on the bridge")
+			_folk_at(event_tile().node.spot("Keeper"), [Color("6a5a48")], false)
 	if Run.journey and Run.journey.wrecked:
 		stow_wagon(Run.journey.wreck_card == card)
 
@@ -640,14 +659,14 @@ func _folk(around: Transform3D, coats: Array) -> void:
 
 
 ## The figures, handed back.
-func _folk_at(around: Transform3D, coats: Array) -> Array[Node3D]:
+func _folk_at(around: Transform3D, coats: Array, child := true) -> Array[Node3D]:
 	var bodies: Array[Node3D] = []
 	for i in coats.size():
 		var body := Node3D.new()
 		add_child(body)
 		bodies.append(body)
 		body.global_transform = around * Transform3D(Basis.IDENTITY, Vector3(-0.9 + 0.9 * i, 0, -0.4 * (i % 2)))
-		var small := 0.65 if i == coats.size() - 1 else 1.0  # and a child
+		var small := 0.65 if i == coats.size() - 1 and child else 1.0  # and a child
 		for part: Array in [[Vector3(0.45, 0.75, 0.3), Vector3(0, 1.15, 0), coats[i]], [Vector3(0.3, 0.3, 0.3), Vector3(0, 1.7, 0), Color("c8a080")],
 				[Vector3(0.15, 0.8, 0.15), Vector3(-0.11, 0.4, 0), Color("3a3028")], [Vector3(0.15, 0.8, 0.15), Vector3(0.11, 0.4, 0), Color("3a3028")]]:
 			var mesh := MeshInstance3D.new()
@@ -724,10 +743,18 @@ func objective() -> String:
 		return {"deadfall": "Trees are down across the road. Decide how to get past.", "wolf_pack": "Wolves are howling ahead. Decide what to do.",
 			"webbed_hollow": "Webs hang over the path. Decide how to get through.", "tangled_trails": "The road splits into deer paths. Decide which way to go.",
 			"collectors": "Collectors wait at the waystone. Decide what to do.",
+			"swollen_ford": "The river is up over the ford. Decide how to cross.", "bandit_ambush": "Bandits block the road. Decide what to do.",
+			"bloom_seep": "The Bloom has broken through across the road. Decide how to get past.",
+			"gatestorm": "A storm from somewhere else is coming. Decide what to do.", "toll_bridge": "A man wants a toll for the bridge. Pay, or ford the river.",
 			"the_grove": "Rest at the fire, or take the road on."}.get(card, "")
 	if stitched() and wagon and not wagon_gone() and not wagon.at_end():
 		return "Walk with the wagon to the far end of the road."
 	return "Take the road on, at the far end."
+
+
+## The cards whose place the wagon can't pass until you've chosen how.
+const BLOCKING: Array[String] = ["rutted_road", "deadfall", "wolf_pack", "webbed_hollow", "tangled_trails", "collectors",
+	"swollen_ford", "bandit_ambush", "bloom_seep", "gatestorm", "toll_bridge"]
 
 
 ## Whether the wagon has to wait for a choice before going on.
@@ -737,7 +764,7 @@ func blocked() -> bool:
 	var j := Run.journey
 	if threat and not j.done.has("fought"):
 		return true
-	return card in ["rutted_road", "deadfall", "wolf_pack", "webbed_hollow", "tangled_trails", "collectors"] and not j.done.has("crossed")
+	return card in BLOCKING and not j.done.has("crossed")
 
 
 func _check_secured() -> void:

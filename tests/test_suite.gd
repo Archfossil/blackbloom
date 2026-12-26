@@ -31,6 +31,7 @@ const PARTS := {
 	"break": ["_test_break_rules", "_test_break_rank"],
 	"sideroads": ["_test_side_road_ground", "_test_side_roads"],
 	"encounters": ["_test_encounter_odds", "_test_encounters"],
+	"cards": ["_test_deal", "_test_grassland_cards", "_test_road_cards"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -4524,7 +4525,12 @@ func _test_journey_rules() -> void:
 	Run.start_party(HeroKits.companions(), 11, "barrow")
 	var j := Journey.out_to("barrow", 11)
 	Run.journey = j
-	check(j.deck == (["waystone", "fellow_travellers", "rutted_road"] as Array[String]), "three cards to the barrow")
+	var dealt := j.deck.duplicate()
+	check(j.deck.size() == 3 and j.deck.filter(func(id: String) -> bool: return JourneyCards.DATA[id].biome == "Road").size() == 1
+		and j.deck.all(func(id: String) -> bool: return JourneyCards.DATA[id].biome in ["Grasslands", "Road"] and dealt.count(id) == 1),
+		"three cards to the barrow, dealt: two of the Grasslands and a Road Card, none twice (%s)" % ", ".join(j.deck))
+	var again := Journey.out_to("barrow", 11)
+	check(again.deck == j.deck, "the same seed deals the same road")
 	check(j.profile == 3 and j.low == 3, "four heroes and three crew: the Caravan's Profile is 3")
 	check(j.supplies == 200 and j.armor == 5 and j.mobility == 5, "a standard wagon, 50 Camp Supplies a hero")
 	check(Journey.tension_for(3) == 40.0 and Journey.face_for(40.0) == 3, "arriving at Profile 3 is Tension 40")
@@ -4575,10 +4581,12 @@ func _test_journey_road() -> void:
 	screen.buttons[0][1].call()
 	await ticks(2)
 	check(Run.journey.posts.get("guide") == 0 and main._ui.get_child(-1).heading == "The wagon", "a hero takes the Guide's post")
+	Run.journey.deck.assign(["waystone", "fellow_travellers", "rutted_road"])
 	main._ui.get_child(-1).buttons[0][1].call()
 	await ticks(2)
 	screen = main._ui.get_child(-1)
-	check(screen.heading == "The River Road" and screen.buttons.size() == 1, "then the road, and no camping before the first leg")
+	check(screen.heading == "The River Road" and not screen.buttons.any(func(b: Array) -> bool: return String(b[0]).to_lower().contains("camp")),
+		"then the road, and no camping before the first leg")
 	screen.buttons[0][1].call()
 	await ticks(2)
 	screen = main._ui.get_child(-1)
@@ -4587,7 +4595,7 @@ func _test_journey_road() -> void:
 	while main._level == null or not main._level.ready_to_play:
 		await get_tree().process_frame
 	var level: JourneyLevel = main._level
-	check(level.outdoors() and level.packs.is_empty() and level.marks.has("read"), "the waystone is a place to walk up to")
+	check(level.outdoors() and level.threat == null and level.marks.has("read"), "the waystone is a place to walk up to")
 	var far: Stitcher.Placed = level.camp_tile()  # past the road's end, the camp clearing, and past that nothing
 	var gap := Stitcher.door(far, Stitcher.blueprint(far.path).names.find("DoorN"))
 	var ray := PhysicsRayQueryParameters3D.create(gap * Vector3(0, 1.0, 1.5), gap * Vector3(0, 1.0, -2.0), 1)
@@ -4599,7 +4607,8 @@ func _test_journey_road() -> void:
 	level.travel_on()
 	await ticks(3)
 	screen = main._ui.get_child(-1)
-	check(screen.heading == "The River Road" and screen.buttons.size() == 2, "after the leg, camping is a choice")
+	check(screen.heading == "The River Road" and screen.buttons.any(func(b: Array) -> bool: return String(b[0]).to_lower().contains("camp")),
+		"after the leg, camping is a choice")
 	screen.buttons[1][1].call()
 	while main._level == null or not main._level.ready_to_play:
 		await get_tree().process_frame
@@ -4916,9 +4925,12 @@ func _test_forest_rules() -> void:
 	Run.start_party(HeroKits.companions(), 12, "fernhollow")
 	check(Run.map.nodes.size() == 2 and Run.map.nodes[1].kind == "cellar" and Run.map.nodes[1].name == "Fernhollow", "the chart has the wagon and Fernhollow")
 	var j := Journey.out_to("fernhollow", 12)
-	check(j.deck == JourneyCards.DECKS.fernhollow and j.deck.size() == 4, "four cards of forest to Fernhollow")
+	var roads := j.deck.filter(func(id: String) -> bool: return JourneyCards.DATA[id].biome == "Road").size()
+	check(j.deck.size() == 4 and roads == 1 and j.deck.all(func(id: String) -> bool: return JourneyCards.DATA[id].biome in ["Forest", "Road"]),
+		"four cards to Fernhollow, dealt: the woods', and a Road Card (%s)" % ", ".join(j.deck))
 	for id: String in JourneyCards.DATA:
-		check(ResourceLoader.exists(JourneyLevel.TILES + JourneyCards.DATA[id].tile + ".tscn"), "%s has a place to walk" % id)
+		check(ResourceLoader.exists(JourneyLevel.TILES + JourneyCards.tile_for(id, "field") + ".tscn")
+			and ResourceLoader.exists(JourneyLevel.TILES + JourneyCards.tile_for(id, "forest") + ".tscn"), "%s has a place to walk" % id)
 	check(ResourceLoader.exists(JourneyLevel.TILES + JourneyCards.camp_tile("fernhollow") + ".tscn"), "and so does a camp in the woods")
 	check(j.eats() == Journey.SUPPLIES_EACH, "everyone eats 10 a camp")
 	j.posts.quartermaster = 0
@@ -4933,7 +4945,8 @@ func _test_forest_rules() -> void:
 
 	j = Journey.out_to("fernhollow", 12)
 	var offer := j.offer_side_path()
-	check(offer.size() == 2 and offer.all(func(id: String) -> bool: return id in JourneyCards.SIDES.fernhollow), "a side path offers two of the side cards")
+	check(offer.size() == 2 and offer.all(func(id: String) -> bool: return JourneyCards.DATA[id].biome == "Forest" and not id in j.deck),
+		"a side path offers two of the woods' cards that aren't on the road")
 	var skipped: String = j.deck[0]
 	var hidden := j.take_side_path(offer[0])
 	check(j.deck.size() == 5 and j.deck[0] == offer[0] and j.deck[1] == hidden and hidden != offer[0], "the one chosen, then one face down: two legs for one")
@@ -5962,6 +5975,209 @@ func _test_encounters() -> void:
 	await ticks(2)
 
 
+func _test_deal() -> void:
+	section("dealing a road's deck")
+	var fine := true
+	var cards := {}
+	for s in 40:
+		for contract: String in ["barrow", "fernhollow"]:
+			var r := RandomNumberGenerator.new()
+			r.seed = s
+			var deck := JourneyCards.deal(contract, r)
+			var roads := deck.filter(func(id: String) -> bool: return JourneyCards.DATA[id].biome == "Road").size()
+			fine = fine and deck.size() == JourneyCards.LENGTH[contract] and roads == 1
+			for id in deck:
+				cards[id] = true
+				fine = fine and deck.count(id) == 1 and not JourneyCards.DATA[id].get("debt", false) \
+					and JourneyCards.DATA[id].biome in ["Road", JourneyCards.BIOME[contract]]
+	check(fine, "a third Road Cards, the rest the biome's, none twice, never the Collectors")
+	check(cards.size() >= 15, "and over many trips, most cards turn up (%d)" % cards.size())
+	var marks := {"burned_farmsteads": "Ruins", "swollen_ford": "Ford", "battlefield": "Field", "market_town": "Market", "bandit_ambush": "Ambush",
+		"bloom_seep": "Seep", "gatestorm": "Storm", "toll_bridge": "Bridge", "fellow_travellers": "Cart", "rutted_road": "Ruts",
+		"crossroads_shrine": "Shrine", "collectors": "Stone"}
+	var missing: Array[String] = []
+	for id: String in marks:
+		for look: String in ["field", "forest"]:
+			var state := (load(JourneyLevel.TILES + JourneyCards.tile_for(id, look) + ".tscn") as PackedScene).get_state()
+			var found := false
+			for k in state.get_node_count():
+				found = found or (state.get_node_name(k) == marks[id] and state.get_node_type(k) == "Marker3D")
+			if not found:
+				missing.append("%s (%s)" % [id, look])
+	check(missing.is_empty(), "every card's place has its mark, in both looks (%s)" % ", ".join(missing))
+	Run.start_party(HeroKits.companions(), 5, "fernhollow")
+	Run.journey = Journey.out_to("fernhollow", 5)
+	check(Wilds.look("bandit_ambush") == "forest" and JourneyCards.tile_for("bandit_ambush", "forest") == "ambush_forest", "a Road Card in the woods is in the woods")
+	check(Run.journey.forks() and Run.journey.side_paths().all(func(id: String) -> bool: return not id in Run.journey.deck), "side paths are the woods' cards not in the deck")
+	Run.start_party(HeroKits.companions(), 5, "barrow")
+	Run.journey = Journey.out_to("barrow", 5)
+	check(Wilds.look("bandit_ambush") == "field" and Run.journey.forks() and Run.journey.can_take_side_path(), "on the River Road it's open country, and there are side paths too")
+	Run.journey = null
+
+
+## A barrow road with a full party, on card `id`, by day unless `hour`.
+func _grass_main() -> Node:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("barrow")
+	main.begin_with(HeroKits.companions()[0], 31, false)
+	await ticks(2)
+	Run.journey.time = Journey.Hour.DAY
+	return main
+
+
+func _test_grassland_cards() -> void:
+	section("the Grasslands' cards")
+	var main: Node = await _grass_main()
+	var j := Run.journey
+	var level := await _road_card(main, "burned_farmsteads")
+	check(not level.blocked() and level.marks.has("farmsteads"), "Burned Farmsteads: passable, and the ruins to search")
+	var profile := j.profile
+	main._search_farms(0)
+	check(j.done.has("searched") and j.profile == mini(profile + 1, j.die), "searched: someone saw, Profile +1")
+	main.resume()
+
+	level = await _road_card(main, "swollen_ford")
+	check(level.blocked(), "Swollen Ford: the river is in the way")
+	j.mobility = -100
+	Run.wagon.append({"name": "A silver goblet", "type": "Heirlooms", "quality": "Low"})
+	var armor := j.armor
+	var watch := Run.watch
+	main._ford_it()
+	check(j.armor == armor - 1 and Run.wagon.is_empty() and Run.watch == watch + 1 and not level.blocked(), "fording and failing: Damage 1, the load in the water, Stuck")
+	main.resume()
+	j.mobility = 5
+
+	j.time = Journey.Hour.NIGHT
+	level = await _road_card(main, "battlefield")
+	main._search_battlefield(0)
+	await ticks(1)
+	check(level.threat != null and level.threat.members.all(func(m: Fighter) -> bool: return m.id == "skeleton")
+		and level.threat.members.size() >= 2 and level.threat.members.size() <= 5 and level.blocked(), "the Battlefield searched at night: %d of its dead get up" % level.threat.members.size())
+	for m in level.threat.members:
+		m.take_damage(9999.0, level.heroes[0], "Crush")
+	await ticks(4)
+	check(j.settled.has("battlefield") and not level.blocked(), "put down, the road goes on")
+	main.resume()
+	j.time = Journey.Hour.DAY
+
+	level = await _road_card(main, "market_town")
+	Run.coins = 100
+	var food := j.supplies
+	var crew := j.crew
+	main._market()
+	await ticks(1)
+	var labels: Array = main._pause_menu.buttons.map(func(e: Array) -> String: return e[0])
+	main._pause_menu.buttons[0][1].call()
+	await ticks(2)
+	check(j.supplies == food + JourneyCards.MARKET_SUPPLIES and Run.coins == 100 - JourneyCards.MARKET_SUPPLIES_PRICE, "Market Town: Camp Supplies for coin")
+	main._pause_menu.buttons[labels.find("Hire a hand (%d coin)" % JourneyCards.MARKET_CREW_PRICE)][1].call()
+	await ticks(2)
+	check(j.crew == crew + 1, "and a hand for the wagon")
+	main.resume()
+	Run.take_find(["A copper bangle", "Ornaments", "Low"])
+	var coins := Run.coins
+	main._market()
+	await ticks(1)
+	labels = main._pause_menu.buttons.map(func(e: Array) -> String: return e[0])
+	var sell := -1
+	for k in labels.size():
+		if String(labels[k]).begins_with("Sell A copper bangle"):
+			sell = k
+	main._pause_menu.buttons[sell][1].call()
+	await ticks(2)
+	check(sell >= 0 and Run.coins > coins and not Run.finds.any(func(f: Dictionary) -> bool: return f.name == "A copper bangle"), "and they buy Treasure")
+	main.resume()
+	j.profile = 2
+	main._on_landmark("market_rest", null)
+	main.resume()
+	main._sleep()
+	check(j.done.has("camped") and j.profile == 3 and (main._level as JourneyLevel).raiders == null, "resting there: nothing finds you, but people talk (Profile +1)")
+	main.free()
+	Run.start("warrior", 5)
+
+
+func _test_road_cards() -> void:
+	section("the Road Cards")
+	var main: Node = await _grass_main()
+	var j := Run.journey
+	j.profile = 30
+	var level := await _road_card(main, "bandit_ambush")
+	check(level.blocked(), "Bandit Ambush: a tree across the road")
+	main._ambush()
+	await ticks(1)
+	var labels: Array = main._pause_menu.buttons.map(func(e: Array) -> String: return e[0])
+	check(j.done.has("hailed") and "Fight" in labels and not labels.any(func(l: String) -> bool: return l.begins_with("Pay")), "hostile, there's no toll: fight, defend or run")
+	main.resume()
+	main._fight_threat(false)
+	check(level.threat.members.size() == JourneyCards.BANDITS and level.threat.race == "bandit", "four bandits")
+	level = await _road_card(main, "bandit_ambush")
+	j.armor = -100
+	var crew := j.crew
+	Run.wagon.append({"name": "A silver goblet", "type": "Heirlooms", "quality": "Low"})
+	main._defend_wagon()
+	check(j.crew == crew - 1 and Run.wagon.is_empty(), "defending and failing: a crewman and the load")
+	main.resume()
+	j.armor = 5
+	j.profile = -30
+	level = await _road_card(main, "bandit_ambush")
+	main._ambush()
+	check(j.done.has("crossed") and not level.blocked(), "friendly bandits drag the tree aside")
+	main.resume()
+	Run.coins = 100
+	j.done.clear()
+	main._ambush_toll(true)
+	check(Run.coins == 100 - JourneyCards.BANDIT_TOLL and j.done.has("crossed"), "a toll paid, and through")
+	main.resume()
+	j.profile = 3
+
+	level = await _road_card(main, "bloom_seep")
+	j.mobility = -100
+	crew = j.crew
+	main._rush_seep()
+	var hurt := level.heroes.filter(func(h: Fighter) -> bool: return h.drained > 0.0).size()
+	check(j.crew == crew - 1 and not level.blocked(), "Bloom Seep, rushed and failed: a crewman, and %d Blighted" % hurt)
+	main.resume()
+	level = await _road_card(main, "bloom_seep")
+	var watch := Run.watch
+	profile_check(main, j)
+	check(Run.watch == watch + 1 and j.done.has("crossed") == j.settled.has("bloom_seep"), "banishing it takes a leg, and works or doesn't")
+	main.resume()
+	j.mobility = 5
+
+	level = await _road_card(main, "gatestorm")
+	j.mobility = -100
+	var armor := j.armor
+	main._race_storm(false)
+	check(j.armor == armor - 2 and level.heroes.all(func(h: Fighter) -> bool: return not h.is_up() or h.hp >= 1.0), "racing a Gatestorm and losing: Damage 2, and Shock that burns but doesn't kill")
+	main.resume()
+	j.mobility = 5
+
+	level = await _road_card(main, "toll_bridge")
+	Run.coins = 50
+	main._toll_bridge()
+	await ticks(1)
+	main._pause_menu.buttons[0][1].call()
+	await ticks(1)
+	check(Run.coins == 50 - JourneyCards.TOLL and not level.blocked(), "the Toll Bridge: ten coin and over")
+	main.resume()
+	level = await _road_card(main, "toll_bridge")
+	j.mobility = -100
+	var food := j.supplies
+	main._ford_below()
+	check(j.supplies == maxi(food - JourneyCards.TOLL_LOSS, 0) and not level.blocked(), "or the ford below, and the water gets into the sacks")
+	main.free()
+	Run.start("warrior", 5)
+
+
+func profile_check(main: Node, j: Journey) -> void:
+	var profile := j.profile
+	main._banish_seep(0)
+	if j.settled.has("bloom_seep"):
+		check(j.profile == maxi(profile - 2, 1), "banished: Profile -2")
+
+
 func _road_card(main: Node, id: String) -> JourneyLevel:
 	main.resume()
 	Run.journey.deck.push_front(id)
@@ -6162,7 +6378,7 @@ func _test_wolfswood() -> void:
 	check(screen.heading == "A side path" and screen.buttons.size() == 3, "off the road: two paths, or stay on it")
 	screen.buttons[0][1].call()
 	await ticks(1)
-	check(JourneyCards.DATA[j.deck[0]].get("side", false), "the side path is next")
+	check(JourneyCards.DATA[j.deck[0]].biome == "Forest" and j.detours[-1].cards[0] == j.deck[0], "the side path is next")
 	main.free()
 	Run.start("warrior", 5)
 
@@ -11601,10 +11817,8 @@ func _test_campaign_road() -> void:
 	Run.job = "done"
 	main._travel("barrow")
 	await ticks(2)
-	var back_road: Array[String] = []
-	back_road.assign(JourneyCards.DECKS.between)
-	back_road.reverse()
-	check(Run.journey.deck == back_road, "the same road the other way")
+	check(Run.journey.deck.size() == JourneyCards.LENGTH.between and Run.journey.deck.all(func(id: String) -> bool:
+		return JourneyCards.DATA[id].biome in ["Grasslands", "Road"]), "the road between the towns, dealt from the Grasslands")
 	Run.journey.deck.clear()
 	main._arrive()
 	while main._level == null or not main._level is TownLevel or not main._level.ready_to_play:

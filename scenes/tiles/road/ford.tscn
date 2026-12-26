@@ -1,0 +1,95 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/dungeon/map_tile.gd" id="1_7hh4s"]
+[ext_resource type="Material" path="res://materials/grass.tres" id="2_lk00p"]
+[ext_resource type="Material" path="res://materials/hedge.tres" id="3_f2tx6"]
+[ext_resource type="Material" path="res://materials/road.tres" id="4_ntokn"]
+[ext_resource type="Script" path="res://scripts/dungeon/tile_connector.gd" id="5_2583b"]
+[ext_resource type="Material" path="res://materials/mud.tres" id="6_i0ftt"]
+[ext_resource type="Material" path="res://materials/water.tres" id="7_7sqgl"]
+[ext_resource type="Script" path="res://scripts/dungeon/tile_marker.gd" id="8_g50q2"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_m3fq6"]
+size = Vector3(2.8, 0.015, 30)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ehmcy"]
+size = Vector3(13, 0.015000001, 6.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gg7lo"]
+size = Vector3(13, 0.020000001, 4.6)
+
+[node name="Ford" type="Node3D" unique_id=945386430]
+script = ExtResource("1_7hh4s")
+tile_id = "ford"
+bounds = AABB(-7, 0, -15, 14, 8.6, 30)
+
+[node name="Geometry" type="CSGCombiner3D" parent="." unique_id=1910282926]
+use_collision = true
+
+[node name="Ground" type="CSGBox3D" parent="Geometry" unique_id=1823050013]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
+size = Vector3(14, 0.5, 30)
+material = ExtResource("2_lk00p")
+
+[node name="BankW" type="CSGBox3D" parent="Geometry" unique_id=1606304300]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.75, 1.3, 0)
+size = Vector3(0.5, 2.6, 30)
+material = ExtResource("3_f2tx6")
+
+[node name="BankE" type="CSGBox3D" parent="Geometry" unique_id=301656171]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.75, 1.3, 0)
+size = Vector3(0.5, 2.6, 30)
+material = ExtResource("3_f2tx6")
+
+[node name="BankN" type="CSGBox3D" parent="Geometry" unique_id=52343227]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.25, 1.3, -14.75)
+size = Vector3(5.5, 2.6, 0.5)
+material = ExtResource("3_f2tx6")
+
+[node name="BankN2" type="CSGBox3D" parent="Geometry" unique_id=1805544643]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.25, 1.3, -14.75)
+size = Vector3(5.5, 2.6, 0.5)
+material = ExtResource("3_f2tx6")
+
+[node name="BankS" type="CSGBox3D" parent="Geometry" unique_id=1634793934]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.25, 1.3, 14.75)
+size = Vector3(5.5, 2.6, 0.5)
+material = ExtResource("3_f2tx6")
+
+[node name="BankS2" type="CSGBox3D" parent="Geometry" unique_id=329133639]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.25, 1.3, 14.75)
+size = Vector3(5.5, 2.6, 0.5)
+material = ExtResource("3_f2tx6")
+
+[node name="Road" type="MeshInstance3D" parent="." unique_id=1316077892]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.012499999, 0)
+material_override = ExtResource("4_ntokn")
+mesh = SubResource("BoxMesh_m3fq6")
+
+[node name="DoorN" type="Marker3D" parent="." unique_id=811731088]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -15)
+script = ExtResource("5_2583b")
+
+[node name="DoorS" type="Marker3D" parent="." unique_id=1577919926]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 15)
+script = ExtResource("5_2583b")
+
+[node name="Mud" type="MeshInstance3D" parent="." unique_id=503202500]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0175, -4.3)
+material_override = ExtResource("6_i0ftt")
+mesh = SubResource("BoxMesh_ehmcy")
+
+[node name="River" type="MeshInstance3D" parent="." unique_id=1622069627]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, -4.3)
+material_override = ExtResource("7_7sqgl")
+mesh = SubResource("BoxMesh_gg7lo")
+
+[node name="Ford" type="Marker3D" parent="." unique_id=1181261955]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 0.6)
+script = ExtResource("8_g50q2")
+kind = 5
+
+[node name="Wagon" type="Marker3D" parent="." unique_id=1647926331]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.6)
+script = ExtResource("8_g50q2")
+kind = 5

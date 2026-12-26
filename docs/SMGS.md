@@ -945,6 +945,20 @@ The wiki has no rules for breaking rank, scattering or a wagon being overrun: ev
 - **On the road.** One card in four has someone on the road ahead of the wagon: prowlers or wayfarers (beasts only at night). Beasts on the road stop the wagon.
 - **Lost areas** have prowlers, wayfarers and bandit camps among their finds, never mounds.
 
+## Rulings (2026-12-26, the Grasslands and the Road Cards, Journey phase e, batch 1)
+
+- **Dealt decks.** A road's deck is dealt from the trip's seed: a third Road Cards, the rest its biome's (the River Road and the road between the towns cross the Grasslands, the Wolfswood the Forest), no card twice. The lengths stay 3 for the River Road and 4 for the Wolfswood. The Collectors are still added only for a debt. The Crossroads Shrine is a Road Card, as on the wiki. A Road Card's place looks like the country it's in.
+- **Side paths everywhere.** The two side cards on offer are the biome's cards that aren't in the deck, so every road has side paths and a side road at each card's fork.
+- **Burned Farmsteads** (Hazard 2). Pass by, or search: PER (Investigation) finds 30 Camp Supplies and an Heirloom. Searching raises the Profile by 1 either way.
+- **Swollen Ford** (Hazard 4). Wait (Stuck), or ford it: Mobility. Failing costs Damage 1, two pieces of the load (Treasure riding in the wagon first, then 10 Camp Supplies a piece), and Stuck.
+- **Battlefield** (Wonder 4). PER (Investigation) finds an Heirloom and Coins, and a Memento Mori on 20 or more. Searched at night, 1d4+1 skeletons get up to defend it, and the wagon waits until they're down.
+- **Market Town** (Wayfarer 1). A market on the card, not a town to walk: Camp Supplies (50 for 20 coin), torches and lamp oil (5), a hand for the wagon (10), and Treasure sold at market prices. Resting at its fire is a night's camp that nothing finds, but the Profile rises by 1 instead of dropping.
+- **Bandit Ambush** (Threat 3). They roll their mood first (d6 + Profile). Friendly, they let you by; wary, they take 50 coin or 30 Camp Supplies to let you pass; worse, it's 4 bandits: fight, defend (failing loses one of the crew and two pieces of the load) or run.
+- **Bloom Seep** (Hazard 5). Go round: Stuck, Profile +1. Rush through: Mobility; failing, each hero makes a CON save against 15 or is Blighted (a fifth of their health held back until camp), and one of the crew is lost. Banish it: any hero, WIS (Arcana) against 15, a leg's work; done, the Profile drops by 2; failed, the leg is gone and the seep is still there.
+- **Gatestorm** (Hazard 6). Shelter: Stuck. Race it: Mobility; failing, everyone takes 2d10 Shock (never to death) and the Caravan takes Damage 2. Chase it: as racing, then a d6, and on 5 or 6 it leaves a Treasure behind.
+- **Toll Bridge** (Wayfarer 2). 10 coin for the wagon, or ford below: Mobility; failing, Stuck and 20 Camp Supplies lost.
+- **The Grove's Leyline**: anyone with Primordial spells gets all their mana back on resting there.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -1009,5 +1023,5 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - Rituals: Disenchant Magic Item (no magic items yet), finding ritual books as treasure, and copying rituals into books or onto scrolls. The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose) and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
 - Town: Quarters between Terms, Promotions at Work, a Temple's Caretaker for Recovery, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.
-- The Journey (being rebuilt in phases, see its Rulings): the cards and biomes still missing. Also the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf, The Thing in the Wolfswood and the Unicorn, the Grove's mana for druids, a Negotiator recruiting travellers as crew, Officers who are Followers, upgrades, Convoys, crew loss, and the biome decks beyond the River Road's three cards.
+- The Journey (being rebuilt in phases, see its Rulings): the cards that need new monsters (Lion Pride, Centaur Herd, Griffon Hunt, House Patrol, The Thing in the Wolfswood, Unicorn Sighting), and the seven biomes no road crosses yet. Also the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf and the Treant, a Gatestorm's monster from another Rive, a Negotiator recruiting travellers as crew, Officers who are Followers, upgrades and Convoys.
 - Balance (2026-12-21): an AI party of four wins 10 runs of the endless dungeon in 12. The barrow (2026-12-22, starting at Tension 40) is easier: 12 in 12, and 11 in 12 if they arrive late (Tension 60, a patrol due). Fernhollow's cellar too: 8 in 8, and 4 in 4 late. Every loss in the endless dungeon is in the last node. Small samples, the same seed can end differently, and an AI party isn't a player.

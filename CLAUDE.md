@@ -32,4 +32,4 @@ Screenshots: `godot --audio-driver Dummy --path . res://tests/shots.tscn -- <exi
 - Fighters are never freed mid-level; use `retire()`.
 - Generation uses the level's seeded RNG, never global random.
 - Input bindings live in `scripts/core/controls.gd`, not project.godot.
-- `scenes/tiles/*.tscn` are hand-edited. Don't re-run `tools/build_starter_tiles.gd`, `tools/build_barrow_tiles.gd`, `tools/build_road_tiles.gd`, `tools/build_town_tiles.gd`, `tools/build_forest_tiles.gd`, `tools/build_cellar_tiles.gd` or `tools/build_wild_tiles.gd` without asking.
+- `scenes/tiles/*.tscn` are hand-edited. Don't re-run `tools/build_starter_tiles.gd`, `tools/build_barrow_tiles.gd`, `tools/build_road_tiles.gd`, `tools/build_town_tiles.gd`, `tools/build_forest_tiles.gd`, `tools/build_cellar_tiles.gd`, `tools/build_wild_tiles.gd` or `tools/build_card_tiles.gd` without asking.

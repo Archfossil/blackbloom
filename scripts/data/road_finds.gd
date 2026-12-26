@@ -114,6 +114,7 @@ static func way_sign(kind: String, night: bool) -> Node3D:
 				trunk.rotation.z = -0.18 * s
 				_box(root, Vector3(3.0, 2.4, 3.0), Vector3(2.9 * s, 7.0, -0.6), Color("8aa070"))
 		"smoke":
+			_box(root, Vector3(1.0, 0.25, 1.0), Vector3(0, 0.12, 0), Color("2a2420"))  # the fire under it
 			for i in 8:
 				var puff := _box(spin, Vector3(0.8 + 0.35 * i, 0.9, 0.8 + 0.35 * i), Vector3(0.3 * sin(i * 1.3), 1.0 + 1.9 * i, 0), Color(0.72, 0.72, 0.74, 0.5 - 0.05 * i))
 				puff.rotation.y = i * 0.5
