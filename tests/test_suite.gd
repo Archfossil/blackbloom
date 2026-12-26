@@ -35,7 +35,7 @@ const PARTS := {
 	"secrets": ["_test_secrets"],
 	"ground": ["_test_room_doors", "_test_reclaim", "_test_water"],
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_partial_rest", "_test_cellar"],
-	"rituals": ["_test_rituals_sheet", "_test_rituals_camp"],
+	"rituals": ["_test_rituals_sheet", "_test_rituals_camp", "_test_rituals_more"],
 	"mounts": ["_test_mounts_duel", "_test_mounts_road"],
 	"omen_dice": ["_test_omen_dice"],
 	"ammo": ["_test_ammo", "_test_companion_throws"],
@@ -8155,6 +8155,69 @@ func _menu_of(main: Node) -> MenuScreen:
 		if main._ui.get_child(k) is MenuScreen:
 			return main._ui.get_child(k)
 	return null
+
+
+func _test_rituals_more() -> void:
+	section("Beast Messenger, Skyreading, Leyline Passage, and ritual books")
+	check(Rituals.DATA.has("beast_messenger") and Rituals.DATA.has("skyreading") and Rituals.DATA.has("leyline_passage") and not Rituals.DATA.has("disenchant_magic_item"),
+		"three more rituals; Disenchant waits for magic items")
+	var wiz1 := {"sheet": {"job": "Wizard", "level": 1, "rituals": [], "mastered": [], "ritual_book": []}}
+	var wiz5 := {"sheet": {"job": "Wizard", "level": 5, "rituals": [], "mastered": [], "ritual_book": []}}
+	check(Rituals.for_spellbook(wiz1).is_empty() and "leyline_passage" in Rituals.for_spellbook(wiz5) and not "skyreading" in Rituals.for_spellbook(wiz5),
+		"Ritual Caster from level 2: Arcane rituals, Leyline Passage at level 5, no Primordial")
+	wiz5.sheet.ritual_book.append("leyline_passage")
+	check("leyline_passage" in Rituals.known(wiz5) and Rituals.from_spellbook(wiz5, "leyline_passage") and not "leyline_passage" in Rituals.for_spellbook(wiz5),
+		"in the spellbook: performed, ten minutes longer")
+	var student := {"alive": true, "data": {"name": "Ash", "sheet": {"studying": ["tongues_of_ink"], "mastered": []}}}
+	var said := Rituals.study([student])
+	check(student.data.sheet.mastered == ["tongues_of_ink"] and student.data.sheet.studying.is_empty() and said.size() == 1, "a Ritualist's book is mastered at the next camp")
+	var book := Rituals.book("alarm_ward")
+	check(Items.shape(book).size() == 2 and Rituals.book_resale(book) == (50 + Rituals.BOOK_PRICE) / 2, "a ritual book: two squares, half its price back")
+	# On the road.
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 21, false)
+	await ticks(2)
+	main.resume()
+	main._enter_road("camp")
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var j := Run.journey
+	Run.job = "taken"
+	Run.deadline = Run.day() + 5
+	Run.coins = 2000
+	main._rites.clear()
+	var deadline := Run.deadline
+	main._perform(0, "beast_messenger", {}, func() -> void: pass)
+	await ticks(1)
+	main._rites.clear()
+	check(Run.deadline == deadline + 1 and main._ritual_blocked(0, "beast_messenger", {}) == "word sent already this job", "Beast Messenger: a day more, once a job")
+	main.resume()
+	j.north_rests = -1
+	main._perform(0, "skyreading", {}, func() -> void: pass)
+	await ticks(1)
+	check(j.knows_north(), "Skyreading: north, so no getting Lost tomorrow")
+	Run.rests += 2
+	check(not j.knows_north(), "until the next proper rest")
+	main.resume()
+	Run.visited.assign([])
+	check(main._leyline_places().is_empty() and main._ritual_blocked(0, "leyline_passage", {}) == "no circle you know to go to", "no town been to: no circle")
+	Run.visited.assign([Run.contract])
+	check(main._leyline_places() == [Run.contract], "a job still to do: only its own town")
+	var coins := Run.coins
+	main._leyline_to(Run.contract)
+	await ticks(3)
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	check(Run.journey == null and main._level is TownLevel, "the Caravan steps out in town")
+	Run.job = "done"
+	check(main._leyline_places().is_empty(), "in town, the town you're in isn't a place to go")
+	check(coins == Run.coins, "(the coin is paid at the circle's menu)")
+	main.resume()
+	main.free()
+	Run.start("warrior", 5)
 
 
 func _test_omen_dice() -> void:

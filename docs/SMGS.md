@@ -840,6 +840,19 @@ The wiki names an Inquisitor lifestyle only in the Dead Drops trait, so this one
 7. A Healer's Satchel gives advantage on the Tend test (a ruling: the wiki doesn't say).
 8. AI companions keep watch by default; the player picks Tend for them.
 
+## Rulings (2026-12-25, more rituals)
+
+1. Beast Messenger: at a road camp, word to the client that you're coming; the job's deadline gains a day, once a job.
+2. Skyreading: north, so you can't get Lost until the next proper rest. 15 or more: how many cards of road are left. 20 or more: whether a Threat waits in the next three.
+3. Disenchant Magic Item waits for magic items.
+4. Leyline Passage: from a road camp or from town, to a town the party has been in. Home ends the trip home; another town is travelled to. No dungeon has a circle. With a job still to do, only back to its town.
+5. The circle takes the whole Caravan: wagon, crew, horses and Followers.
+6. No limits beyond the coin (135) and the scroll (750).
+7. A Wizard copies an Arcane ritual of a level they cast into the spellbook, in town, for its Market Price, and performs it at camp outside Rituals Known, ten minutes longer. From level 2 (Ritual Caster).
+8. The Ritualist's book costs the ritual's price and 50, takes two squares in the pack, sells for half, and is mastered at the next camp.
+9. Their scrolls are on the outfitter's shelf.
+- **Builds:** the dungeon campfire now runs the same rest hooks as the road: Rat Fever's check, fletching, and a Ritualist's study.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -901,7 +914,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. A fourth White or Red cantrip. Diseases other than Rat Fever.
 - Alchemy: Crafting and Enchantments with materials, the Alchemy lifestyle, Cultivate Ingredients, the Herbalist crew post, blade poisons.
 - Mounts: saddles and other gear, mounted foes, flying mounts, Equine Shifter or centaur riders, and horses in dungeons (left out on purpose).
-- Rituals: Beast Messenger, Skyreading, Disenchant Magic Item, Leyline Passage, ritual books (a Wizard performing from the spellbook; the Ritualist buys a ritual outright). The Stone Warden doesn't leave holes in the walls it comes through.
+- Rituals: Disenchant Magic Item (no magic items yet), finding ritual books as treasure, and copying rituals into books or onto scrolls. The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose) and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
 - Town: Quarters between Terms, Promotions at Work, a Temple's Caretaker for Recovery, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.
 - The Journey: the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf, The Thing in the Wolfswood and the Unicorn, the Grove's mana for druids, a Negotiator recruiting travellers as crew, Wayfarers turning hostile, Officers who are Followers, upgrades, Convoys, crew loss, and the biome decks beyond the River Road's three cards.

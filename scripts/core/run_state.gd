@@ -196,6 +196,8 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	wagon.clear()
 	commissions.clear()
 	settled.clear()
+	visited.clear()
+	word_sent = ""
 	wagon_damage = 0
 	terms_spent = 0
 	called = 0.0
@@ -341,6 +343,10 @@ const LOST_CART := 50                ## the most that comes to: a lost cart
 var wagon_damage := 0
 ## The campaign: how each town's job ended, by contract, for the towns already left behind.
 var settled := {}
+## The towns the party has been in, by contract: Leyline Passage can take them back.
+var visited: Array[String] = []
+## Beast Messenger: the contract whose client has had word this job, or "".
+var word_sent := ""
 ## Masterwork being made at the Workshops: {who, item, ready (the day)}.
 var commissions: Array[Dictionary] = []
 ## Terms spent in town since the party last took the road (Lifestyles).
@@ -915,6 +921,8 @@ func rest() -> void:
 	for f in crew.followers:
 		f.erase("health")  # and so do the Followers
 		f.erase("mended")
+	for line in Rituals.study(party):  # a Ritualist's book, mastered
+		Events.say(line, Rituals.COLOR)
 	for line in Ammo.fletch_party(party):  # arrows whittled by the fire
 		Events.say(line, Ammo.GREY)
 	for line in Heritage.rested([]):  # a Wasteland Goblin's mutation
@@ -1096,6 +1104,7 @@ func take_job(agreed: Array[String]) -> void:
 	terms = agreed.duplicate()
 	job = "taken"
 	deadline = day() + deadline_days(terms) - 1
+	word_sent = ""
 	if "advance" in terms:
 		coins += advance()
 

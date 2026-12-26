@@ -25,6 +25,12 @@ const DATA := {
 	"preserve_the_fallen": {"name": "Preserve the Fallen", "level": 1, "sources": ["Primordial", "Divine", "Wyrd"],
 		"skills": ["INT (Medicine)"], "coin": 15, "market": 75, "minutes": 10, "where": "any",
 		"text": "Oils and wrappings, made ready for the whole party: for 10 days, a hero who dies doesn't rise in the Hollow King's court."},
+	"beast_messenger": {"name": "Beast Messenger", "level": 1, "sources": ["Primordial"],
+		"skills": ["WIS (Ancient Customs)"], "coin": 10, "market": 50, "minutes": 10, "where": "road",
+		"text": "A sparrow carries word to the client that you're on your way: the job's deadline gains a day. Once a job."},
+	"skyreading": {"name": "Skyreading", "level": 1, "sources": ["Primordial"], "check": true,
+		"skills": ["WIS (Ancient Customs)"], "coin": 5, "market": 50, "minutes": 10, "where": "road",
+		"text": "Clouds, wind and birds: you know north, so you can't get Lost tomorrow. 15 or more tells how many cards of road are left; 20 or more, whether a Threat waits in the next three."},
 	"grove_sanctuary": {"name": "Grove Sanctuary", "level": 2, "sources": ["Primordial", "Divine"],
 		"skills": ["WIS (Ancient Customs)", "ATT (Divinity)"], "coin": 50, "market": 200, "minutes": 60, "where": "road",
 		"text": "Roots and holy marks ring the camp, and the land keeps watch: nothing finds you tonight."},
@@ -34,6 +40,9 @@ const DATA := {
 	"call_back_the_fallen": {"name": "Call Back the Fallen", "level": 3, "sources": ["Primordial", "Divine"], "check": true, "dc": 15,
 		"skills": ["INT (Medicine)"], "coin": 500, "market": 1000, "minutes": 480, "where": "road",
 		"text": "The night's task: 5 Hit Dice from the party and a DC 15 check, and a dead hero comes back with 1 health and 3 Exhaustion. A failure spends it all, and you try again after a full rest."},
+	"leyline_passage": {"name": "Leyline Passage", "level": 3, "sources": ["Arcane", "Primordial"],
+		"skills": ["WIS (Arcana)", "WIS (Ancient Customs)"], "coin": 135, "market": 750, "minutes": 10, "where": "road",
+		"text": "The whole Caravan steps into the land's currents and out at a town you've been to: the road there is done. From a road camp, or from town."},
 	"call_the_hound_below": {"name": "Call the Hound Below", "level": 1, "sources": ["Primordial"], "nemesis": "hound",
 		"skills": ["WIS (Ancient Customs)"], "coin": 0, "market": 100, "minutes": 10, "where": "dungeon",
 		"text": "Pour the dungeon's Tension into the Hound Below: the fastest Nemesis to find you."},
@@ -68,6 +77,12 @@ const AUGURY_NAMES := 20
 const DEPARTED_PER := 5
 const WOE: Array[String] = ["Threat", "Hazard"]
 const COLOR := Color("b98ad9")
+const BOOK_PRICE := 50                 ## a ritual book, on top of the ritual's Market Price
+const SPELLBOOK_EXTRA := 10            ## minutes more to perform a ritual read from a Wizard's spellbook
+const SPELLBOOK_FROM := 2              ## a Wizard's Ritual Caster
+const SKY_WHERE := 15
+const SKY_THREATS := 20
+const SKY_CARDS := 3
 
 
 static func ritual_name(id: String) -> String:
@@ -129,6 +144,7 @@ static func known(data: Dictionary) -> Array[String]:
 	var have: Array = []
 	have.append_array(sheet.get("rituals", []))
 	have.append_array(sheet.get("mastered", []))
+	have.append_array(sheet.get("ritual_book", []))  # a Wizard's spellbook: Ritual Caster
 	var job := String(sheet.get("job", data.get("job", "")))
 	if job in NEMESIS_KNOWERS:
 		for id: String in DATA:
@@ -177,6 +193,59 @@ static func helped(who: int, skill: String) -> bool:
 		if CharacterSheet.from_dict(Run.party[i].data.sheet).trained(skill):
 			return true
 	return false
+
+
+## Read from a Wizard's spellbook rather than known: it takes SPELLBOOK_EXTRA minutes more.
+static func from_spellbook(data: Dictionary, id: String) -> bool:
+	var sheet: Dictionary = data.get("sheet", {})
+	if not id in sheet.get("ritual_book", []):
+		return false
+	var plain := data.duplicate(true)
+	plain.sheet.erase("ritual_book")
+	return not id in known(plain)
+
+
+## What a Wizard could copy into their spellbook: Arcane, of a level they cast, not a Nemesis ritual, not
+## one they have. Ritual Caster comes at level 2.
+static func for_spellbook(data: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var sheet: Dictionary = data.get("sheet", {})
+	var level := int(sheet.get("level", 1))
+	if String(sheet.get("job", "")) != "Wizard" or level < SPELLBOOK_FROM:
+		return out
+	var have := known(data)
+	for id: String in DATA:
+		if "Arcane" in DATA[id].sources and int(DATA[id].level) <= highest("Wizard", level) and not is_nemesis(id) and not id in have:
+			out.append(id)
+	return out
+
+
+## A ritual book, for the pack: two squares. The Ritualist studies it at the next camp.
+static func book(id: String) -> Dictionary:
+	return {"kind": "ritual_book", "name": "Ritual book: %s" % ritual_name(id), "ritual": id}
+
+
+## What a ritual book sells for: half its Market Price.
+static func book_resale(item: Dictionary) -> int:
+	return (int(DATA[item.ritual].market) + BOOK_PRICE) / 2
+
+
+## A camp: what each Ritualist was studying is mastered. The lines to say.
+static func study(party: Array) -> Array[String]:
+	var out: Array[String] = []
+	for member: Dictionary in party:
+		var sheet: Dictionary = member.get("data", {}).get("sheet", {})
+		var studying: Array = sheet.get("studying", [])
+		if not member.get("alive", true) or studying.is_empty():
+			continue
+		var mastered: Array = sheet.get("mastered", [])
+		for id: String in studying:
+			if not id in mastered:
+				mastered.append(id)
+			out.append("%s studies the book by the fire and masters %s." % [member.data.name, ritual_name(id)])
+		sheet["mastered"] = mastered
+		sheet["studying"] = []
+	return out
 
 
 ## A scroll, for the backpack: one square, and gone once it's read.

@@ -34,6 +34,8 @@ var now_day := 1
 var legs := 0
 var sunlit := false                  ## a leg by day since camp: Photosynthesis
 var stone_day := -1                  ## the day a Cragmaw last asked the stones
+## Skyreading: the party knows north until the rest after this many (Run.rests). Can't get Lost.
+var north_rests := -1
 var die := 4
 var profile := 3
 ## The Caravan's Profile: the lowest the die goes by camping.
@@ -380,6 +382,11 @@ const BROKEN_EARLY := 4            ## a night broken in this hour or before: sup
 
 ## After the night the legs start counting again, and the Wainwright mends the wagon.
 ## The heroes' own rest is the level's (JourneyLevel.rest_party).
+## Skyreading's north: no getting Lost until the next proper rest.
+func knows_north() -> bool:
+	return Run.rests <= north_rests
+
+
 func rest() -> void:
 	legs = 0
 	sunlit = false

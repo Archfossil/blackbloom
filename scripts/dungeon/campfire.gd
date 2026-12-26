@@ -40,7 +40,8 @@ func use(_hero: Fighter) -> void:
 		return  # the patrol is through: deal with it, then camp
 	enabled = false
 	level.checkpoint_rested(global_position)  # the Chirurgeon mends Injuries before the rest counts them
-	for hero in level.heroes:
+	for i in level.heroes.size():
+		var hero: Fighter = level.heroes[i]
 		if hero.escaped:
 			continue
 		if hero.state == Fighter.State.DOWNED:
@@ -48,7 +49,12 @@ func use(_hero: Fighter) -> void:
 		hero.win_back()
 		hero.corroded = 0  # time to scour the blades
 		hero.heal(hero.max_hp)
-		hero.exhaustion = hero.lasting()
+		var ill := false
+		if not hero.disease.is_empty() and hero.state != Fighter.State.DEAD and i < Run.party.size():
+			Run.party[i]["disease"] = hero.disease
+			ill = not Disease.shake_off(Run.party[i], i, hero.rng)  # a CON (Endurance) check each rest
+			hero.disease = Run.party[i].disease
+		hero.exhaustion = Disease.after_rest(ill, hero.exhaustion, hero.lasting())
 		hero.dread_meter = 0.0
 		hero.stood = false
 		hero.spent = {}
@@ -58,6 +64,10 @@ func use(_hero: Fighter) -> void:
 		Events.say(line, Color("9fc08a"))
 	level.rest_beasts()
 	level.forage_treats()
+	for line in Ammo.fletch_party(Run.party):  # arrows whittled by the fire
+		Events.say(line, Ammo.GREY)
+	for line in Rituals.study(Run.party):  # a Ritualist's book, mastered
+		Events.say(line, Rituals.COLOR)
 	Run.rests += 1
 	Tension.add(Tension.REST, "Hours pass")
 	Events.say("The party rests a while", Color("e0913a"))

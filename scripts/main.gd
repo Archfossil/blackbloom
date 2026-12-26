@@ -1895,6 +1895,7 @@ func _after_the_night() -> void:
 			lines.append(_call_back(key, j))
 			break
 	lines.append_array(_tend_after())  # Tend's health, on whoever the night left worst off
+	lines.append_array(Rituals.study(Run.party))  # a Ritualist's book, mastered
 	lines.append_array(Ammo.fletch_party(Run.party))  # arrows whittled by the fire
 	j.rest()
 	lines.append("Dawn. Profile %d. %d Camp Supplies left." % [j.profile, j.supplies])
@@ -2237,7 +2238,7 @@ func _trails() -> void:
 	var night := j.now == Journey.Hour.NIGHT
 	var lines: Array[String] = ["Blaze a trail: mark the trees as you go. You're Stuck for eight hours, but you can't get lost.",
 		"Pick a path: INT (Survival) against DC %d%s. If it fails, you're Lost: the leg is spent and these trails are still ahead of you somewhere%s." % [
-			dc, ", with disadvantage in the dark" if night else "", ". Your Guide keeps you from getting lost: you're only Stuck" if j.level_of("guide") > 0 else ""]]
+			dc, ", with disadvantage in the dark" if night else "", ". Your Guide keeps you from getting lost: you're only Stuck" if j.level_of("guide") > 0 else ". You know north from the sky: you're only Stuck" if j.knows_north() else ""]]
 	var entries: Array = [["Blaze a trail", func() -> void:
 		j.done.append("crossed")
 		j.cleared.append("tangled_trails")
@@ -2262,6 +2263,9 @@ func _pick_path(who: int) -> void:
 		return
 	if stars:
 		_stuck("The trails", "%s picks wrong (%d), but the stars bring you back to the road." % [name, result[1]])
+		return
+	if j.knows_north():
+		_stuck("The trails", "%s picks wrong (%d), but you know which way north is, and find the road again." % [name, result[1]])
 		return
 	j.lose_way()
 	_tell("The trails", ["%s picks wrong (%d). You're Lost: eight hours of deer paths, and you come out somewhere you've been. The trails are still ahead of you." % [name, result[1]]] as Array[String])
@@ -2314,6 +2318,8 @@ var _asked_around := false
 
 
 func _start_in_town() -> void:
+	if not Run.contract in Run.visited:
+		Run.visited.append(Run.contract)  # a circle Leyline Passage can find again
 	_dice = Journey.new()
 	_dice.rng.seed = hash([Run.seed_value, "town"]) if Run.settled.is_empty() else hash([Run.seed_value, "town", Run.contract])
 	_offer.assign(["supplies"])  # the client's opening term
@@ -3033,6 +3039,9 @@ func _sell_gear(note: String) -> void:
 		if not Run.party[i].alive:
 			continue
 		for item: Dictionary in (Run.party[i].case as Backpack).items():
+			if item.kind == "ritual_book":
+				entries.append(["Sell %s from %s's pack for %d" % [item.name, Run.party[i].data.name, Rituals.book_resale(item)], _gear_sold.bind(i, item, Rituals.book_resale(item))])
+				continue
 			if item.kind != "gear" or Catalog.resale_item(item) <= 0:
 				continue
 			var total := _haggle_total(item)
@@ -3104,6 +3113,9 @@ func _outfitter(note := "") -> void:
 	entries.append(["Ritual scrolls", _scroll_shop.bind("")])
 	entries.append(["Potions and the Alchemy Kit", _apothecary.bind("")])
 	entries.append(["Arrows, bolts and bullets", _ammo_shop.bind("")])
+	for i in Run.party.size():
+		if Run.party[i].alive and not Rituals.for_spellbook(Run.party[i].data).is_empty():
+			entries.append(["Rituals for %s's spellbook" % Run.party[i].data.name, _spellbook_rituals.bind(i, "")])
 	for i in Run.party.size():
 		if Run.party[i].alive and Run.party[i].data.has("sheet") and not Rituals.for_sale(Run.party[i].data.sheet).is_empty():
 			entries.append(["Ritual books for %s (Ritualist)" % Run.party[i].data.name, _ritual_books.bind(i, "")])
@@ -3213,28 +3225,60 @@ func _ritual_books(i: int, note: String) -> void:
 	var lines: Array[String] = []
 	if note:
 		lines.append(note)
-	lines.append("%s can master any %s ritual of level %d or lower from a book, for its Market Price. You have %d coin." % [sheet.name,
-		Spells.SOURCES[sheet.job], Rituals.highest(sheet.job, sheet.level), Run.coins])
+	lines.append("%s can master any %s ritual of level %d or lower from a book: its Market Price, and %d for the book. They study it at the next camp. You have %d coin." % [sheet.name,
+		Spells.SOURCES[sheet.job], Rituals.highest(sheet.job, sheet.level), Rituals.BOOK_PRICE, Run.coins])
 	var known := Rituals.known(Run.party[i].data)
 	var entries: Array = []
 	for id in Rituals.for_sale(sheet.to_dict()):
-		if id in known:
+		if id in known or id in sheet.studying:
 			continue
 		var r: Dictionary = Rituals.DATA[id]
-		var price := _cost(int(r.market))
+		var price := _cost(int(r.market) + Rituals.BOOK_PRICE)
 		entries.append(["%s (%d coin)" % [r.name, price], func() -> void:
 			if Run.coins < price:
 				_ritual_books.call_deferred(i, "You can't pay for that.")
 				return
+			if not Run.give(Rituals.book(id), i):
+				_ritual_books.call_deferred(i, "There's no room for the book in %s's pack." % sheet.name)
+				return
 			Run.coins -= price
-			sheet.mastered.append(id)
+			sheet.studying.append(id)
 			_set_sheet(i, sheet)
 			Sfx.play("coin")
-			_ritual_books.call_deferred(i, "%s masters %s." % [sheet.name, r.name]), "[color=#d8b65a]%s[/color]  (level %d)\n%s" % [r.name, r.level, r.text]])
+			_ritual_books.call_deferred(i, "%s buys the book of %s, to study at the next camp." % [sheet.name, r.name]), "[color=#d8b65a]%s[/color]  (level %d)\n%s" % [r.name, r.level, r.text]])
 	if entries.is_empty():
 		lines.append("%s knows every one already." % sheet.name)
 	entries.append(["Back", _outfitter.bind("")])
 	_ask("Ritual books", lines, entries, _outfitter.bind(""))
+
+
+## A Wizard's Ritual Caster: copy an Arcane ritual into the spellbook, for its Market Price, and perform it at camp.
+func _spellbook_rituals(i: int, note: String) -> void:
+	var sheet := _sheet_of(i)
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("%s can copy any Arcane ritual of level %d or lower into the spellbook, for its Market Price, and perform it at camp without knowing it (%d minutes longer). You have %d coin." % [
+		sheet.name, Rituals.highest("Wizard", sheet.level), Rituals.SPELLBOOK_EXTRA, Run.coins])
+	var entries: Array = []
+	for id in Rituals.for_spellbook(Run.party[i].data):
+		var r: Dictionary = Rituals.DATA[id]
+		var price := _cost(int(r.market))
+		entries.append(["%s (%d coin)" % [r.name, price], func() -> void:
+			if Run.coins < price:
+				_spellbook_rituals.call_deferred(i, "You can't pay for that.")
+				return
+			Run.coins -= price
+			var s := _sheet_of(i)
+			s.ritual_book.append(id)
+			_set_sheet(i, s)
+			Sfx.play("coin")
+			_spellbook_rituals.call_deferred(i, "%s copies %s into the spellbook." % [s.name, r.name]),
+			"[color=#d8b65a]%s[/color]  (level %d)\n%s" % [r.name, r.level, r.text]])
+	if entries.is_empty():
+		lines.append("Every Arcane ritual %s could cast is in the book already." % sheet.name)
+	entries.append(["Back", _outfitter.bind("")])
+	_ask("The spellbook", lines, entries, _outfitter.bind(""))
 
 
 ## Points of corrosion (MonsterMoves.corrode) on the party's weapons.
@@ -4887,6 +4931,17 @@ func _ritual_blocked(who: int, id: String, scroll: Dictionary) -> String:
 		"lunar_augury":
 			if Run.journey == null or Run.journey.deck.is_empty():
 				return "no road left to read"
+		"skyreading":
+			if Run.journey == null:
+				return "no road to read the sky over"
+		"beast_messenger":
+			if Run.job != "taken" or Run.deadline <= 0:
+				return "no client waiting on word"
+			if Run.word_sent == Run.contract:
+				return "word sent already this job"
+		"leyline_passage":
+			if _leyline_places().is_empty():
+				return "no circle you know to go to"
 		"preserve_the_fallen":
 			if Run.party.all(func(m: Dictionary) -> bool: return not m.alive or Rituals.preserved(m)):
 				return "everyone is made ready already"
@@ -4923,6 +4978,9 @@ func _begin_ritual(who: int, id: String, scroll: Dictionary, back: Callable) -> 
 		entries.append(["Back", _rituals.bind(back, "")])
 		_ask(Rituals.ritual_name(id), [Rituals.DATA[id].text, "Choose the Charge: the Tension it takes, and 10 coin a point."] as Array[String], entries, _rituals.bind(back, ""))
 		return
+	if id == "leyline_passage":
+		_leyline_menu(who, scroll, _rituals.bind(back, ""))
+		return
 	if id == "call_back_the_fallen":
 		var entries: Array = []
 		for dead in _fallen():
@@ -4948,7 +5006,8 @@ func _perform(who: int, id: String, scroll: Dictionary, back: Callable) -> void:
 	Run.coins -= int(r.coin)
 	_rites[id] = who
 	if _ritual_place() == "dungeon":
-		Run.pass_time(float(r.minutes) * 60.0 * (0.5 if not scroll.is_empty() else 1.0))  # a scroll takes half the time
+		var minutes: float = float(r.minutes) + (Rituals.SPELLBOOK_EXTRA if scroll.is_empty() and Rituals.from_spellbook(Run.party[who].data, id) else 0.0)
+		Run.pass_time(minutes * 60.0 * (0.5 if not scroll.is_empty() else 1.0))  # a scroll takes half the time
 	var result := [true, 0]
 	if r.get("check", false):
 		var skill := Rituals.best_skill(id, Run.party[who].data)
@@ -4967,6 +5026,19 @@ func _perform(who: int, id: String, scroll: Dictionary, back: Callable) -> void:
 			j.augury_named = int(result[1]) >= Rituals.AUGURY_NAMES
 			var card: Dictionary = JourneyCards.DATA[j.augury]
 			said = "The smoke shows %s (%d)%s." % [Rituals.omen_of(j.augury), result[1], ": %s, %s" % [card.name, card.suit] if j.augury_named else ""]
+		"beast_messenger":
+			Run.deadline += 1
+			Run.word_sent = Run.contract
+			said = "A sparrow takes your words to %s. The job's deadline gains a day: %s." % [_client(), _deadline_line()]
+		"skyreading":
+			var j := Run.journey
+			j.north_rests = Run.rests + 1
+			said = "You know north (%d): you can't get Lost tomorrow." % result[1]
+			if int(result[1]) >= Rituals.SKY_WHERE:
+				said += " %d card%s of road left." % [j.deck.size(), "" if j.deck.size() == 1 else "s"]
+			if int(result[1]) >= Rituals.SKY_THREATS:
+				var threat := j.deck.slice(0, Rituals.SKY_CARDS).any(func(c: String) -> bool: return String(JourneyCards.DATA[c].suit) == "Threat")
+				said += " The birds say %s in the next %d." % ["something waits" if threat else "nothing hunts", Rituals.SKY_CARDS]
 		"tongues_of_ink":
 			Run.party[who]["tongues"] = Rituals.TONGUES_SECONDS
 			_level.heroes[who].effects["tongues"] = Rituals.TONGUES_SECONDS
@@ -4984,6 +5056,68 @@ func _perform(who: int, id: String, scroll: Dictionary, back: Callable) -> void:
 				": %s. Their traps and hidden doors will show when you go in." % ", ".join(told) if not told.is_empty() else ", and say nothing of use."]
 	Events.say("%s performs %s." % [name, r.name], Rituals.COLOR)
 	_rituals.call_deferred(back, "%s%s performs %s. %s" % [name, " reads the scroll, and it crumbles:" if not scroll.is_empty() else "", r.name, said])
+
+
+## Towns Leyline Passage could reach from here: ones the party has been in. With a job still to do, only its town.
+func _leyline_places() -> Array[String]:
+	var out: Array[String] = []
+	var in_town := Run.journey == null
+	if Run.job == "taken":
+		if not in_town and Run.contract in Run.visited:
+			out.append(Run.contract)
+		return out
+	for c: String in Run.visited:
+		if not (in_town and c == Run.contract):
+			out.append(c)
+	return out
+
+
+## Who here could perform Leyline Passage: [who, scroll or {}], known first.
+func _leyline_casters() -> Array:
+	var out: Array = []
+	for i in Run.party.size():
+		if Run.party[i].alive and "leyline_passage" in Rituals.known(Run.party[i].data):
+			out.append([i, {}])
+	for pair: Array in Rituals.scrolls():
+		if String(pair[1].ritual) == "leyline_passage":
+			out.append([pair[0], pair[1]])
+	return out
+
+
+## Where to: each town, then the passage.
+func _leyline_menu(who: int, scroll: Dictionary, back: Callable) -> void:
+	var r: Dictionary = Rituals.DATA["leyline_passage"]
+	var entries: Array = []
+	for c in _leyline_places():
+		var town: String = Run.CONTRACTS[c].town
+		entries.append(["To %s (%d coin)" % [town, r.coin], func() -> void:
+			if Run.coins < int(r.coin):
+				back.call_deferred()
+				return
+			Run.coins -= int(r.coin)
+			if not scroll.is_empty():
+				Run.remove_find(scroll)
+			Events.say.call_deferred("%s opens the leylines. The Caravan steps out beside the standing stones at %s." % [Run.party[who].data.name, town], Rituals.COLOR)
+			_leyline_to.call_deferred(c)])
+	entries.append(["Back", back])
+	_ask("Leyline Passage", [r.text, "%s%s. You have %d coin." % [Run.party[who].data.name, " reads the scroll" if not scroll.is_empty() else " leads it", Run.coins]] as Array[String], entries, back)
+
+
+## Out of the road (or the town) and into a town you know. Home ends the trip home; another town is travelled to.
+func _leyline_to(c: String) -> void:
+	var j := Run.journey
+	if j:
+		if j.home:
+			Run.wagon_damage += maxi(Run.WAGON_ARMOR - j.armor, 0)  # charged when it goes back
+		Run.journey = null
+		if c == Run.contract:
+			if j.home and _home_then.is_valid():
+				_home_then.call()
+				return
+			_start_in_town()
+			return
+	Run.travel_to(c)
+	_start_in_town()
 
 
 ## Whoever rolls the checks here: the road's dice on the road, the town's hidden ones elsewhere.
@@ -5406,6 +5540,10 @@ func _leave_town() -> void:
 				var town: String = Run.CONTRACTS[next].town
 				entries.append(["Take the road to %s (%s; a carter's wagon, %d coin)" % [town, "been there" if Run.settled.has(next) else "they have work", _carter()],
 					_travel.bind(next)])
+			for caster: Array in _leyline_casters():
+				if not _leyline_places().is_empty():
+					entries.append(["Leyline Passage, %s%s" % [Run.party[caster[0]].data.name, " (a scroll)" if not caster[1].is_empty() else ""], _leyline_menu.bind(caster[0], caster[1], _leave_town)])
+					break
 			entries.append_array([["Leave for good: end the run", _leave_for_good], ["Not yet", func() -> void: pass]])
 			_ask("Leave %s?" % _job("town"), lines, entries)
 
