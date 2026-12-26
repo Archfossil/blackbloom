@@ -11,6 +11,7 @@ const HELP_STALL := 8.0           ## seconds stuck in place before giving up on 
 const HELP_AGAIN := 30.0          ## and how long before trying them again
 const THROW_REACH := Vector2(4.0, 14.0)  ## metres a spare Thrown weapon is thrown from
 const THROW_CHANCE := 0.4
+const GUIDE_GUARD := 7.0          ## how far from the wagon a guide goes after a foe
 const FETCH_REACH := 12.0         ## metres a companion walks, once the fight is over, for what they threw
 
 var active := true
@@ -66,6 +67,12 @@ func _physics_process(delta: float) -> void:
 	helping = _help_the_fallen(delta)
 	if helping:
 		_heed_friends(delta)
+		return
+	var guiding := level.guide_spot(fighter)
+	if guiding != Vector3.INF and order != Squad.Order.RETREAT:
+		_guide(guiding, delta)
+		_heed_friends(delta)
+		_raise_shield(delta)
 		return
 	match order:
 		Squad.Order.HOLD: _hold(delta)
@@ -318,13 +325,25 @@ func _regroup(delta: float) -> void:
 	steer_to(leader.global_position, 2.2, firm)
 
 
+## Guiding the wagon: walk beside it, and fight whatever comes at it.
+func _guide(spot: Vector3, delta: float) -> void:
+	var foe := _threat(GUIDE_GUARD)
+	if foe and foe.global_position.distance_to(spot) < GUIDE_GUARD + 4.0:
+		_engage(foe, delta)
+		return
+	fighter.target = null
+	fighter.intent.crouch = false
+	var gap := fighter.global_position.distance_to(spot)
+	steer_to(spot, 1.2, gap > 6.0)
+
+
 func _fall_back(delta: float) -> void:
-	var door := level.entrance_point()
+	var door := level.retreat_point()
 	var there := fighter.global_position.distance_to(door) < 2.4
 	fighter.intent.crouch = false
 	if firm:
 		fighter.target = null
-		if there:
+		if there and level.retreat_leaves():
 			level.escape(fighter)
 		else:
 			steer_to(door, 1.0, true)

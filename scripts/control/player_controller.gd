@@ -417,6 +417,8 @@ func _orders(delta: float) -> void:
 	if locked and not _focus_used and _focus_time > 0.0 and _focus_time <= TAP_TIME:
 		fighter.target = _next_target()
 		camera.look_target = fighter.target
+	elif not locked and not _focus_used and _focus_time > 0.0 and _focus_time <= TAP_TIME and level is JourneyLevel:
+		(level as JourneyLevel).ask_orders(self)  # a tap of B at the wagon: the Caravan's orders
 	_focus_time = 0.0
 	_focus_used = false
 

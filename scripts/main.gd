@@ -1327,7 +1327,236 @@ func _note_card(level: JourneyLevel) -> void:
 	var id := level.card
 	var word := "fought off" if j.done.has("fought") else "settled" if j.settled.has(id) else "crossed" if j.done.has("crossed") else "passed"
 	j.notes[id] = word
-	j.log.append("Day %d, %s: %s, %s. %d Camp Supplies." % [Run.day(), Journey.TIME_NAME[j.now], JourneyCards.DATA[id].name, word, j.supplies])
+	var hurried := ""
+	if j.hurried:  # Double Time: everyone who walked it is the wearier
+		for hero in level.heroes:
+			if hero.is_up() and not is_instance_valid(hero.aboard):
+				hero.exhaustion = minf(hero.exhaustion + DOUBLE_TIME_COST, Fighter.MAX_STRAIN)
+		hurried = " At Double Time."
+		Events.say("Double Time: everyone who walked it takes %d Exhaustion" % int(DOUBLE_TIME_COST), Color("c8a070"))
+	j.log.append("Day %d, %s: %s, %s. %d Camp Supplies.%s" % [Run.day(), Journey.TIME_NAME[j.now], JourneyCards.DATA[id].name, word, j.supplies, hurried])
+
+
+# --- The Caravan's orders: a tap of B at the wagon ---
+
+const DOUBLE_TIME_COST := 1.0      ## Exhaustion at a card's end for each hero who walked it at Double Time
+
+
+func _caravan_orders(who: PlayerController) -> void:
+	var j := Run.journey
+	var level := _level as JourneyLevel
+	if j == null or level == null or level.wagon == null:
+		return
+	get_tree().paused = true
+	_mouse(false)
+	var me := who.fighter
+	var lines: Array[String] = ["The wagon %s, at %s pace.%s" % ["waits where it is" if j.held else "rolls while someone walks with it",
+		"Double Time" if j.double else "a walking", " Torn up: half pace until a camp mends it." if j.limping else ""]]
+	if j.guide >= 0 and j.guide < Run.party.size():
+		lines.append("%s guides it: they walk beside it and keep it rolling, and fight whatever comes at it." % Run.party[j.guide].data.name)
+	var riding := level.riders()
+	if not riding.is_empty():
+		lines.append("Riding on the back: %s." % ", ".join(riding.map(func(f: Fighter) -> String: return f.display_name)))
+	var entries: Array = []
+	entries.append(["Keep moving: choose who guides us", _choose_guide.bind(who),
+		"The wagon rolls on. A companion who guides it walks beside it, keeps it rolling and defends it, so the rest of you can go and look at things off the road."])
+	if j.held:
+		entries.append(["Roll on", func() -> void:
+			j.held = false
+			resume()])
+	else:
+		entries.append(["Hold the wagon here", func() -> void:
+			j.held = true
+			resume(), "It waits where it is until you tell it to roll on, even with everyone round it."])
+	entries.append(["Normal pace" if j.double else "Double time", func() -> void:
+		j.double = not j.double
+		resume(), "Twice the pace. Everyone who walks the card at Double Time takes %d Exhaustion at its end; riders don't." % int(DOUBLE_TIME_COST)])
+	if is_instance_valid(me.aboard):
+		entries.append(["Climb down", func() -> void:
+			level.climb_down(me)
+			resume()])
+	else:
+		entries.append(["Climb aboard", func() -> void:
+			level.climb_aboard(me)
+			resume(), "Ride on the back. You count as walking with it, but you can't fight from up there: you jump down when anything hostile comes near, or when you move off."])
+	var others := level.heroes.filter(func(h: Fighter) -> bool: return h != me and h.is_up() and not level.players.any(func(p: PlayerController) -> bool: return p.fighter == h))
+	if not others.is_empty():
+		if others.any(func(h: Fighter) -> bool: return not is_instance_valid(h.aboard)):
+			entries.append(["Everyone aboard", func() -> void:
+				for h: Fighter in others:
+					if j.guide < 0 or level.heroes.find(h) != j.guide:
+						level.climb_aboard(h)
+				resume()])
+		if others.any(func(h: Fighter) -> bool: return is_instance_valid(h.aboard)):
+			entries.append(["Everyone down", func() -> void:
+				for h: Fighter in others:
+					level.climb_down(h)
+				resume()])
+	entries.append(["The road chart", func() -> void: show_road_chart(_caravan_orders.bind(who))])
+	entries.append(["Back", resume])
+	_paused_with(MenuScreen.create("The Caravan", lines, entries, resume, 0.85))
+
+
+## Keep Moving: who walks with the wagon. Only a companion the AI holds can; a player guides by walking.
+func _choose_guide(who: PlayerController) -> void:
+	var j := Run.journey
+	var level := _level as JourneyLevel
+	var lines: Array[String] = ["Who guides us? They walk beside the wagon, keep it rolling and fight whatever comes at it, until you choose someone else."]
+	var entries: Array = []
+	for i in level.heroes.size():
+		var hero: Fighter = level.heroes[i]
+		if not hero.is_up() or level.players.any(func(p: PlayerController) -> bool: return p.fighter == hero):
+			continue
+		entries.append(["%s%s" % [hero.display_name, "  (guides it now)" if j.guide == i else ""], func() -> void:
+			j.guide = i
+			j.held = false
+			level.climb_down(hero)
+			Events.say("%s walks with the wagon" % hero.display_name, Color("d9cfc0"))
+			resume()])
+	entries.append(["Nobody: it rolls with whoever walks with it", func() -> void:
+		j.guide = -1
+		j.held = false
+		resume()])
+	entries.append(["Back", _caravan_orders.bind(who)])
+	_paused_with(MenuScreen.create("Who guides us?", lines, entries, _caravan_orders.bind(who), 0.85))
+
+
+# --- Things off the road ---
+
+func _on_find(index: int, hero: Fighter) -> void:
+	var level := _level as JourneyLevel
+	var find: Dictionary = level.finds[index]
+	var kind: String = find.kind
+	var data: Dictionary = RoadFinds.DATA[kind]
+	var who := level.heroes.find(hero)
+	var lines: Array[String] = [data.text]
+	var entries: Array = []
+	match kind:
+		"herbs":
+			entries.append(["Gather what's worth taking", _gather_herbs.bind(index, hero, who)])
+		"traveller":
+			entries.append(["Search the pack", _search_traveller.bind(index, hero)])
+		"shrine":
+			entries.append(["Kneel and drink from the spring", _kneel_shrine.bind(index)])
+		"den":
+			entries.append(["Look into the den", func() -> void:
+				level.take_find(index)
+				level.wake_den(index, hero)
+				Events.say("Something comes out of the dark under the roots", Color("c2452d"))])
+		"hermit":
+			var j := Run.journey
+			if Run.coins >= RoadFinds.HERMIT_PRICE:
+				entries.append(["Buy %d Camp Supplies for %d coin" % [RoadFinds.HERMIT_SUPPLIES, RoadFinds.HERMIT_PRICE], func() -> void:
+					Run.coins -= RoadFinds.HERMIT_PRICE
+					j.supplies += RoadFinds.HERMIT_SUPPLIES
+					level.take_find(index)
+					_tell(data.name, ["The hermit counts the coin twice and hands over a sack."] as Array[String])])
+			if not j.deck.is_empty() and j.known == 0:
+				entries.append(["Ask what's down the road", func() -> void:
+					j.known = 1
+					level.take_find(index)
+					var next: Dictionary = JourneyCards.DATA[j.deck[0]]
+					_tell(data.name, ["\"Down the road? %s.\" Next: %s (%s, Rank %d)." % [next.text, next.name, next.suit, next.rank]] as Array[String])])
+		"vantage":
+			entries.append(["Climb it", _climb_vantage.bind(index, hero, who)])
+		"camp":
+			entries.append(["Search the camp", _search_camp.bind(index, hero, who)])
+		"ruin":
+			entries.append(["Search the stones", _search_ruin.bind(index, hero, who)])
+	entries.append(["Leave it", func() -> void: pass])
+	_ask(data.name, lines, entries)
+
+
+func _find_treasure(level: JourneyLevel, hero: Fighter, at: Vector3) -> String:
+	var found := Treasure.roll(Run.journey.rng, RoadFinds.TREASURE_TENSION)
+	level.stow({"kind": "treasure", "name": found[0], "type": found[1], "quality": found[2]}, hero, at)
+	return "%s (%s)" % [found[0], found[2]]
+
+
+func _gather_herbs(index: int, hero: Fighter, who: int) -> void:
+	var level := _level as JourneyLevel
+	var j := Run.journey
+	level.take_find(index)
+	var result := j.hero_test(who, "INT (Survival)", RoadFinds.HERB_DC)
+	var count := 2 if result[0] else 1
+	var names: Array[String] = []
+	for k in count:
+		var affinity := RoadFinds.HERB_AFFINITIES[j.rng.randi_range(0, RoadFinds.HERB_AFFINITIES.size() - 1)]
+		var item := Alchemy.material(affinity, "Low" if result[0] else "Junk")
+		level.stow(item, hero, level.find_spot(index))
+		names.append(item.name)
+	_tell("Herb patch", ["%s %s (%d): %s." % [hero.display_name, "knows what to pick" if result[0] else "takes what looks useful", result[1], ", ".join(names)]] as Array[String])
+
+
+func _search_traveller(index: int, hero: Fighter) -> void:
+	var level := _level as JourneyLevel
+	level.take_find(index)
+	var coin := Run.journey.rng.randi_range(RoadFinds.TRAVELLER_COIN.x, RoadFinds.TRAVELLER_COIN.y)
+	Run.coins += coin
+	var piece := _find_treasure(level, hero, level.find_spot(index))
+	_tell("Dead traveller", ["In the pack: %d coin and %s. Someone, somewhere, is still waiting for them." % [coin, piece]] as Array[String])
+
+
+func _kneel_shrine(index: int) -> void:
+	var level := _level as JourneyLevel
+	level.take_find(index)
+	for h in level.heroes:
+		if h.is_up():
+			h.heal(h.max_hp * RoadFinds.SHRINE_HEAL)
+			h.dread_meter = 0.0
+	_tell("Wayside shrine", ["The water is cold and clean. Everyone heals a little, and the dread lifts."] as Array[String])
+
+
+func _climb_vantage(index: int, hero: Fighter, who: int) -> void:
+	var level := _level as JourneyLevel
+	var j := Run.journey
+	level.take_find(index)
+	var result := j.hero_test(who, "STR (Athletics)", RoadFinds.CLIMB_DC)
+	if not result[0]:
+		hero.take_damage(hero.max_hp * RoadFinds.HURT)
+		_tell("Vantage rock", ["%s slips halfway up and comes down hard (%d)." % [hero.display_name, result[1]]] as Array[String])
+		return
+	if j.deck.is_empty():
+		_tell("Vantage rock", ["From the top, %s sees %s, not far now (%d)." % [hero.display_name, j.goal, result[1]]] as Array[String])
+		return
+	j.land_read = j.deck[0]
+	j.land_read_on = Run.day()
+	_tell("Vantage rock", ["From the top, %s sees the road ahead (%d): the next card is a %s." % [hero.display_name, result[1], JourneyCards.DATA[j.deck[0]].suit]] as Array[String])
+
+
+func _search_camp(index: int, hero: Fighter, who: int) -> void:
+	var level := _level as JourneyLevel
+	var j := Run.journey
+	level.take_find(index)
+	var lines: Array[String] = []
+	if j.rng.randf() < RoadFinds.SNARE_CHANCE:
+		var result := j.hero_test(who, "PER (Awareness)", RoadFinds.SNARE_DC)
+		if result[0]:
+			lines.append("%s spots a snare in the leaves and springs it with a stick (%d)." % [hero.display_name, result[1]])
+		else:
+			hero.take_damage(hero.max_hp * RoadFinds.HURT)
+			lines.append("A snare bites into %s's leg (%d)." % [hero.display_name, result[1]])
+	var food := j.rng.randi_range(RoadFinds.CAMP_SUPPLIES.x, RoadFinds.CAMP_SUPPLIES.y)
+	j.supplies += food
+	lines.append("In the sacks: %d Camp Supplies, still good." % food)
+	_tell("Abandoned camp", lines)
+
+
+func _search_ruin(index: int, hero: Fighter, who: int) -> void:
+	var level := _level as JourneyLevel
+	var j := Run.journey
+	level.take_find(index)
+	var result := j.hero_test(who, "PER (Awareness)", RoadFinds.RUIN_DC)
+	var lines: Array[String] = []
+	var pieces: Array[String] = [_find_treasure(level, hero, level.find_spot(index))]
+	if result[0]:
+		lines.append("%s finds the trap before it finds them (%d), and the cache under it." % [hero.display_name, result[1]])
+		pieces.append(_find_treasure(level, hero, level.find_spot(index)))
+	else:
+		hero.take_damage(hero.max_hp * RoadFinds.HURT)
+		lines.append("A stone drops as %s reaches in (%d). They get the cache out anyway." % [hero.display_name, result[1]])
+	lines.append("Inside: %s." % ", ".join(pieces))
+	_tell("Ruin cache", lines)
 
 
 ## The chart, to look at: from the pause menu or the wagon. back: what closing it does.
@@ -1450,6 +1679,8 @@ func _enter_road(id: String) -> void:
 			_next_leg.call_deferred())
 	level.road_end.connect(func() -> void: _end_of_card.call_deferred())
 	level.chart_requested.connect(func() -> void: show_road_chart(resume))
+	level.orders_requested.connect(func(who: PlayerController) -> void: _caravan_orders(who))
+	level.find_requested.connect(_on_find)
 	level.party_lost.connect(_on_party_lost)
 	level.landmark_requested.connect(_on_landmark)
 	level.rout_requested.connect(_on_rout)

@@ -10,6 +10,7 @@ const NEAR := 15.0         ## a hero this close keeps it rolling
 const TURN := 2.5          ## how fast it swings round a bend
 const END_SHORT := 4.0     ## where it stops, short of the far opening
 const FIGHT_NEAR := 25.0   ## a foe this near, up for a fight, halts it
+const DOUBLE_TIME := 2.0   ## Double Time's pace
 
 ## Its way, and how far along it it is. Empty: it stands where it was put.
 var road := PackedVector3Array()
@@ -117,7 +118,25 @@ func at_end() -> bool:
 ## How far it will go now: the far end, or where something blocks the road.
 func limit() -> float:
 	var end := length() - END_SHORT
+	if Run.journey and Run.journey.held:
+		return minf(along, end)  # told to wait
 	return minf(end, hold_at) if level.blocked() else end
+
+
+## Its pace now: Double Time doubles it, torn up halves it.
+func pace() -> float:
+	var j := Run.journey
+	if j == null:
+		return PACE
+	return PACE * (DOUBLE_TIME if j.double else 1.0) * (0.5 if j.limping else 1.0)
+
+
+## Where someone riding sits: on the tailboard, then along the sides. -Z is the way it faces.
+func seat(i: int) -> Transform3D:
+	var spots := [Vector3(-0.45, 1.0, 2.0), Vector3(0.45, 1.0, 2.0), Vector3(-1.2, 1.0, 0.6), Vector3(1.2, 1.0, 0.6)]
+	var yaws := [0.0, 0.0, -PI / 2, PI / 2]
+	var k := i % spots.size()
+	return global_transform * Transform3D(Basis(Vector3.UP, yaws[k]), spots[k])
 
 
 func _physics_process(delta: float) -> void:
@@ -136,7 +155,9 @@ func _physics_process(delta: float) -> void:
 		return
 	var to := limit()
 	if along < to:
-		along = minf(along + PACE * delta * (0.5 if Run.journey and Run.journey.limping else 1.0), to)
+		along = minf(along + pace() * delta, to)
+		if Run.journey and Run.journey.double and not level.mirror:
+			Run.journey.hurried = true
 		rolling = true
 		var here: Array = point_at(along)
 		global_position = here[0]
@@ -163,6 +184,8 @@ func _all_here() -> bool:
 
 
 func _fight_near() -> bool:
+	if level == null:
+		return false
 	for pack in level.packs:
 		if pack.state != Pack.State.HOSTILE:
 			continue

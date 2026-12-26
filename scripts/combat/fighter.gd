@@ -94,6 +94,9 @@ var tended := 0.0                ## 0-1, how far along someone is with stabilizi
 var stable := false              ## downed, but no longer dying. Needs carrying out.
 var carrying: Fighter            ## a stable friend over your shoulder
 var carried_by: Fighter
+## Riding on the wagon: its seat, while they're aboard (JourneyLevel.climb_aboard).
+var aboard: CaravanWagon
+var seat_index := 0
 ## Held fast (MonsterMoves.hold): by whom (null for a web or chains), and how. holding: who this one holds.
 var held_by: Fighter
 var holding: Fighter
@@ -1711,6 +1714,10 @@ func _tick_timers(delta: float) -> void:
 
 func _move(delta: float) -> void:
 	sprinting = false
+	if is_instance_valid(aboard):  # sitting on the back of the wagon, going where it goes
+		global_transform = aboard.seat(seat_index)
+		velocity = Vector3.ZERO
+		return
 	if carried_by:
 		# Across their shoulders. The body lies along its own forward, so set it back by half its length.
 		rotation.y = carried_by.rotation.y + PI / 2.0

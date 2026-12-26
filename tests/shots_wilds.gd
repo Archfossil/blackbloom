@@ -75,6 +75,29 @@ func _views(level: JourneyLevel, id: String) -> void:
 			await _look(hero, cam, door * Vector3(0, 0, -1.5), placed.at.origin)
 			await shot("%s_5_side" % id)
 			break
+	for i in level.finds.size():
+		var lure: Node3D = level.finds[i].lure
+		var host := level.tiles[level.finds[i].tile]
+		var door := Stitcher.door(host, host.entry)
+		await _look(hero, cam, door * Vector3(0, 0, -6.0), lure.global_position)
+		cam.pitch = -0.05
+		await wait(0.4)
+		await shot("%s_6_lure_%s" % [id, level.finds[i].kind])
+		await _look(hero, cam, lure.global_position + (door.origin - lure.global_position).normalized() * 6.0, lure.global_position)
+		await shot("%s_7_find_%s" % [id, level.finds[i].kind])
+	level.climb_aboard(hero)
+	for k in range(1, level.heroes.size()):
+		level.climb_aboard(level.heroes[k])
+	await wait(0.5)
+	cam.yaw = level.wagon.global_basis.get_euler().y + 0.6
+	await wait(0.6)
+	await shot("%s_8_aboard" % id)
+	for k in level.heroes.size():
+		level.climb_down(level.heroes[k])
+	main._caravan_orders(level.player)
+	await wait(0.4)
+	await shot("%s_9_orders" % id)
+	main.resume()
 
 
 func _charts(level: JourneyLevel) -> void:

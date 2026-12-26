@@ -26,6 +26,7 @@ const PARTS := {
 	"treasure": ["_test_treasure", "_test_selling", "_test_packs"],
 	"journey": ["_test_journey_rules", "_test_journey_road"],
 	"wilds": ["_test_wilds", "_test_wilds_road", "_test_road_chart"],
+	"caravan": ["_test_road_finds", "_test_caravan_orders"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -5154,6 +5155,138 @@ func _test_road_chart() -> void:
 	await ticks(4)
 	screen = main._ui.get_child(-1)
 	check(screen.heading == "Woodcutters' Camp", "taking the road on turns the next card over")
+	main.queue_free()
+	await ticks(2)
+
+
+func _test_road_finds() -> void:
+	section("things off the road")
+	var place := JourneyLevel.TILES + "deadfall.tscn"
+	var kinds := {}
+	var steady := true
+	for seed_value in 16:
+		var ground := Wilds.plan(seed_value * 31, place, "forest")
+		var sides: Array = (ground.tiles as Array).filter(func(p: Stitcher.Placed) -> bool: return p.branch)
+		steady = steady and (ground.finds as Array).size() == sides.size()
+		var back := Wilds.plan(seed_value * 31, place, "forest", true)
+		steady = steady and (back.finds as Array).map(func(f: Dictionary) -> String: return f.kind) == (ground.finds as Array).map(func(f: Dictionary) -> String: return f.kind)
+		for f: Dictionary in ground.finds:
+			kinds[f.kind] = true
+	check(steady, "a find on every piece of side ground, the same both ways")
+	check(kinds.size() >= 5, "and several kinds of them (%s)" % ", ".join(kinds.keys()))
+
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 21, false)
+	await ticks(2)
+	var j := Run.journey
+	j.now = Journey.Hour.DAY
+	var level := await _road_card(main, "deadfall")
+	check(not level.finds.is_empty() and level.finds.all(func(f: Dictionary) -> bool: return is_instance_valid(f.lure) and f.has("mark")),
+		"each find has a lure to see from the road and somewhere to stop")
+	check((level.finds[0].lure as Node3D).get_child_count() > 1, "the lure is built")
+	var hero := level.heroes[0]
+	var forced := ["shrine", "traveller", "hermit", "den"]
+	var shrine := 0
+	level.finds[shrine].kind = "shrine"
+	hero.hp = hero.max_hp * 0.5
+	main._on_find(shrine, hero)
+	await ticks(1)
+	main._pause_menu.buttons[0][1].call()
+	await ticks(1)
+	check(hero.hp > hero.max_hp * 0.5 and j.taken.get("deadfall", []).has(int(level.finds[shrine].side)) and not level.finds[shrine].has("mark"),
+		"kneeling at the shrine heals, and it's found for good")
+	main.resume()
+	level.finds[shrine].kind = "traveller"
+	var coins := Run.coins
+	main._search_traveller(shrine, hero)
+	check(Run.coins > coins, "a dead traveller's pack has coin in it")
+	main.resume()
+	level.finds[shrine].kind = "den"
+	var packs := level.packs.size()
+	var beast := level.wake_den(shrine, hero)
+	check(level.packs.size() == packs + 1 and beast.members.size() == 1 and beast.state == Pack.State.HOSTILE, "a den's beast comes out fighting")
+	for m in beast.members:
+		m.take_damage(9999.0, hero)
+	await ticks(2)
+	var side := int(level.finds[shrine].side)
+	j.home = true
+	level = await _road_card(main, "deadfall")
+	var same: Dictionary = level.finds.filter(func(f: Dictionary) -> bool: return int(f.side) == side)[0]
+	check(not same.has("mark") and is_instance_valid(same.lure), "on the way home, what was found stays found")
+	main.queue_free()
+	await ticks(2)
+
+
+func _test_caravan_orders() -> void:
+	section("the Caravan's orders")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 21, false)
+	await ticks(2)
+	var j := Run.journey
+	j.now = Journey.Hour.DAY
+	var level := await _road_card(main, "crossroads_shrine")
+	var me: Fighter = level.player.fighter
+	var wagon := level.wagon
+	me.global_position = wagon.global_position + Vector3(20, 0.1, 0)
+	level.ask_orders(level.player)
+	await ticks(1)
+	check(main._pause_menu == null, "B away from the wagon gives it no orders")
+	me.global_position = wagon.global_position + Vector3(2.5, 0.1, 0)
+	level.ask_orders(level.player)
+	await ticks(1)
+	check(main._pause_menu != null and main._pause_menu.heading == "The Caravan", "a tap of B at the wagon: the Caravan's orders")
+	var labels: Array = main._pause_menu.buttons.map(func(e: Array) -> String: return e[0])
+	check(["Hold the wagon here", "Double time", "Climb aboard", "The road chart"].all(func(l: String) -> bool: return l in labels), "hold, double time, riding and the chart (%s)" % str(labels))
+	main._pause_menu.buttons[labels.find("Hold the wagon here")][1].call()
+	await ticks(1)
+	var at := wagon.along
+	await ticks(40)
+	check(j.held and wagon.along == at, "held, it waits even with everyone round it")
+	j.held = false
+	await ticks(40)
+	check(wagon.along > at, "told to roll on, it rolls")
+	j.double = true
+	check(is_equal_approx(wagon.pace(), CaravanWagon.PACE * CaravanWagon.DOUBLE_TIME), "Double Time is twice the pace")
+	await ticks(10)
+	check(j.hurried, "and the card is walked at Double Time")
+	level.climb_aboard(me)
+	await ticks(20)
+	check(is_instance_valid(me.aboard) and me.global_position.distance_to(wagon.seat(me.seat_index).origin) < 0.3, "aboard, you sit on the wagon and go where it goes")
+	var walker: Fighter = level.heroes[1]
+	var tired := walker.exhaustion
+	var rider_tired := me.exhaustion
+	main._note_card(level)
+	check(walker.exhaustion == tired + main.DOUBLE_TIME_COST and me.exhaustion == rider_tired, "Double Time tires those who walked, not those who rode")
+	j.double = false
+	var ids: Array[String] = ["wolf"]
+	level.set_on(ids, false)
+	level.threat.members[0].global_position = wagon.global_position + Vector3(6, 0.1, 6)
+	await ticks(3)
+	check(not is_instance_valid(me.aboard), "something hostile near: you jump down")
+	level.threat.members[0].take_damage(9999.0, me)
+	await ticks(3)
+
+	# Keep moving: a companion guides it while you go off the road.
+	main._choose_guide(level.player)
+	await ticks(1)
+	main._pause_menu.buttons[0][1].call()
+	await ticks(1)
+	var guide: Fighter = level.heroes[j.guide]
+	check(j.guide == 1 and level.guide_spot(guide) != Vector3.INF and level.guide_spot(me) == Vector3.INF, "a companion guides the wagon; your own hero never does")
+	for hero in level.heroes:
+		if hero != guide:
+			hero.global_position = wagon.global_position + Vector3(0, 0.1, 40)
+	guide.global_position = level.guide_spot(guide) + Vector3.UP * 0.1
+	at = wagon.along
+	await ticks(120)
+	check(wagon.along > at + 1.0 and guide.global_position.distance_to(wagon.global_position) < CaravanWagon.NEAR, "with everyone else off exploring, the guide keeps it rolling")
+	check(level.retreat_point().distance_to(wagon.global_position) < 4.0 and not level.retreat_leaves(), "Retreat on the road: back to the wagon, not out of the world")
 	main.queue_free()
 	await ticks(2)
 

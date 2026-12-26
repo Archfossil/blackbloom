@@ -75,6 +75,15 @@ var camp_here := false
 var hold := -1
 ## Torn up: a crewman and a horse lost, and it limps on at half pace until a camp mends it.
 var limping := false
+## The Caravan's orders, given at the wagon. guide: the party index of the companion who walks with it
+## and keeps it rolling, or -1. held: it waits where it is. double: Double Time, twice the pace.
+var guide := -1
+var held := false
+var double := false
+## The wagon went at Double Time on this card: everyone walking pays for it at the card's end.
+var hurried := false
+## What's been taken off the road, by card: the side pieces' finds already found.
+var taken := {}
 var rng := RandomNumberGenerator.new()
 
 ## Checks made since the dice tray last showed them, for it to show: [{label, dice: [[sides, value, kept]],
@@ -333,6 +342,7 @@ func draw() -> String:
 	behind.append(id)
 	done.clear()
 	camp_here = false
+	hurried = false
 	known = maxi(known - 1, 0)
 	helped = share_road
 	share_road = false

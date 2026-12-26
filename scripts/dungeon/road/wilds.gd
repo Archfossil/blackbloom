@@ -49,6 +49,11 @@ static func plan(seed_value: int, place: String, card_look: String, back := fals
 	if ends.size() == 2:
 		tiles.remove_at(chain.size() + (0 if back else 1))  # only the camp ahead is built
 		camp_at = chain.size()
+	# Something to find on each piece of side ground: [{tile, side, kind}], side counting the pieces in order.
+	var finds: Array = []
+	for i in tiles.size():
+		if tiles[i].branch:
+			finds.append({"tile": i, "side": finds.size(), "kind": RoadFinds.pick(rng, card_look)})
 	if back:
 		var road := tiles.slice(0, chain.size())
 		road.reverse()
@@ -59,7 +64,7 @@ static func plan(seed_value: int, place: String, card_look: String, back := fals
 		for i in road.size():
 			tiles[i] = road[i]
 		event = chain.size() - 1 - event
-	return {"tiles": tiles, "chain": chain.size(), "event": event, "camp": camp_at}
+	return {"tiles": tiles, "chain": chain.size(), "event": event, "camp": camp_at, "finds": finds}
 
 
 ## A camp clearing at each end of the road, entered by its DoorS, or [] if one won't fit.

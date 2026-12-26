@@ -876,6 +876,27 @@ The Journey becomes a big part of play instead of a short stop between town and 
 - **The wagon's ring.** A gold band on the ground 15 m round the wagon shows how near a hero has to be to keep it rolling: bright while it rolls, faint while it waits.
 - **Softer air.** The road's and the town's ambience were rebuilt to sit under a headset: low wind, leaves and a distant bird on the road, a wordless murmur and a far-off hammer in town, both a little quieter than the dungeon's.
 
+## Rulings (2026-12-26, things off the road and the Caravan's orders)
+
+- **Lures.** Every piece of side ground has something tall on it to see over the hedges from the road, the way a weenie draws you through a park: a lone white tree, crows circling, a standing stone, a dead tree, a curl of smoke, a tall rock, a torn flag on a pole, a broken tower. Each says roughly what's there.
+- **Finds** (`RoadFinds`), one on each piece of side ground, picked from the card's seed and weighted by its country (more herbs and dens in Forest, more shrines and vantage rocks in Fields). Found is found for good, on the way home too.
+  - *Herb patch:* INT (Survival), DC 10: two Low Affinity Materials (Body, Toxic, Earth or Air), or one Junk on a fail.
+  - *Dead traveller:* 2 to 12 coin and a piece of low Treasure.
+  - *Wayside shrine:* everyone heals a quarter of their health, and their dread lifts.
+  - *Beast den:* a lone beast comes out fighting: a wolf in the woods, a giant rat in the fields.
+  - *Hermit:* buy 10 Camp Supplies for 5 coin, or ask what's down the road (the next card, named).
+  - *Vantage rock:* STR (Athletics), DC 10: the next card's suit, as reading the land; a fall hurts.
+  - *Abandoned camp:* 10 to 20 Camp Supplies, and a 35% chance of a snare (PER (Awareness), DC 12).
+  - *Ruin cache:* PER (Awareness), DC 13: two pieces of low Treasure, or a falling stone and one.
+- **The Caravan's orders.** A tap of B within about 3.5 m of the wagon, with nothing hostile near, opens them. Elsewhere B is as before.
+  - *Keep moving*, then *Who guides us?*: a companion the AI holds walks beside the wagon, keeps it rolling and fights whatever comes within 7 m of it, so the rest of you can go off the road. A player guides by walking with it. *Nobody* puts it back to rolling with whoever walks beside it.
+  - *Hold the wagon here* / *Roll on.*
+  - *Double time* / *Normal pace:* twice the pace. Everyone who walked any of the card at Double Time takes 1 Exhaustion at its end; anyone riding at the end doesn't.
+  - *Climb aboard* / *Climb down*, and *Everyone aboard* / *Everyone down* for the companions. Riders count as walking with it. They can't fight from up there, and they jump down when anything hostile comes near (or, for a player, as soon as they move off).
+  - *The road chart* (its hold-to-look mark on the wagon is gone: it lives here now).
+- **Retreat on the road** goes back to the wagon, inside its ring, and never leaves the area.
+- **Still to come:** Break Rank and the survival afterwards, built on Lost (phase c).
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -940,5 +961,5 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - Rituals: Disenchant Magic Item (no magic items yet), finding ritual books as treasure, and copying rituals into books or onto scrolls. The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose) and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
 - Town: Quarters between Terms, Promotions at Work, a Temple's Caretaker for Recovery, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.
-- The Journey (being rebuilt in phases, see its Rulings): getting Lost between cards, footpaths and side roads, finds and encounters. Also the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf, The Thing in the Wolfswood and the Unicorn, the Grove's mana for druids, a Negotiator recruiting travellers as crew, Wayfarers turning hostile, Officers who are Followers, upgrades, Convoys, crew loss, and the biome decks beyond the River Road's three cards.
+- The Journey (being rebuilt in phases, see its Rulings): getting Lost between cards, Break Rank and the survival after it, footpaths and side roads, and more finds and encounters. Also the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf, The Thing in the Wolfswood and the Unicorn, the Grove's mana for druids, a Negotiator recruiting travellers as crew, Wayfarers turning hostile, Officers who are Followers, upgrades, Convoys, crew loss, and the biome decks beyond the River Road's three cards.
 - Balance (2026-12-21): an AI party of four wins 10 runs of the endless dungeon in 12. The barrow (2026-12-22, starting at Tension 40) is easier: 12 in 12, and 11 in 12 if they arrive late (Tension 60, a patrol due). Fernhollow's cellar too: 8 in 8, and 4 in 4 late. Every loss in the endless dungeon is in the last node. Small samples, the same seed can end differently, and an AI party isn't a player.

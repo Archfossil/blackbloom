@@ -214,6 +214,21 @@ func worry_wagon(_beast: Fighter) -> void:
 	pass
 
 
+## Where a companion told to Retreat goes: the way in, here; the wagon, on the road.
+func retreat_point() -> Vector3:
+	return entrance_point()
+
+
+## Whether a firm Retreat leaves the place altogether. On the road there's nowhere to leave to.
+func retreat_leaves() -> bool:
+	return true
+
+
+## Where a companion guiding the wagon walks, or INF if they aren't (JourneyLevel).
+func guide_spot(_f: Fighter) -> Vector3:
+	return Vector3.INF
+
+
 func _arrive() -> void:
 	if Run.approach == Run.Approach.BACK_WAY and not _assaulted and not crawlways.is_empty():
 		_come_the_back_way()

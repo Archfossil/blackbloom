@@ -12,6 +12,10 @@ signal landmark_requested(what: String, hero: Fighter)
 signal road_end
 ## A hero held the wagon's chart mark.
 signal chart_requested
+## A tap of B at the wagon: the Caravan's orders, for whoever asked.
+signal orders_requested(who: PlayerController)
+## A hero reached something off the road. index: which of `finds`.
+signal find_requested(index: int, hero: Fighter)
 
 const TILES := "res://scenes/tiles/road/"
 const RAIDERS: Array[String] = ["giant_rat", "giant_rat", "giant_rat", "giant_rat"]
@@ -31,6 +35,11 @@ var _on: RoadMark
 ## On a stitched leg: which of `tiles` is the card's own place, and the camp clearing past the far end (-1: none).
 var _event := 0
 var _camp_at := -1
+## Things off the road: [{tile, side, kind, mark, lure}], from Wilds.plan.
+var finds: Array = []
+var _spinning: Array[Node3D] = []
+## The card this ground belongs to, even once it's a camp.
+var ground_card := ""
 
 
 static func open_leg(id: String) -> JourneyLevel:
@@ -97,6 +106,8 @@ func _lay_out() -> Array[Stitcher.Placed]:
 	info.chain = ground.chain
 	_event = ground.event
 	_camp_at = ground.camp
+	ground_card = card
+	finds = (ground.finds as Array).duplicate(true)
 	return ground.tiles
 
 
@@ -127,6 +138,148 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if mirror and stitched() and card != "camp" and Run.journey and Run.journey.camp_here and ready_to_play:
 		make_camp_here()
+	for spin in _spinning:
+		spin.rotation.y += delta * 0.6
+	_mind_the_riders()
+
+
+# --- Orders at the wagon ---
+
+const ORDERS_REACH := 3.5          ## how near the wagon a tap of B gives it orders
+
+
+## A tap of B: if they're at the wagon and nothing's coming, the Caravan's orders.
+func ask_orders(who: PlayerController) -> void:
+	if wagon == null or who.fighter == null or not who.fighter.is_up():
+		return
+	var at := wagon.global_position
+	var here := who.fighter.global_position
+	if Vector2(here.x - at.x, here.z - at.z).length() > ORDERS_REACH + 1.8 or wagon._fight_near():
+		return
+	orders_requested.emit(who)
+
+
+## Where the guide walks: beside the wagon, a little behind its middle. INF for anyone else, a player's
+## hero, or with no road to go along.
+func guide_spot(f: Fighter) -> Vector3:
+	var j := Run.journey
+	if j == null or j.guide < 0 or j.guide >= heroes.size() or heroes[j.guide] != f or wagon == null:
+		return Vector3.INF
+	if players.any(func(p: PlayerController) -> bool: return p.fighter == f):
+		return Vector3.INF  # a player guides by walking with it
+	return _ground(wagon.global_transform * Vector3(-2.2, 0, 1.0))
+
+
+## Retreat on the road: back to the wagon, inside its ring.
+func retreat_point() -> Vector3:
+	return _ground(wagon.global_transform * Vector3(2.2, 0, 1.5)) if wagon else entrance_point()
+
+
+func retreat_leaves() -> bool:
+	return false
+
+
+# --- Riding on the wagon ---
+
+func riders() -> Array[Fighter]:
+	var out: Array[Fighter] = []
+	for hero in heroes:
+		if is_instance_valid(hero.aboard):
+			out.append(hero)
+	return out
+
+
+## Up onto the back of the wagon: they sit on the tailboard or the sides and go where it goes.
+func climb_aboard(hero: Fighter) -> void:
+	if wagon == null or is_instance_valid(hero.aboard) or not hero.is_up():
+		return
+	if Mounts.riding(hero):
+		Mounts.dismount(hero)
+	var taken: Array[int] = []
+	for rider in riders():
+		taken.append(rider.seat_index)
+	var seat := 0
+	while seat in taken:
+		seat += 1
+	hero.seat_index = seat
+	hero.aboard = wagon
+	hero.add_collision_exception_with(wagon)
+	hero.target = null
+
+
+func climb_down(hero: Fighter) -> void:
+	if not is_instance_valid(hero.aboard):
+		return
+	hero.aboard = null
+	hero.remove_collision_exception_with(wagon)
+	var side := 1.0 if hero.seat_index % 2 == 0 else -1.0
+	hero.global_position = _ground(wagon.global_transform * Vector3(2.0 * side, 0, 2.6)) + Vector3.UP * 0.05
+
+
+## Everyone gets down when a fight comes near, or when a player pushes off.
+func _mind_the_riders() -> void:
+	if wagon == null:
+		return
+	var danger := wagon._fight_near()
+	var guide := Run.journey.guide if Run.journey else -1
+	for hero in riders():
+		var pushed := players.any(func(p: PlayerController) -> bool: return p.fighter == hero and hero.intent.move.length() > 0.6)
+		var guiding := guide >= 0 and guide < heroes.size() and heroes[guide] == hero
+		if danger or pushed or guiding or not hero.is_up():
+			climb_down(hero)
+			if danger:
+				Events.feature_used.emit(hero, hero, "Jumps down", Color("d9cfc0"))
+
+
+# --- Things off the road ---
+
+func _spawn_finds() -> void:
+	var taken: Array = Run.journey.taken.get(ground_card, []) if Run.journey else []
+	for i in finds.size():
+		var find: Dictionary = finds[i]
+		var placed: Stitcher.Placed = tiles[find.tile]
+		var spot: Transform3D = placed.node.spot("Find1") if placed.node.has_node("Find1") else placed.at
+		var lure := RoadFinds.lure(find.kind, burns_light())
+		add_child(lure)
+		lure.global_transform = Transform3D(spot.basis, _ground(spot.origin))
+		_spinning.append(lure.get_meta("spin"))
+		find.lure = lure
+		if int(find.side) in taken:
+			continue  # found already, on the way out
+		var mark := RoadMark.new()
+		mark.words = RoadFinds.DATA[find.kind].words
+		mark.radius = 3.0
+		mark.on_use = func(hero: Fighter) -> void: find_requested.emit(i, hero)
+		add_child(mark)
+		mark.global_position = _ground(spot.origin + (placed.at.origin - spot.origin).normalized() * 1.6)
+		find.mark = mark
+
+
+## A find dealt with: it stays dealt with, on the way home too.
+func take_find(index: int) -> void:
+	var find: Dictionary = finds[index]
+	if Run.journey:
+		if not Run.journey.taken.has(ground_card):
+			Run.journey.taken[ground_card] = []
+		if not int(find.side) in Run.journey.taken[ground_card]:
+			Run.journey.taken[ground_card].append(int(find.side))
+	if find.has("mark") and is_instance_valid(find.mark):
+		find.mark.queue_free()
+	find.erase("mark")
+
+
+## Where a find is.
+func find_spot(index: int) -> Vector3:
+	return (finds[index].lure as Node3D).global_position
+
+
+## The den's beast wakes and comes out at whoever looked in.
+func wake_den(index: int, hero: Fighter) -> Pack:
+	var id: String = RoadFinds.DEN_BEAST[Wilds.look(ground_card)]
+	var ids: Array[String] = [id]
+	var pack := _make_pack(Enemies.DATA[id].race, ids, [find_spot(index) + Vector3(0.0, 0.0, 0.8)])
+	pack.turn_hostile(hero)
+	return pack
 
 
 ## A card's leg, stitched from the wild kit; not a camp or a town.
@@ -226,9 +379,9 @@ const WAGON_START := 8.0
 
 func _spawn_props() -> void:
 	wagon = CaravanWagon.new()
+	wagon.level = self
 	add_child(wagon)
 	if stitched():
-		wagon.level = self
 		wagon.road = Wilds.way(tiles, info.chain)
 		wagon.set_along(WAGON_START)
 		var to_place := 0.0  # the road's length up to where the card's place begins
@@ -244,13 +397,9 @@ func _spawn_props() -> void:
 		wagon.hold_at = maxf(to_place + HOLD_INTO, WAGON_START)
 	else:
 		wagon.global_transform = tiles[0].node.spot("Wagon")
-	var chart := RoadMark.new()  # the chart is kept in the wagon
-	chart.words = "Hold to look at the road chart"
-	chart.radius = 2.4
-	chart.on_use = func(_hero: Fighter) -> void: chart_requested.emit()
-	wagon.add_child(chart)
-	chart.position = Vector3(1.4, 0, 1.2)
 	_spawn_horses()
+	if stitched():
+		_spawn_finds()
 	match card:
 		"waystone":
 			_mark("Stone", "read", "Hold to read the marks on the stone")
