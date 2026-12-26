@@ -1035,6 +1035,8 @@ func travel_on() -> void:
 
 # --- Side roads and footpaths ---
 
+const SIGN_SEEN := 20.0          ## metres: the fingerpost's lettering can be read from this close
+const SIGN_FADE := 4.0           ## and fades out over this much further
 const POST_IN := 1.6               ## the fingerpost: this far inside the side road's end
 const FOOTPATH_POST := Vector3(1.9, 0, 1.0)  ## a footpath's marker post, beside its opening on the road
 
@@ -1106,12 +1108,14 @@ func _build_fingerpost() -> void:
 	var label := Label3D.new()
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.text = "\n".join(ways)
-	label.font_size = 36
-	label.fixed_size = true
-	label.pixel_size = 0.0012
-	label.outline_size = 10
+	# Lettering on the post, read from the road nearby: hidden by what stands in front, gone past SIGN_SEEN.
+	label.font_size = 48
+	label.pixel_size = 0.008
+	label.outline_size = 12
 	label.modulate = Color("e8dcc0")
-	label.no_depth_test = true
+	label.visibility_range_end = SIGN_SEEN
+	label.visibility_range_end_margin = SIGN_FADE
+	label.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	post.add_child(label)
 	label.position = Vector3(0, 4.0, 0)
 	post.set_meta("label", label)
