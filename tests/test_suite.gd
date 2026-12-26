@@ -5599,8 +5599,8 @@ func _test_side_roads() -> void:
 	check(j.side_offer.size() == 2 and level.marks.has("post") and j.side_offer.all(func(id: String) -> bool:
 		return str(level.marks.post.get_meta("label").text).contains(JourneyCards.DATA[id].name)), "its arms name the two side paths")
 	var lettering: Label3D = level.marks.post.get_meta("label")
-	check(not lettering.no_depth_test and not lettering.fixed_size and lettering.visibility_range_end == JourneyLevel.SIGN_SEEN,
-		"read only near the post, and never through trees and walls")
+	check(not lettering.fixed_size and lettering.visibility_range_end == JourneyLevel.SIGN_SEEN,
+		"read only near the post, not from across the map")
 	var trodden := false
 	for placed in level.tiles:
 		if placed.branch:

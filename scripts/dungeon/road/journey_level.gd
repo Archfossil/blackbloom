@@ -1108,7 +1108,7 @@ func _build_fingerpost() -> void:
 	var label := Label3D.new()
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.text = "\n".join(ways)
-	# Lettering on the post, read from the road nearby: hidden by what stands in front, gone past SIGN_SEEN.
+	# Lettering on the post, read from the side road: never cut by the leaves round it, gone past SIGN_SEEN.
 	label.font_size = 48
 	label.pixel_size = 0.008
 	label.outline_size = 12
@@ -1116,8 +1116,9 @@ func _build_fingerpost() -> void:
 	label.visibility_range_end = SIGN_SEEN
 	label.visibility_range_end_margin = SIGN_FADE
 	label.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	label.no_depth_test = true
 	post.add_child(label)
-	label.position = Vector3(0, 4.0, 0)
+	label.position = Vector3(0, 3.7, 0)
 	post.set_meta("label", label)
 	marks.post = post
 
