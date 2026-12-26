@@ -618,7 +618,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 8. Made at a rest: Honey-Keeper turns a supply into a pot of honey, eaten as a button for 1d6 + level ×8 health.
 9. Snatch takes 1d6 coin from a foe that dodges or blocks you, once between places secured; not beasts, the undead or Nemeses.
 10. Counsel gives a friend advantage on a CHA or WIS check, once between camps; Seize the Day rerolls a failed check once between camps.
-- **Waiting:** Dead Drops (the Inquisitor lifestyle), Moon Pestle (alchemy). Patchwork Frame came in with Hit Dice, Lucky Break with Luck, Bear Hug with grappling, Grove Rites and Moonlit Rite with rituals, Born in the Saddle and Mounted Raider with mounts.
+- **Waiting:** Dead Drops (the Inquisitor lifestyle). Patchwork Frame came in with Hit Dice, Lucky Break with Luck, Bear Hug with grappling, Grove Rites and Moonlit Rite with rituals, Born in the Saddle and Mounted Raider with mounts, Moon Pestle with alchemy.
 - **Calls made in building:** Survivor's forest is a Forest card on the road; Seize the Day rerolls by itself on a failure; Counsel is spent from the party, on the road and in town.
 - **Also built:** heroes can be deleted from the roster, from the hero picker, with a confirmation.
 
@@ -726,6 +726,25 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 13. Left out: other saddles and gear, mounted bandits, flying mounts, and Equine Shifter or centaur riders.
 - **Builds:** The horse's health carries from area to area until a night's rest heals it. The Outrider's look happens once a day, on the day's first leg.
 
+## Rulings (2026-12-25, alchemy and Affinity Materials)
+
+1. Affinity Materials come in: pack items, one square, with the wiki's affinity and quality. Every counter buys them at Base Price. Each monster's Spoils Harvest line is imported (what it can be cut for, and the best quality).
+2. Harvesting: after a fight, hold interact over a slain foe for 3 s. PER (Harvesting): under 10 Junk, 10 Low, 15 Good, 20 High, 25 Amazing, never past the monster's best. Once a body; one affinity at random when it lists two. Anyone can try; companions don't.
+3. Recipes are ours, one material each, its Base Price half the potion's price: Minor Healing Potion (level 1, Body Junk, 10 coin, heals d8 ×8), Antidote (level 1, Toxic Junk, 15 coin, clears poison and keeps it off a minute), Draught of Night Eyes (level 2, Umbra Low, 50 coin, Darkvision for ten minutes), Healing Potion (level 3, Body Low, 50 coin, 2d8 + 2 ×8), Spirit Ward (level 3, Spirit Good, 100 coin, resist Soul and Curse a minute).
+4. The Alchemy Kit: 25 coin at the outfitter, one square, never used up. Brewing and oils need one in the pack.
+5. Brew Potion is at the fire's Rituals for anyone Trained in Alchemy, no Ritualist or Source needed. An hour, so a road camp's alone. No roll; no higher than your level; as many as you have materials for.
+6. Moon Pestle: two doses from one material.
+7. The outfitter sells only Minor Healing Potions and Antidotes; the rest are brewed. Materials can't be bought.
+8. Weapon Oils (Trained in Alchemy, a kit): out of a fight, lay a Low or better material on the weapon in hand in the backpack. The next hit adds its Empower dice (×8) of its type and the affinity's effect, adapted: Air shoves, Arcane leaves the foe open, Body heals you, Cold slows, Earth gives extra health, Electric stops parrying, Fire burns, Holy steadies friends near the foe, Metal's damage counts twice, Mind muddles, Radiant stops hiding, Realm steps you back, Sonic staggers, Spirit deals Soul, Toxic poisons, Umbra stops healing, Void drags, Water knocks down.
+9. Reagents for casters come next.
+10. Drink: a button laid out at a rest, on the bar by itself while there's a potion in the pack. A second's work, no swinging or dodging. An Antidote when poisoned, else the smallest healing potion that will do; out of a fight, a Draught of Night Eyes or Spirit Ward too.
+11. Companions drink a healing potion below a third of their health, and an Antidote when poisoned.
+12. Holding interact beside a fallen friend with a healing potion pours it in: they get up with its healing.
+13. Start a Volatile Reaction: a free Smoke Pellet a road camp (anyone can throw one). Neutralize Toxins: the first spore trap of a node is harmless to an alchemist with a kit. Purify Water and Identify Poisons stay words.
+14. Out: Crafting and Enchantments, what monsters Carry, the Alchemy lifestyle, Cultivate Ingredients, the Herbalist, syringes and mutagens.
+15. In play: Moon Pestle, and the Assassin's Tools of the Trade.
+- **Builds:** Poisoned now means something: blows a fifth weaker (the wiki's disadvantage on every d20), and spore traps poison. "Night Eyes" is already a heritage trait, so the potion is the Draught of Night Eyes, giving the trait's sight. The Antidote's 15 coin is three times its Junk material, not twice. An oil carries from node to node until it's used, as do a potion's minutes. A guest online can't oil a weapon from their own backpack yet.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -786,9 +805,10 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class) and Hybrid Class (with levels past 5). Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. A fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
 - Heritage traits still tagged "not in yet": those waiting on the Inquisitor lifestyle and alchemy.
+- Alchemy: Reagents (next), Crafting and Enchantments with materials, the Alchemy lifestyle, Cultivate Ingredients, the Herbalist crew post, blade poisons.
 - Mounts: saddles and other gear, mounted foes, flying mounts, Equine Shifter or centaur riders, and horses in dungeons (left out on purpose).
-- Rituals: Beast Messenger, Skyreading, Disenchant Magic Item, Leyline Passage, Brew Potion (with alchemy), ritual books (a Wizard performing from the spellbook; the Ritualist buys a ritual outright). The Stone Warden doesn't leave holes in the walls it comes through.
-- Treasure: the Treasure Limit (150 a level per Term: left out on purpose), Affinity Materials and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
+- Rituals: Beast Messenger, Skyreading, Disenchant Magic Item, Leyline Passage, ritual books (a Wizard performing from the spellbook; the Ritualist buys a ritual outright). The Stone Warden doesn't leave holes in the walls it comes through.
+- Treasure: the Treasure Limit (150 a level per Term: left out on purpose) and Faction Standing. The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
 - Town: Quarters between Terms, Promotions at Work, a Temple's Caretaker for Recovery, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Faction Standing lost on a failed job, and owning a wagon (Holdings). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.
 - The Journey: the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf, The Thing in the Wolfswood and the Unicorn, the Grove's mana for druids, a Negotiator recruiting travellers as crew, Wayfarers turning hostile, Officers who are Followers, upgrades, Convoys, crew loss, and the biome decks beyond the River Road's three cards. Tend isn't a camp task yet: a night's rest heals everyone anyway.
 - Balance (2026-12-21): an AI party of four wins 10 runs of the endless dungeon in 12. The barrow (2026-12-22, starting at Tension 40) is easier: 12 in 12, and 11 in 12 if they arrive late (Tension 60, a patrol due). Fernhollow's cellar too: 8 in 8, and 4 in 4 late. Every loss in the endless dungeon is in the last node. Small samples, the same seed can end differently, and an AI party isn't a player.

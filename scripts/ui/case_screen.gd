@@ -309,6 +309,9 @@ func put(id: String) -> void:
 				return
 			_into_grid(case if bits[0] == "c" else ground, Vector2i(int(bits[1]), int(bits[2])), bits[0])
 		"s":
+			if held.kind == "material" and bits[1] == "main":
+				_oil()
+				return
 			if not Items.fits_slot(held, bits[1]):
 				_note = "%s isn't worn there" % Items.name_of(held)
 				return
@@ -327,6 +330,25 @@ func put(id: String) -> void:
 				_note = "No room for another"
 			else:
 				held = {}
+	Sfx.play("tick")
+
+
+## A material laid on the weapon in hand: worked into an oil (Alchemy), and used up.
+func _oil() -> void:
+	var hero: Fighter = level.heroes[who]
+	if remote:
+		_note = "Oil a weapon on the host's screen for now"
+		return
+	if _case().in_slot("main").is_empty():
+		_note = "There's no weapon in hand to oil"
+		return
+	var why := Alchemy.can_oil(hero, held)
+	if why:
+		_note = why
+		return
+	Alchemy.oil(hero, held)
+	_note = "%s: the next hit carries it" % held.name
+	held = {}
 	Sfx.play("tick")
 
 

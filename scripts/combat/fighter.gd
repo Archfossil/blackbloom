@@ -119,6 +119,7 @@ var galloping := false
 var charge_run := 0.0            ## metres ridden straight on: the Lance
 var charge_dir := Vector3.ZERO
 var moved_recent := 0.0          ## metres in about the last second: Mounted Raider
+var oil := {}                    ## a Weapon Oil on the weapon in hand (Alchemy): {affinity, quality}, until the next hit
 ## A Follower who fights (Followers): their entry in Run.crew.followers, shared, so Loyalty lands there. {} for anyone else.
 var follower := {}
 var lurking := false             ## looks like a stain on the floor. Nobody can see it, so nobody can aim at it.
@@ -851,6 +852,8 @@ func _start(next: Attack) -> void:
 		attack.damage *= Spells.DROPPED
 	if has_effect("blinded"):
 		attack.damage *= 0.5  # Throw Grit
+	if has_effect("poison"):
+		attack.damage *= Alchemy.POISONED  # Poisoned: disadvantage on everything
 	if has_effect("cheap_shot"):
 		effects.erase("cheap_shot")
 		attack.damage *= 0.5  # Cheap Shot: the next blow
@@ -1097,6 +1100,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	Materials.struck(self, source, swing)  # Stormglass
 	Talents.landed(source, self, swing)  # Slasher, Bludgeoner
 	Heritage.landed(source, self, swing, before - hp)  # knockdowns, Venom, bites; Crystal Flash, Infernal Wrath
+	Alchemy.oiled(source, self, swing)  # a Weapon Oil
 	Beasts.coordinated(source, self)  # Coordinated Hunt
 	if source.data.has("drains") and faction == Faction.PARTY:
 		_drain(source, swing, before - hp)
@@ -1400,6 +1404,8 @@ func type_share(type: String, source: Fighter) -> float:
 		return 0.0
 	if type in data.get("vulnerable", []):
 		return 2.0
+	if Alchemy.warded(self, type):
+		return 0.5  # Spirit Ward
 	if (type in data.get("resists", []) or type in Materials.resists(self) or type in Heritage.resists(self)) and not has_effect("silvered") and not Talents.pierces(source, type) and not (source and source.singled_out == self and ClassFeatures.slays(source, self)):
 		return 0.5  # the Monster Slayer's mark ignores it
 	return 1.0
@@ -1523,8 +1529,8 @@ func heal(amount: float) -> void:
 
 
 func add_effect(effect: String, seconds: float) -> void:
-	if Heritage.immune(self, effect):
-		return  # Fey Ancestry's sleep, a mutation's
+	if Heritage.immune(self, effect) or Alchemy.blocks(self, effect):
+		return  # Fey Ancestry's sleep, a mutation's; an Antidote
 	seconds *= Heritage.shorter(self, effect)  # advantage on saves against it
 	if effect != "grabbed":  # holds: MonsterMoves.hold
 		if not has_effect(effect) and Talents.shrugs(self, effect):

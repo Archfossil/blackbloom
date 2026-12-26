@@ -155,7 +155,7 @@ const IN_PLAY: Array[String] = [
 	"Borderlander", "Velvet Glove", "Slow Metabolism", "Glutton", "Photosynthesis", "Harvest Hands", "Carrion Stomach",
 	"Huddle", "Overgrowth", "Many Masks", "Sworn", "Warding Charm", "Lingering Essence", "Forest Walker", "Star Navigator",
 	"Stone Speaker", "Survivor", "Honey-Keeper", "Tinker", "Snatch", "Patchwork Frame", "Lucky Break", "Bear Hug",
-	"Grove Rites", "Moonlit Rite", "Born in the Saddle", "Mounted Raider",
+	"Grove Rites", "Moonlit Rite", "Born in the Saddle", "Mounted Raider", "Moon Pestle",
 ]
 const WORDS: Array[String] = [
 	"Climber", "Mimicry", "Green Speech", "Trance", "Word-Bound", "Trunk", "Long Memory", "Swimmer",
@@ -447,6 +447,8 @@ static func dark_fill(f: Fighter) -> float:
 static func sees_in_dark(f: Fighter) -> bool:
 	if has(f, "Sunlit"):
 		return false  # the Apollo dwarf traded it for the sun
+	if f.has_effect("night_eyes"):
+		return true  # a Draught of Night Eyes
 	for name in ["Darkvision", "Night Eyes", "Star-Sight", "Superior Darkvision", "Deathless Nature", "Silvery Sight"]:
 		if has(f, name):
 			return true

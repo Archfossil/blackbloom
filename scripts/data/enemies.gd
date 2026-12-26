@@ -279,6 +279,8 @@ static func _build(entry: Dictionary) -> Dictionary:
 	out["atk"] = int(stats.atk)
 	for reaction: String in ["vulnerable", "resists", "immune"]:
 		out[reaction] = stats.get(reaction, [])
+	out["harvest"] = stats.get("harvest", [])  # its Spoils: Affinity Materials (Alchemy)
+	out["harvest_best"] = stats.get("harvest_best", "Junk")
 	return out
 
 

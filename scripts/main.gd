@@ -2767,6 +2767,18 @@ func _trade(buyer: String, note := "") -> void:
 			_trade.call_deferred(buyer, "Sold: %s, for %d." % [find.name, price])])
 	if Run.finds.is_empty():
 		lines.append("You have no Treasure to sell.")
+	for i in Run.party.size():
+		if not Run.party[i].alive:
+			continue
+		for item: Dictionary in (Run.party[i].case as Backpack).items():
+			if item.kind != "material":
+				continue
+			var price := Treasure.base_price(item.quality)  # useful to everyone: Base Price at any counter
+			entries.append(["Sell %s (%s Affinity Material) from %s's pack for %d" % [item.name, item.affinity, Run.party[i].data.name, price], func() -> void:
+				Run.remove_find(item)
+				Run.coins += price
+				Sfx.play("coin")
+				_trade.call_deferred(buyer, "Sold: %s, for %d." % [item.name, price])])
 	if buyer == Factions.MARKET:
 		entries.append(["Sell gear", _sell_gear.bind("")])
 		entries.append(["Buy treats for beasts", _treats.bind("")])
@@ -2997,6 +3009,7 @@ func _outfitter(note := "") -> void:
 			var sheet := CharacterSheet.from_dict(Run.party[i].data.sheet)
 			entries.append(["Arms and armour for %s (%s)" % [sheet.name, sheet.job], _arms.bind(i, "")])
 	entries.append(["Ritual scrolls", _scroll_shop.bind("")])
+	entries.append(["Potions and the Alchemy Kit", _apothecary.bind("")])
 	for i in Run.party.size():
 		if Run.party[i].alive and Run.party[i].data.has("sheet") and not Rituals.for_sale(Run.party[i].data.sheet).is_empty():
 			entries.append(["Ritual books for %s (Ritualist)" % Run.party[i].data.name, _ritual_books.bind(i, "")])
@@ -3032,6 +3045,35 @@ func _scroll_shop(note: String) -> void:
 				{"road": "road", "dungeon": "dungeon", "any": "road or dungeon"}[r.where], r.coin]])
 	entries.append(["Back", _outfitter.bind("")])
 	_ask("Ritual scrolls", lines, entries, _outfitter.bind(""))
+
+
+## The outfitter's shelf of potions (Alchemy.SOLD) and Alchemy Kits. The rest have to be brewed.
+func _apothecary(note: String) -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("Minor Healing Potions and Antidotes on the shelf; anything stronger, you brew yourself from Affinity Materials, Trained in Alchemy with a kit. You have %d coin." % Run.coins)
+	var stock: Array = [[Alchemy.kit(), Alchemy.KIT_PRICE]]
+	for id in Alchemy.SOLD:
+		stock.append([Alchemy.potion(id), int(Alchemy.POTIONS[id].price)])
+	var entries: Array = []
+	for pair: Array in stock:
+		var item: Dictionary = pair[0]
+		var price := _cost(int(pair[1]))
+		entries.append(["%s (%d coin)" % [item.name, price], func() -> void:
+			if Run.coins < price:
+				_apothecary.call_deferred("You can't pay for that.")
+				return
+			var who := _spread(item.duplicate())
+			if who < 0:
+				_apothecary.call_deferred("There's no room for it in anyone's pack.")
+				return
+			Run.coins -= price
+			Sfx.play("coin")
+			_apothecary.call_deferred("Bought: %s, in %s's pack." % [item.name, Run.party[who].data.name]),
+			"[color=#d8b65a]%s[/color]\n%s" % [item.name, Alchemy.describe(item)]])
+	entries.append(["Back", _outfitter.bind("")])
+	_ask("Potions", lines, entries, _outfitter.bind(""))
 
 
 ## The Ritualist buys a ritual book and masters what's in it.
@@ -4502,7 +4544,7 @@ func _ritual_place() -> String:
 
 ## The fire's Rituals entry, when anyone here knows a ritual for this kind of camp or carries a scroll of one.
 func _ritual_entries(back: Callable) -> Array:
-	if _ritual_options().is_empty():
+	if _ritual_options().is_empty() and _alchemy_options().is_empty():
 		return []
 	return [["Rituals", _rituals.bind(back, "")]]
 
@@ -4545,8 +4587,67 @@ func _rituals(back: Callable, note: String) -> void:
 			entries.append(["%s  (%s)" % [label, why], _rituals.bind(back, why), about])
 		else:
 			entries.append([label, _begin_ritual.bind(who, id, scroll, back), about])
+	for option: Array in _alchemy_options():
+		entries.append([option[0], func() -> void:
+			var said: String = option[1].call()
+			_rituals.call_deferred(back, said), option[2]])
 	entries.append(["Back", back])
 	_ask("Rituals", lines, entries, back)
+
+
+# --- Alchemy, at a road camp's fire ---
+
+## Brew Potion (an hour, so a road camp's alone) and Start a Volatile Reaction, for everyone Trained in
+## Alchemy with a kit in their pack: [label, what it does (returns the line), about].
+func _alchemy_options() -> Array:
+	var out: Array = []
+	if _ritual_place() != "road" or _level == null:
+		return out
+	for i in mini(_level.heroes.size(), Run.party.size()):
+		var member: Dictionary = Run.party[i]
+		if not member.alive or _level.heroes[i].state == Fighter.State.DEAD:
+			continue
+		var pack: Backpack = member.case
+		var name: String = member.data.name
+		var made := Alchemy.doses(member.data)
+		for pair: Array in Alchemy.brewable(member.data, pack):
+			var id: String = pair[0]
+			var r: Dictionary = Alchemy.POTIONS[id]
+			var stuff := Alchemy.brew_with(id, pack)
+			out.append(["%s brews %s%s (from %s)" % [name, "two doses of " if made > 1 else "a ", r.name, stuff.name], func() -> String:
+				return _brew(i, id),
+				"[color=#d8b65a]Brew Potion[/color]  (level %d, %s)\n%s\nAn hour with the Alchemy Kit. Uses one %s material, %s or better: the poorest that will do.%s" % [
+					r.level, Alchemy.SKILL, r.text, r.affinity, r.quality, "\nMoon Pestle: two doses." if made > 1 else ""]])
+		if Alchemy.trained(member.data) and Alchemy.has_kit(pack) and not _rites.has("volatile:%d" % i):
+			out.append(["%s starts a Volatile Reaction (a Smoke Pellet)" % name, func() -> String:
+				return _volatile(i),
+				"[color=#d8b65a]Start a Volatile Reaction[/color]\nA pinch of reagent, lit just so: a Smoke Pellet for the pack, with no cost. Once a camp. Anyone can throw one."])
+	return out
+
+
+func _brew(i: int, id: String) -> String:
+	var member: Dictionary = Run.party[i]
+	var pack: Backpack = member.case
+	var stuff := Alchemy.brew_with(id, pack)
+	if stuff.is_empty():
+		return "There's nothing left to brew it from."
+	pack.remove(stuff)
+	var kept := 0
+	for n in Alchemy.doses(member.data):
+		if Run.give(Alchemy.potion(id), i) or _spread(Alchemy.potion(id)) >= 0:
+			kept += 1
+	Events.say("%s brews %s." % [member.data.name, Alchemy.POTIONS[id].name], Alchemy.COLOR)
+	return "%s works an hour over the kit: %s from the %s.%s" % [member.data.name,
+		"two doses of %s" % Alchemy.POTIONS[id].name if kept > 1 else Alchemy.POTIONS[id].name, stuff.name,
+		"" if kept >= Alchemy.doses(member.data) else " There's no room for it in any pack, so it's poured away."]
+
+
+func _volatile(i: int) -> String:
+	_rites["volatile:%d" % i] = i
+	var pellet := Items.gear("Smoke Pellet")
+	if not Run.give(pellet, i) and _spread(pellet) < 0:
+		return "There's no room in any pack for a Smoke Pellet."
+	return "%s lights a pinch of reagent just so, and seals the smoke in a pellet." % Run.party[i].data.name
 
 
 ## Why this can't be performed now, or "".

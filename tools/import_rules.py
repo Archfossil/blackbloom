@@ -263,6 +263,25 @@ def reactions(text):
     return out
 
 
+AFFINITIES = ("Air Arcane Body Cold Earth Electric Fire Holy Metal Mind Radiant Realm Sonic Spirit Toxic Umbra "
+              "Void Water").split()
+QUALITIES = ("Junk", "Low", "Good", "High", "Amazing")
+
+
+def harvest(text):
+    """Its Spoils' Harvest line: the Affinity Materials it can be cut for, and the best quality. {} for nothing."""
+    found = re.search(r"''Harvest:''\s*(.*?)(?:''Carries|$)", text, re.M)
+    if not found:
+        return {}
+    line = plain(found.group(1))
+    best = re.search(r"best quality (\w+)", line)
+    kinds = [a for a in AFFINITIES if re.search(r"\b%s\b" % a, line.split("(")[0])]
+    if not kinds or not best:
+        return {}
+    assert best.group(1) in QUALITIES, line
+    return {"harvest": kinds, "harvest_best": best.group(1)}
+
+
 def monsters(pages):
     out = {}
     for row in table_with(pages["Monster Index"], "Level", "Monster", "Role"):
@@ -274,7 +293,7 @@ def monsters(pages):
         out[row["Monster"]] = {
             "level": int(row["Level"]), "role": row["Role"], "type": row["Type"], "size": row["Size"],
             "hp": int(body["HP"]), "def": int(body["DEF"]), "atk": int(body["ATK"]), "attacks": attacks,
-            **reactions(text),
+            **reactions(text), **harvest(text),
         }
     return out
 

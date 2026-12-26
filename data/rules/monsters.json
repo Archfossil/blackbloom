@@ -37,7 +37,11 @@
 				"damage": 4.5,
 				"type": "Slash"
 			}
-		]
+		],
+		"harvest": [
+			"Body"
+		],
+		"harvest_best": "Low"
 	},
 	"Giant Rat": {
 		"level": 1,
@@ -77,7 +81,12 @@
 				"damage": 4.5,
 				"type": "Pierce"
 			}
-		]
+		],
+		"harvest": [
+			"Body",
+			"Umbra"
+		],
+		"harvest_best": "Low"
 	},
 	"Goblin Raider": {
 		"level": 1,
@@ -117,7 +126,11 @@
 				"damage": 4.5,
 				"type": "Crush"
 			}
-		]
+		],
+		"harvest": [
+			"Body"
+		],
+		"harvest_best": "Low"
 	},
 	"Hound": {
 		"level": 1,
@@ -191,7 +204,11 @@
 		],
 		"immune": [
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Umbra"
+		],
+		"harvest_best": "Low"
 	},
 	"Skeleton Archer": {
 		"level": 1,
@@ -230,7 +247,11 @@
 		],
 		"immune": [
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Umbra"
+		],
+		"harvest_best": "Low"
 	},
 	"Viper": {
 		"level": 1,
@@ -247,7 +268,11 @@
 				"damage": 1.0,
 				"type": "Pierce"
 			}
-		]
+		],
+		"harvest": [
+			"Toxic"
+		],
+		"harvest_best": "Low"
 	},
 	"Wolf": {
 		"level": 1,
@@ -264,7 +289,11 @@
 				"damage": 4.5,
 				"type": "Pierce"
 			}
-		]
+		],
+		"harvest": [
+			"Body"
+		],
+		"harvest_best": "Low"
 	},
 	"Zombie": {
 		"level": 1,
@@ -287,7 +316,12 @@
 		],
 		"immune": [
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Body",
+			"Umbra"
+		],
+		"harvest_best": "Low"
 	},
 	"Bear": {
 		"level": 2,
@@ -313,7 +347,12 @@
 		],
 		"resists": [
 			"Cold"
-		]
+		],
+		"harvest": [
+			"Body",
+			"Cold"
+		],
+		"harvest_best": "Good"
 	},
 	"Bloom Ooze": {
 		"level": 2,
@@ -333,7 +372,12 @@
 		],
 		"resists": [
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Toxic",
+			"Void"
+		],
+		"harvest_best": "Low"
 	},
 	"Cockatrice": {
 		"level": 2,
@@ -350,7 +394,12 @@
 				"damage": 6.5,
 				"type": "Pierce"
 			}
-		]
+		],
+		"harvest": [
+			"Body",
+			"Earth"
+		],
+		"harvest_best": "Good"
 	},
 	"Constrictor": {
 		"level": 2,
@@ -373,7 +422,12 @@
 				"damage": 11.0,
 				"type": "Crush"
 			}
-		]
+		],
+		"harvest": [
+			"Body",
+			"Water"
+		],
+		"harvest_best": "Low"
 	},
 	"Crocodile": {
 		"level": 2,
@@ -393,7 +447,12 @@
 		],
 		"resists": [
 			"Pierce"
-		]
+		],
+		"harvest": [
+			"Body",
+			"Water"
+		],
+		"harvest_best": "Good"
 	},
 	"Ghoul": {
 		"level": 2,
@@ -422,7 +481,11 @@
 		],
 		"immune": [
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Umbra"
+		],
+		"harvest_best": "Low"
 	},
 	"Giant Spider": {
 		"level": 2,
@@ -439,7 +502,12 @@
 				"damage": 6.5,
 				"type": "Pierce"
 			}
-		]
+		],
+		"harvest": [
+			"Body",
+			"Toxic"
+		],
+		"harvest_best": "Low"
 	},
 	"Harpy": {
 		"level": 2,
@@ -456,7 +524,12 @@
 				"damage": 6.5,
 				"type": "Slash"
 			}
-		]
+		],
+		"harvest": [
+			"Air",
+			"Mind"
+		],
+		"harvest_best": "Low"
 	},
 	"Hobgoblin": {
 		"level": 2,
@@ -525,7 +598,11 @@
 				"damage": 6.5,
 				"type": "Pierce"
 			}
-		]
+		],
+		"harvest": [
+			"Body"
+		],
+		"harvest_best": "Good"
 	},
 	"Orc": {
 		"level": 2,
@@ -548,7 +625,12 @@
 				"damage": 5.5,
 				"type": "Pierce"
 			}
-		]
+		],
+		"harvest": [
+			"Body",
+			"Umbra"
+		],
+		"harvest_best": "Low"
 	},
 	"Pegasus": {
 		"level": 2,
@@ -565,7 +647,11 @@
 				"damage": 6.5,
 				"type": "Crush"
 			}
-		]
+		],
+		"harvest": [
+			"Air"
+		],
+		"harvest_best": "Good"
 	},
 	"Raask Raider": {
 		"level": 2,
@@ -657,7 +743,12 @@
 				"damage": 12.5,
 				"type": "Pierce"
 			}
-		]
+		],
+		"harvest": [
+			"Body",
+			"Cold"
+		],
+		"harvest_best": "Good"
 	},
 	"Gargoyle": {
 		"level": 3,
@@ -689,7 +780,11 @@
 		],
 		"immune": [
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Earth"
+		],
+		"harvest_best": "Good"
 	},
 	"Ghost": {
 		"level": 3,
@@ -719,7 +814,11 @@
 		"immune": [
 			"Cold",
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Spirit"
+		],
+		"harvest_best": "Good"
 	},
 	"Hellhound": {
 		"level": 3,
@@ -739,7 +838,12 @@
 		],
 		"immune": [
 			"Heat"
-		]
+		],
+		"harvest": [
+			"Fire",
+			"Umbra"
+		],
+		"harvest_best": "Good"
 	},
 	"Imp": {
 		"level": 3,
@@ -772,7 +876,12 @@
 		"immune": [
 			"Heat",
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Fire",
+			"Void"
+		],
+		"harvest_best": "Good"
 	},
 	"Ogre": {
 		"level": 3,
@@ -795,7 +904,12 @@
 				"damage": 9.0,
 				"type": "Crush"
 			}
-		]
+		],
+		"harvest": [
+			"Body",
+			"Earth"
+		],
+		"harvest_best": "Good"
 	},
 	"Skeleton Champion": {
 		"level": 3,
@@ -828,7 +942,11 @@
 		],
 		"immune": [
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Umbra"
+		],
+		"harvest_best": "Good"
 	},
 	"Wight": {
 		"level": 3,
@@ -858,7 +976,12 @@
 		],
 		"immune": [
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Spirit",
+			"Umbra"
+		],
+		"harvest_best": "Good"
 	},
 	"Basilisk": {
 		"level": 4,
@@ -875,7 +998,12 @@
 				"damage": 11.0,
 				"type": "Pierce"
 			}
-		]
+		],
+		"harvest": [
+			"Earth",
+			"Toxic"
+		],
+		"harvest_best": "Good"
 	},
 	"Griffon": {
 		"level": 4,
@@ -898,7 +1026,12 @@
 				"damage": 11.0,
 				"type": "Slash"
 			}
-		]
+		],
+		"harvest": [
+			"Air",
+			"Body"
+		],
+		"harvest_best": "Good"
 	},
 	"Minotaur": {
 		"level": 4,
@@ -915,7 +1048,12 @@
 				"damage": 15.5,
 				"type": "Slash"
 			}
-		]
+		],
+		"harvest": [
+			"Body",
+			"Earth"
+		],
+		"harvest_best": "Good"
 	},
 	"Mummy": {
 		"level": 4,
@@ -944,7 +1082,12 @@
 		],
 		"immune": [
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Spirit",
+			"Umbra"
+		],
+		"harvest_best": "Good"
 	},
 	"Unicorn": {
 		"level": 4,
@@ -971,7 +1114,12 @@
 		"resists": [
 			"Curse",
 			"Soul"
-		]
+		],
+		"harvest": [
+			"Holy",
+			"Radiant"
+		],
+		"harvest_best": "Amazing"
 	},
 	"Werewolf": {
 		"level": 4,
@@ -1000,7 +1148,12 @@
 			"Pierce",
 			"Slash",
 			"Rend"
-		]
+		],
+		"harvest": [
+			"Body",
+			"Spirit"
+		],
+		"harvest_best": "Good"
 	},
 	"Air Elemental": {
 		"level": 5,
@@ -1029,7 +1182,11 @@
 		],
 		"immune": [
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Air"
+		],
+		"harvest_best": "High"
 	},
 	"Bone Giant": {
 		"level": 5,
@@ -1057,7 +1214,12 @@
 		],
 		"immune": [
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Body",
+			"Umbra"
+		],
+		"harvest_best": "Good"
 	},
 	"Earth Elemental": {
 		"level": 5,
@@ -1086,7 +1248,12 @@
 		],
 		"immune": [
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Earth",
+			"Metal"
+		],
+		"harvest_best": "High"
 	},
 	"Fire Elemental": {
 		"level": 5,
@@ -1116,7 +1283,11 @@
 		"immune": [
 			"Heat",
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Fire"
+		],
+		"harvest_best": "High"
 	},
 	"Giant Serpent": {
 		"level": 5,
@@ -1139,7 +1310,12 @@
 				"damage": 16.0,
 				"type": "Crush"
 			}
-		]
+		],
+		"harvest": [
+			"Body",
+			"Toxic"
+		],
+		"harvest_best": "High"
 	},
 	"Gorgon": {
 		"level": 5,
@@ -1166,7 +1342,12 @@
 		"resists": [
 			"Pierce",
 			"Slash"
-		]
+		],
+		"harvest": [
+			"Earth",
+			"Metal"
+		],
+		"harvest_best": "High"
 	},
 	"Manticore": {
 		"level": 5,
@@ -1189,7 +1370,12 @@
 				"damage": 14.0,
 				"type": "Pierce"
 			}
-		]
+		],
+		"harvest": [
+			"Air",
+			"Body"
+		],
+		"harvest_best": "High"
 	},
 	"Medusa": {
 		"level": 5,
@@ -1218,7 +1404,12 @@
 				"damage": 14.0,
 				"type": "Pierce"
 			}
-		]
+		],
+		"harvest": [
+			"Earth",
+			"Mind"
+		],
+		"harvest_best": "High"
 	},
 	"Troll": {
 		"level": 5,
@@ -1244,7 +1435,11 @@
 		],
 		"vulnerable": [
 			"Heat"
-		]
+		],
+		"harvest": [
+			"Body"
+		],
+		"harvest_best": "High"
 	},
 	"Water Elemental": {
 		"level": 5,
@@ -1271,7 +1466,11 @@
 			"Pierce",
 			"Slash",
 			"Rend"
-		]
+		],
+		"harvest": [
+			"Water"
+		],
+		"harvest_best": "High"
 	},
 	"Wraith": {
 		"level": 5,
@@ -1304,7 +1503,12 @@
 		],
 		"immune": [
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Umbra",
+			"Void"
+		],
+		"harvest_best": "High"
 	},
 	"Wyvern": {
 		"level": 5,
@@ -1333,7 +1537,12 @@
 				"damage": 14.0,
 				"type": "Pierce"
 			}
-		]
+		],
+		"harvest": [
+			"Air",
+			"Toxic"
+		],
+		"harvest_best": "High"
 	},
 	"Chimera": {
 		"level": 6,
@@ -1350,7 +1559,13 @@
 				"damage": 16.5,
 				"type": "Slash"
 			}
-		]
+		],
+		"harvest": [
+			"Body",
+			"Fire",
+			"Umbra"
+		],
+		"harvest_best": "High"
 	},
 	"Giant": {
 		"level": 6,
@@ -1412,7 +1627,12 @@
 		"immune": [
 			"Heat",
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Fire",
+			"Void"
+		],
+		"harvest_best": "High"
 	},
 	"Hydra": {
 		"level": 6,
@@ -1429,7 +1649,13 @@
 				"damage": 16.5,
 				"type": "Pierce"
 			}
-		]
+		],
+		"harvest": [
+			"Body",
+			"Toxic",
+			"Water"
+		],
+		"harvest_best": "High"
 	},
 	"Treant": {
 		"level": 6,
@@ -1459,7 +1685,12 @@
 		"resists": [
 			"Crush",
 			"Pierce"
-		]
+		],
+		"harvest": [
+			"Earth",
+			"Spirit"
+		],
+		"harvest_best": "High"
 	},
 	"Tyrant Lizard": {
 		"level": 6,
@@ -1482,7 +1713,12 @@
 				"damage": 19.5,
 				"type": "Crush"
 			}
-		]
+		],
+		"harvest": [
+			"Body",
+			"Earth"
+		],
+		"harvest_best": "High"
 	},
 	"Vampire": {
 		"level": 7,
@@ -1511,7 +1747,12 @@
 		],
 		"immune": [
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Body",
+			"Umbra"
+		],
+		"harvest_best": "High"
 	},
 	"Great Worm": {
 		"level": 8,
@@ -1534,7 +1775,13 @@
 				"damage": 26.0,
 				"type": "Pierce"
 			}
-		]
+		],
+		"harvest": [
+			"Body",
+			"Earth",
+			"Toxic"
+		],
+		"harvest_best": "High"
 	},
 	"Lich": {
 		"level": 8,
@@ -1571,7 +1818,13 @@
 		"immune": [
 			"Curse",
 			"Toxic"
-		]
+		],
+		"harvest": [
+			"Arcane",
+			"Spirit",
+			"Umbra"
+		],
+		"harvest_best": "Amazing"
 	},
 	"Dragon": {
 		"level": 10,
@@ -1603,6 +1856,10 @@
 		],
 		"immune": [
 			"Heat"
-		]
+		],
+		"harvest": [
+			"Fire"
+		],
+		"harvest_best": "Amazing"
 	}
 }

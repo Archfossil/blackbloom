@@ -690,6 +690,9 @@ func _use_heritage(foe: Fighter) -> bool:
 	if known.call("eat_honey") and fighter.hp < fighter.max_hp * 0.4:
 		_try("eat_honey")
 		return true
+	if known.call("drink") and Alchemy.wants_drink(fighter):
+		_try("drink")  # below a third, or poisoned with the cure
+		return true
 	if known.call("war_howl") and near >= 1 and fighter.hp < fighter.max_hp * 0.6:
 		_try("war_howl")
 		return true

@@ -416,6 +416,7 @@ static func gear_moves(sheet: CharacterSheet, main: Variant = null) -> Array[Str
 		out.append("eat_treat")  # not gear, but a button the same way
 	out.append_array(Heritage.moves(sheet))  # breath, claws, horn, a mutation's
 	out.append("grapple")  # everyone's; on the bar by itself only for a grappler (lay_out)
+	out.append("drink")  # everyone's; on the bar by itself while there's a potion in the pack (buttons)
 	return out
 
 
@@ -436,13 +437,42 @@ static func _with_gear(sheet: CharacterSheet, moves: Dictionary, main: Variant) 
 ## A hero's buttons for what's in their pack now: the weapon in hand, and a Rogue's kit.
 static func buttons(sheet: CharacterSheet, pack: Backpack) -> Dictionary:
 	var main: Variant = pack.in_slot("main") if pack else null
+	var out := {}
 	if sheet.job == "Fighter":
-		return fighter_moves(sheet, main)
-	if sheet.job == "Rogue":
-		return rogue_moves(sheet, Exploits.kit_buttons(pack) if pack else Exploits.kit_names(sheet.gear()), main)
-	if Spells.casts_spells(sheet.job):
-		return caster_moves(sheet, main)
-	return {}
+		out = fighter_moves(sheet, main)
+	elif sheet.job == "Rogue":
+		out = rogue_moves(sheet, Exploits.kit_buttons(pack) if pack else Exploits.kit_names(sheet.gear()), main)
+	elif Spells.casts_spells(sheet.job):
+		out = caster_moves(sheet, main)
+	if not out.is_empty() and pack:
+		_from_pack(out, pack)
+	return out
+
+
+## What the pack gives a button while it's in there, if no button has it yet: Drink for a potion, and Smoke
+## Pellet for a hero who isn't a Rogue (a Rogue's kit is their own). It takes the first empty button.
+static func _from_pack(moves: Dictionary, pack: Backpack) -> void:
+	var items := pack.items()
+	var wanted: Array[String] = []
+	if items.any(func(i: Dictionary) -> bool: return i.kind == "potion"):
+		wanted.append("drink")
+	if items.any(func(i: Dictionary) -> bool: return i.get("name", "") == "Smoke Pellet") and not "smoke_pellet" in moves.specials + moves.abilities:
+		wanted.append("smoke_pellet")
+	var bar: Array[String] = []
+	bar.assign(moves.abilities)
+	for id in wanted:
+		if id in moves.specials or id in bar:
+			continue
+		var gap := bar.find("")
+		if gap >= 0:
+			bar[gap] = id
+		elif bar.size() < BAR:
+			bar.append(id)
+		else:
+			continue
+		var book: Array = Array(moves.get("book", [])).filter(func(b: String) -> bool: return b != id)
+		moves.book = book
+	moves.abilities = bar
 
 
 const BAR := 8                      ## the D-Pad's four, and four more with LB
@@ -461,6 +491,7 @@ static func lay_out(sheet: CharacterSheet, moves: Dictionary) -> Dictionary:
 	var quiet: Array[String] = []  # known, but waits in the book unless set on a button at a rest
 	if not Grapple.is_grappler(sheet):
 		quiet.append("grapple")
+	quiet.append("drink")
 	var slots: Array[String] = []  # X, Y, then the bar
 	slots.resize(2 + BAR)
 	slots.fill("")

@@ -524,6 +524,11 @@ func _interact(delta: float) -> void:
 		if pressed:
 			fighter.pick_up(fallen)
 		return
+	if fallen and fallen.state == Fighter.State.DOWNED and not Alchemy.for_fallen(fighter).is_empty():
+		_claimed = true
+		prompt = "[%s] Hold to pour a %s into %s" % [key, Alchemy.for_fallen(fighter).name, fallen.display_name]
+		_hold_for(delta, Alchemy.DRINK_SECONDS, func() -> void: Alchemy.pour(fighter, fallen))
+		return
 	if fallen:
 		_claimed = true
 		prompt = "[%s] Hold to stabilize %s" % [key, fallen.display_name]
@@ -553,7 +558,31 @@ func _interact(delta: float) -> void:
 		else:
 			hold_progress = 0.0
 		return
+	var body := _harvest_candidate()
+	if body:
+		_claimed = true
+		prompt = "[%s] Hold to harvest the %s (%s)" % [key, body.display_name, Alchemy.HARVEST_SKILL]
+		if body != _harvesting:
+			hold_progress = 0.0
+			_harvesting = body
+		_hold_for(delta, Alchemy.HARVEST_SECONDS, func() -> void: Alchemy.harvest(fighter, body))
+		return
 	hold_progress = 0.0
+
+
+## A slain monster within reach that can be cut for Affinity Materials, once the fight is over (Alchemy).
+var _harvesting: Fighter = null
+
+
+func _harvest_candidate() -> Fighter:
+	if Tension.fighting or not fighter.is_up() or fighter.carrying != null or Mounts.riding(fighter):
+		return null
+	var best: Fighter = null
+	for other: Fighter in level.get_tree().get_nodes_in_group("fighters"):
+		if Alchemy.harvestable(other) and fighter.flat_distance(other) < Alchemy.HARVEST_REACH \
+				and (best == null or fighter.flat_distance(other) < fighter.flat_distance(best)):
+			best = other
+	return best
 
 
 ## Horses (Mounts): hold beside your own to get up, and hold in the saddle to get down. Anything else in
@@ -575,10 +604,15 @@ func _ride_prompt(key: String, delta: float) -> bool:
 
 
 func _ride_hold(delta: float, done: Callable) -> bool:
+	return _hold_for(delta, Mounts.MOUNT_SECONDS, done)
+
+
+## Holding interact for this long does it. Being hit starts you over.
+func _hold_for(delta: float, seconds: float, done: Callable) -> bool:
 	if fighter.state == Fighter.State.STAGGER:
 		hold_progress = 0.0
 	elif seat.pressed("interact") and not _used_hold:
-		hold_progress += delta / Mounts.MOUNT_SECONDS
+		hold_progress += delta / seconds
 		if hold_progress >= 1.0:
 			hold_progress = 0.0
 			_used_hold = true

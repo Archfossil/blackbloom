@@ -283,6 +283,8 @@ const DATA := {
 		"desc": "Leap 10 ft at a foe, then bite and strike: 1d6 + CON and 1d6 + STR or DEX, both Rend."},
 	"shell": {"name": "Shell", "cooldown": 0.6, "stamina": 0.0, "cast": 0.2,
 		"desc": "Pull into your shell: half damage and nothing knocks you about, but you can't move or swing. Press again to come out."},
+	"drink": {"name": "Drink", "cooldown": 0.5, "stamina": 0.0, "cast": 1.0,
+		"desc": "Drink a potion from the pack: an Antidote when poisoned, else the smallest healing potion that will do. A second's work: no swinging or dodging. Out of a fight, a Draught of Night Eyes or a Spirit Ward too."},
 	"grapple": {"name": "Grapple", "cooldown": 0.4, "stamina": 8.0, "cast": 0.15,
 		"desc": "Seize the foe in front: for 3s it can only struggle, no moving, swinging or casting. Press again to let go. Not a Nemesis. Once every 6s."},
 	"eat_honey": {"name": "Eat Honey", "cooldown": 2.0, "stamina": 0.0, "cast": 0.8,

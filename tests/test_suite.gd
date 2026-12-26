@@ -37,6 +37,7 @@ const PARTS := {
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_partial_rest", "_test_cellar"],
 	"rituals": ["_test_rituals_sheet", "_test_rituals_camp"],
 	"mounts": ["_test_mounts_duel", "_test_mounts_road"],
+	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
 	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade", "_test_buying_gear", "_test_masterwork", "_test_workshops"],
@@ -7759,6 +7760,164 @@ func _test_mounts_duel() -> void:
 	arena.queue_free()
 
 
+func _test_alchemy_rules() -> void:
+	section("alchemy: materials and recipes")
+	var skeleton := Enemies.data("skeleton")
+	check(skeleton.harvest == ["Umbra"] and skeleton.harvest_best == "Low", "a Skeleton's Spoils: Umbra, up to Low")
+	check(Rulebook.monsters()["Wight"].harvest_best == "Good", "a Wight's go up to Good")
+	check(Array(Enemies.data("goblin_cutter").harvest).is_empty(), "a goblin has nothing worth cutting")
+	check(Alchemy.grade(8, "Good") == "Junk" and Alchemy.grade(12, "Good") == "Low" and Alchemy.grade(17, "Good") == "Good", "Harvesting sets the quality")
+	check(Alchemy.grade(30, "Low") == "Low", "never past the monster's best")
+	for id: String in Alchemy.POTIONS:
+		var r: Dictionary = Alchemy.POTIONS[id]
+		if id != "antidote":  # 15 coin, on a Junk material worth 5
+			check(Treasure.base_price(r.quality) * 2 == int(r.price), "%s: its material is worth half its price" % r.name)
+	check(is_equal_approx(Alchemy.heal_amount("minor_healing"), 4.5 * HeroKits.HP_SCALE) and is_equal_approx(Alchemy.empower("Low"), 2.5 * HeroKits.HP_SCALE), "a d8 heals 36; a Low oil adds a d4")
+	var paxiu := _of("Paxiu")
+	var data := {"sheet": paxiu.to_dict()}
+	check(Alchemy.trained(data) and Alchemy.doses(data) == 2, "a Paxiu is Trained in Alchemy, and Moon Pestle makes two doses")
+	check(not Alchemy.trained({"sheet": _of("Tiriande Human").to_dict()}), "a Human paladin isn't")
+	var pack := Backpack.grid(6, 6)
+	pack.stow(Alchemy.material("Body", "Good"))
+	pack.stow(Alchemy.material("Body", "Junk"))
+	check(Alchemy.brewable(data, pack).is_empty(), "no kit, no brewing")
+	pack.stow(Alchemy.kit())
+	var ids := Alchemy.brewable(data, pack).map(func(p: Array) -> String: return p[0])
+	check("minor_healing" in ids and not "healing" in ids, "a level 1 brewer makes a Minor Healing Potion, not a level 3 one")
+	check(Alchemy.brew_with("minor_healing", pack).quality == "Junk", "from the poorest material that will do")
+	check(Items.describe(Alchemy.material("Cold", "Low")).contains("slows"), "a material says what its oil does")
+
+
+func _test_alchemy_fight() -> void:
+	section("alchemy: potions, oils and harvesting")
+	get_tree().paused = false
+	var arena := _arena()
+	var hero := _hero_of(arena, "Paxiu")
+	hero.pack = Backpack.grid(6, 6)
+	await ticks(2)
+	hero.pack.stow(Alchemy.potion("minor_healing"))
+	hero.pack.stow(Alchemy.potion("antidote"))
+	var moves := HeroKits.buttons(CharacterSheet.from_dict(hero.data.sheet), hero.pack)
+	check("drink" in moves.abilities, "a potion in the pack puts Drink on the bar")
+	check(not "drink" in HeroKits.buttons(CharacterSheet.from_dict(hero.data.sheet), Backpack.grid(6, 6)).abilities, "no potion, no Drink button")
+	hero.hp = hero.max_hp * 0.5
+	var before := hero.hp
+	check(Alchemy.drink(hero) == "" and hero.hp > before and hero.pack.items().size() == 1, "Drink heals, and the potion is gone")
+	hero.add_effect("poison", 6.0)
+	check(Alchemy.pick(hero).potion == "antidote", "poisoned, it reaches for the Antidote")
+	Alchemy.drink(hero)
+	hero.add_effect("poison", 6.0)
+	check(not hero.has_effect("poison") and hero.has_effect("antidote"), "the Antidote clears poison and keeps it off")
+	check(Alchemy.drink(hero) == "No potions", "an empty pack has nothing to drink")
+	Alchemy.quaff(hero, "spirit_ward")
+	check(is_equal_approx(hero.type_share("Soul", null), 0.5), "a Spirit Ward: Soul damage resisted")
+	Alchemy.quaff(hero, "night_eyes")
+	check(Heritage.sees_in_dark(hero), "a Draught of Night Eyes: sees in the dark")
+	# A Weapon Oil
+	hero.pack.stow(Alchemy.kit())
+	var oil := Alchemy.material("Cold", "Low")
+	check(Alchemy.can_oil(hero, oil) == "" and Alchemy.can_oil(hero, Alchemy.material("Cold", "Junk")) != "", "Trained, with a kit: Low or better makes an oil")
+	Alchemy.oil(hero, oil)
+	var foe := _dummy(arena, Vector3(0, 0, -1.4))
+	await ticks(1)
+	var swing := Attack.new()
+	swing.damage = 1.0
+	var hp := foe.hp
+	foe.receive_attack(hero, swing)
+	check(foe.has_effect("slowed") and hp - foe.hp > Alchemy.empower("Low") * 0.5 and hero.oil.is_empty(), "the next hit carries the oil: a d4 of Cold, slowed, and it's used up")
+	# Harvesting
+	var wolf := _foe(arena, "wolf", Vector3(3, 0, 0))
+	await ticks(1)
+	check(not Alchemy.harvestable(wolf), "nothing to cut from the living")
+	wolf.take_damage(wolf.max_hp * 10.0, hero)
+	await ticks(1)
+	check(Alchemy.harvestable(wolf), "a slain wolf can be harvested")
+	var got := Alchemy.harvest(hero, wolf)
+	check(got.kind == "material" and got.affinity == "Body" and Alchemy.rank(got.quality) <= Alchemy.rank("Low") and hero.pack.holds(got), "it gives Body material, no better than Low, into the pack")
+	check(not Alchemy.harvestable(wolf), "once")
+	# A fallen friend
+	var friend := _hero_of(arena, "Tiriande Human", Vector3(-2, 0, 0))
+	await ticks(1)
+	friend.take_damage(friend.max_hp * 2.0, foe)
+	await ticks(1)
+	hero.pack.stow(Alchemy.potion("healing"))
+	check(friend.state == Fighter.State.DOWNED and not Alchemy.for_fallen(hero).is_empty(), "a friend down, and a healing potion to hand")
+	Alchemy.pour(hero, friend)
+	check(friend.is_up() and friend.hp > 1.0, "poured into them, they're back up with its healing")
+	# Neutralize Toxins
+	check(Alchemy.neutralizes(hero) and not Alchemy.neutralizes(hero), "an alchemist shrugs off the first spore trap of a node, no more")
+	# Poison weakens blows, and companions drink
+	hero.effects.erase("antidote")
+	hero.pack.stow(Alchemy.potion("minor_healing"))
+	hero.hp = hero.max_hp * 0.2
+	check(Alchemy.wants_drink(hero), "a companion drinks below a third of its health")
+	hero.hp = hero.max_hp * 0.9
+	check(not Alchemy.wants_drink(hero), "not when it's nearly whole")
+	arena.queue_free()
+
+
+func _test_alchemy_camp() -> void:
+	section("alchemy: the outfitter, the counter and the fire")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.start_party(HeroKits.fill_party(HeroKits.companions()[1]), 32, "barrow", true)
+	Run.coins = 1000
+	main.enter_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	main._apothecary("")
+	await ticks(1)
+	check(main._pause_menu.heading == "Potions" and main._pause_menu.buttons.size() == Alchemy.SOLD.size() + 2, "the outfitter sells the kit, Minor Healing Potions and Antidotes")
+	main._pause_menu.buttons[0][1].call()
+	await ticks(1)
+	check(Run.party.any(func(m: Dictionary) -> bool: return Alchemy.has_kit(m.case)) and Run.coins == 1000 - main._cost(Alchemy.KIT_PRICE), "an Alchemy Kit, bought")
+	var cut := Alchemy.material("Umbra", "Good")
+	Run.party[0].case.stow(cut)
+	var coins := Run.coins
+	main._trade(Factions.MARKET)
+	await ticks(1)
+	var sale: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return String(b[0]).contains(cut.name))
+	check(sale.size() == 1, "the market buys Affinity Materials")
+	if not sale.is_empty():
+		sale[0][1].call()
+		await ticks(1)
+	check(Run.coins == coins + Treasure.base_price("Good") and not Run.party[0].case.holds(cut), "at Base Price")
+	main.queue_free()
+	await ticks(2)
+	# Brewing at a road camp
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 21, false)
+	await ticks(2)
+	main.resume()
+	var who := 0
+	Run.party[who].case.stow(Alchemy.kit())
+	var sheet := CharacterSheet.from_dict(Run.party[who].data.sheet)
+	sheet.heritage = "Paxiu"
+	sheet.tidy()
+	Run.party[who].data.sheet = sheet.to_dict()
+	Run.party[who].case.stow(Alchemy.material("Body", "Junk"))
+	main._enter_road("camp")
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var options: Array = main._alchemy_options()
+	var brew: Array = options.filter(func(o: Array) -> bool: return String(o[0]).contains("Minor Healing"))
+	check(brew.size() == 1 and String(brew[0][0]).contains("two doses"), "a Paxiu at a road camp can brew two doses")
+	brew[0][1].call()
+	var potions: int = Run.party.reduce(func(n: int, m: Dictionary) -> int:
+		return n + (m.case as Backpack).items().filter(func(i: Dictionary) -> bool: return i.kind == "potion").size(), 0)
+	check(potions == 2, "two Minor Healing Potions from one material")
+	var smoke: Array = main._alchemy_options().filter(func(o: Array) -> bool: return String(o[0]).contains("Volatile"))
+	check(smoke.size() == 1, "and a Volatile Reaction")
+	smoke[0][1].call()
+	check(main._alchemy_options().filter(func(o: Array) -> bool: return String(o[0]).contains("Volatile")).is_empty(), "once a camp")
+	main.queue_free()
+	await ticks(2)
+
+
 func _test_mounts_road() -> void:
 	section("horses on the road")
 	var main: Node = load("res://scenes/main.tscn").instantiate()
@@ -9604,7 +9763,7 @@ func _test_buttons_sheet() -> void:
 	section("buttons on the sheet")
 	var sheet := _fighter(5)
 	var plain := HeroKits.fighter_moves(sheet)
-	check(plain.specials.size() == 2 and plain.abilities.size() <= HeroKits.BAR and Array(plain.book) == ["grapple"], "the class's own layout to start, Grapple waiting in the book")
+	check(plain.specials.size() == 2 and plain.abilities.size() <= HeroKits.BAR and Array(plain.book) == ["grapple", "drink"], "the class's own layout to start, Grapple and Drink waiting in the book")
 	var x: String = plain.specials[0]
 	var first: String = plain.abilities[0]
 	var known: Array = Array(plain.specials) + Array(plain.abilities)
@@ -9615,10 +9774,10 @@ func _test_buttons_sheet() -> void:
 	bar[1] = ""
 	sheet.layout.bar = bar
 	moved = HeroKits.fighter_moves(sheet)
-	check(moved.abilities[1] == "" and Array(moved.book) == [plain.abilities[1], "grapple"], "a button left empty: its move waits in the book")
+	check(moved.abilities[1] == "" and Array(moved.book) == [plain.abilities[1], "grapple", "drink"], "a button left empty: its move waits in the book")
 	sheet.layout.seen = known.filter(func(id: String) -> bool: return id != plain.abilities[1])
 	moved = HeroKits.fighter_moves(sheet)
-	check(moved.abilities[1] == plain.abilities[1] and Array(moved.book) == ["grapple"], "a move learned since takes the first empty button")
+	check(moved.abilities[1] == plain.abilities[1] and Array(moved.book) == ["grapple", "drink"], "a move learned since takes the first empty button")
 	sheet.layout.seen = known
 	bar[1] = "forgotten_move"
 	sheet.layout.bar = bar

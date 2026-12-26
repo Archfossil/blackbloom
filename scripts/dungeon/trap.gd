@@ -181,8 +181,11 @@ func _spring(victim: Fighter) -> void:
 			Events.noise.emit(global_position, 12.0, null)
 			for fighter: Fighter in get_tree().get_nodes_in_group("fighters"):
 				if fighter.global_position.distance_to(global_position) < 3.5:
+					if Alchemy.neutralizes(fighter):
+						continue
 					fighter.take_damage(Talents.trap_hurt(fighter, 30.0), null, "Poison")
 					fighter.add_effect("slowed", 6.0)
+					fighter.add_effect("poison", 6.0)
 		Kind.WARD:
 			Events.say("The ward bursts", COLOR[kind])
 			Sfx.play("alarm", self)

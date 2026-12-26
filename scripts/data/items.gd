@@ -5,6 +5,7 @@ class_name Items
 ##   {kind: "torch"} and {kind: "oil"}          spare light, kept in their own compartments
 ##   {kind: "lantern"}                          hangs under the pack and holds the oil
 ##   {kind: "scroll", name, ritual}             a ritual anyone can read once (Rituals.scroll)
+##   {kind: "material" | "potion" | "kit", ...}  Affinity Materials, potions and the Alchemy Kit (Alchemy)
 ## A shape is the squares it covers, from its top-left corner, before turning.
 
 const SQUARE: Array[Vector2i] = [Vector2i(0, 0)]
@@ -189,6 +190,8 @@ static func describe(item: Dictionary) -> String:
 			return "A poor light that leaves your hands free. Hangs under the pack"
 		"scroll":
 			return "A ritual anyone can perform once, at a camp's fire: %s It crumbles after" % Rituals.DATA[item.ritual].text
+		"material", "potion", "kit":
+			return Alchemy.describe(item)
 	return ""
 
 
@@ -206,6 +209,12 @@ static func color(item: Dictionary) -> Color:
 			return Color("b08a50")
 		"scroll":
 			return Color("cbbd96")
+		"material":
+			return Color("8fb58a").lerp(Color("e8d27a"), Alchemy.rank(item.quality) / 4.0)
+		"potion":
+			return Color("c95a6a") if Alchemy.POTIONS[item.potion].has("heal") else Color("7a8fd0")
+		"kit":
+			return Color("9a8466")
 	return Color.GRAY
 
 

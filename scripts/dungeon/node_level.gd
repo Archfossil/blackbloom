@@ -1200,6 +1200,7 @@ func _pack_up() -> void:
 				hero.spent[key] = member.spent[key]  # used up by a check while here, on the member
 		member.spent = hero.spent
 		Rituals.carry_out(hero, member)  # Tongues of Ink
+		Alchemy.carry_out(hero, member)  # a Weapon Oil, a potion's minutes
 		member.corroded = hero.corroded
 		if member.alive:
 			member.drained = hero.drained
@@ -1928,6 +1929,7 @@ func _spawn_heroes() -> void:
 		hero.spent = member.spent.duplicate()
 		hero.luck_box = member  # Luck: the same in a fight and a check
 		Rituals.carry_in(hero, member)  # Tongues of Ink
+		Alchemy.carry_in(hero, member)  # a Weapon Oil, a potion's minutes
 		if member.alive:
 			_bless(hero)
 		hero.brain = AllyBrain.new(hero, self)

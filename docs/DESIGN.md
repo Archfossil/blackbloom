@@ -559,6 +559,14 @@ Not yet: a playtest on two real machines.
 - **Art:** `models/horse.glb` (`tools/models/horse.py`), coat-coloured by `CreatureRig._recolour`; `Rig` seats the rider at `Mounts.SADDLE` with legs astride. `tests/shots_horse.tscn` shows it.
 - **Outrider:** `Main._ride_ahead`, from `_next_leg` on a day's first leg.
 
+## Alchemy: `scripts/data/alchemy.gd`
+
+- **Materials:** `{kind: "material", affinity, quality, name}` (`Alchemy.material`). `tools/import_rules.py` reads each monster's Spoils into `harvest` and `harvest_best`, and `Enemies._build` copies them onto the fighter's data. Sold in `Main._trade` at Base Price, never part of `Run.finds`.
+- **Harvesting:** `PlayerController._harvest_candidate` (out of a fight, a dead body in "fighters" that `Alchemy.harvestable`), held for `HARVEST_SECONDS` through `_hold_for`; `Alchemy.harvest` rolls on the hero's `rng` with `Journey.bonus_dice` and stows into `hero.pack`. The body keeps meta "harvested".
+- **Potions:** `{kind: "potion", potion}`. `drink` is in every hero's `gear_moves`, quiet in `lay_out`; `HeroKits._from_pack` puts it (and a non-Rogue's Smoke Pellet) on the first empty button while the pack holds one, so it appears on `Exploits.refit`. `AbilityRunner` calls `Alchemy.drink` at the end of its 1 s cast. Effects: "antidote" (`Alchemy.blocks` in `add_effect`), "night_eyes" (`Heritage.sees_in_dark`), "spirit_ward" (`type_share`); "poison" weakens blows in `begin_attack`. `Alchemy.pour` from `PlayerController._interact`; `AllyBrain._use_heritage` drinks.
+- **Brewing:** `Main._alchemy_options` (road camps), shown in the Rituals menu: `_brew` (the poorest material that will do, `Alchemy.doses` for Moon Pestle) and `_volatile`. `_apothecary` at the outfitter.
+- **Oils:** `CaseScreen._oil` (a material placed on the main-hand slot) → `Alchemy.oil` sets `Fighter.oil`; `Alchemy.oiled` after `Heritage.landed` in `receive_attack`. `Alchemy.carry_in`/`carry_out` keep the oil and potion minutes beside `spent`. `Alchemy.neutralizes` in the spore trap.
+
 ## Elemental Savant: `Talents.savant`
 
 - In `Fighter._soaked`, just before resistances: a party fighter's blow from a foe or a trap, of a type, worth a die (`SAVANT_BLOW` of the health, or the last of it), turns into a Savant's chosen type when that lets more of it off (`Fighter.type_share`, the silent half of `_taken_from`). The Savant is any hero of `NodeLevel.heroes` within `SAVANT_REACH` with a Ready die and the `savant` clock run down (`WarPaths.ready`, `SAVANT_EVERY`); the die goes through `Spells.spend`, named for the tray.
