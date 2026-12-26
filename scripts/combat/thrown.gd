@@ -64,6 +64,14 @@ static func damage_type(e: Dictionary) -> String:
 	return "Pierce"
 
 
+## Spares of the Thrown weapon in hand, in the pack.
+static func spares(f: Fighter) -> int:
+	var named := String(f.gear_tags.get("main", ""))
+	if f.pack == null or named.is_empty():
+		return 0
+	return f.pack.items().filter(func(i: Dictionary) -> bool: return String(i.get("name", "")) == named).size()
+
+
 ## Throw: a spare from the pack, or the one in hand. "" when it flew, or why it didn't.
 static func throw(f: Fighter) -> String:
 	var pack := f.pack

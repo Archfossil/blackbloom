@@ -9,6 +9,9 @@ const SHIELD_LOW := 0.25          ## below this share of its guard, the shield c
 const SHOT_SEEN := 9.0            ## metres off an incoming shot is seen
 const HELP_STALL := 8.0           ## seconds stuck in place before giving up on reaching someone fallen
 const HELP_AGAIN := 30.0          ## and how long before trying them again
+const THROW_REACH := Vector2(4.0, 14.0)  ## metres a spare Thrown weapon is thrown from
+const THROW_CHANCE := 0.4
+const FETCH_REACH := 12.0         ## metres a companion walks, once the fight is over, for what they threw
 
 var active := true
 var leader: Fighter
@@ -27,6 +30,7 @@ var _help_goal: Fighter           ## the fallen being reached or carried, and wh
 var _help_from := Vector3.INF
 var _help_stall := 0.0
 var _gave_up := {}                ## fallen -> seconds before trying to reach them again
+var _no_room: Array[TreasurePile] = []   ## piles whose throw wouldn't fit back in the pack
 
 
 func _init(p_fighter: Fighter, p_level: NodeLevel) -> void:
@@ -233,6 +237,8 @@ func _follow(delta: float) -> void:
 		_engage(foe, delta)
 		return
 	fighter.target = null
+	if _fetch_thrown():
+		return
 	if not is_instance_valid(leader) or leader == fighter:
 		return
 	var in_trouble := level.phase == NodeLevel.Phase.LOUD and leader.is_up() and leader.in_stance()
@@ -249,6 +255,13 @@ func _hold(delta: float) -> void:
 	fighter.target = null
 	fighter.intent.crouch = true
 	steer_to(_hold_at, 0.8)
+	var far := _pick_foe()
+	if far and _ability_wait <= 0.0 and fighter.state == Fighter.State.FREE and fighter.global_position.distance_to(_hold_at) < 3.0:
+		fighter.target = far
+		if _throw_spare(far):  # holding, but a spare javelin still flies from where they stand
+			_ability_wait = rng.randf_range(0.8, 1.6)
+		else:
+			fighter.target = null
 
 
 func _go_ahead(delta: float) -> void:
@@ -260,6 +273,8 @@ func _go_ahead(delta: float) -> void:
 		_engage(foe, delta)
 		return
 	fighter.target = null
+	if _fetch_thrown():
+		return
 	fighter.intent.crouch = not firm
 	var front := level.squad.front(firm)
 	if front != fighter:
@@ -390,7 +405,7 @@ func _use_abilities(foe: Fighter) -> void:
 	var hurt := false
 	for friend in AbilityRunner.to_heal(fighter, 6.0):
 		hurt = hurt or friend.hp < friend.max_hp * 0.5
-	if _use_class_ability(foe):
+	if _use_class_ability(foe) or _throw_spare(foe):
 		_ability_wait = rng.randf_range(0.8, 1.6)
 		return
 	if fighter.data.get("job", "") == "Fighter":
@@ -721,6 +736,49 @@ func _use_heritage(foe: Fighter) -> bool:
 			_try(id)
 			return true
 	return false
+
+
+## A spare Thrown weapon from the pack, at a foe in sight and in range. Never the one in hand.
+func _throw_spare(foe: Fighter) -> bool:
+	if not "throw_weapon" in fighter.abilities or fighter.ranged_mode or order == Squad.Order.RETREAT or Thrown.spares(fighter) <= 0:
+		return false
+	var distance := fighter.flat_distance(foe)
+	if distance < THROW_REACH.x or distance > THROW_REACH.y or not fighter.can_see(foe.chest()) or rng.randf() >= THROW_CHANCE:
+		return false
+	_try("throw_weapon")  # holds it if a friend is in the line
+	return fighter.intent.ability >= 0
+
+
+## The fight over: walk to whatever they threw and pick it up. Only their own. True while busy at it.
+func _fetch_thrown() -> bool:
+	if fighter.thrown_items.is_empty() or order in [Squad.Order.HOLD, Squad.Order.RETREAT] or _threat(FETCH_REACH):
+		return false
+	for pile in level.piles_near(fighter.global_position, FETCH_REACH):
+		if pile in _no_room or not pile.pieces.any(_threw):
+			continue
+		var gap := pile.global_position - fighter.global_position
+		if Vector2(gap.x, gap.z).length() > 1.2:
+			steer_to(pile.global_position, 0.6)
+			return true
+		for i in range(pile.pieces.size() - 1, -1, -1):
+			var piece: Dictionary = pile.pieces[i]
+			if not _threw(piece):
+				continue
+			pile.pieces.remove_at(i)
+			if not Thrown.take_back(fighter, piece):
+				pile.pieces.append(piece)
+				fighter.thrown_items.append(piece)
+				_no_room.append(pile)
+		if pile.pieces.is_empty():
+			pile.enabled = false
+			pile.visible = false
+		Sfx.play("coin", fighter)
+		return true
+	return false
+
+
+func _threw(piece: Dictionary) -> bool:
+	return fighter.thrown_items.any(func(t: Dictionary) -> bool: return is_same(t, piece))
 
 
 func _try(id: String) -> void:

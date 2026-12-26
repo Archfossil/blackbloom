@@ -809,6 +809,16 @@ The wiki names an Inquisitor lifestyle only in the Dead Drops trait, so this one
 8. The outfitter sells each case full (5, 5 and 1 coin) to anyone, and tops up every case the party carries for the shots missing.
 9. Monsters and Followers shoot without counting.
 
+## Rulings (2026-12-25, companions throwing their weapons)
+
+1. An AI companion throws at a foe in sight 4 to 14 m away, 2 times in 5 when it thinks to, on Throw's cooldown. Not with a bow ready and shots in it.
+2. Spares only: never the weapon in hand, so they're never bare-handed. A player can still throw their last.
+3. Not with another hero or a Follower in the line.
+4. With no foe in the fight, a companion walks to a pile within 12 m and picks up their own throws, nothing else. Whatever's left still comes back when the place is secured.
+5. Under every order but Retreat; under Hold, only from where they stand. Picking up waits while the order is Hold or Retreat.
+6. Followers and beasts are unchanged.
+7. No change to the starting kits: the player buys javelins or spears for a companion.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -866,7 +876,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 ## Not in yet
 
 - Elite sections that need a monster not in the game yet.
-- Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class) and Hybrid Class (with levels past 5). Elite weapons (none written yet). Enchanted ammunition. Companions throwing their weapons.
+- Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class) and Hybrid Class (with levels past 5). Elite weapons (none written yet). Enchanted ammunition.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. A fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
 - Alchemy: Crafting and Enchantments with materials, the Alchemy lifestyle, Cultivate Ingredients, the Herbalist crew post, blade poisons.
 - Mounts: saddles and other gear, mounted foes, flying mounts, Equine Shifter or centaur riders, and horses in dungeons (left out on purpose).

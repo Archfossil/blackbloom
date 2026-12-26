@@ -38,7 +38,7 @@ const PARTS := {
 	"rituals": ["_test_rituals_sheet", "_test_rituals_camp"],
 	"mounts": ["_test_mounts_duel", "_test_mounts_road"],
 	"omen_dice": ["_test_omen_dice"],
-	"ammo": ["_test_ammo"],
+	"ammo": ["_test_ammo", "_test_companion_throws"],
 	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp", "_test_reagents"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
@@ -7930,6 +7930,80 @@ func _test_ammo() -> void:
 	check(Catalog.usable("Bolt case", {"job": "Cleric"}) and Catalog.usable("Arrow quiver", {"job": "Wizard"}), "anyone can carry any case")
 	hero.pack = null
 	check(not Ammo.counts(hero) and Ammo.has_shot(hero), "a fighter with no pack shoots freely, like a monster")
+	hero.retire()
+	arena.free()
+
+
+func _test_companion_throws() -> void:
+	section("companions throw their spares")
+	get_tree().paused = false
+	var arena := _arena()
+	var hero := Fighter.spawn("warrior", HeroKits.fighter_data(_fighter(1)), Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	var foe := _dummy(arena, Vector3(0, 0, -8.0))
+	await ticks(2)
+	var pack := Backpack.new()
+	var held := Items.gear("Javelin")
+	pack.wear(held, "main")
+	hero.pack = pack
+	Thrown.redress(hero)
+	var brain := AllyBrain.new(hero, null)
+	brain.rng.seed = 3
+	hero.target = foe
+	var tried := false
+	for i in 40:
+		tried = tried or brain._throw_spare(foe)
+	check(not tried and Thrown.spares(hero) == 0, "only the javelin in hand: kept, never thrown")
+	var spare := Items.gear("Javelin")
+	pack.stow(spare)
+	check(Thrown.spares(hero) == 1, "a spare in the pack")
+	foe.global_position = Vector3(0, 0.02, -2.0)
+	tried = false
+	for i in 40:
+		tried = tried or brain._throw_spare(foe)
+	check(not tried, "not at arm's length")
+	foe.global_position = Vector3(0, 0.02, -8.0)
+	var friend := Fighter.spawn("warrior", HeroKits.fighter_data(_fighter(1)), Fighter.Faction.PARTY)
+	arena.add_child(friend)
+	friend.global_position = Vector3(0, 0.02, -4.0)
+	await ticks(2)
+	tried = false
+	for i in 40:
+		tried = tried or brain._throw_spare(foe)
+	check(not tried, "not with a friend in the line")
+	friend.global_position = Vector3(6, 0.02, 0)
+	await ticks(2)
+	brain.order = Squad.Order.RETREAT
+	tried = false
+	for i in 40:
+		tried = tried or brain._throw_spare(foe)
+	check(not tried, "not while retreating")
+	brain.order = Squad.Order.FOLLOW
+	tried = false
+	for i in 40:
+		hero.intent.ability = -1
+		tried = tried or brain._throw_spare(foe)
+	check(tried, "a foe at 8 m in sight: the spare flies")
+	check(Thrown.throw(hero) == "" and not pack.holds(spare) and pack.in_slot("main") == "Javelin", "the spare goes, the one in hand stays")
+	# The pile, and walking over to it once the fight is done.
+	var level := NodeLevel.new()
+	brain.level = level
+	var pile := TreasurePile.new()
+	pile.pieces.assign([spare, Items.gear("Dagger")])
+	arena.add_child(pile)
+	pile.global_position = Vector3(0, 0, -5.0)
+	level._piles.append(pile)
+	foe.retire()
+	await ticks(2)
+	check(brain._fetch_thrown() and hero.intent.move.z < -0.5, "the fight over: off to fetch it")
+	hero.global_position = Vector3(0, 0.02, -4.5)
+	check(brain._fetch_thrown() and pack.holds(spare) and hero.thrown_items.is_empty(), "picked up, back in the pack")
+	check(pile.pieces.size() == 1 and pile.pieces[0].name == "Dagger" and pile.enabled, "and only their own")
+	check(not brain._fetch_thrown(), "nothing more to fetch")
+	brain.free()
+	level._region.free()  # never in the tree, so not freed with it
+	level.free()
+	friend.retire()
 	hero.retire()
 	arena.free()
 
