@@ -4,7 +4,8 @@ extends Node
 ## Field one, by day. Then Lost areas, by day and by night: their ways out, a reading, and the chart. Then
 ## Break Rank: the question, the scattered found under their smoke, the overrun wagon by a signal fire.
 ## Then a side road: the fork, the fingerpost and its choice, a footpath, and the chart with the card gone round.
-##   godot --path . res://tests/shots_wilds.tscn -- <existing folder> [lost | broke | sideroads]   (only those)
+## Or `cards <id> ...`: each card's place from above and up close, by day, and its foes on the field.
+##   godot --path . res://tests/shots_wilds.tscn -- <existing folder> [lost | broke | sideroads | cards <id> ...]   (only those)
 ## Point APPDATA somewhere else first, or it uses the real save. Heavy on the PC: ask first.
 
 var out := ""
@@ -17,6 +18,12 @@ func _ready() -> void:
 	var only_broke := OS.get_cmdline_user_args().has("broke")
 	if only_broke:
 		await _break_views()
+		get_tree().quit()
+		return
+	var args := OS.get_cmdline_user_args()
+	if args.has("cards"):
+		for id: String in args.slice(args.find("cards") + 1):
+			await _card_views(id)
 		get_tree().quit()
 		return
 	if OS.get_cmdline_user_args().has("sideroads"):
@@ -189,6 +196,74 @@ func _views(level: JourneyLevel, id: String) -> void:
 	await wait(0.4)
 	await shot("%s_9_orders" % id)
 	main.resume()
+
+
+## One card: its place, then its foes (a threat card), lit by a lamp and by the day.
+func _card_views(id: String) -> void:
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await wait(0.5)
+	main.take_contract("fernhollow" if JourneyCards.DATA[id].get("biome", "") == "Forest" else "barrow")
+	main.begin_with(HeroKits.companions()[1], 7, false)
+	await wait(0.3)
+	var night: bool = id == "thing_in_the_wolfswood"
+	Run.journey.now = Journey.Hour.NIGHT if night else Journey.Hour.DAY
+	Run.journey.time = Run.journey.now
+	main.resume()
+	Run.journey.deck.push_front(id)
+	main._enter_road(Run.journey.draw())
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var level: JourneyLevel = main._level
+	for hero in level.squad.members():
+		hero.brain.process_mode = Node.PROCESS_MODE_DISABLED
+	await wait(1.0)
+	var hero := level.player.fighter
+	var cam := level.player.camera
+	var place := level.event_tile()
+	var entry := Stitcher.door(place, place.entry)
+	await _look(hero, cam, entry * Vector3(1.5, 0, 3.0), place.at.origin)
+	await shot("%s_1_place" % id)
+	await _look(hero, cam, place.at.origin + (entry.origin - place.at.origin).normalized() * 7.0, place.at.origin)
+	await shot("%s_2_close" % id)
+	var foes: Array[Fighter] = []
+	if level.unicorn:
+		foes.assign(level.unicorn.members)
+	elif id in JourneyLevel.BLOCKING:
+		main._fight_threat(false)
+		await wait(0.5)
+		if level.threat:
+			foes.assign(level.threat.members)
+	var lamp := OmniLight3D.new()
+	lamp.omni_range = 12.0
+	lamp.light_energy = 2.0
+	level.add_child(lamp)
+	for i in foes.size():
+		var foe := foes[i]
+		foe.pacified = true
+		if foe.brain:
+			foe.brain.process_mode = Node.PROCESS_MODE_DISABLED
+		var side := foe.global_basis.x * 4.5
+		await _look(hero, cam, foe.global_position + side, foe.global_position)
+		cam.pitch = -0.1
+		lamp.global_position = foe.global_position + side * 0.5 + Vector3.UP * 3.0
+		await wait(0.4)
+		await shot("%s_3_%s_%d" % [id, foe.id, i + 1])
+	if id == "griffon_hunt" and not foes.is_empty():
+		# Let it fly against the party for a while: aloft, diving, landed.
+		var g := foes[0]
+		g.pacified = false
+		g.brain.process_mode = Node.PROCESS_MODE_INHERIT
+		hero.global_position = g.global_position + Vector3(0, 0, 6)
+		lamp.light_energy = 0.0
+		for k in 8:
+			await wait(1.2)
+			await _look(hero, cam, hero.global_position, g.global_position)
+			cam.pitch = 0.15 if Wings.aloft(g) else -0.15
+			await wait(0.1)
+			await shot("griffon_hunt_4_flight_%d_%s" % [k + 1, "aloft" if Wings.aloft(g) else "down"])
+	main.queue_free()
+	await wait(0.3)
 
 
 func _charts(level: JourneyLevel) -> void:
