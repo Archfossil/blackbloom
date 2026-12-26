@@ -106,6 +106,8 @@ func _draw() -> void:
 		_step(_road_point(a, b, t, rect), list[k], k % 2 == 0)
 	if journey.can_take_side_path():
 		_fork(a, b, rect, count, journey.behind.size())
+	for at: int in journey.breaks:  # where the Caravan broke: a red cross on the road
+		_broke(_road_point(a, b, (float(at) + 0.5) / float(count + 1), rect))
 	var lost_at := Vector2.INF
 	for k in journey.strays.size():
 		var stray: Array = journey.strays[k]
@@ -184,7 +186,7 @@ func _fork(a: Vector2, b: Vector2, rect: Rect2, count: int, next: int) -> void:
 ## and back. Returns where it ends (where the wagon is, while you're still lost).
 func _stray(from: Vector2, areas: int, rect: Rect2, k: int) -> Vector2:
 	var down := 1.0 if k % 2 == 0 else -1.0
-	var reach := rect.size.y * 0.36
+	var reach := rect.size.y * 0.42
 	var points := PackedVector2Array()
 	var steps_in := 10 + areas * 8
 	for s in steps_in + 1:
@@ -196,11 +198,24 @@ func _stray(from: Vector2, areas: int, rect: Rect2, k: int) -> Vector2:
 			draw_line(points[s], points[s + 1], Color("c8a070", 0.85), 2.0, true)
 	var end := points[-1]
 	var label := "Lost" if areas == 1 else "Lost, %d areas" % areas
-	Ui.text(self, end + Vector2(0, 30.0 * down if down > 0 else -22.0), label, 13, Color("c8a070"), Ui.CENTER)
+	Ui.text(self, end + Vector2(22.0, 5.0), label, 14, Color("c8a070"))
 	return end
 
 
+func _broke(at: Vector2) -> void:
+	var red := Color("c2452d")
+	draw_line(at + Vector2(-9, -9), at + Vector2(9, 9), red, 3.0, true)
+	draw_line(at + Vector2(-9, 9), at + Vector2(9, -9), red, 3.0, true)
+	Ui.text(self, at + Vector2(-50, 5), "broke", 13, red)
+
+
 func _wagon(at: Vector2) -> void:
+	if journey.wrecked:  # no wagon: a figure on foot, standing over the road
+		var head := at + Vector2(0, -34)
+		draw_circle(head, 4.0, Color("d8cfb8"))
+		draw_line(head + Vector2(0, 4), head + Vector2(0, 16), Color("d8cfb8"), 2.5, true)
+		Ui.text(self, head + Vector2(0, -10), "on foot", 13, Color("c2452d"), Ui.CENTER)
+		return
 	var body := Rect2(at + Vector2(-13, -10), Vector2(26, 13))
 	draw_rect(body, Color("d8cfb8"))
 	draw_rect(body, Color("6b4a2b"), false, 2.0)

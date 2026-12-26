@@ -1,8 +1,9 @@
 extends Node
 ## Screenshots of a Journey card's stitched country in a real window: from above, behind the party at
 ## the start, the wagon on the road, the card's place, and a piece of side ground. A Forest card and a
-## Field one, by day. Then Lost areas, by day and by night: their ways out, a reading, and the chart.
-##   godot --path . res://tests/shots_wilds.tscn -- <existing folder> [lost]   (lost: only the Lost areas)
+## Field one, by day. Then Lost areas, by day and by night: their ways out, a reading, and the chart. Then
+## Break Rank: the question, the scattered found under their smoke, the overrun wagon by a signal fire.
+##   godot --path . res://tests/shots_wilds.tscn -- <existing folder> [lost | broke]   (only those)
 ## Point APPDATA somewhere else first, or it uses the real save. Heavy on the PC: ask first.
 
 var out := ""
@@ -12,6 +13,11 @@ var main: Node
 func _ready() -> void:
 	out = OS.get_cmdline_user_args()[0]
 	var only_lost := OS.get_cmdline_user_args().has("lost")
+	var only_broke := OS.get_cmdline_user_args().has("broke")
+	if only_broke:
+		await _break_views()
+		get_tree().quit()
+		return
 	for job: Array in [] if only_lost else [["fernhollow", "deadfall"], ["barrow", "waystone"], ["fernhollow", "wolf_pack"]]:
 		main = load("res://scenes/main.tscn").instantiate()
 		add_child(main)
@@ -197,6 +203,95 @@ func _charts(level: JourneyLevel) -> void:
 	level.travel_on()
 	await wait(0.6)
 	await shot("chart_4_morning")
+
+
+## Break Rank on the Deadfall, by day: wolves at the wagon, the question, a found pair by their fire, the
+## wreck by a signal fire, and the chart with its red cross.
+func _break_views() -> void:
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await wait(0.5)
+	main.take_contract("fernhollow")
+	main._party_size = 4
+	main.begin_with(HeroKits.companions()[1], 7, false)
+	await wait(0.3)
+	var j := Run.journey
+	j.now = Journey.Hour.DAY
+	j.time = Journey.Hour.DAY
+	main.resume()
+	j.deck.push_front("deadfall")
+	main._enter_road(j.draw())
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var level: JourneyLevel = main._level
+	await wait(1.0)
+	level.set_on(["wolf", "wolf", "wolf"] as Array[String], true)
+	var hero := level.player.fighter
+	await _look(hero, level.player.camera, level.wagon.global_position + Vector3(4, 0, 5), level.wagon.global_position)
+	main._on_rout(null)
+	await wait(0.4)
+	await shot("broke_1_ask")
+	main._pause_menu.buttons[1][1].call()
+	await wait(0.6)
+	await shot("broke_2_running")
+	for i: int in level.caught if is_instance_valid(level) else []:
+		if level.heroes[i].is_up():
+			level.heroes[i].global_position = level.nearest_edge(level.heroes[i].global_position) + Vector3.UP * 0.1
+	var screen: MenuScreen = null
+	while screen == null:
+		await get_tree().process_frame
+		for k in range(main._ui.get_child_count() - 1, -1, -1):
+			var child: Node = main._ui.get_child(k)
+			if child is MenuScreen and (child as MenuScreen).heading == "Lost":
+				screen = child
+	await wait(0.4)
+	await shot("broke_3_scattered")
+	if not j.missing.is_empty():
+		j.missing[0].since = 5
+	screen.buttons[0][1].call()
+	while not (main._level is LostLevel) or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var lost := main._level as LostLevel
+	for h in lost.squad.members():
+		if not h in lost.waiting.map(func(i: int) -> Fighter: return lost.heroes[i]):
+			h.brain.process_mode = Node.PROCESS_MODE_DISABLED
+	await wait(1.5)
+	hero = lost.player.fighter
+	var camp: Vector3 = lost.marks.strays.global_position if lost.marks.has("strays") else lost.tiles[0].at.origin
+	await _look(hero, lost.player.camera, camp + (lost.tiles[0].at.origin - camp).normalized() * 9.0 + Vector3(0, 0, 0.01), camp)
+	lost.player.camera.pitch = -0.08
+	await wait(0.4)
+	await shot("broke_4_found")
+	var far := lost.tiles[0].at.origin
+	await _look(hero, lost.player.camera, far, camp)
+	lost.player.camera.pitch = -0.02
+	await wait(0.4)
+	await shot("broke_5_smoke_from_afar")
+	j.fate = "overrun"
+	for w: Dictionary in lost.ways:
+		w.odds = 1.0
+	Run.coins = 200
+	main._take_way(0)
+	await wait(0.6)
+	await shot("broke_6_overrun")
+	for k in range(main._ui.get_child_count() - 1, -1, -1):
+		var child: Node = main._ui.get_child(k)
+		if child is MenuScreen and (child as MenuScreen).heading == "Overrun":
+			var b: Array = (child as MenuScreen).buttons.filter(func(e: Array) -> bool: return str(e[0]).contains("signal fire"))
+			b[0][1].call()
+			break
+	while main._level == null or main._level.card != "camp" or not main._level.ready_to_play:
+		await get_tree().process_frame
+	level = main._level
+	await wait(1.0)
+	await _look(level.player.fighter, level.player.camera, level.wagon.global_position + Vector3(5, 0, 4), level.wagon.global_position)
+	await shot("broke_7_wreck")
+	main.show_road_chart(main.resume)
+	await wait(0.4)
+	await shot("broke_8_chart")
+	main.resume()
+	main.queue_free()
+	await wait(0.3)
 
 
 func _look(hero: Fighter, cam: Node, from: Vector3, at: Vector3) -> void:

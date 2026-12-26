@@ -737,6 +737,9 @@ func _on_stranded(standing: Array) -> void:
 
 ## Asked for twice, "Retreat!" becomes a rout. It can't be taken back, so ask, with the safe answer first.
 func _on_rout(who: Fighter) -> void:
+	if who == null and _level is JourneyLevel and not _level is LostLevel and not _level is TownLevel and (_level as JourneyLevel).can_break():
+		_ask_break_rank()
+		return
 	get_tree().paused = true
 	_mouse(false)
 	var lines: Array[String] = ["The others drop everything and sprint for the entrance.", "They won't fight, and won't come back for anyone.", "If you fall after they're out, you're left behind."]
@@ -1145,6 +1148,13 @@ var _finder := -1
 var _lose_way := false
 ## How a Lost area ended: "road", "lost" (deeper in), "camp", or "" (still lost, somehow).
 var _lost_next := ""
+## Break Rank: the level is over because the Caravan broke. Who the players were driving (party indices),
+## who was left lying when the caught fight ended, and where and against what it broke.
+var _broke := false
+var _break_group: Array[int] = []
+var _break_down: Array = []
+var _break_card := ""
+var _break_dc := 0
 ## What the night brought: Journey.camp()'s answer.
 var _night := {}
 ## Tonight's Tend rolls, to heal after the rest: [tender, roll, patient or -1 for the worst hurt].
@@ -1234,6 +1244,9 @@ func _next_leg() -> void:
 	if j.lost > 0:
 		_deeper(["You break camp no wiser than you made it. The trees all look the same in the morning."] as Array[String])
 		return
+	if j.signal_nights > 0:
+		_signal_morning()
+		return
 	if j.arrived():
 		_arrive()
 		return
@@ -1274,11 +1287,19 @@ func _road_lines(j: Journey) -> Array[String]:
 		lines.append("Next: %s. The moon said so%s." % [Rituals.omen_of(j.augury), ": %s" % JourneyCards.DATA[j.augury].name if j.augury_named else ""])
 	if j.legs > 0:
 		lines.append("Another leg before camp costs everyone %d Exhaustion." % j.next_cost())
-	if j.lost_dc() > 0 and not j.deck.is_empty():
+	if j.lost > 0:
+		lines.append("Lost off the road%s. Read the signs at the edges and find a way out." % ("" if j.lost == 1 else ", %d areas in" % j.lost))
+	elif j.lost_dc() > 0 and not j.deck.is_empty():
 		lines.append("It's %s: someone has to find the way to the next card, INT (Survival) against DC %d, or you're Lost. A Guide or knowing north keeps you on the road." % [
 			Journey.TIME_NAME[j.time].to_lower(), j.lost_dc()])
-	lines.append("The wagon: Armor %d, Hold %d, Mobility %d, %d crew%s." % [j.armor, j.wagon_hold(), j.mobility, j.crew,
-		". Torn up: it limps at half pace until a camp mends it" if j.limping else ""])
+	if j.wrecked:
+		lines.append("No wagon: it was overrun and left. %d crew walk with you." % j.crew)
+	else:
+		lines.append("The wagon%s: Armor %d, Hold %d, Mobility %d, %d crew%s." % [" (lent)" if j.lent else "", j.armor, j.wagon_hold(), j.mobility, j.crew,
+			". Torn up: it limps at half pace until a camp mends it" if j.limping else ""])
+	for group: Dictionary in j.missing:
+		var names := _names(group.who)
+		lines.append("%s: %s." % ["Making their own way to %s" % j.goal if group.home else "Still out in the trees", names])
 	return lines
 
 
@@ -1529,7 +1550,7 @@ func _road_on_entries(label: String, act: Callable) -> Array:
 func _finders() -> Array:
 	var who: Array = []
 	for i in Run.party.size():
-		if Run.party[i].alive:
+		if Run.party[i].alive and not Run.journey.is_missing(i):
 			who.append(i)
 	who.sort_custom(func(a: int, b: int) -> bool:
 		return Run.journey.roll_bonus(Run.party[a].data, SURVIVAL) > Run.journey.roll_bonus(Run.party[b].data, SURVIVAL))
@@ -1566,7 +1587,7 @@ func _deeper(lines: Array[String]) -> void:
 	_clear()
 	_mouse(false)
 	lines.append("You're Lost: eight hours among the trees%s. It's %s. Each way out has a sign at its edge: read the signs (%s), then pick one." % [
-		"" if j.lost <= 1 else ", %d areas in, and every way out a little likelier (+%d%%)" % [j.lost, roundi(Journey.LOST_STREAK * (j.lost - 1) * 100.0)],
+		"" if j.streak() <= 1 else "%s, and every way out a little likelier (+%d%%)" % ["" if j.lost <= 1 else ", %d areas in" % j.lost, roundi(Journey.LOST_STREAK * (j.streak() - 1) * 100.0)],
 		Journey.TIME_NAME[j.now].to_lower(), SURVIVAL])
 	if j.legs > 1:
 		lines.append("Everyone takes %d Exhaustion." % (j.legs - 1))
@@ -1585,7 +1606,11 @@ func _enter_lost() -> void:
 	_clear()
 	_mouse(true)
 	_new_area("lost")
-	var level := LostLevel.open_lost(_lost_look())
+	var j := Run.journey
+	var found: Array = []
+	for k: int in j.search():
+		found.append_array(j.missing[k].who)
+	var level := LostLevel.open_lost(_lost_look(), found, j.broke_at != "" or j.wrecked)
 	_lost_next = ""
 	level.finished.connect(func(_secured: bool) -> void:
 		var next := _lost_next
@@ -1654,6 +1679,9 @@ func _back_on_road() -> void:
 	j.log.append("Day %d, %s: back on the road after %d Lost area%s." % [Run.day(), Journey.TIME_NAME[j.time], areas, "" if areas == 1 else "s"])
 	_clear()
 	_mouse(false)
+	if j.broke_at != "":
+		_return_to_wagon()
+		return
 	var lines: Array[String] = ["Through the gap, down a bank, and there are ruts under your feet: the road. Nobody knows what's along it now."]
 	_ui.add_child(MenuScreen.create("The road", lines, [["Go on", func() -> void:
 		if j.arrived():
@@ -1668,6 +1696,211 @@ func _lost_camp() -> void:
 		[["Make camp", func() -> void:
 			_lost_next = "camp"
 			(_level as JourneyLevel).leave()], ["Not yet", func() -> void: pass]])
+
+
+# --- Break Rank ---
+## Retreat twice in a fight on the road, or the wagon's one order in a fight: everyone scatters. See Journey.
+
+func _names(who: Array) -> String:
+	var names: Array = who.map(func(i: int) -> String: return str(Run.party[i].data.name))
+	if names.size() <= 1:
+		return "".join(names)
+	return "%s and %s" % [", ".join(names.slice(0, -1)), names[-1]]
+
+
+func _ask_break_rank() -> void:
+	get_tree().paused = true
+	_mouse(false)
+	var level := _level as JourneyLevel
+	var lines: Array[String] = ["Give up the Caravan to save yourselves: the wagon, its cargo and everything you've found are left to whatever is at it, and everyone scatters into the trees, each their own way.",
+		"It's a last resort. You may come back to a wagon worth saving, or to a wreck.",
+		"Each of you runs: %s against DC %d, with advantage on a horse or the wagon. Whoever fails is caught, and has to fight their way to the edge of the trees." % [
+			Journey.BREAK_SKILL, level.break_dc()],
+		"You players keep together. The others end up Lost in ones and twos, to be found in the trees or to find their own way. Everyone takes %d Exhaustion." % int(Journey.BREAK_STRAIN)]
+	_paused_with(MenuScreen.create("Break Rank?", lines, [
+		["No, hold together", resume],
+		["Break Rank", func() -> void:
+			resume()
+			_break_rank()],
+	], resume, 0.8))
+	_hud.hide()
+
+
+## Everyone runs. The rolls, then the caught fight (JourneyLevel.break_rank), then _scatter once it's over.
+func _break_rank() -> void:
+	var level := _level as JourneyLevel
+	var j := Run.journey
+	_break_dc = level.break_dc()
+	_break_card = level.card
+	_break_group.clear()
+	for p in level.players:
+		var at := level.heroes.find(p.fighter)
+		if at >= 0 and not at in _break_group:
+			_break_group.append(at)
+	var away: Array[int] = []
+	var held: Array[int] = []
+	for i in mini(level.heroes.size(), Run.party.size()):
+		var hero: Fighter = level.heroes[i]
+		if not Run.party[i].alive or hero.state == Fighter.State.DEAD or hero.escaped:
+			continue
+		if not hero.is_up():
+			held.append(i)  # lying where they fell: caught
+			continue
+		var result := j.hero_test(i, Journey.BREAK_SKILL, _break_dc, Mounts.riding(hero) or is_instance_valid(hero.aboard))
+		hero.exhaustion = minf(hero.exhaustion + Journey.BREAK_STRAIN, Fighter.MAX_STRAIN)
+		if result[0]:
+			away.append(i)
+		else:
+			held.append(i)
+			Events.say("%s is caught (%d)" % [hero.display_name, result[1]], Color("c2452d"))
+	Events.say("The Caravan breaks! Run for the trees!", Color("c2452d"))
+	j.log.append("Day %d, %s: the Caravan broke on the %s." % [Run.day(), Journey.TIME_NAME[j.now], level.banner()])
+	level.break_rank(away, held)
+
+
+## The caught fight is over and the level left: who is where, the wagon's fate rolled, and the players' group Lost.
+func _scatter() -> void:
+	var j := Run.journey
+	var group: Array = _break_group.filter(func(i: int) -> bool: return Run.party[i].alive)
+	var companions: Array = []
+	for i in Run.party.size():
+		if Run.party[i].alive and not i in group and not j.is_missing(i):
+			companions.append(i)
+	if group.is_empty() and not companions.is_empty():
+		group.append(companions.pop_front())  # the players' heroes are dead: someone's still walking
+	var lines: Array[String] = ["You run until the shouting is far behind you, and keep running."]
+	for i: int in _break_down:
+		Run.party[i].hp = 1.0  # left for dead, or carried off: barely alive
+	var carried := _break_down.filter(func(i: int) -> bool: return i in group)
+	if not carried.is_empty():
+		lines.append("%s went down, and the others dragged them along. They come round at the last of their strength." % _names(carried))
+	var left := _break_down.filter(func(i: int) -> bool: return i in companions)
+	if not left.is_empty():
+		lines.append("%s went down where they were caught, and were left for dead." % _names(left))
+	j.scatter(companions)
+	for g: Dictionary in j.missing:
+		if not g.home and int(g.since) == 0:
+			lines.append("%s %s somewhere in the trees." % [_names(g.who), "is" if (g.who as Array).size() == 1 else "are"])
+	j.roll_fate(_break_dc)
+	j.broke_at = _break_card
+	j.breaks.append(j.behind.size())
+	Run.lead = group[0]
+	lines.append("Nobody knows what became of the wagon.")
+	_deeper(lines)
+
+
+## Out of the trees where the Caravan broke: the wagon's fate, and whoever's still missing makes their own way.
+func _return_to_wagon() -> void:
+	var j := Run.journey
+	var id := j.broke_at
+	j.broke_at = ""
+	var lines: Array[String] = ["Through the gap, down a bank, and there are ruts under your feet: the road, and the place where the Caravan broke. Whatever was at it has gone."]
+	var home := j.send_home()
+	if not home.is_empty():
+		lines.append("%s %s still out there. They'll make their own way to %s." % [_names(home), "is" if home.size() == 1 else "are", j.goal])
+	var fate := j.fate
+	j.fate = ""
+	if fate == "salvage":
+		j.supplies /= 2
+		j.limping = true
+		lines.append("The wagon is where you left it, still on its wheels. Half the sacks are torn open (%d Camp Supplies left), and it limps at half pace until a camp mends it." % j.supplies)
+		var kept: Array[Dictionary] = []
+		for piece: Dictionary in Run.wagon:
+			if j.rng.randf() >= Journey.SALVAGE_LOSS:
+				kept.append(piece)
+		if kept.size() < Run.wagon.size():
+			lines.append("Of the Treasure that rode in it, %d of %d pieces are gone." % [Run.wagon.size() - kept.size(), Run.wagon.size()])
+		Run.wagon = kept
+		j.log.append("Day %d: back at the wagon. Half the supplies gone." % Run.day())
+		_ui.add_child(MenuScreen.create("The wagon", lines, [["Go on", _back_to_card.bind(id)]]))
+		return
+	j.wrecked = true
+	j.wreck_card = id
+	j.limping = false
+	j.crew = maxi(j.crew - 1, 0)
+	j.mobility -= 1
+	var hands := Run.party.filter(func(m: Dictionary) -> bool: return m.alive).size() - home.size()
+	j.supplies = mini(j.supplies, Journey.CARRY_EACH * maxi(hands, 1))
+	Run.wagon_damage = maxi(Run.wagon_damage, Run.LOST_CART / Run.REPAIR_PER)  # a lost cart, charged at settling
+	lines.append("The wagon is on its side, the cargo scattered and trampled, a crewman and a horse dead. You gather what you can carry: %d Camp Supplies." % j.supplies)
+	if not Run.wagon.is_empty():
+		lines.append("The Treasure that rode in it is gone, all %d pieces. Only what's in your own packs is left." % Run.wagon.size())
+		Run.wagon.clear()
+	j.log.append("Day %d: back at the wagon. It was overrun." % Run.day())
+	_overrun(id, lines)
+
+
+## The wagon is lost: walk on, go back for another, or light a fire and wait for someone to come.
+func _overrun(id: String, lines: Array[String]) -> void:
+	var j := Run.journey
+	var entries: Array = [["Walk on without a wagon", func() -> void:
+		j.log.append("Day %d: walked on without a wagon." % Run.day())
+		_back_to_card(id)]]
+	if not j.home and j.to == "" and Run.has_town(j.contract):
+		var cost := j.hire_cost()
+		lines.append("Back in %s, another wagon is %d coin. You have %d." % [j.start, cost, Run.coins])
+		if Run.coins >= cost:
+			entries.append(["Back to %s for another wagon (%d coin)" % [j.start, cost], _hire_wagon.bind(cost)])
+	lines.append("Or light a signal fire by the wreck and hold out a night at a time: something comes each night. Each morning someone may answer (a third the first, two thirds the second, the third for certain) and lend you a wagon, paid for when you settle (%d coin)." % Journey.RESCUE_FEE)
+	entries.append(["Light a signal fire and wait", func() -> void:
+		j.signal_nights = 1
+		j.wreck_card = "camp"
+		j.log.append("Day %d: lit a signal fire by the wreck." % Run.day())
+		_enter_road("camp")])
+	_ui.add_child(MenuScreen.create("Overrun", lines, entries))
+
+
+## Back to the card where it broke: what was there is done with.
+func _back_to_card(id: String) -> void:
+	_enter_road(id)
+	Run.journey.done.append_array(["fought", "raided", "crossed"] + (["camped"] if id == "camp" else []))
+
+
+## Walk back to the town you set out from and hire another wagon. The job waits for you.
+func _hire_wagon(cost: int) -> void:
+	var j := Run.journey
+	Run.coins -= cost
+	var days := maxi(j.behind.size() / 2, 1)
+	for k in days * Run.WATCHES_A_DAY:
+		Run.pass_watch()
+	var lines: Array[String] = ["You walk back to %s: %d day%s on foot. A carter hires you another wagon for %d coin; it's ready when you set out again." % [j.start, days, "" if days == 1 else "s", cost],
+		"The client's wagon is lost: it comes out of the pay when you settle."]
+	if not j.missing.is_empty():
+		var all: Array = []
+		for group: Dictionary in j.missing:
+			all.append_array(group.who)
+		lines.append("%s found their own way back, and %s waiting for you." % [_names(all), "is" if all.size() == 1 else "are"])
+	Run.journey = null
+	_clear()
+	_start_in_town()
+	_tell("Back in %s" % _job("town"), lines)
+
+
+## A morning by the signal fire: someone came, or another day of smoke and another night.
+func _signal_morning() -> void:
+	var j := Run.journey
+	_clear()
+	_mouse(false)
+	if j.answered():
+		j.rescued()
+		j.wreck_card = ""
+		j.log.append("Day %d: a wagon answered the signal fire." % Run.day())
+		_ui.add_child(MenuScreen.create("Someone saw the smoke", ["Around noon there's a shout from the road: a carter and two outriders who saw the smoke.",
+			"They lend you a wagon, sound and loaded (%d Camp Supplies now), to be paid for when you settle: %d coin." % [j.supplies, Journey.RESCUE_FEE]] as Array[String],
+			[["Go on", _next_leg]]))
+		return
+	j.signal_nights += 1
+	Run.pass_watch()  # a day of keeping the fire smoking
+	j.time = Run.hour()
+	var odds := roundi(Journey.RESCUE_ODDS[clampi(j.signal_nights - 1, 0, Journey.RESCUE_ODDS.size() - 1)] * 100.0)
+	_ui.add_child(MenuScreen.create("Nobody comes", ["You keep the fire smoking all day. Nobody comes.",
+		"Another night by the fire, and something will come for it again. Tomorrow morning: a %d%% chance someone answers." % odds] as Array[String], [
+		["Another night by the fire", func() -> void: _enter_road("camp")],
+		["Give up and walk on without a wagon", func() -> void:
+			j.signal_nights = 0
+			j.wreck_card = ""
+			_next_leg()],
+	]))
 
 
 func _search_traveller(index: int, hero: Fighter) -> void:
@@ -1856,7 +2089,16 @@ func _enter_road(id: String) -> void:
 	if id == "camp" and not Run.journey.log.is_empty():
 		Run.journey.log[-1] += " Camped."
 	var level := JourneyLevel.open_leg(id)
+	level.broke_away.connect(func(down: Array) -> void:
+		_break_down = down
+		_broke = true
+		level.leave.call_deferred())
 	level.finished.connect(func(_secured: bool) -> void:
+		if _broke:
+			_broke = false
+			_go_on = false
+			_scatter.call_deferred()
+			return
 		if _lose_way:
 			_lose_way = false
 			_go_on = false
@@ -2148,7 +2390,7 @@ func _camp() -> void:
 	var entries: Array = [["Sleep", _sleep, "[color=#d8b65a]Sleep[/color]\nEat, do the night's work, and rest till morning. Tonight:\n%s" % "\n".join(_tonight())]]
 	entries.append(["Before sleeping", Callable()])
 	for i in _level.heroes.size():
-		if _level.heroes[i].state == Fighter.State.DEAD:
+		if _level.heroes[i].state == Fighter.State.DEAD or _level.heroes[i].escaped:
 			continue
 		# A Hearth Cleric takes a second task: on the tabletop, the Tend work as well as their own.
 		for key: int in ([i, i + KEEPER_TASK] if i == _keeper() else [i]):
@@ -2159,7 +2401,7 @@ func _camp() -> void:
 	entries[0][2] = "[color=#d8b65a]Sleep[/color]\nEat, do the night's work, and rest till morning. Tonight:\n%s" % "\n".join(_tonight())
 	entries.append(["At the fire", Callable()])
 	for i in _level.heroes.size():
-		if _level.heroes[i].state == Fighter.State.DEAD:
+		if _level.heroes[i].state == Fighter.State.DEAD or _level.heroes[i].escaped:
 			continue
 		if i in _preparers():
 			entries.append(["Prepare spells: %s" % Run.party[i].data.name, _caster_spells.bind(i, "", _camp)])
@@ -2277,6 +2519,8 @@ func _sleep() -> void:
 	j.done.append("camped")
 	Run.earn(Run.EXP_DAY, "road:%d" % Run.day())
 	var night := j.camp(_grove_rest, _keeper() >= 0, _welcome >= 0, _rites.has("moonlit_vigil") or _rites.has("grove_sanctuary"))
+	if j.signal_nights > 0:
+		night.found = true  # a signal fire draws more than rescuers
 	_night = night
 	if night.found:
 		var watched := _work.values().has("Keep watch") or _rites.has("alarm_ward")
@@ -2360,7 +2604,7 @@ func _after_the_night() -> void:
 	_tending = []
 	for key: int in _work:
 		var i := key % KEEPER_TASK
-		if i >= _level.heroes.size() or _level.heroes[i].state == Fighter.State.DEAD or key >= KEEPER_TASK and i != _keeper():
+		if i >= _level.heroes.size() or _level.heroes[i].state == Fighter.State.DEAD or _level.heroes[i].escaped or key >= KEEPER_TASK and i != _keeper():
 			continue
 		var name: String = Run.party[i].data.name
 		match _work[key]:
@@ -2397,7 +2641,7 @@ func _after_the_night() -> void:
 						j.armor += 1
 					lines.append("%s %s (%d)." % [name, "mends the wagon: Armor +1" if r[0] else "can't mend the wagon", r[1]])
 	for i in _level.heroes.size():
-		if _level.heroes[i].state == Fighter.State.DEAD or Run.party[i].data.get("job", "") != "Ranger":
+		if _level.heroes[i].state == Fighter.State.DEAD or _level.heroes[i].escaped or Run.party[i].data.get("job", "") != "Ranger":
 			continue
 		var found := Beasts.forage(Run.party[i].data, j.rng)
 		if not found.is_empty() and Run.give(Items.gear(found), i):
@@ -2811,6 +3055,12 @@ func _pick_path(who: int) -> void:
 ## The end of the deck: the barrow, or home.
 func _arrive() -> void:
 	var j := Run.journey
+	if not j.missing.is_empty():  # those Break Rank scattered find their own way to the road's end
+		var all: Array = []
+		for group: Dictionary in j.missing:
+			all.append_array(group.who)
+		Events.say.call_deferred("%s found their own way to %s" % [_names(all), j.goal], Color("9fc08a"))
+		j.missing.clear()
 	if j.home:
 		Run.wagon_damage += maxi(Run.WAGON_ARMOR - j.armor, 0)  # charged when it goes back
 		Run.journey = null
@@ -3192,13 +3442,17 @@ func _steward() -> void:
 				_too_late("\"Quiet now, is it? It's %s. You were paid to be done by the end of day %d.\" There's no pay." % [Calendar.long_date(Run.day()), Run.deadline])
 				return
 			var pay := Run.pay_owed()
-			var repair := mini(mini(Run.REPAIR_PER * Run.wagon_damage, Run.LOST_CART), pay)
+			var lent := Run.rescue_owed  # a wagon lent on the road, after a signal fire
+			var repair := mini(mini(Run.REPAIR_PER * Run.wagon_damage, Run.LOST_CART) + lent, pay)
 			Run.wagon_damage = 0
+			Run.rescue_owed = 0
 			pay -= repair
 			Run.coins += pay
 			var lines: Array[String] = [_job("done_line"), "%s counts out %d%s." % [_client(), pay,
 				", the rest of it after the Advance" if "advance" in Run.terms else ""]]
 			lines.append("The wagon goes back to %s.%s" % [_client(), " Mending it comes out of the pay: %d." % repair if repair > 0 else ""])
+			if lent > 0:
+				lines.append("So does what the carter who answered your signal fire is owed: %d of that." % lent)
 			if Run.cut_owed() > 0:
 				_town_cut(lines, [])
 				return

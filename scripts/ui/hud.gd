@@ -370,6 +370,10 @@ func _draw_party(me: Fighter) -> void:
 		var title := hero.display_name
 		if hero.state == Fighter.State.DEAD:
 			title += " - dead"
+		elif hero.escaped and level.away(level.heroes.find(hero)):
+			title += " - missing"
+		elif hero.escaped and level is JourneyLevel and (level as JourneyLevel).broke:
+			title += " - in the trees"
 		elif hero.escaped:
 			title += " - with the porters" if hero.state == Fighter.State.DOWNED else " - got out"
 		elif hero.state == Fighter.State.DOWNED:

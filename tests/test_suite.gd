@@ -28,6 +28,7 @@ const PARTS := {
 	"wilds": ["_test_wilds", "_test_wilds_road", "_test_road_chart"],
 	"caravan": ["_test_road_finds", "_test_caravan_orders"],
 	"lost": ["_test_lost_rules", "_test_lost_road"],
+	"break": ["_test_break_rules", "_test_break_rank"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -5333,6 +5334,214 @@ func _test_lost_road() -> void:
 	check(screen.heading == "Lost" and j.lost == 1 and j.deck.has("tangled_trails"), "the tangled trails: picking wrong, you're Lost, the trails still ahead")
 	main.queue_free()
 	await ticks(2)
+
+
+func _test_break_rules() -> void:
+	section("Break Rank: the rules")
+	var j := Journey.new()
+	j.rng.seed = 5
+	j.scatter([1, 2, 3, 4, 5])
+	var all: Array = []
+	for g: Dictionary in j.missing:
+		all.append_array(g.who)
+	all.sort()
+	check(all == [1, 2, 3, 4, 5] and j.missing.all(func(g: Dictionary) -> bool: return (g.who as Array).size() in [1, 2]), "companions scatter in ones and twos")
+	check(j.is_missing(3) and not j.is_missing(0), "and are missing")
+	j.missing[0].since = 3
+	var found := j.search()
+	check(found.has(0), "three areas on, a group is found for certain (40% + 20% an area)")
+	j.missing = [{"who": [1], "since": 0, "home": false}]
+	var hits := 0
+	for k in 400:
+		j.missing[0].since = 0
+		hits += int(j.search().has(0))
+	check(hits > 120 and hits < 200, "at first, about 40%% of the time (%d of 400)" % hits)
+	j.rejoin([1])
+	check(j.missing.is_empty(), "found, they're back")
+	j.missing = [{"who": [2], "since": 1, "home": false}]
+	check(j.send_home() == [2] and j.missing[0].home and j.search().is_empty(), "back on the road, the rest make their own way, and aren't searched for")
+	j.armor = 5
+	j.hold = -1
+	var saved := 0
+	for k in 200:
+		saved += int(j.roll_fate(15) == "salvage")
+	check(saved > 100 and saved < 180, "the wagon's fate: d20 + Armor + Hold / 4 against the DC (%d of 200 saved at DC 15)" % saved)
+	j.broke_at = "deadfall"
+	j.lost = 1
+	check(j.streak() == 2, "the first Lost area after breaking counts as the second")
+	j.signal_nights = 3
+	check(j.answered(), "the third morning by a signal fire, someone comes for certain")
+	var owed := Run.rescue_owed
+	j.wrecked = true
+	j.rescued()
+	check(not j.wrecked and j.lent and j.signal_nights == 0 and Run.rescue_owed == owed + Journey.RESCUE_FEE, "a lent wagon, owed for at settling")
+
+
+func _test_break_rank() -> void:
+	section("Break Rank")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main._party_size = 4
+	main.begin_with(HeroKits.companions()[0], 21, false)
+	await ticks(2)
+	var j := Run.journey
+	j.time = Journey.Hour.DAY
+	var level := await _road_card(main, "deadfall")
+	check(not level.can_break(), "no fight, no breaking rank")
+	var wolves: Array[String] = ["wolf", "wolf", "wolf"]
+	level.set_on(wolves, true)
+	await ticks(2)
+	check(level.can_break(), "wolves at the wagon: you can break rank")
+	var me: Fighter = level.player.fighter
+	me.global_position = level.wagon.global_position + Vector3(2.5, 0.1, 0)
+	level.ask_orders(level.player)
+	await ticks(1)
+	check(main._pause_menu != null and main._pause_menu.heading == "Break Rank?", "in a fight, the wagon's one order is Break Rank")
+	main.resume()
+	main._on_rout(null)
+	await ticks(1)
+	check(main._pause_menu.heading == "Break Rank?" and main._pause_menu.lines.any(func(l: String) -> bool: return l.contains("DEX (Agility)")), "so is Retreat twice, with the roll it takes")
+	var fallen: Fighter = level.heroes[1]
+	fallen.take_damage(99999.0)
+	await ticks(1)
+	check(fallen.state == Fighter.State.DOWNED, "(a companion is down before it starts)")
+	var exhaustion := me.exhaustion
+	main._pause_menu.buttons[1][1].call()
+	check(level.broke and 1 in level.caught, "Break Rank: whoever's down is caught where they lie")
+	check(level.heroes.all(func(h: Fighter) -> bool: return h.escaped or level.heroes.find(h) in level.caught), "everyone else got away or was caught")
+	check(is_equal_approx(me.exhaustion, minf(exhaustion + Journey.BREAK_STRAIN, Fighter.MAX_STRAIN)), "running costs Exhaustion")
+	check(j.log[-1].contains("broke"), "the log knows")
+	if level.breaking:
+		for i: int in level.caught:  # the caught run for the edges
+			var hero: Fighter = level.heroes[i]
+			if hero.is_up():
+				hero.global_position = level.nearest_edge(hero.global_position) + Vector3.UP * 0.1
+	var screen: MenuScreen = null
+	for k in 200:
+		await get_tree().process_frame
+		screen = _menu_named(main, "Lost")
+		if screen:
+			break
+	check(screen != null, "out at the edges, the caught fight is over: you're Lost")
+	check(j.broke_at == "deadfall" and j.fate in ["salvage", "overrun"] and j.breaks == [j.behind.size()] and j.streak() == 2,
+		"the wagon's fate is rolled, and the streak starts one in")
+	check(Run.party[1].hp == 1.0 and j.is_missing(1), "the fallen companion was left for dead: missing, at 1 HP")
+	var companions := range(1, Run.party.size())
+	check(companions.all(func(i: int) -> bool: return j.is_missing(i)) and not j.is_missing(0), "the companions are scattered; the player's hero isn't")
+	check(screen.lines.any(func(l: String) -> bool: return l.contains("somewhere in the trees")), "and the screen says who's where")
+
+	j.missing[0].since = 5  # found for certain
+	var found: Array = j.missing[0].who.duplicate()
+	screen.buttons[0][1].call()
+	var lost: LostLevel = await _lost_ready(main, level)
+	check(lost.wagon_gone() and not lost.wagon.visible, "no wagon with you in the trees")
+	check(lost.waiting == found and found.all(func(i: int) -> bool: return lost.heroes[i].visible and not lost.heroes[i].escaped), "a missing group, found: waiting by their fire")
+	check(lost.marks.has("strays") and lost.heroes.all(func(h: Fighter) -> bool:
+		var i := lost.heroes.find(h)
+		return i in found or i == 0 or h.escaped), "with a mark to call them over; the rest still elsewhere")
+	lost.call_in()
+	check(not found.any(func(i: int) -> bool: return j.is_missing(i)) and lost.waiting.is_empty(), "called over, they're back with you")
+
+	for w: Dictionary in lost.ways:
+		w.odds = 1.0
+	j.fate = "salvage"
+	var supplies := j.supplies
+	var still := not j.missing.is_empty()
+	main._take_way(0)
+	await ticks(3)
+	screen = main._ui.get_child(-1)
+	check(screen.heading == "The wagon" and j.supplies == supplies / 2 and j.limping and j.broke_at == "", "back at the wagon: salvageable, half the supplies gone, limping")
+	check(not still or (j.missing.all(func(g: Dictionary) -> bool: return g.home) and screen.lines.any(func(l: String) -> bool: return l.contains("own way"))),
+		"anyone still missing makes their own way")
+	screen.buttons[0][1].call()
+	var back := await _lost_ready(main, lost)
+	check(back.card == "deadfall" and j.done.has("fought") and not back.blocked() and not back.wagon_gone(), "the same card, the threat gone, the wagon there")
+	main.show_road_chart(main.resume)
+	await ticks(1)
+	check(main._pause_menu is RoadChart, "the chart draws where it broke")
+	main.resume()
+
+	# The caught fight, by hand: the caught run for the edges, and are out when they reach one.
+	j.missing.clear()
+	level = await _road_card(main, "deadfall")
+	level.set_on(wolves, true)
+	await ticks(2)
+	main._break_group.assign([0])
+	main._break_card = "deadfall"
+	main._break_dc = 12
+	for k in [0, 2]:  # by the wagon, well away from any edge
+		level.heroes[k].global_position = level.wagon.global_position + Vector3(2.5, 0.1, -1.5 + 3.0 * (k / 2))
+	level.break_rank([1, 3] as Array[int], [0, 2] as Array[int])
+	var runner: Fighter = level.heroes[2]
+	check(level.breaking and level.heroes[1].escaped and not level.heroes[1].visible and runner.is_up(), "the clear are gone; the caught are still in it")
+	check(level.retreat_point(runner.global_position).distance_to(level.nearest_edge(runner.global_position)) < 0.01, "and run for the nearest edge of the trees")
+	check(level.retreat_leaves(), "where they leave")
+	level.heroes[0].global_position = level.nearest_edge(level.heroes[0].global_position) + Vector3.UP * 0.1
+	await ticks(2)
+	check(level.heroes[0].escaped and level.breaking, "the player's hero gets out at an edge; a companion's still in it")
+	check(level.player.watching == runner, "and the player watches them")
+	runner.global_position = level.nearest_edge(runner.global_position) + Vector3.UP * 0.1
+	screen = null
+	for k in 200:
+		await get_tree().process_frame
+		screen = _menu_named(main, "Lost")
+		if screen:
+			break
+	check(screen != null and j.breaks.size() == 2 and not j.is_missing(0) and j.is_missing(2), "everyone out: Lost again, a second cross on the chart")
+	j.missing.clear()
+	j.lost = 0
+	back = level
+
+	# Overrun: walk on, hire another, or a signal fire.
+	j.broke_at = "deadfall"
+	j.fate = "overrun"
+	Run.coins = 999
+	Run.wagon.append({"kind": "treasure", "name": "Test cup", "type": "Art", "quality": "Fine"})
+	var crew := j.crew
+	main._back_on_road()
+	await ticks(1)
+	screen = main._ui.get_child(-1)
+	check(Run.wagon.is_empty() and screen.lines.any(func(l: String) -> bool: return l.contains("Treasure that rode in it is gone")), "overrun: the loot on the wagon is lost")
+	check(screen.heading == "Overrun" and j.wrecked and j.crew == crew - 1 and Run.wagon_damage * Run.REPAIR_PER >= Run.LOST_CART, "overrun: no wagon, a crewman lost, the cart owed")
+	var labels: Array = screen.buttons.map(func(b: Array) -> String: return str(b[0]))
+	check(labels.any(func(l: String) -> bool: return l.begins_with("Walk on")) and labels.any(func(l: String) -> bool: return l.contains("for another wagon"))
+		and labels.any(func(l: String) -> bool: return l.contains("signal fire")), "three choices: walk on, another wagon, a signal fire")
+	screen.buttons[labels.find_custom(func(l: String) -> bool: return l.contains("signal fire"))][1].call()
+	var camp := await _lost_ready(main, back)
+	check(camp.card == "camp" and j.signal_nights == 1 and camp.wagon_gone() and camp.wagon.visible and camp.wagon.rotation.z > 1.0, "a signal fire: camp by the wreck")
+	main._sleep()
+	await ticks(2)
+	check(camp.raiders != null, "and something comes for the fire")
+	j.signal_nights = 3
+	main.resume()
+	main._signal_morning()
+	await ticks(1)
+	screen = main._ui.get_child(-1)
+	check(screen.heading == "Someone saw the smoke" and not j.wrecked and j.lent, "someone answers: a lent wagon")
+
+	j.wrecked = true
+	j.wreck_card = "deadfall"
+	var walk := await _road_card(main, "rutted_road")
+	check(walk.wagon_gone() and not walk.wagon.visible and walk.objective() != "Walk with the wagon to the far end of the road.", "walking on: no wagon on the next card")
+	j.missing = [{"who": [2], "since": 0, "home": true}]
+	var cost := j.hire_cost()
+	var coins := Run.coins
+	main._hire_wagon(cost)
+	await ticks(2)
+	check(Run.journey == null and Run.coins == coins - cost, "or back to town to hire another, paid for")
+	main.queue_free()
+	await ticks(2)
+
+
+## The topmost menu with this heading, or null: the dice tray may be over it.
+func _menu_named(main: Node, heading: String) -> MenuScreen:
+	for k in range(main._ui.get_child_count() - 1, -1, -1):
+		var child: Node = main._ui.get_child(k)
+		if child is MenuScreen and (child as MenuScreen).heading == heading and not child.is_queued_for_deletion():
+			return child
+	return null
 
 
 ## The level after `old`, once it's ready.
@@ -11315,6 +11524,15 @@ func _test_debts() -> void:
 	await ticks(1)
 	check(Run.coins == coins + Run.pay_owed() - 20 and Run.wagon_damage == 0 and Run.job == "done", "the wagon goes back, and mending two Armor comes out of the pay")
 	check(main._pause_menu.lines.any(func(l: String) -> bool: return l.contains("Mending it comes out of the pay: 20")), "and they say so")
+	main.resume()
+	# A wagon lent after a signal fire on the road is paid for at settling too.
+	Run.job = "banished"
+	Run.rescue_owed = Journey.RESCUE_FEE
+	coins = Run.coins
+	main._steward()
+	await ticks(1)
+	check(Run.coins == coins + Run.pay_owed() - Journey.RESCUE_FEE and Run.rescue_owed == 0, "a wagon lent on the road comes out of the pay")
+	check(main._pause_menu.lines.any(func(l: String) -> bool: return l.contains("signal fire")), "and they say whose it was")
 	main.resume()
 	# Failing with the Advance spent.
 	Run.job = "taken"

@@ -199,6 +199,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	visited.clear()
 	word_sent = ""
 	wagon_damage = 0
+	rescue_owed = 0
 	terms_spent = 0
 	called = 0.0
 	approach = Approach.CASE
@@ -341,6 +342,8 @@ const REPAIR_PER := 10               ## coin for each point of it lost, at settl
 const LOST_CART := 50                ## the most that comes to: a lost cart
 ## Armor the lent wagon has lost on this job, charged when it goes back.
 var wagon_damage := 0
+## A wagon lent by whoever answered a signal fire on the road (Break Rank): owed at settling.
+var rescue_owed := 0
 ## The campaign: how each town's job ended, by contract, for the towns already left behind.
 var settled := {}
 ## The towns the party has been in, by contract: Leyline Passage can take them back.
@@ -577,6 +580,7 @@ func travel_to(next: String) -> void:
 	boons.clear()
 	exp_earned = {}  # Omen waits for the next dungeon, wherever it is
 	wagon_damage = 0
+	rescue_owed = 0
 	buyers.assign(CONTRACTS[next].buyers)
 	Tension.reset(CONTRACTS[next].tension)
 	_new_map()

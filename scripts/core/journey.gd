@@ -88,6 +88,22 @@ var taken := {}
 var lost := 0
 ## Where the Caravan wandered off the road, for the chart: [[cards walked by then, Lost areas]].
 var strays: Array = []
+## Break Rank (see the section): where the Caravan broke and hasn't been back to yet, the wagon's fate
+## rolled then and learned on returning, and who is still out in the trees.
+var broke_at := ""
+var fate := ""
+## Where it broke, for the chart: cards walked by then, like strays.
+var breaks: Array = []
+## Companions scattered: [{who: [party index], since: Lost areas since, home: making their own way}].
+var missing: Array = []
+## The wagon is gone: overrun and left. Nothing rolls with you until another is found.
+var wrecked := false
+## Nights at a signal fire by the wreck so far; 0: none lit.
+var signal_nights := 0
+## The wagon you have now was lent by whoever answered the signal fire: owed for at settling.
+var lent := false
+## The card the wreck lies on, to show it there ("camp" by a signal fire).
+var wreck_card := ""
 var rng := RandomNumberGenerator.new()
 
 ## Checks made since the dice tray last showed them, for it to show: [{label, dice: [[sides, value, kept]],
@@ -388,6 +404,106 @@ static func window(total: int, truth: float, roll_rng: RandomNumberGenerator) ->
 	return Vector2(low, high)
 
 
+# --- Break Rank ---
+## The Caravan scatters from a fight it can't win. Each hero runs (DEX (Agility) against the card's DC),
+## the wagon is left to its fate, companions end up Lost in ones and twos, and the players' heroes stay together.
+
+const BREAK_SKILL := "DEX (Agility)"
+const BREAK_STRAIN := 1.0          ## Exhaustion each, for the running
+const FOUND_ODDS := 0.40           ## a missing group found in a Lost area...
+const FOUND_MORE := 0.20           ## ...and this much likelier for each Lost area since they scattered
+const SALVAGE_LOSS := 0.5         ## each piece of Treasure on a salvageable wagon is gone this often
+const CARRY_EACH := 10             ## Camp Supplies each of you can gather from an overrun wagon's scattered cargo
+const HIRE_WAGON := 30             ## another wagon, in town...
+const HIRE_EACH := 10              ## ...and this a hero
+const RESCUE_ODDS: Array[float] = [1.0 / 3.0, 2.0 / 3.0, 1.0]  ## a signal fire answered, by the morning
+const RESCUE_SUPPLIES := 20        ## Camp Supplies a head the rescuers bring
+const RESCUE_FEE := 40             ## what the lent wagon costs, taken at settling
+
+
+## The wagon, left behind: d20 + Armor + a quarter of its Hold left, against the card's DC. Rolled where nobody
+## sees it: you learn which when you get back. "salvage" or "overrun".
+func roll_fate(dc: int) -> String:
+	var total := rng.randi_range(1, 20) + armor + wagon_hold() / 4
+	fate = "salvage" if total >= dc else "overrun"
+	return fate
+
+
+## How many Lost areas count for the odds: breaking rank starts the streak one in.
+func streak() -> int:
+	return lost + int(broke_at != "")
+
+
+## Companions in ones and twos, in no order.
+func scatter(companions: Array) -> void:
+	var left := companions.duplicate()
+	for k in range(left.size() - 1, 0, -1):
+		var swap := rng.randi_range(0, k)
+		var held: Variant = left[k]
+		left[k] = left[swap]
+		left[swap] = held
+	while not left.is_empty():
+		var size := mini(rng.randi_range(1, 2), left.size())
+		missing.append({"who": left.slice(0, size), "since": 0, "home": false})
+		left = left.slice(size)
+
+
+func is_missing(i: int) -> bool:
+	return missing.any(func(g: Dictionary) -> bool: return i in g.who)
+
+
+## A Lost area's search: which missing groups (by index) are here. The rest are a little likelier next time.
+func search() -> Array[int]:
+	var found: Array[int] = []
+	for k in missing.size():
+		var group: Dictionary = missing[k]
+		if group.home:
+			continue
+		if rng.randf() < FOUND_ODDS + FOUND_MORE * int(group.since):
+			found.append(k)
+		else:
+			group.since = int(group.since) + 1
+	return found
+
+
+## These heroes are back with you.
+func rejoin(who: Array) -> void:
+	missing = missing.filter(func(g: Dictionary) -> bool: return not (g.who as Array).any(func(i: int) -> bool: return i in who))
+
+
+## Back on the road: anyone still out there makes their own way to the road's end.
+func send_home() -> Array[int]:
+	var out: Array[int] = []
+	for group: Dictionary in missing:
+		if not group.home:
+			group.home = true
+			out.append_array(group.who)
+	return out
+
+
+## A town hires you another wagon for this much.
+func hire_cost() -> int:
+	return HIRE_WAGON + HIRE_EACH * Run.party.filter(func(m: Dictionary) -> bool: return m.alive).size()
+
+
+## A signal fire's morning: is anyone coming? The chance climbs each night, and the third is certain.
+func answered() -> bool:
+	return rng.randf() < RESCUE_ODDS[clampi(signal_nights - 1, 0, RESCUE_ODDS.size() - 1)]
+
+
+## Someone answered: a lent wagon, sound, and something in its sacks.
+func rescued() -> void:
+	signal_nights = 0
+	wrecked = false
+	lent = true
+	armor = Run.WAGON_ARMOR
+	hold = -1
+	limping = false
+	mobility += 1  # fresh horses in the traces
+	supplies += RESCUE_SUPPLIES * Run.party.filter(func(m: Dictionary) -> bool: return m.alive).size()
+	Run.rescue_owed += RESCUE_FEE
+
+
 # --- Legs ---
 
 ## The seed of a card's ground: made the first time you walk it, kept after.
@@ -412,6 +528,7 @@ func current() -> String:
 ## Draw the top card and set off. Costs Exhaustion past the first leg since camp.
 func draw() -> String:
 	var id: String = deck.pop_front()
+	wreck_card = ""
 	now = time
 	now_day = Run.day()
 	behind.append(id)

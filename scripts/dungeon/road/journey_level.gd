@@ -16,6 +16,8 @@ signal chart_requested
 signal orders_requested(who: PlayerController)
 ## A hero reached something off the road. index: which of `finds`.
 signal find_requested(index: int, hero: Fighter)
+## Break Rank's caught fight is over: everyone caught got away or went down. down: their party indices.
+signal broke_away(down: Array)
 
 const TILES := "res://scenes/tiles/road/"
 const RAIDERS: Array[String] = ["giant_rat", "giant_rat", "giant_rat", "giant_rat"]
@@ -145,6 +147,8 @@ func _physics_process(delta: float) -> void:
 	for spin in _spinning:
 		spin.rotation.y += delta * 0.6
 	_mind_the_riders()
+	if breaking:
+		_mind_the_caught()
 
 
 # --- Orders at the wagon ---
@@ -158,7 +162,11 @@ func ask_orders(who: PlayerController) -> void:
 		return
 	var at := wagon.global_position
 	var here := who.fighter.global_position
-	if Vector2(here.x - at.x, here.z - at.z).length() > ORDERS_REACH + 1.8 or wagon._fight_near():
+	if wagon_gone() or Vector2(here.x - at.x, here.z - at.z).length() > ORDERS_REACH + 1.8:
+		return
+	if wagon._fight_near():
+		if can_break():
+			rout_requested.emit(null)  # the one order left at the wagon in a fight: Break Rank
 		return
 	orders_requested.emit(who)
 
@@ -174,13 +182,16 @@ func guide_spot(f: Fighter) -> Vector3:
 	return _ground(wagon.global_transform * Vector3(-2.2, 0, 1.0))
 
 
-## Retreat on the road: back to the wagon, inside its ring.
-func retreat_point() -> Vector3:
-	return _ground(wagon.global_transform * Vector3(2.2, 0, 1.5)) if wagon else entrance_point()
+## Retreat on the road: back to the wagon, inside its ring. Breaking rank: the nearest edge of the trees.
+func retreat_point(from := Vector3.INF) -> Vector3:
+	if breaking and from != Vector3.INF and not _edges.is_empty():
+		return nearest_edge(from)
+	return _ground(wagon.global_transform * Vector3(2.2, 0, 1.5)) if wagon and not wagon_gone() else entrance_point()
 
 
+## Only Break Rank leaves: anyone caught who reaches an edge is away into the trees.
 func retreat_leaves() -> bool:
-	return false
+	return breaking
 
 
 # --- Riding on the wagon ---
@@ -362,6 +373,7 @@ func _seal_doors() -> void:
 	edge.add_child(shape)
 	_region.add_child(edge)
 	edge.global_transform = Stitcher.door(tiles[0], tiles[0].exit) * Transform3D(Basis.IDENTITY, Vector3(0, 2.0, -0.3))
+	_edges.append(Stitcher.door(tiles[0], tiles[0].exit) * Vector3(0, 0, EDGE_IN))
 	_on = RoadMark.new()
 	_on.radius = 3.0
 	_on.on_use = func(_hero: Fighter) -> void: travel_on()
@@ -378,6 +390,7 @@ func _hedge(at: Transform3D) -> void:
 	hedge.material = load("res://materials/%s.tres" % ("thicket" if stitched() and look() == "forest" else "hedge"))
 	_region.add_child(hedge)
 	hedge.global_transform = at * Transform3D(Basis.IDENTITY, Vector3(0, 1.3, 0.25))
+	_edges.append((at * Vector3(0, 0, EDGE_IN)) * Vector3(1, 0, 1) + Vector3(0, at.origin.y, 0))
 
 
 ## How far along the road the wagon waits while the card's place blocks it: a little way into it.
@@ -436,6 +449,8 @@ func _spawn_props() -> void:
 			_mark("Trails", "trails", "Hold to decide which way to go")
 		"collectors":
 			_mark("Stone", "collectors", "Hold to face the riders at the waystone")
+	if Run.journey and Run.journey.wrecked:
+		stow_wagon(Run.journey.wreck_card == card)
 
 
 # --- Horses (Mounts): the road only, never a town or a dungeon ---
@@ -449,7 +464,7 @@ func _spawn_horses() -> void:
 		var member := Run.party[i]
 		var hero := heroes[i]
 		var own: Dictionary = member.data.get("sheet", {}).get("mount", {})
-		if own.is_empty() or not member.alive or hero.state == Fighter.State.DEAD:
+		if own.is_empty() or not member.alive or hero.state == Fighter.State.DEAD or hero.escaped:
 			continue
 		var horse := Fighter.spawn(String(own.get("kind", "horse")), Mounts.data_for(own), Fighter.Faction.PARTY)
 		add_child(horse)
@@ -575,7 +590,7 @@ func objective() -> String:
 			"webbed_hollow": "Webs hang over the path. Decide how to get through.", "tangled_trails": "The road splits into deer paths. Decide which way to go.",
 			"collectors": "Collectors wait at the waystone. Decide what to do.",
 			"the_grove": "Rest at the fire, or take the road on."}.get(card, "")
-	if stitched() and wagon and not wagon.at_end():
+	if stitched() and wagon and not wagon_gone() and not wagon.at_end():
 		return "Walk with the wagon to the far end of the road."
 	return "Take the road on, at the far end."
 
@@ -713,7 +728,7 @@ func _road_on() -> void:
 	if card == "camp":
 		travel_on()
 		return
-	if wagon and not wagon.at_end():
+	if wagon and not wagon_gone() and not wagon.at_end():
 		var back := wagon.length() - CaravanWagon.END_SHORT - wagon.along
 		Events.say("The wagon is %d m back down the road. It rolls while someone walks with it%s" % [int(back),
 			": %s" % objective().to_lower() if blocked() else "."], Color("d9cfc0"))
@@ -731,7 +746,7 @@ const RAID_DC := 12                ## a camp raider's attack, against the wagon'
 ## Where a beast would go to tear at the wagon, or INF: a Threat's or a raid's, with nobody guarding the
 ## wagon and the wagon nearer than any hero.
 func wagon_prey(beast: Fighter) -> Vector3:
-	if wagon == null or not beast.is_up() or not (beast.brain is EnemyBrain):
+	if wagon == null or wagon_gone() or not beast.is_up() or not (beast.brain is EnemyBrain):
 		return Vector3.INF
 	var pack: Pack = (beast.brain as EnemyBrain).pack
 	if pack == null or not (pack == threat or pack == raiders) or pack.state != Pack.State.HOSTILE:
@@ -774,6 +789,155 @@ func travel_on() -> void:
 		Events.say("Make camp first, at the fire")
 		return
 	leave()
+
+
+# --- Break Rank ---
+
+const EDGE_IN := 1.5               ## where an edge is reached: this far inside its opening
+const EDGE_REACH := 2.6            ## a caught hero this near an edge is away into the trees
+const WRECK_TILT := 1.25           ## an overrun wagon lies on its side
+
+## The Caravan has broken and some are caught: the fight goes on until they're out or down.
+var breaking := false
+## ... and once it has, it stays broken: the level is only waiting to be left.
+var broke := false
+## Those who didn't get clear, by party index.
+var caught: Array[int] = []
+## Every edge of the trees: inside each grown-over opening, and the way on.
+var _edges: Array[Vector3] = []
+
+
+## Whether there's a fight at the wagon to break from.
+func can_break() -> bool:
+	return Run.journey != null and not mirror and not breaking and wagon != null and not wagon_gone() and wagon._fight_near()
+
+
+## The card's DC, or a camp raider's.
+func break_dc() -> int:
+	return JourneyCards.dc(card) if JourneyCards.DATA.has(card) else RAID_DC
+
+
+## Scatter: those in `away` are gone into the trees; those in `held` (the caught, and anyone already down) are
+## left fighting, and run for the edges. Players whose hero got away watch someone still in it.
+func break_rank(away_now: Array[int], held: Array[int]) -> void:
+	breaking = true
+	broke = true
+	caught = held.duplicate()
+	for i in heroes.size():
+		var hero := heroes[i]
+		if hero.state == Fighter.State.DEAD or hero.escaped:
+			continue
+		climb_down(hero)
+		if i in away_now:
+			_into_the_trees(hero)
+	squad.command(Squad.Order.RETREAT, true, null, true)
+	_watch_the_caught()
+	_mind_the_caught()
+
+
+func nearest_edge(from: Vector3) -> Vector3:
+	var best := _edges[0]
+	for at in _edges:
+		if at.distance_to(from) < best.distance_to(from):
+			best = at
+	return _ground(best)
+
+
+func _into_the_trees(hero: Fighter) -> void:
+	if Mounts.riding(hero):
+		var horse := hero.horse
+		Mounts.dismount(hero)
+		horse.retire()  # it goes with them
+	hero.put_down()
+	hero.escaped = true
+	hero.target = null
+	hero.retire()
+	Events.say("%s is away into the trees" % hero.display_name, Color("c8a070"))
+
+
+## Each player whose hero is out of it watches a caught hero still standing.
+func _watch_the_caught() -> void:
+	var standing: Array[Fighter] = []
+	for i in caught:
+		if heroes[i].is_up():
+			standing.append(heroes[i])
+	if standing.is_empty():
+		return
+	for p in players:
+		if p.watching != null and p.watching.is_up():
+			continue
+		if not p.fighter.is_up() or p.watching != null:
+			p.watch(standing[players.find(p) % standing.size()])
+
+
+## The caught fight: out at an edge, or clear when nothing hostile is left, and over when nobody caught stands.
+func _mind_the_caught() -> void:
+	var clear := not packs.any(func(p: Pack) -> bool: return p.state == Pack.State.HOSTILE and not p.active_members().is_empty())
+	var changed := false
+	for i in caught:
+		var hero := heroes[i]
+		var edge := nearest_edge(hero.global_position)
+		if hero.is_up() and (clear or Vector2(edge.x - hero.global_position.x, edge.z - hero.global_position.z).length() < EDGE_REACH):
+			_into_the_trees(hero)
+			changed = true
+	if changed:
+		_watch_the_caught()
+	if caught.any(func(i: int) -> bool: return heroes[i].is_up()):
+		return
+	breaking = false
+	var down: Array = caught.filter(func(i: int) -> bool: return heroes[i].state == Fighter.State.DOWNED)
+	broke_away.emit(down)
+
+
+## Nobody standing during Break Rank isn't the end: the caught fight's own ending sees to it.
+## Those scattered elsewhere don't count as having got out: with them away, the group here going down is the end.
+func give_in() -> void:
+	if broke:
+		return
+	if heroes.any(_scattered) and not heroes.any(func(h: Fighter) -> bool: return h.escaped and not _scattered(h)):
+		if not _done and not anyone_up():
+			_done = true
+			party_lost.emit()
+		return
+	super()
+
+
+## Out of it because Break Rank scattered them, not because they walked out.
+func _scattered(h: Fighter) -> bool:
+	var i := heroes.find(h)
+	return Run.journey != null and Run.journey.is_missing(i)
+
+
+## Scattered by Break Rank: put away as soon as they're spawned.
+func away(i: int) -> bool:
+	return Run.journey != null and Run.journey.is_missing(i) and not i in _waiting_here()
+
+
+## Missing heroes found in this area (a Lost area's): they wait here to be called in.
+func _waiting_here() -> Array:
+	return []
+
+
+## No wagon here to fight over: it was overrun and left, or it's somewhere back on the road.
+func wagon_gone() -> bool:
+	return wagon != null and wagon.has_meta("gone")
+
+
+## Put the wagon away: lying wrecked where it was, or not here at all.
+func stow_wagon(wrecked_here: bool) -> void:
+	wagon.set_meta("gone", true)
+	wagon.rolling = false
+	wagon.process_mode = Node.PROCESS_MODE_DISABLED
+	if wrecked_here:
+		wagon.rotation.z = WRECK_TILT
+		wagon.position.y += 0.6
+		if is_instance_valid(wagon.ring):
+			wagon.ring.visible = false
+		return
+	wagon.visible = false
+	wagon.collision_layer = 0
+	if stitched() and not wagon.road.is_empty():
+		wagon.set_along(wagon.length())  # past the end: the road's end needs only you
 
 
 func _ready() -> void:

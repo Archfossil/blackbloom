@@ -214,8 +214,14 @@ func worry_wagon(_beast: Fighter) -> void:
 	pass
 
 
-## Where a companion told to Retreat goes: the way in, here; the wagon, on the road.
-func retreat_point() -> Vector3:
+## Whether this hero (by party index) is somewhere else entirely: on the road, scattered by Break Rank.
+## They're spawned and put away at once, like the escaped.
+func away(_i: int) -> bool:
+	return false
+
+
+## Where a companion told to Retreat goes: the way in, here; the wagon, on the road. from: where they are.
+func retreat_point(_from := Vector3.INF) -> Vector3:
 	return entrance_point()
 
 
@@ -1963,6 +1969,9 @@ func _spawn_heroes() -> void:
 		hero.brain = AllyBrain.new(hero, self)
 		hero.add_child(hero.brain)
 		heroes.append(hero)
+		if member.alive and away(i):
+			hero.escaped = true  # somewhere else: kept out of it, never freed
+			hero.retire()
 		if not member.alive:
 			hero.visible = false
 			hero.process_mode = Node.PROCESS_MODE_DISABLED
@@ -1999,7 +2008,7 @@ func spawn_beast(i: int) -> Fighter:
 	var member := Run.party[i]
 	var hero := heroes[i]
 	var bond: Dictionary = member.data.get("sheet", {}).get("beast", {})
-	if not member.alive or hero.state == Fighter.State.DEAD or bond.is_empty() or not Beasts.is_master(member.data):
+	if not member.alive or hero.state == Fighter.State.DEAD or hero.escaped or bond.is_empty() or not Beasts.is_master(member.data):
 		return null
 	var beast := Fighter.spawn(String(bond.kind), Beasts.companion(bond, member.data), Fighter.Faction.PARTY)
 	beast.master = hero

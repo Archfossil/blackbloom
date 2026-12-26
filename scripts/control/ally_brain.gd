@@ -338,7 +338,7 @@ func _guide(spot: Vector3, delta: float) -> void:
 
 
 func _fall_back(delta: float) -> void:
-	var door := level.retreat_point()
+	var door := level.retreat_point(fighter.global_position)
 	var there := fighter.global_position.distance_to(door) < 2.4
 	fighter.intent.crouch = false
 	if firm:
