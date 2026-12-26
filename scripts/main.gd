@@ -3470,7 +3470,8 @@ func _life_of(i: int) -> Dictionary:
 	var sheet := _sheet_of(i)
 	if not Lifestyles.open_in(choice.id, town) or choice.id == "recovery" and sheet.injuries <= 0 \
 			or choice.id == "crafting" and (Lifestyles.craft_tier(sheet) <= 0 or sheet.crafting.is_empty() and not choice.has("piece")) \
-			or choice.id == "trade" and not int(choice.get("stake", 0)) in Lifestyles.stakes(town):
+			or choice.id == "trade" and not int(choice.get("stake", 0)) in Lifestyles.stakes(town) \
+			or choice.id == "inquisitor" and (not Lifestyles.inquisitor(sheet) or choice.way == "serve" and sheet.shut_out):
 		choice = {"id": "work"}
 	return choice
 
@@ -3508,6 +3509,11 @@ func _life_label(i: int) -> String:
 			if not sheet.crafting.is_empty():
 				return "Crafting, the %s (%d of %d done)" % [sheet.crafting.name, sheet.crafting.progress, sheet.crafting.price]
 			return "Crafting, a %s (materials %d coin)" % [choice.piece, int(choice.price) / 2]
+		"inquisitor":
+			var skills := Lifestyles.SERVE_SKILLS if choice.way == "serve" else Lifestyles.ROB_SKILLS
+			var skill := Lifestyles.better_of(Run.party[i].data, skills)
+			return "Inquisitor, %s the network for %s (%s, %s)" % ["serving" if choice.way == "serve" else "robbing", Lifestyles.DROPS[choice.drop],
+				skill, Journey.bonus_text(Run.party[i].data, skill)]
 	var cost := Lifestyles.cost(choice.id, town)
 	return "%s%s" % [Lifestyles.DATA[choice.id].name, " (%d coin)" % cost if cost > 0 else ""]
 
@@ -3579,6 +3585,22 @@ func _pick_life(i: int) -> void:
 						Journey.bonus_text(data, Lifestyles.CRAFT_SKILL)], set_to.bind({"id": id})])
 				else:
 					entries.append(["Crafting: choose a piece to make. %s" % text, _pick_craft.bind(i)])
+			"inquisitor":
+				if not Lifestyles.inquisitor(sheet):
+					continue
+				lines.append("Dead Drops: %s knows how to tap the Amber Inquisition's hidden network of supplies and contacts. Whether they serve it or rob it is up to them." % sheet.name)
+				for way: String in ["serve", "rob"]:
+					if way == "serve" and sheet.shut_out:
+						lines.append("The Inquisition caught %s robbing it, and won't have them serve again." % sheet.name)
+						continue
+					var skills := Lifestyles.SERVE_SKILLS if way == "serve" else Lifestyles.ROB_SKILLS
+					var skill := Lifestyles.better_of(data, skills)
+					var about := ("Serve: %s. Half the result in coin; at %d a drop is left for you; at %d a contact tells you something." % [skill,
+						Lifestyles.DROP_AT, Lifestyles.CONTACT_AT]) if way == "serve" else ("Rob: %s. Under %d you're caught, and the watch comes; from 10 a drop; from %d its coin too; at %d double, and a Good Affinity Material. Caught, the Inquisition won't have you serve again." % [
+						skill, Lifestyles.CAUGHT_UNDER, Lifestyles.ROB_COIN_AT, Lifestyles.ROB_RICH_AT])
+					for drop: String in Lifestyles.DROPS:
+						entries.append(["Inquisitor: %s, for %s (%s)" % [way.capitalize(), Lifestyles.DROPS[drop], Journey.bonus_text(data, skill)],
+							set_to.bind({"id": id, "way": way, "drop": drop}), "[color=#d8b65a]Inquisitor[/color]\n%s" % about])
 			_:
 				var cost := Lifestyles.cost(id, town)
 				entries.append(["%s%s. %s" % [Lifestyles.DATA[id].name, " (%d coin)" % cost if cost > 0 else "", text], set_to.bind({"id": id})])
@@ -3627,6 +3649,12 @@ func _spend_term() -> void:
 		lines.append(_deadline_line() if Run.days_left() > 0 else "The deadline has passed.")
 	lines.append_array(Run.collect_commissions())
 	lines.append("You have %d coin." % Run.coins)
+	if not _term_crime.is_empty():
+		var crime := _term_crime
+		_term_crime = []
+		_ask("A Term in %s" % _job("town"), lines, [["The watch is at the door", func() -> void: _crime.call_deferred(crime[0], crime[1])]],
+			func() -> void: _crime(crime[0], crime[1]))
+		return
 	_ask("A Term in %s" % _job("town"), lines, [["Spend another Term", _terms.bind("")], ["Go on", func() -> void: enter_town.call_deferred()]],
 		func() -> void: enter_town())
 
@@ -3670,7 +3698,74 @@ func _live(i: int, choice: Dictionary) -> Array[String]:
 			lines.append("%s's venture of %d coin (%d) comes back as %d." % [name, stake, roll[1], back])
 		"crafting":
 			lines.append(_craft(i, choice))
+		"inquisitor":
+			lines.append_array(_inquisitor(i, choice))
 	return lines
+
+
+## Caught robbing the Inquisition during a Term: the watch comes once the Term is told. [line, worth], or [].
+var _term_crime: Array = []
+
+
+## Dead Drops: serving the Amber Inquisition's network, or robbing it.
+func _inquisitor(i: int, choice: Dictionary) -> Array[String]:
+	var name: String = Run.party[i].data.name
+	var serve: bool = choice.way == "serve"
+	var skill := Lifestyles.better_of(Run.party[i].data, Lifestyles.SERVE_SKILLS if serve else Lifestyles.ROB_SKILLS)
+	var roll := _dice.hero_test(i, skill, Lifestyles.DROP_AT if serve else Lifestyles.CAUGHT_UNDER)
+	var result := int(roll[1])
+	var lines: Array[String] = []
+	if serve:
+		var pay := maxi(result, 0) / 2
+		Run.coins += pay
+		lines.append("%s runs errands for the Amber Inquisition (%s, %d): %d coin." % [name, skill, result, pay])
+		if result >= Lifestyles.DROP_AT:
+			lines.append("A drop is left where only %s would look: %s" % [name, _drop(String(choice.drop))])
+		if result >= Lifestyles.CONTACT_AT:
+			lines.append("A contact talks. %s" % (_hear(1) if not Rumours.unheard(Run.contract, Run.rumours).is_empty() else "Nothing you hadn't heard."))
+		return lines
+	if result < Lifestyles.CAUGHT_UNDER:
+		var sheet := _sheet_of(i)
+		sheet.shut_out = true
+		_set_sheet(i, sheet)
+		_term_crime = ["%s is caught at an Inquisition drop that wasn't theirs to open (%s, %d). The Inquisition won't forget it." % [name, skill, result], Lifestyles.ROB_WORTH]
+		lines.append(_term_crime[0])
+		return lines
+	lines.append("%s robs the Amber Inquisition's drops (%s, %d): %s" % [name, skill, result, _drop(String(choice.drop))])
+	if result >= Lifestyles.ROB_COIN_AT:
+		var coin := result * (2 if result >= Lifestyles.ROB_RICH_AT else 1)
+		Run.coins += coin
+		lines.append("And %d coin from a strongbox." % coin)
+	if result >= Lifestyles.ROB_RICH_AT:
+		var kinds := Alchemy.AFFINITIES.keys()
+		var stuff := Alchemy.material(String(kinds[_dice.rng.randi_range(0, kinds.size() - 1)]), "Good")
+		lines.append("And %s from the Inquisition's stores%s." % [stuff.name, "" if _spread(stuff) >= 0 else ", left behind for want of room"])
+	return lines
+
+
+## An Inquisition drop: what was asked for. A line saying where it went.
+func _drop(kind: String) -> String:
+	match kind:
+		"supplies":
+			if Run.journey:
+				Run.journey.supplies += 50
+			else:
+				Run.extra_supplies += 50
+			return "50 Camp Supplies, for the wagon."
+		"light":
+			var kept := 0
+			for n in TORCH_BUNDLE:
+				kept += int(_spread({"kind": "torch"}) >= 0)
+			for n in 2:
+				kept += int(_spread({"kind": "oil"}) >= 0)
+			Run.light_up()
+			return "a bundle of torches and 2 flasks of oil%s." % ("" if kept == TORCH_BUNDLE + 2 else ", some left behind for want of room")
+		"potions":
+			var kept := 0
+			for n in 2:
+				kept += int(_spread(Alchemy.potion("minor_healing")) >= 0)
+			return "%d Minor Healing Potion%s%s." % [kept, "" if kept == 1 else "s", "" if kept == 2 else ", one left behind for want of room"]
+	return ""
 
 
 ## Wounds and ordinary Exhaustion go; Injuries stay.

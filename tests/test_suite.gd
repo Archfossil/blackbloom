@@ -41,7 +41,7 @@ const PARTS := {
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
 	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade", "_test_buying_gear", "_test_masterwork", "_test_workshops"],
-	"campaign": ["_test_campaign_road", "_test_debts", "_test_lifestyles"],
+	"campaign": ["_test_campaign_road", "_test_debts", "_test_lifestyles", "_test_inquisitor"],
 	"repute": ["_test_repute", "_test_law"],
 	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens", "_test_fighter_paths_sheet", "_test_fighter_paths_duel"],
 	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens", "_test_oaths_sheet", "_test_oaths_duel"],
@@ -8725,7 +8725,7 @@ func _test_heritage_sheet() -> void:
 	var laid := HeroKits.buttons(dragon, null)
 	check("draconic_breath" in laid.abilities or "draconic_breath" in laid.specials or "draconic_breath" in laid.get("book", []), "it finds a button on the bar")
 	# Words.
-	check(Heritage.tag("Darkvision") == "in play" and Heritage.tag("Trance") == "words only" and Heritage.tag("Dead Drops") == "not in yet", "the creator tags each trait")
+	check(Heritage.tag("Darkvision") == "in play" and Heritage.tag("Trance") == "words only" and Heritage.tag("Dead Drops") == "in play", "the creator tags each trait")
 	for heritage: String in Rulebook.heritages():
 		for t: Array in Rulebook.heritages()[heritage].traits:
 			if String(t[0]) in Heritage.IN_PLAY and String(t[0]) in Heritage.WORDS:
@@ -8912,7 +8912,7 @@ func _test_heritage_more_sheet() -> void:
 	for pair: Array in [["Leonis", "roar"], ["Ferix", "bite"], ["Scrofa", "tusks"], ["Maaw Raask", "jaws"], ["Maaw Raask", "death_roll"],
 			["Dhampir", "fangs"], ["Kappa", "shell"], ["Ash Elf", "darkfire"], ["Painted Elf", "mirage"], ["Kasogo", "storm_trumpet"]]:
 		check(pair[1] in HeroKits.gear_moves(_of(pair[0])), "%s: %s" % pair)
-	check(Heritage.tag("Mirage") == "in play" and Heritage.tag("Levitation") == "words only" and Heritage.tag("Dead Drops") == "not in yet", "the creator's tags")
+	check(Heritage.tag("Mirage") == "in play" and Heritage.tag("Levitation") == "words only" and Heritage.tag("Dead Drops") == "in play", "the creator's tags")
 	for id: String in Heritage.ONCE:
 		check(Abilities.DATA.has(id), "%s has a button" % id)
 
@@ -10197,6 +10197,68 @@ func _test_campaign_road() -> void:
 		if c is DiceTray:
 			c.free()
 	main.free()
+
+
+func _test_inquisitor() -> void:
+	section("lifestyles: the Inquisitor (Dead Drops)")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.start_party(HeroKits.fill_party(HeroKits.companions()[1]), 36, "barrow", true)
+	main._start_in_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	check(not Lifestyles.inquisitor(main._sheet_of(0)), "most heroes can't tap the network")
+	var sheet: CharacterSheet = main._sheet_of(0)
+	sheet.heritage = "Amber Elf"
+	sheet.tidy()
+	main._set_sheet(0, sheet)
+	check(Lifestyles.inquisitor(main._sheet_of(0)) and "Dead Drops" in Heritage.IN_PLAY, "an Amber Elf's Dead Drops can")
+	main._pick_life(0)
+	await ticks(1)
+	var ways: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Inquisitor"))
+	check(ways.size() == 2 * Lifestyles.DROPS.size(), "serve or rob, for any of three drops")
+	main._pick_life(1)
+	await ticks(1)
+	check(not main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Inquisitor")), "not for a hero without it")
+	main.resume()
+	main._life[0] = {"id": "inquisitor", "way": "serve", "drop": "potions"}
+	check(main._life_of(0).id == "inquisitor" and main._life_cost(0) == 0 and main._life_label(0).contains("serving"), "it costs nothing up front")
+	# Serving: coin, and at 15 the drop.
+	var dropped := false
+	var paid := true
+	for n in 60:
+		var coins := Run.coins
+		var lines: Array[String] = main._inquisitor(0, {"id": "inquisitor", "way": "serve", "drop": "potions"})
+		paid = paid and Run.coins >= coins
+		if lines.any(func(l: String) -> bool: return l.contains("A drop is left")):
+			dropped = true
+			break
+	var potions: int = Run.party.reduce(func(n: int, m: Dictionary) -> int:
+		return n + (m.case as Backpack).items().filter(func(i: Dictionary) -> bool: return i.kind == "potion").size(), 0)
+	check(paid and dropped and potions >= 1, "serving pays, and a good Term leaves a drop: here, potions")
+	# Robbing: caught sometimes, and then shut out.
+	var caught := false
+	for n in 200:
+		main._inquisitor(0, {"id": "inquisitor", "way": "rob", "drop": "supplies"})
+		if not main._term_crime.is_empty():
+			caught = true
+			break
+	check(caught and main._sheet_of(0).shut_out, "caught robbing a drop: the Inquisition won't forget it")
+	main._life[0] = {"id": "inquisitor", "way": "serve", "drop": "potions"}
+	check(main._life_of(0).id == "work", "and won't have them serve again")
+	main._life[0] = {"id": "inquisitor", "way": "rob", "drop": "light"}
+	main._life[1] = {"id": "work"}
+	main._life[2] = {"id": "work"}
+	main._term_crime = ["caught", Lifestyles.ROB_WORTH]
+	Run.coins = 500
+	main._spend_term()
+	await ticks(1)
+	var end: Array = main._pause_menu.buttons
+	check(end.size() == 1 and str(end[0][0]).contains("watch") and main._term_crime.is_empty(), "the watch is at the door once the Term is told")
+	main.resume()
+	main.queue_free()
+	await ticks(2)
 
 
 func _test_lifestyles() -> void:

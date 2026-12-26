@@ -67,6 +67,7 @@ var waiting: Array[Dictionary] = []
 var debts := {}
 ## Injuries: each point is a point off max HP and a point of Exhaustion that only Recovery clears.
 var injuries := 0
+var shut_out := false        ## caught robbing the Amber Inquisition: it won't have them serve (Dead Drops)
 ## A piece being made in Terms of Crafting: {name, price, progress}. Empty: nothing on the bench.
 var crafting := {}
 ## A Master of Hounds' beast, walking with them: {kind, name} (Beasts). Empty: none, or it died.
@@ -931,7 +932,7 @@ func defense_bonus(worn: Variant = null) -> float:
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
-		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout, "shopped": shopped, "bought": bought, "waiting": waiting, "debts": debts, "injuries": injuries, "crafting": crafting, "beast": beast, "kennel": kennel,
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout, "shopped": shopped, "bought": bought, "waiting": waiting, "debts": debts, "injuries": injuries, "shut_out": shut_out, "crafting": crafting, "beast": beast, "kennel": kennel,
 		"mutation": mutation, "mutation_rolled": mutation_rolled, "mutation_owed": mutation_owed, "forms": forms, "breath": breath, "ambition": ambition, "hybrid": hybrid,
 		"mask": mask, "essence": essence, "sworn": sworn, "charms": charms, "luck": luck, "rituals": rituals, "mastered": mastered, "grove": grove, "mount": mount}
 
@@ -985,6 +986,7 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	for key: String in from.get("debts", {}):
 		sheet.debts[key] = int(from.debts[key])  # JSON turns ints into floats
 	sheet.injuries = int(from.get("injuries", 0))
+	sheet.shut_out = bool(from.get("shut_out", false))
 	sheet.mutation = str(from.get("mutation", ""))
 	sheet.mutation_rolled = bool(from.get("mutation_rolled", false))
 	sheet.mutation_owed = bool(from.get("mutation_owed", false))

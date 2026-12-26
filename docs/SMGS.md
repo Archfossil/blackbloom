@@ -618,7 +618,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 8. Made at a rest: Honey-Keeper turns a supply into a pot of honey, eaten as a button for 1d6 + level ×8 health.
 9. Snatch takes 1d6 coin from a foe that dodges or blocks you, once between places secured; not beasts, the undead or Nemeses.
 10. Counsel gives a friend advantage on a CHA or WIS check, once between camps; Seize the Day rerolls a failed check once between camps.
-- **Waiting:** Dead Drops (the Inquisitor lifestyle). Patchwork Frame came in with Hit Dice, Lucky Break with Luck, Bear Hug with grappling, Grove Rites and Moonlit Rite with rituals, Born in the Saddle and Mounted Raider with mounts, Moon Pestle with alchemy.
+- **Waiting:** none now. Patchwork Frame came in with Hit Dice, Lucky Break with Luck, Bear Hug with grappling, Grove Rites and Moonlit Rite with rituals, Born in the Saddle and Mounted Raider with mounts, Moon Pestle with alchemy, Dead Drops with the Inquisitor lifestyle.
 - **Calls made in building:** Survivor's forest is a Forest card on the road; Seize the Day rerolls by itself on a failure; Counsel is spent from the party, on the road and in town.
 - **Also built:** heroes can be deleted from the roster, from the hero picker, with a confirmation.
 
@@ -760,6 +760,21 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 11. Out: psionic powers, Junk, monsters burning reagents.
 - **Builds:** Whether a spell deals damage is read from its text. A weapon blow never burns a lit reagent; only a spell's own damage does. An online guest readies one on the host's screen for now.
 
+## Rulings (2026-12-25, the Inquisitor lifestyle)
+
+The wiki names an Inquisitor lifestyle only in the Dead Drops trait, so this one is ours, in the shape of the others.
+
+1. A Special Lifestyle at the inn's Term, only for heroes with Dead Drops. No district (the network is hidden), either town, no cost.
+2. Each Term the hero chooses to serve the Amber Inquisition or rob it, and which drop they're after.
+3. Serve: the better of PER (Insight) and DEX (Stealth). Half the result in coin; at 15 a drop (50 Camp Supplies for the wagon, a bundle of torches and 2 flasks of oil, or 2 Minor Healing Potions); at 20 a contact's rumour not yet heard.
+4. Rob: the better of DEX (Sleight of Hand) and DEX (Stealth). Under 10, caught: the town's law, a fine of 20. 10 to 14 a drop; 15 to 19 a drop and the result in coin; 20 or more a drop, double the result in coin, and a Good Affinity Material of a random affinity.
+5. Caught robbing, the hero can never serve again (kept on the sheet).
+6. No Promotion, until there are Assignments.
+7. The player picks for AI companions.
+8. In play: Dead Drops. Every heritage trait is now in play or words.
+9. The words are the wiki's own line about the network.
+- **Builds:** The watch comes once the Term is told, not in the middle of it.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -819,7 +834,6 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - Resistances that magic gets round are imported (`resists_mundane`) but not used. Players don't spend Omen dice. Elite sections that need a monster not in the game yet.
 - Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class) and Hybrid Class (with levels past 5). Elite weapons (none written yet). Ammunition. Companions throwing their weapons.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. A fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
-- Heritage traits still tagged "not in yet": those waiting on the Inquisitor lifestyle and alchemy.
 - Alchemy: Crafting and Enchantments with materials, the Alchemy lifestyle, Cultivate Ingredients, the Herbalist crew post, blade poisons.
 - Mounts: saddles and other gear, mounted foes, flying mounts, Equine Shifter or centaur riders, and horses in dungeons (left out on purpose).
 - Rituals: Beast Messenger, Skyreading, Disenchant Magic Item, Leyline Passage, ritual books (a Wizard performing from the spellbook; the Ritualist buys a ritual outright). The Stone Warden doesn't leave holes in the walls it comes through.

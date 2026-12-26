@@ -11,8 +11,9 @@ const DATA := {
 	"carousing": {"name": "Carousing", "district": "Tavern", "text": "CHA (Performance) for Influence, then whatever the nights bring."},
 	"trade": {"name": "Trade", "district": "Market", "text": "Put coin into a venture, and CHA (Oration) says what comes back."},
 	"crafting": {"name": "Crafting", "district": "Workshops", "text": "Make a piece from your own catalogues, a little each Term."},
+	"inquisitor": {"name": "Inquisitor", "district": "", "text": "Dead Drops: tap the Amber Inquisition's hidden network of supplies and contacts, serving it or robbing it."},
 }
-const ORDER: Array[String] = ["work", "rest", "recovery", "carousing", "trade", "crafting"]
+const ORDER: Array[String] = ["work", "rest", "recovery", "carousing", "trade", "crafting", "inquisitor"]
 
 const WORK_STEP := 5                ## Work's coin for each size step past Small
 const REST_PER_STEP := 5            ## Peaceful Rest and Recovery: 10 coin in a Medium town
@@ -26,6 +27,22 @@ const TRADE_SKILL := "CHA (Oration)"
 const CRAFT_SKILL := "INT (Crafting)"
 const CRAFT_PER := 5                ## progress a Term: the result times this, in coin of the piece's price
 const CRAFT_FAILS := 10             ## under this, no progress, and a quarter of the price more in materials
+## The Inquisitor (Dead Drops, a Special Lifestyle). Serve: the better of these, half the result in coin, a
+## drop at DROP_AT, a contact's rumour at CONTACT_AT. Rob: the better of those; caught under CAUGHT_UNDER (the
+## town's law, a fine of 20), a drop from 10, the result in coin too from 15, double and a Good material from 20.
+const SERVE_SKILLS: Array[String] = ["PER (Insight)", "DEX (Stealth)"]
+const ROB_SKILLS: Array[String] = ["DEX (Sleight of Hand)", "DEX (Stealth)"]
+const DROP_AT := 15
+const CONTACT_AT := 20
+const CAUGHT_UNDER := 10
+const ROB_COIN_AT := 15
+const ROB_RICH_AT := 20
+const ROB_WORTH := 10               ## what the watch reckons it was worth: a fine of 20
+const DROPS := {
+	"supplies": "50 Camp Supplies for the wagon",
+	"light": "a bundle of torches and 2 flasks of oil",
+	"potions": "2 Minor Healing Potions",
+}
 const CALLS_AFTER := 6              ## Terms in town before the Bloom starts calling
 const CALL_DREAD := 1.0             ## Dread each hero carries into the next dungeon, for each day past that
 
@@ -77,6 +94,24 @@ static func carouse_influence(result: int) -> int:
 ## The highest catalogue tier a hero can make: Trained Simple, Adept Advanced. 0: they can't.
 static func craft_tier(sheet: CharacterSheet) -> int:
 	return mini(sheet.skill_tier(CRAFT_SKILL), Catalog.SOLD_UP_TO)
+
+
+static func inquisitor(sheet: CharacterSheet) -> bool:
+	return "Dead Drops" in sheet.traits()
+
+
+## Whichever of these skills has the better odds for the hero.
+static func better_of(data: Dictionary, skills: Array[String]) -> String:
+	var best := ""
+	var best_mean := -INF
+	for skill in skills:
+		var mean := 0.0
+		for sides: int in Journey.bonus_dice(data, skill):
+			mean += signf(sides) * (absi(sides) + 1) / 2.0
+		if mean > best_mean:
+			best_mean = mean
+			best = skill
+	return best
 
 
 ## A hero's trained skill with the best odds: what they work at.
