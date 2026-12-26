@@ -366,7 +366,12 @@ func rest_party(only := Callable()) -> int:
 			hero.revive()
 		hero.win_back()
 		hero.heal(hero.max_hp)
-		hero.exhaustion = hero.lasting()
+		var ill := false
+		if not hero.disease.is_empty() and i < Run.party.size():
+			Run.party[i]["disease"] = hero.disease
+			ill = not Disease.shake_off(Run.party[i], i, hero.rng)  # a CON (Endurance) check each night
+			hero.disease = Run.party[i].disease
+		hero.exhaustion = Disease.after_rest(ill, hero.exhaustion, hero.lasting())
 		hero.dread_meter = 0.0
 		hero.stood = false
 		hero.spent = {}

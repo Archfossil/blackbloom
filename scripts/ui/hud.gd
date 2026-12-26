@@ -459,6 +459,8 @@ func _draw_party(me: Fighter) -> void:
 			worn.append("Exhaustion %d" % int(hero.exhaustion))
 		if hero.dread >= 1.0 or hero.dread_meter > 0.01 and not hero.escaped:
 			worn.append("Dread %d" % int(hero.dread))
+		if not hero.disease.is_empty():
+			worn.append(Disease.name_of(hero.disease))
 		if hero.corroded > 0:
 			worn.append("Corroded -%d%%" % roundi(100.0 * MonsterMoves.CORRODE * hero.corroded))
 		if not worn.is_empty() and hero.state != Fighter.State.DEAD:

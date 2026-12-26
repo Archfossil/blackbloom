@@ -5281,8 +5281,24 @@ func _healer(note := "") -> void:
 		var left: int = Run.RAISE_LIMIT - 1 - member.deaths
 		entries.append(["Raise %s (%d coin; back with %d Exhaustion; %s)" % [member.data.name, cost, member.deaths,
 			"the last time" if left == 0 else "%d more raising%s after this" % [left, "" if left == 1 else "s"]], _raise.bind(i)])
-	if dead == 0:
+	var ill := 0
+	for i in Run.party.size():
+		var member: Dictionary = Run.party[i]
+		if member.alive and not String(member.get("disease", "")).is_empty():
+			ill += 1
+			var price := _cost(Disease.HEALER_PRICE)
+			entries.append(["Cure %s of %s (%d coin)" % [member.data.name, Disease.name_of(member.disease), price], func() -> void:
+				if Run.coins < price:
+					_healer.call_deferred("You can't pay for that.")
+					return
+				Run.coins -= price
+				member["disease"] = ""
+				Sfx.play("coin")
+				_healer.call_deferred("%s is well again." % member.data.name)])
+	if dead == 0 and ill == 0:
 		lines.append("\"Nobody for me today. Good.\"")
+	elif dead == 0:
+		lines.append("\"A fever? I've a draught for that.\" You have %d coin." % Run.coins)
 	else:
 		lines.append("Every time a hero dies, raising them costs %d more and brings them back with a point more Exhaustion. At %d, they stay dead. You have %d coin." % [Run.RAISE_STEP, Run.RAISE_LIMIT, Run.coins])
 	entries.append(["Leave", func() -> void: pass])

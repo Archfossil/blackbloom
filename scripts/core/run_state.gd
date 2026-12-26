@@ -900,7 +900,12 @@ func rest() -> void:
 	for member in party:
 		if member.alive:
 			member.hp = float(member.data.hp)
-			member.exhaustion = lasting(member.data)
+			var ill := false
+			if not String(member.get("disease", "")).is_empty():
+				var dice := RandomNumberGenerator.new()
+				dice.seed = hash([seed_value, rests, party.find(member), "disease"])
+				ill = not Disease.shake_off(member, party.find(member), dice)
+			member.exhaustion = Disease.after_rest(ill, float(member.exhaustion), lasting(member.data))
 			member.dread_meter = 0.0
 			member.stood = false
 			member.spent = {}

@@ -107,7 +107,7 @@ const DATA := {
 		"name": "Rat King", "elite_stats": {"hp": 10, "def": 13, "damage": 4.5, "role": "Standard"},
 		"monster": "Giant Rat", "attack": "Bite", "race": "rat", "stamina": 90.0, "speed": 1.1, "weapon": "rat_teeth",
 		"block": 0.0, "parry": 0.0, "react": 0.3, "heavy": 0.35, "rest": [0.7, 1.4], "cost": 2, "noise": 0.6,
-		"dirs": [1.0, 1.0, 1.6, 1.0], "courage": 0.6, "swarm": true, "elite": true,
+		"dirs": [1.0, 1.0, 1.6, 1.0], "courage": 0.6, "swarm": true, "elite": true, "disease": "rat_fever",
 		"look": {"form": "rat", "body": Color("2f2a2c"), "skin": Color("a07a70"), "scale": 1.25, "crown": true, "eyes": Color("ffb02a")},
 	},
 	# --- The Wolfswood ---

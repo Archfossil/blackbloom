@@ -119,6 +119,7 @@ var galloping := false
 var charge_run := 0.0            ## metres ridden straight on: the Lance
 var charge_dir := Vector3.ZERO
 var moved_recent := 0.0          ## metres in about the last second: Mounted Raider
+var disease := ""               ## a disease caught (Disease.DATA), carried for the run in the party member
 var oil := {}                    ## a Weapon Oil on the weapon in hand (Alchemy): {affinity, quality}, until the next hit
 var reagent := {}                ## a Reagent at the belt (Alchemy), for the next spell that counts
 var _in_swing := false           ## taking a weapon blow's own damage: no Reagent comes of it
@@ -1108,6 +1109,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	Talents.landed(source, self, swing)  # Slasher, Bludgeoner
 	Heritage.landed(source, self, swing, before - hp)  # knockdowns, Venom, bites; Crystal Flash, Infernal Wrath
 	Alchemy.oiled(source, self, swing)  # a Weapon Oil
+	Disease.bitten(source, self, before - hp)  # a Rat King's bite
 	Beasts.coordinated(source, self)  # Coordinated Hunt
 	if source.data.has("drains") and faction == Faction.PARTY:
 		_drain(source, swing, before - hp)

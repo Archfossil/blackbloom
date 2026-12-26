@@ -819,6 +819,16 @@ The wiki names an Inquisitor lifestyle only in the Dead Drops trait, so this one
 6. Followers and beasts are unchanged.
 7. No change to the starting kits: the player buys javelins or spears for a companion.
 
+## Rulings (2026-12-25, diseases)
+
+1. The Rat King's bite gives Rat Fever: like the wiki's Fever, rests don't take Exhaustion off until it's gone. Mummy Rot, Lycanthropy, Blood Rain and Fever Swamp wait for their monsters and biomes.
+2. One save a hero for each Rat King: on its first bite that hurts them.
+3. A quiet roll in the fight: d20 and CON (Endurance) against DC 12, with a word over the hero. Advantage from Grave-Wary, Carrion Stomach, Deathless Nature and Plague-Proof; Divine Health (Paladin 3) is immune. A failed save gives Luck.
+4. It stays with the hero for the run, across levels; a new run starts clean. It shows beside the hero's Exhaustion on the screen, and in each rest's report.
+5. At each long rest, a CON (Endurance) check against DC 12 (on the tray on the road) shakes it off; that rest then works as normal.
+6. Cures: Lay on Hands (5 points, and AI Paladins use it), the town healer (25 coin), and Tend at 20 or more when Tend comes.
+7. Out: Mummy Rot, Lycanthropy, Blood Rain, Fever Swamp, the Witch's Hut, the Unicorn, Healing Waters, Diagnosis and Rot Eater.
+
 ## Stages
 
 1. **Characters.** Rules import, sheets, creation screen, party of four. *Done, with the gaps below.*
@@ -877,7 +887,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 
 - Elite sections that need a monster not in the game yet.
 - Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class) and Hybrid Class (with levels past 5). Elite weapons (none written yet). Enchanted ammunition.
-- Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. A fourth White or Red cantrip. Diseases, so Divine Health has nothing to do yet.
+- Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. A fourth White or Red cantrip. Diseases other than Rat Fever.
 - Alchemy: Crafting and Enchantments with materials, the Alchemy lifestyle, Cultivate Ingredients, the Herbalist crew post, blade poisons.
 - Mounts: saddles and other gear, mounted foes, flying mounts, Equine Shifter or centaur riders, and horses in dungeons (left out on purpose).
 - Rituals: Beast Messenger, Skyreading, Disenchant Magic Item, Leyline Passage, ritual books (a Wizard performing from the spellbook; the Ritualist buys a ritual outright). The Stone Warden doesn't leave holes in the walls it comes through.

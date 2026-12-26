@@ -110,6 +110,10 @@ Every blow, shot, spell and trap has one of the wiki's damage types. A monster's
 
 A stat block's "resistant unless magical" is `resists_mundane`; `silver_bites` marks the ones whose stat block names silver too, for Monster Lore (a Silvered arrow counts as magic anyway). `Fighter.type_share` halves those types unless `_magical(source)`: a hit through `take_magic` (spells, oils, reagents, heritage magic), a Silvered arrow, or an attacker under Sacred Weapon, Searing Smite or an oil. Damage that should count as magic calls `take_magic` instead of `take_damage`.
 
+### Diseases: `scripts/data/disease.gd`
+
+`Disease.DATA` holds each one (only Rat Fever so far). A monster carries one as `data.disease` (the Rat King). `Fighter.disease` holds a hero's while a level runs and the party member's `disease` between levels (`Disease.carry_in`/`carry_out` in `NodeLevel`). `Disease.bitten`, after `Alchemy.oiled` in the blow, rolls the save once per hero for each biter (its `bit` meta). Rests call `Disease.shake_off` (on the tray through `Journey.hero_test` when there's a road, else a quiet roll) and keep the Exhaustion with `after_rest`: `JourneyLevel.rest_party` and `Run.rest`. Lay on Hands counts it as an ailment (`ClassFeatures._ailing`); `main._healer` cures it for `HEALER_PRICE`; the HUD lists it with Exhaustion.
+
 ### Ammunition: `scripts/data/ammo.gd`
 
 A case is gear with a count: `{kind: "gear", name, shots}`, full without `shots`; `Ammo.CASES` gives each the weapon group it feeds (the ranged mode's `label`), what it holds and its price. Only a fighter with a pack and a sheet counts (`Ammo.counts`). `Fighter._land_attack` calls `Ammo.spend` after any shot that isn't `magic`; `can_shoot` asks `Ammo.has_shot`, so Ready Bow refuses and `AllyBrain` stays in melee when it's dry. `NodeLevel.short_rest` calls `Ammo.recover` (half the fighter's `loosed` meta); `Run.rest` and the road's morning call `Ammo.fletch_party`. `Ammo.show` sets the arrows on the rig's quiver (`Rig.show_arrows`), from `Exploits.refit` and every spend. `main._ammo_shop` is the outfitter's shelf.

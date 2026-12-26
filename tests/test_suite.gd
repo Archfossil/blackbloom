@@ -39,6 +39,7 @@ const PARTS := {
 	"mounts": ["_test_mounts_duel", "_test_mounts_road"],
 	"omen_dice": ["_test_omen_dice"],
 	"ammo": ["_test_ammo", "_test_companion_throws"],
+	"disease": ["_test_disease"],
 	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp", "_test_reagents"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
@@ -8004,6 +8005,78 @@ func _test_companion_throws() -> void:
 	level._region.free()  # never in the tree, so not freed with it
 	level.free()
 	friend.retire()
+	hero.retire()
+	arena.free()
+
+
+func _test_disease() -> void:
+	section("diseases: Rat Fever")
+	check(Enemies.data("rat_king").get("disease", "") == "rat_fever" and Enemies.data("giant_rat").get("disease", "") == "", "the Rat King carries Rat Fever; its rats don't")
+	get_tree().paused = false
+	var arena := _arena()
+	var hero := _hero_of(arena, "Tiriande Human")
+	var king := Fighter.spawn("rat_king", Enemies.data("rat_king"), Fighter.Faction.DENIZEN)
+	arena.add_child(king)
+	king.global_position = Vector3(0, 0.02, -1.5)
+	await ticks(2)
+	Disease.bitten(king, hero, 0.0)
+	check(hero.disease == "" and not king.has_meta("bit"), "a bite that doesn't hurt: no save")
+	var caught := 0
+	var shrugged := 0
+	for s in 200:
+		hero.rng.seed = s
+		hero.disease = ""
+		king.set_meta("bit", [])
+		Disease.bitten(king, hero, 5.0)
+		if hero.disease == "rat_fever":
+			caught += 1
+		else:
+			shrugged += 1
+	check(caught > 20 and shrugged > 20, "a CON (Endurance) save against DC 12: caught %d times in 200" % caught)
+	var clean_seed := 0
+	for s in 200:
+		hero.rng.seed = s
+		hero.disease = ""
+		king.set_meta("bit", [])
+		Disease.bitten(king, hero, 5.0)
+		if hero.disease == "":
+			clean_seed = s
+			break
+	for i in 50:
+		Disease.bitten(king, hero, 5.0)
+	check(hero.disease == "", "one save a hero for each Rat King: shrugged off, it can't catch them again")
+	check(Disease.immune({"sheet": {"job": "Paladin", "level": 3}}) and not Disease.immune({"sheet": {"job": "Paladin", "level": 2}}), "Divine Health from Paladin level 3")
+	check(Disease.hardy(HeroKits.fighter_data(_of("Nazaru"))) and not Disease.hardy(hero.data), "Plague-Proof gives advantage")
+	hero.disease = "rat_fever"
+	var member := {"disease": ""}
+	Disease.carry_out(hero, member)
+	var again := _hero_of(arena, "Tiriande Human", Vector3(3, 0, 0))
+	Disease.carry_in(again, member)
+	check(member.disease == "rat_fever" and again.disease == "rat_fever", "carried from one level to the next")
+	again.disease = ""
+	check(Disease.after_rest(true, 3.0, 0.0) == 3.0 and Disease.after_rest(false, 3.0, 0.0) == 0.0, "a rest leaves the Exhaustion while it lasts")
+	var paladin := Fighter.spawn("paladin", HeroKits.fighter_data(HeroKits.companions()[1]), Fighter.Faction.PARTY)
+	arena.add_child(paladin)
+	paladin.global_position = Vector3(0.8, 0.02, 0)
+	await ticks(2)
+	check(ClassFeatures._ailing(hero), "a disease is something Lay on Hands looks for")
+	ClassFeatures.lay_on_hands(paladin)
+	check(hero.disease == "", "Lay on Hands cures it")
+	var saved_journey = Run.journey
+	Run.journey = null
+	var sick := {"disease": "rat_fever", "data": {"name": "Wren"}}
+	var gone := 0
+	for s in 100:
+		sick["disease"] = "rat_fever"
+		var dice := RandomNumberGenerator.new()
+		dice.seed = s
+		if Disease.shake_off(sick, 0, dice):
+			gone += 1
+	check(gone > 10 and gone < 100 and sick.disease in ["", "rat_fever"], "a long rest's check shakes it off sometimes (%d in 100)" % gone)
+	Run.journey = saved_journey
+	paladin.retire()
+	again.retire()
+	king.retire()
 	hero.retire()
 	arena.free()
 

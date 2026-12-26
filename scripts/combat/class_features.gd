@@ -185,6 +185,7 @@ static func lay_on_hands(f: Fighter) -> String:
 	if _ailing(patient) and pool(f) >= CURE:
 		for ailment: String in AILMENTS:
 			patient.effects.erase(ailment)
+		Disease.cure(patient)  # a disease too
 		f.use_up("lay_on_hands", CURE)
 		cured = true
 		Events.feature_used.emit(f, patient, "CURED", HOLY)
@@ -199,7 +200,7 @@ static func lay_on_hands(f: Fighter) -> String:
 
 
 static func _ailing(hero: Fighter) -> bool:
-	return AILMENTS.any(func(a: String) -> bool: return hero.has_effect(a))
+	return AILMENTS.any(func(a: String) -> bool: return hero.has_effect(a)) or not hero.disease.is_empty()
 
 
 static func pool(f: Fighter) -> float:
