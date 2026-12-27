@@ -100,7 +100,7 @@ size = Vector3(0.5, 4.4, 16)
 material = ExtResource("3_7m2r0")
 
 [node name="Altar" type="CSGBox3D" parent="Geometry" unique_id=35760798]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -6.7)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -4.9)
 size = Vector3(2.8, 1, 1)
 material = ExtResource("4_fxatx")
 
@@ -184,7 +184,7 @@ material_override = ExtResource("7_jwc7o")
 mesh = SubResource("BoxMesh_v3xsp")
 
 [node name="AltarCloth" type="MeshInstance3D" parent="." unique_id=641970459]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.025, -6.7)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.025, -4.9)
 material_override = ExtResource("7_jwc7o")
 mesh = SubResource("BoxMesh_ji3gk")
 
@@ -193,7 +193,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0, 0)
 script = ExtResource("8_auj6l")
 
 [node name="Enemy2" type="Marker3D" parent="." unique_id=1220289332]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, -4.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 0, -4.8)
 script = ExtResource("8_auj6l")
 
 [node name="Trap1" type="Marker3D" parent="." unique_id=2109119904]
@@ -202,7 +202,7 @@ script = ExtResource("8_auj6l")
 kind = 1
 
 [node name="Loot1" type="Marker3D" parent="." unique_id=746702739]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, -5.6)
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -3.5, 0, -6.8)
 script = ExtResource("8_auj6l")
 kind = 2
 

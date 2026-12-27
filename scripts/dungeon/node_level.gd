@@ -1623,6 +1623,8 @@ func _on_fighter_died(fighter: Fighter) -> void:
 	if fighter.is_follower():
 		_follower_died(fighter)
 		return
+	if fighter.has_meta("quarry"):
+		quarry_fell(fighter)
 	if fighter.has_meta("body"):
 		_lay_down(fighter)
 	var king := Nemeses.near(get_tree(), fighter.global_position, "rises", Nemeses.CROWN_REACH)
@@ -2029,6 +2031,9 @@ func _spawn_heroes() -> void:
 	for f in coming:
 		var spot := entry * Vector3(-0.7 + 1.4 * (followers.size() % 2), 0, 7.0 + 1.3 * (followers.size() / 2))
 		spawn_follower(f, _ground(spot), entry.basis.get_euler().y + PI)
+	var lost: Dictionary = Run.job_progress.get("captive", {})
+	if lost.get("with", false) and not lost.get("dead", false):
+		_spawn_captive(entry * Vector3(0, 0, 7.0 + 1.3 * (followers.size() / 2 + 1)), entry.basis.get_euler().y + PI)
 
 
 # --- Beasts ---
@@ -2158,6 +2163,11 @@ func call_the_officers(at: Vector3) -> void:
 
 func _follower_died(body: Fighter) -> void:
 	Events.say("%s is dead" % body.display_name, Color("c2452d"))
+	if body.has_meta("captive"):
+		if not mirror:
+			Run.job_progress.captive.dead = true
+			Events.say("There's nobody to bring home now. %s" % Run.job_progress_line(), Color("c2452d"))
+		return
 	if not mirror:
 		Run.crew.died(body.follower)
 
@@ -2167,12 +2177,29 @@ func _follower_died(body: Fighter) -> void:
 func _followers_out() -> void:
 	for body in followers:
 		var f := body.follower
+		if body.has_meta("captive"):
+			_captive_out(body)
+			continue
 		if body.state == Fighter.State.DEAD or not f in Run.crew.followers:
 			continue
 		if body.needs_help() and not (body.stable and enemies_left() == 0 and porters()):
 			Run.crew.left_behind(f)
 			Events.say("%s crawls out after you. They won't forget it." % body.display_name, Color("c2452d"))
 		f.health = CARRIED_OUT if body.state == Fighter.State.DOWNED else body.hp / body.max_hp
+
+
+## The lost one, leaving a place: their wounds go with them. Left lying here, they're here to be found again.
+func _captive_out(body: Fighter) -> void:
+	if mirror or body.state == Fighter.State.DEAD or not Run.job_progress.has("captive"):
+		return
+	var c: Dictionary = Run.job_progress.captive
+	if body.needs_help() and not (body.stable and enemies_left() == 0 and porters()):
+		c.with = false
+		info.captive_here = true
+		c.health = 0.3
+		Events.say("%s is left lying here. Come back for them." % body.display_name, Color("c2452d"))
+		return
+	c.health = CARRIED_OUT if body.state == Fighter.State.DOWNED else body.hp / body.max_hp
 
 
 ## At a campfire, each Ranger looks for a treat (INT (Survival)).
@@ -2246,6 +2273,108 @@ func _spawn_props() -> void:
 		_place_prop(prop, marker.global_transform)
 	if info.get("mine", false):
 		_spawn_mine_props()
+	_spawn_job_props()
+
+
+# --- A board job's own things (Board, DungeonMap.job) ---
+
+var _trophy: JobPrize
+
+
+## In the place the client named: the quarry's trophy (shown when it dies), the relic, or the lost one.
+## A Survey's cairn in every place. Made last, from the run's state, so the host's and a guest's match.
+func _spawn_job_props() -> void:
+	if Run.board_job.is_empty() or not info.has("seed") or info.kind in ["surface", "heart"]:
+		return
+	var job: Dictionary = Run.board_job
+	var at := _job_spot(0)
+	if info.get("survey_mark", false):
+		var mark := SurveyMark.new()
+		mark.level = self
+		_place_prop(mark, _job_spot(-1))
+		if info.get("surveyed", false):
+			mark.restore_used.call_deferred()
+	match String(info.get("job", "")):
+		"lair":
+			_trophy = JobPrize.new()
+			_trophy.trophy = true
+			_trophy.what = "%s's %s" % [Board._cap(job.quarry.name), String(job.quarry.trophy).trim_prefix("its ")]
+			_place_prop(_trophy, at)
+			if info.get("quarry_dead", false) and Run.job_item() == "":
+				_trophy.reveal.call_deferred(at.origin)
+		"hold":
+			if job.has("relic"):
+				var relic := JobPrize.new()
+				relic.what = _cap_first(job.relic.name)
+				_place_prop(relic, at)
+				if Run.job_item() != "":
+					relic.restore_used.call_deferred()
+	if info.get("captive_here", false) and job.has("captive"):
+		var lost := Captive.new()
+		lost.level = self
+		lost.who = String(job.captive.name)
+		_place_prop(lost, _job_spot(1))
+	if info.has("job") or info.get("captive_here", false):
+		Events.say.call_deferred(Run.job_progress_line(), Color("d8b65a"))
+
+
+static func _cap_first(text: String) -> String:
+	return text.left(1).to_upper() + text.substr(1)
+
+
+## Where a job's thing stands, at the far end of the place: on one of its last room's guard spots, which
+## are always open floor (the quarry and the hold's keepers stand there too). -1: the last of them.
+func _job_spot(which: int) -> Transform3D:
+	var last := tiles[info.chain - 1]
+	var spots := last.node.markers(TileMarker.Kind.ENEMY)
+	if spots.is_empty():
+		return Transform3D(Basis.IDENTITY, _ground(last.box.get_center()))
+	var marker: TileMarker = spots[posmod(which, spots.size())]
+	return Transform3D(marker.global_basis, _ground(marker.global_transform * Vector3(0, 0, -0.9)))
+
+
+## The quarry: a named one of its kind, worse for the job's die, with a few of the place's own about it.
+func _spawn_quarry(room: Stitcher.Placed) -> void:
+	var quarry: Dictionary = Run.board_job.quarry
+	var pool: Array = Enemies.BY_RACE.get(info.race, ["goblin_cutter"])
+	var ids: Array[String] = [String(quarry.id)]
+	for i in 1 + int(Board.step(int(Run.board_job.die)) >= 3):
+		ids.append(String(pool[_rng.randi_range(0, pool.size() - 1)]))
+	var spots: Array[Vector3] = []
+	for marker in room.node.markers(TileMarker.Kind.ENEMY):
+		spots.append(marker.global_position)
+	var pack := _make_pack(info.race, ids, spots)
+	var beast := pack.members[0]
+	beast.set_meta("quarry", true)
+	beast.display_name = String(quarry.name).left(1).to_upper() + String(quarry.name).substr(1)
+	beast.max_hp *= Board.QUARRY_HP + Board.QUARRY_HP_STEP * (Board.step(int(Run.board_job.die)) - 1)
+	beast.hp = beast.max_hp
+	beast.damage_mult *= Board.QUARRY_DAMAGE
+	beast.brain.patrol.clear()
+	_face_the_way_in(pack, room)
+
+
+## The quarry is dead: its trophy lies where it fell.
+func quarry_fell(body: Fighter) -> void:
+	info.quarry_dead = true
+	Events.say("%s is dead." % body.display_name, Color("d8b65a"))
+	if _trophy and Run.job_item() == "":
+		_trophy.reveal(_ground(body.global_position))
+
+
+## The lost one, cut loose: from here they walk with the party, an unarmed Follower, until they're home.
+func free_captive(at: Transform3D) -> void:
+	info.captive_here = false
+	var c: Dictionary = Run.job_progress.captive
+	c.with = true
+	_spawn_captive(at.origin, at.basis.get_euler().y)
+
+
+func _spawn_captive(at: Vector3, facing: float) -> void:
+	var c: Dictionary = Run.job_progress.captive
+	var f := {"template": "wanderer", "name": c.name, "level": 1, "health": float(c.get("health", 1.0)), "captive": true}
+	var body := spawn_follower(f, _ground(at), facing)
+	body.set_meta("captive", true)
 
 
 # --- The Deep Workings' set pieces, from SPOT markers by name (tools/build_mine_tiles.gd) ---
@@ -2312,7 +2441,11 @@ func _spawn_packs() -> void:
 	if "champion" in info.omens:
 		var halls := rooms.filter(func(r: Stitcher.Placed) -> bool: return not r.branch and not (_guarded() and r == last))
 		champion = halls[_rng.randi_range(0, halls.size() - 1)] if not halls.is_empty() else null
+	var lair: bool = info.get("job", "") == "lair" and not Run.board_job.is_empty() and Run.board_job.has("quarry")
 	for room in rooms:
+		if lair and room == last:
+			_spawn_quarry(room)
+			continue
 		var boss: bool = (_guarded() and room == last) or room == champion
 		if room.branch and _rng.randf() < 0.6:
 			continue

@@ -39,6 +39,10 @@ func _ready() -> void:
 		await _board()
 		get_tree().quit()
 		return
+	if "jobs" in OS.get_cmdline_user_args():
+		await _jobs()
+		get_tree().quit()
+		return
 	main.take_contract("barrow")
 	main.begin_with(HeroKits.companions()[1], 7)
 	await ready_level()
@@ -394,6 +398,85 @@ func _board() -> void:
 			main.resume()
 		main.show_title()
 		await wait(0.3)
+
+
+## Hunt, Retrieve and Survey: the board, the chart's marked place, the quarry and its trophy, the lost
+## one cut loose, and a survey mark before and after.
+func _jobs() -> void:
+	main.take_contract("fernhollow", true)
+	main.begin_with(HeroKits.companions()[1], 9)
+	await ready_level()
+	await shot("01_board")
+	main.resume()
+	await _job_run("hunt", "fernhollow", "lair", 2)
+	await _job_run("retrieve", "barrow", "hold", 10)
+	await _job_run("survey", "workings", "depth", 20)
+
+
+func _job_run(kind: String, town: String, mark: String, n: int) -> void:
+	main.show_title()
+	await wait(0.2)
+	main.take_contract(town)
+	main.begin_with(HeroKits.companions()[1], 11 + n)
+	await ready_level()
+	var rng := RandomNumberGenerator.new()
+	for s in 40:
+		rng.seed = s
+		var job := Board.job(town, 6, rng, kind)
+		if kind != "retrieve" or job.has("captive"):
+			Run.boards[Run.contract] = [job]
+			break
+	Run.take_board(0)
+	var agreed: Array[String] = ["supplies"]
+	Run.take_job(agreed)
+	var target: Dictionary = Run.map.nodes.filter(func(x: Dictionary) -> bool: return x.get("job", "") == mark)[0]
+	main.show_map()
+	await wait(0.4)
+	for child in main._ui.get_children():
+		if child is MapScreen:
+			child._selected = int(target.id)
+			child.queue_redraw()
+	await wait(0.3)
+	await shot("%02d_%s_chart" % [n, kind])
+	main.enter_node(int(target.id))
+	await ready_level()
+	var level: NodeLevel = main._level
+	for pack in level.packs:
+		for foe in pack.members:
+			foe.pacified = true
+	var thing: Node3D = null
+	for p in level._props:
+		if p is JobPrize or p is Captive or p is SurveyMark:
+			thing = p
+			if p is Captive:
+				break
+	if kind == "hunt":
+		for pack in level.packs:
+			for foe in pack.members:
+				if foe.has_meta("quarry"):
+					await face(foe.global_position, 5.0)
+					await shot("%02d_quarry" % (n + 1))
+					level.quarry_fell(foe)
+					foe.retire()
+		thing = level._trophy
+	if thing:
+		await face(thing.global_position, 3.5)
+		await shot("%02d_%s_thing" % [n + 2, kind])
+		(thing as Interactable).use(level.player.fighter)
+		await wait(1.5)
+		await shot("%02d_%s_done" % [n + 3, kind])
+
+
+## The lead a few metres from a spot, facing it, coming from the way in.
+func face(at: Vector3, away: float) -> void:
+	var level: NodeLevel = main._level
+	var hero: Fighter = level.player.fighter
+	var back := (level.entrance_point() - at)
+	back.y = 0
+	hero.global_position = level._ground(at + back.normalized() * away) + Vector3.UP * 0.05
+	var to := at - hero.global_position
+	level.player.camera.yaw = atan2(-to.x, -to.z)
+	await wait(1.0)
 
 
 ## The lead 6 m off a wagon's side, facing it.

@@ -141,15 +141,15 @@ func _shroud_chapel() -> void:
 	for z: float in [-2.5, 2.5]:
 		for x: float in [-3.6, -1.4, 1.4, 3.6]:
 			_decor("Shroud", Vector3(x - 0.9, 0.5, z - 0.03), Vector3(x + 0.9, H + 0.6, z + 0.03), "cloth")
-	_box("Altar", Vector3(-1.4, 0, -7.2), Vector3(1.4, 1.0, -6.2), "marble")
-	_decor("AltarCloth", Vector3(-1.45, 1.0, -7.25), Vector3(1.45, 1.05, -6.15), "cloth")
+	_box("Altar", Vector3(-1.4, 0, -5.4), Vector3(1.4, 1.0, -4.4), "marble")  # clear of the north door
+	_decor("AltarCloth", Vector3(-1.45, 1.0, -5.45), Vector3(1.45, 1.05, -4.35), "cloth")
 	for z: float in [4.2, 6.0]:
 		_box("Pew", Vector3(-3.8, 0, z), Vector3(-1.2, 0.5, z + 0.5), "wood")
 		_box("Pew", Vector3(1.2, 0, z), Vector3(3.8, 0.5, z + 0.5), "wood")
 	_spot("Enemy1", ENEMY, Vector3(-2.5, 0, 0.0))
-	_spot("Enemy2", ENEMY, Vector3(2.0, 0, -4.8))
+	_spot("Enemy2", ENEMY, Vector3(2.8, 0, -4.8))
 	_spot("Trap1", TRAP, Vector3(0, 0, -4.0))
-	_spot("Loot1", LOOT, Vector3(0, 0, -5.6), PI)
+	_spot("Loot1", LOOT, Vector3(-3.5, 0, -6.8), PI)
 	_spot("Torch1", TORCH, Vector3(-4.45, 2.0, -4.0), PI / 2)
 	_save()
 

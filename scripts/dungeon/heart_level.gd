@@ -126,8 +126,10 @@ func _spawn_packs() -> void:
 	var first := _group(Room.PASSAGE, race, shift.slice(0, 3), ["Shift1", "Shift2", "Shift3"].slice(0, mini(shift.size(), 3)))
 	for member in first.members:
 		member.brain.patrol.clear()
-	var hands := clampi(Run.party.size() - 1, 1, 3)
-	var guard: Array = [Enemies.LEADER[race]]
+	var hands := clampi(Run.party.size() - 1, 1, 3) if bigger else clampi(Run.party.size() - 2, 1, 2)
+	# The region's leader stands over the flower from d8. Below that, the biggest of the place's own.
+	var heavies: Array = pool.filter(func(id: String) -> bool: return int(Enemies.DATA[id].cost) >= 2)
+	var guard: Array = [Enemies.LEADER[race] if bigger else heavies[_rng.randi_range(0, heavies.size() - 1)]]
 	for i in mini(hands + bigger, 3):
 		guard.append(pool[_rng.randi_range(0, pool.size() - 1)])
 	var keepers := _group(Room.HEART, race, guard, ["Foreman", "Guard1", "Guard2", "Guard3"].slice(0, guard.size()))

@@ -9,7 +9,7 @@ const TONGUE := {"goblin": "Skritt"}
 const COLOR := {"goblin": Color("a9b665"), "bandit": Color("d08a5c"), "orc": Color("a3463a"),
 	"rat": Color("a08a78"), "undead": Color("9fb0b8"), "ooze": Color("9a6cc0"), "wight": Color("9fe3ff"), "nemesis": Color("d9472b"),
 	"wolf": Color("8a8478"), "spider": Color("8a8478"), "keeper": Color("e9d25a"), "watch": Color("8fa3c0"),
-	"workings": Color("b98ad9")}
+	"workings": Color("b98ad9"), "crypt": Color("9fb0b8"), "wildwood": Color("7a9a5a")}
 
 const _HEAD := {
 	"goblin": ["sk", "kr", "gn", "zi", "ik", "ch", "sn", "pt", "gr", "ti"],

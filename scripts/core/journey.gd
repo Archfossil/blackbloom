@@ -244,8 +244,9 @@ func return_wagon() -> void:
 ## 1 for the wagon, +1 for every 3 people, +1 for a heavy load, and what the upgrades add or take
 ## (Caravan). Never below 1 nor above the die.
 func caravan_profile() -> int:
-	var people := crew + Run.party.filter(func(m: Dictionary) -> bool: return m.alive).size()
-	var heavy := 1 if Run.finds_value() >= HEAVY_WAGON else 0
+	var people := crew + Run.party.filter(func(m: Dictionary) -> bool: return m.alive).size() + (1 if Run.job_progress.get("captive", {}).get("with", false) else 0)
+	# The job's own thing rides home first, at the job's pay (Quest Contracts: the job comes first)
+	var heavy := 1 if Run.finds_value() + (int(Run.job_info().pay) if Run.job_item() else 0) >= HEAVY_WAGON else 0
 	var floor_at := 1 + people / 3 + heavy
 	for id: String in Caravan.working(kit, crew):
 		floor_at += int(Caravan.PROFILE_ADD.get(id, 0))

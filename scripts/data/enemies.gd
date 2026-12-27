@@ -321,8 +321,8 @@ const DATA := {
 
 const BY_RACE := {"goblin": ["goblin_cutter", "goblin_spear", "hobgoblin"], "bandit": ["bandit"], "orc": ["orc_raider"],
 	"workings": ["taken_miner", "taken_miner", "deep_ghoul", "giant_spider", "bloom_ooze"],
-	"crypt": ["skeleton", "skeleton_archer", "zombie", "giant_rat", "ghoul"],
-	"wildwood": ["wolf", "wolf", "giant_spider", "goblin_cutter", "bloom_ooze"]}
+	"crypt": ["skeleton", "skeleton_archer", "zombie", "giant_rat", "giant_rat", "giant_rat", "ghoul"],
+	"wildwood": ["wolf", "wolf", "giant_spider", "goblin_cutter", "goblin_cutter", "bloom_ooze"]}
 const LEADER := {"goblin": "goblin_boss", "bandit": "bandit_captain", "orc": "orc_captain", "workings": "earth_elemental",
 	"crypt": "ghoul", "wildwood": "werewolf"}
 ## The peoples who wander into anyone's ground: a crossing's second people comes from these.

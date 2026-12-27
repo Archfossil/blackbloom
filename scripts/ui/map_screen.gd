@@ -11,7 +11,7 @@ signal rest
 ## Who walks first.
 signal marching
 
-const KIND_MARK := {"surface": "^", "den": "D", "crossing": "X", "cache": "C", "camp": "R", "gate": "G", "barrow": "B", "cellar": "F", "breach": "!"}
+const KIND_MARK := {"surface": "^", "den": "D", "crossing": "X", "cache": "C", "camp": "R", "gate": "G", "barrow": "B", "cellar": "F", "breach": "!", "heart": "!"}
 
 var _selected := -1
 var _back_ways := {}             ## node id: has a crawlway in (worked out once)
@@ -158,7 +158,11 @@ func _draw() -> void:
 		var p := Vector2(size.x * (1.0 - fmod(i * 0.0371, 0.5) * (0.3 + Tension.value * 0.012)), size.y * fmod(i * 0.618, 1.0))
 		draw_circle(p, 30.0 + fmod(i * 37.0, 60.0) + sin(_t * 0.6 + i) * 6.0, Color(0.33, 0.12, 0.45, 0.035 + Tension.value * 0.0006))
 	Ui.text(self, Vector2(60, 80), Run.job_info().name if Run.contract else "The Black Bloom", 44, Ui.BONE)
-	Ui.text(self, Vector2(60, 112), "Banish the Bloom. Pay: %d" % Run.job_info().pay if Run.contract else "Depth %d   Seed %d" % [Run.depth, Run.seed_value], 18, Color(Ui.BONE, 0.5))
+	if not Run.contract or Run.job_kind() == "banish":
+		Ui.text(self, Vector2(60, 112), "Banish the Bloom. Pay: %d" % Run.job_info().pay if Run.contract else "Depth %d   Seed %d" % [Run.depth, Run.seed_value], 18, Color(Ui.BONE, 0.5))
+	else:
+		Ui.text(self, Vector2(60, 112), "%s. Pay: %d" % [_cap(String(Run.job_info().job_text)), Run.job_info().pay], 18, Color(Ui.BONE, 0.5))
+		Ui.text(self, Vector2(60, 138), Run.job_progress_line() + " The heart can wait, or not.", 18, Color("d8b65a"))
 	_draw_status()
 	_draw_crew()
 	for n in Run.map.nodes:
@@ -217,6 +221,31 @@ func _draw_crew() -> void:
 		Ui.text(self, at + Vector2(4, 14), str(count), 15, colour)
 
 
+## What the client said about this place, for a board job.
+func _job_note(n: Dictionary) -> String:
+	if Run.board_job.is_empty():
+		return ""
+	var job: Dictionary = Run.board_job
+	var parts: Array[String] = []
+	match String(n.get("job", "")):
+		"lair":
+			parts.append("%s lairs here." % _cap(String(job.quarry.name)) if not n.get("quarry_dead", false) else "%s lies dead here." % _cap(String(job.quarry.name)))
+		"hold":
+			if job.has("relic"):
+				parts.append("%s was last seen here." % _cap(String(job.relic.name)))
+		"depth":
+			parts.append("The depth the client wants mapped.")
+	if n.get("captive_here", false) and job.has("captive"):
+		parts.append("%s is somewhere in here." % job.captive.name)
+	if n.get("survey_mark", false):
+		parts.append("Surveyed." if n.get("surveyed", false) else "Not surveyed yet.")
+	return " ".join(parts)
+
+
+static func _cap(text: String) -> String:
+	return text.left(1).to_upper() + text.substr(1)
+
+
 func _offers_shrine(n: Dictionary) -> bool:
 	return n.shrine and not n.has("shrine_used") and n.status != DungeonMap.Status.SECURED
 
@@ -238,6 +267,12 @@ func _draw_node(n: Dictionary) -> void:
 	if n.id == _selected:
 		draw_arc(at, 48, _t, _t + PI * 1.5, 40, Ui.BONE, 3.0, true)
 	Ui.text(self, at + Vector2(0, 9), KIND_MARK[n.kind], 26, edge, Ui.CENTER)
+	if n.has("job") or n.get("captive_here", false):
+		var star := at + Vector2(-27, -27)
+		draw_colored_polygon(PackedVector2Array([star + Vector2(0, -12), star + Vector2(4, -4), star + Vector2(12, 0), star + Vector2(4, 4),
+			star + Vector2(0, 12), star + Vector2(-4, 4), star + Vector2(-12, 0), star + Vector2(-4, -4)]), Color(Color("d8b65a"), edge.a))
+	if n.get("surveyed", false):
+		draw_arc(at, 26, 0, TAU, 24, Color("eeeae0", 0.7), 2.0, true)
 	if _offers_shrine(n):
 		var d := at + Vector2(27, -27)
 		draw_colored_polygon(PackedVector2Array([d + Vector2(0, -11), d + Vector2(8, 0), d + Vector2(0, 11), d + Vector2(-8, 0)]), Color(Color("b98ad9"), edge.a))
@@ -273,6 +308,9 @@ func _draw_panel() -> void:
 			y += 25
 		if _offers_shrine(n):
 			Ui.text(self, Vector2(x, y), "A shrine stands here.", 18, Color("b98ad9"))
+			y += 25
+		for line in _wrap(_job_note(n), 38):
+			Ui.text(self, Vector2(x, y), line, 18, Color("d8b65a"))
 			y += 25
 		if n.get("told", false) and n.status == DungeonMap.Status.UNKNOWN:
 			Ui.text(self, Vector2(x, y), "The dead told you of it: traps and hidden doors.", 18, Rituals.COLOR)

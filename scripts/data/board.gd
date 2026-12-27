@@ -15,7 +15,7 @@ const LIMELIGHT := {4: 1, 6: 1, 8: 2, 10: 2, 12: 3}
 const TRAVEL := {4: 1, 6: 1, 8: 2, 10: 2, 12: 3}
 const CARDS_A_DAY := 2
 ## How awake the place is before the road has its say.
-const TENSION := {4: 40.0, 6: 45.0, 8: 50.0, 10: 55.0, 12: 60.0}
+const TENSION := {4: 25.0, 6: 35.0, 8: 45.0, 10: 50.0, 12: 55.0}
 ## Jobs on the board at once.
 const OFFERS := 3
 ## Influence term: 2 Influence here for each hero, and this much less pay.
@@ -59,6 +59,33 @@ const TROUBLE := {
 		"The pit ponies won't go past the first timbers."],
 }
 
+## The kinds of job on the board. Escort and Deliver are road jobs, for later.
+const KINDS: Array[String] = ["banish", "hunt", "retrieve", "survey"]
+const KIND_NAME := {"banish": "Banish", "hunt": "Hunt", "retrieve": "Retrieve", "survey": "Survey"}
+## Hunt: the region's quarries. [enemy id, name, what it is, the trophy that proves it's dead, the least die]
+const QUARRY := {
+	"crypt": [["ghoul", "Old Gristle", "a ghoul that won't stay in its tomb", "its skull", 4],
+		["ghoul", "the Sexton", "a ghoul in a gravedigger's rags", "its grave-ring", 4]],
+	"wildwood": [["werewolf", "Greymantle", "a wolf of the Wolfswood, the size of a pony", "its pelt", 8],
+		["giant_spider", "the Weaving Widow", "a spider as old as the ruin", "its fangs", 4]],
+	"deep": [["earth_elemental", "the Rockfather", "a thing of living stone", "its heartstone", 8],
+		["deep_ghoul", "Hollowjaw", "a ghoul grown pale and huge in the dark", "its claws", 4]],
+}
+## How much harder a quarry is than its kind, at a d4 and for each step of the die after.
+const QUARRY_HP := 1.6
+const QUARRY_HP_STEP := 0.3
+const QUARRY_DAMAGE := 1.2
+## Retrieve: things lost down there. [name, Treasure type]
+const RELIC := {
+	"crypt": [["the Abbot's Reliquary", "Memento Mori"], ["Saint Ebba's bell", "Vestiges"], ["the Weirside parish book", "Heirlooms"]],
+	"wildwood": [["the Rookwood signet", "Heirlooms"], ["the forester's horn", "Ornaments"], ["a lord's hunting bow", "Heirlooms"]],
+	"deep": [["the assay ledger", "Heirlooms"], ["the guild's silver lamp", "Ornaments"], ["a sample case of ore", "Stones"]],
+}
+## Retrieve: who went down and didn't come back.
+const LOST := ["apprentice", "scout", "novice", "nephew", "niece", "clerk"]
+## Survey: marks to set, one a step of the die.
+const SURVEY_TOOL := "Hold to take bearings and chalk a survey mark"
+
 const GIVEN := ["Aldo", "Brenna", "Cass", "Dunstan", "Edda", "Fenn", "Garet", "Hilde", "Ivo", "Jessamy", "Kell", "Linnet",
 	"Maud", "Nye", "Osric", "Perrin", "Quill", "Rosalind", "Sabine", "Tobin", "Ulla", "Wystan"]
 const FAMILY := ["Ashby", "Brightwater", "Coldharbour", "Dunmore", "Elsworth", "Fairweather", "Greaves", "Hallam", "Inchley",
@@ -88,9 +115,17 @@ static func deadline(die: int) -> int:
 static func offers(town_key: String, level: float, rng: RandomNumberGenerator) -> Array[Dictionary]:
 	var at := RANKS.find(rank_for(level))
 	var out: Array[Dictionary] = []
-	for shift: int in [-1, 0, 1]:
-		out.append(vary(job(town_key, RANKS[clampi(at + shift, 0, RANKS.size() - 1)], rng), out, rng))
+	# One Banish, at any of the three dice; the other two any kind.
+	var banish_at := rng.randi_range(0, 2)
+	for i in 3:
+		var kind := "banish" if i == banish_at else KINDS[rng.randi_range(1, KINDS.size() - 1)]
+		out.append(vary(job(town_key, RANKS[clampi(at + i - 1, 0, RANKS.size() - 1)], rng, kind), out, rng))
 	return out
+
+
+## The kind of a job put up later: a Banish as often as not.
+static func any_kind(rng: RandomNumberGenerator) -> String:
+	return "banish" if rng.randf() < 0.4 else KINDS[rng.randi_range(1, KINDS.size() - 1)]
 
 
 ## A new job, told apart from the others on the board: no two with the same place or the same trouble.
@@ -107,19 +142,20 @@ static func vary(job_data: Dictionary, others: Array, rng: RandomNumberGenerator
 			var other := "The %s %s" % [parts[0][rng.randi_range(0, parts[0].size() - 1)], parts[1][rng.randi_range(0, parts[1].size() - 1)]]
 			if not other in names:
 				var old: String = job_data.name
+				var old_place: String = job_data.place
 				job_data.name = other
 				job_data.place = "the " + other.substr(4)
-				job_data.job_text = "banish the Bloom from %s" % job_data.place
-				job_data.done = "%s is banished" % other
-				job_data.trip = String(job_data.trip).replace(old, other)
-				job_data.intro[0] = String(job_data.intro[0]).replace("the " + old.substr(4), job_data.place)
-				job_data.intro[2] = "%s." % job_data.trip
+				for key: String in job_data:
+					if job_data[key] is String:
+						job_data[key] = String(job_data[key]).replace(old, other).replace(old_place, job_data.place).replace(_cap(old_place), _cap(job_data.place))
+				for j in (job_data.intro as Array).size():
+					job_data.intro[j] = String(job_data.intro[j]).replace(old, other).replace(old_place, job_data.place)
 				break
 	return job_data
 
 
 ## One Banish job from this town at this die.
-static func job(town_key: String, die: int, rng: RandomNumberGenerator) -> Dictionary:
+static func job(town_key: String, die: int, rng: RandomNumberGenerator, kind := "banish") -> Dictionary:
 	var region: String = REGION.get(town_key, "crypt")
 	var town: Dictionary = Run.CONTRACTS[town_key]
 	var parts: Array = PLACE[region]
@@ -129,12 +165,12 @@ static func job(town_key: String, die: int, rng: RandomNumberGenerator) -> Dicti
 	var factions: Array = town.buyers.filter(func(f: String) -> bool: return Factions.DATA.has(f))
 	var roll := rng.randf()
 	var house := Legacy.house_of(String(town.town))
-	var kind := "faction" if roll < 0.6 and not factions.is_empty() else ("town" if roll < 0.85 or house == "" else "house")
-	var client := String(factions[rng.randi_range(0, factions.size() - 1)]) if kind == "faction" else ""
-	var titles: Array = TITLE[kind]
+	var payer := "faction" if roll < 0.6 and not factions.is_empty() else ("town" if roll < 0.85 or house == "" else "house")
+	var client := String(factions[rng.randi_range(0, factions.size() - 1)]) if payer == "faction" else ""
+	var titles: Array = TITLE[payer]
 	var person := "%s %s %s" % [titles[rng.randi_range(0, titles.size() - 1)], GIVEN[rng.randi_range(0, GIVEN.size() - 1)],
 		FAMILY[rng.randi_range(0, FAMILY.size() - 1)]]
-	var speaks_for := Factions.display_name(client) if kind == "faction" else (String(town.town) if kind == "town" else "House %s" % house)
+	var speaks_for := Factions.display_name(client) if payer == "faction" else (String(town.town) if payer == "town" else "House %s" % house)
 	var pronouns: Array = [["he", "him", "his"], ["she", "her", "her"], ["they", "them", "their"]][rng.randi_range(0, 2)]
 	var days := deadline(die)
 	var trip := "%s is %s out" % [name, "a day" if TRAVEL[die] == 1 else "%d days" % TRAVEL[die]]
@@ -142,7 +178,7 @@ static func job(town_key: String, die: int, rng: RandomNumberGenerator) -> Dicti
 	var out := {
 		"board": true, "kind": "banish", "region": region, "die": die, "pay": PAY[die], "limelight": LIMELIGHT[die],
 		"tension": TENSION[die], "cut": 0.5, "days": days, "cards": TRAVEL[die] * CARDS_A_DAY, "seed": rng.randi(),
-		"name": name, "place": place, "client": client, "client_kind": kind, "client_name": "%s of %s" % [person, speaks_for],
+		"name": name, "place": place, "client": client, "client_kind": payer, "client_name": "%s of %s" % [person, speaks_for],
 		"he": pronouns[0], "him": pronouns[1], "his": pronouns[2],
 		"job_text": "banish the Bloom from %s" % place, "way": WAY[region], "road": ROAD[region], "trip": trip,
 		"done": "%s is banished" % name, "done_line": DONE_LINE[region], "still": "is still awake",
@@ -150,12 +186,60 @@ static func job(town_key: String, die: int, rng: RandomNumberGenerator) -> Dicti
 		"intro": ["%s of %s pays %d to banish the Bloom from %s." % [person, speaks_for, PAY[die], place],
 			String(trouble[rng.randi_range(0, trouble.size() - 1)]), "%s." % trip],
 	}
+	if kind != "banish":
+		_as_kind(out, kind, person, speaks_for, rng)
 	return out
 
 
-## How the board shows a job: "d6 The Sallow Crypt, 200 coin". Its days go in the detail beside it.
+## A Hunt, a Retrieve or a Survey: what's wanted, and the words for it.
+static func _as_kind(out: Dictionary, kind: String, person: String, speaks_for: String, rng: RandomNumberGenerator) -> void:
+	var region: String = out.region
+	var place: String = out.place
+	out.kind = kind
+	match kind:
+		"hunt":
+			var fit: Array = QUARRY[region].filter(func(q: Array) -> bool: return int(q[4]) <= int(out.die))
+			var pick: Array = fit[rng.randi_range(0, fit.size() - 1)]
+			out.quarry = {"id": pick[0], "name": pick[1], "what": pick[2], "trophy": pick[3]}
+			out.job_text = "hunt down %s in %s and bring back %s" % [pick[1], place, pick[3]]
+			out.done = "%s is dead" % _cap(pick[1])
+			out.done_line = "You lay %s on the table. Nobody touches it." % pick[3].replace("its ", "the quarry's ")
+			out.still = "still has %s in it" % pick[1]
+			out.item = "%s's %s" % [_cap(pick[1]), pick[3].trim_prefix("its ")]
+		"retrieve":
+			if rng.randf() < 0.5:
+				var relic: Array = RELIC[region][rng.randi_range(0, RELIC[region].size() - 1)]
+				out.relic = {"name": relic[0], "type": relic[1]}
+				out.job_text = "bring back %s from %s" % [relic[0], place]
+				out.done = "%s is back" % _cap(relic[0])
+				out.done_line = "You set %s down in front of the client, who lets out a long breath." % relic[0]
+				out.still = "still has %s in it" % relic[0]
+				out.item = _cap(relic[0])
+			else:
+				var lost := "%s %s" % [GIVEN[rng.randi_range(0, GIVEN.size() - 1)], FAMILY[rng.randi_range(0, FAMILY.size() - 1)]]
+				var whose: String = LOST[rng.randi_range(0, LOST.size() - 1)]
+				out.captive = {"name": lost, "whose": whose}
+				out.job_text = "find %s, the client's %s, in %s and bring them home" % [lost, whose, place]
+				out.done = "%s is home" % lost
+				out.done_line = "%s is wrapped in a blanket by the fire before anyone thinks to count the pay." % lost
+				out.still = "still has %s somewhere in it" % lost
+		"survey":
+			out.marks = step(int(out.die))
+			out.job_text = "map %s down to its deepest galleries, with %d survey mark%s" % [place, out.marks, "" if out.marks == 1 else "s"]
+			out.done = "%s is mapped" % _cap(place)
+			out.done_line = "The client spreads your map across the table and weighs the corners down with coin."
+			out.still = "is still unmapped"
+			out.item = "The survey of %s" % place
+	out.intro[0] = "%s of %s pays %d to %s." % [person, speaks_for, out.pay, out.job_text]
+
+
+static func _cap(text: String) -> String:
+	return text.left(1).to_upper() + text.substr(1)
+
+
+## How the board shows a job: "d6 Hunt: Sallow Crypt, 200 coin". Its days go in the detail beside it.
 static func label(job_data: Dictionary) -> String:
-	return "d%d %s, %d coin" % [job_data.die, job_data.name, job_data.pay]
+	return "d%d %s: %s, %d coin" % [job_data.die, KIND_NAME[job_data.get("kind", "banish")], String(job_data.name).trim_prefix("The "), job_data.pay]
 
 
 ## The terms this client will hear of. Standing is a Faction's to give, Good Word a town's or a House's.

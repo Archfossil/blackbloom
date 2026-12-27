@@ -43,6 +43,7 @@ const PARTS := {
 	"ready": ["_test_playtest_ready"],
 	"asked": ["_test_dice_asked"],
 	"board": ["_test_board", "_test_board_levels"],
+	"jobs": ["_test_board_kinds", "_test_hunt", "_test_retrieve", "_test_survey"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -12836,7 +12837,7 @@ func _test_board() -> void:
 			check(false, "a client is a Faction only if it's a Faction's job, and opens with a term (%s)" % str(one))
 			break
 	check(kinds.size() == 3, "clients: the town's Factions, the town, and its Great House (%s)" % str(kinds.keys()))
-	check(Board.label(offers[1]).begins_with("d6 The ") and Board.label(offers[1]).ends_with("coin") and Board.label(offers[1]).length() <= 40, "how the board shows one: %s" % Board.label(offers[1]))
+	check(Board.label(offers[1]).begins_with("d6 %s: " % Board.KIND_NAME[offers[1].kind]) and Board.label(offers[1]).ends_with("coin") and Board.label(offers[1]).length() <= 44, "how the board shows one: %s" % Board.label(offers[1]))
 	check(offers[0].intro[1] != offers[1].intro[1] and offers[1].intro[1] != offers[2].intro[1] and offers[0].intro[1] != offers[2].intro[1]
 		and offers[0].name != offers[1].name, "no two notices alike")
 	var faction_job := {"client": "x"}
@@ -12937,6 +12938,176 @@ func _test_board_levels() -> void:
 		place.free()
 		Tension.reset()
 	Run.board_job = {}
+
+
+func _test_board_kinds() -> void:
+	section("the board's kinds: Banish, Hunt, Retrieve, Survey")
+	var rng := RandomNumberGenerator.new()
+	var seen := {}
+	var one_banish := true
+	for s in 40:
+		rng.seed = s
+		var offers := Board.offers(["barrow", "fernhollow", "workings"][s % 3], 1 + s % 9, rng)
+		one_banish = one_banish and offers.filter(func(o: Dictionary) -> bool: return o.kind == "banish").size() == 1
+		for o: Dictionary in offers:
+			seen[o.kind] = true
+			if o.kind == "hunt" and not (o.has("quarry") and Enemies.DATA.has(o.quarry.id) and String(o.intro[0]).contains(o.quarry.name)):
+				check(false, "a Hunt names its quarry (%s)" % str(o))
+			if o.kind == "survey" and int(o.marks) != Board.step(o.die):
+				check(false, "a Survey's marks follow the die (%s)" % str(o))
+			if o.kind == "retrieve" and o.has("relic") == o.has("captive"):
+				check(false, "a Retrieve is a thing or a person (%s)" % str(o))
+	check(one_banish, "every board has one Banish")
+	check(seen.size() == 4, "and the rest Hunts, Retrieves and Surveys (%s)" % str(seen.keys()))
+	var hunt := DungeonMap.job(5, 8, "crypt", "hunt")
+	var lairs := hunt.nodes.filter(func(n: Dictionary) -> bool: return n.get("job", "") == "lair")
+	check(lairs.size() == 1 and lairs[0].kind == "den" and lairs[0].layer > 0 and lairs[0].layer < hunt.nodes[-1].layer, "a Hunt's lair: one den, between the way in and the heart")
+	check(hunt.nodes[-1].kind == "heart", "and the heart still at the bottom")
+	var rescue := DungeonMap.job(5, 6, "wildwood", "retrieve", true)
+	check(rescue.nodes.filter(func(n: Dictionary) -> bool: return n.get("job", "") == "hold" and n.get("captive_here", false)).size() == 1, "a Retrieve's hold, with the lost one in it")
+	var survey := DungeonMap.job(5, 10, "deep", "survey")
+	var depth := survey.nodes.filter(func(n: Dictionary) -> bool: return n.get("job", "") == "depth")
+	check(not depth.is_empty() and depth.all(func(n: Dictionary) -> bool: return n.layer == survey.nodes[-1].layer - 1), "a Survey's depth: the layer above the heart")
+	check(survey.nodes.all(func(n: Dictionary) -> bool: return n.get("survey_mark", false) == not n.kind in ["surface", "heart"]), "a mark to set in every place")
+	check(survey.nodes.all(func(n: Dictionary) -> bool: return MapScreen.KIND_MARK.has(n.kind) and Lexicon.COLOR.has(n.race) and Enemies.PEOPLE.has(n.race)),
+		"the chart can draw every place and say who's in it")
+
+
+## A board job of this kind taken in this town, on a fresh run.
+func _board_job(kind: String, town: String, die: int, captive := false) -> Dictionary:
+	Run.start_party(HeroKits.companions(), 81, town, true)
+	var rng := RandomNumberGenerator.new()
+	var job := {}
+	for s in 50:
+		rng.seed = s
+		job = Board.job(town, die, rng, kind)
+		if kind != "retrieve" or job.has("captive") == captive:
+			break
+	Run.boards[Run.contract] = [job]
+	Run.take_board(0)
+	var agreed: Array[String] = ["supplies"]
+	Run.take_job(agreed)
+	return job
+
+
+func _test_hunt() -> void:
+	section("a Hunt: the quarry, its trophy, home")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	var job := _board_job("hunt", "fernhollow", 6)
+	var lair: Dictionary = Run.map.nodes.filter(func(n: Dictionary) -> bool: return n.get("job", "") == "lair")[0]
+	Tension.reset(40.0)
+	var level := await _enter(lair)
+	var quarry: Array = []
+	for pack in level.packs:
+		for m in pack.members:
+			if m.has_meta("quarry"):
+				quarry.append(m)
+	check(quarry.size() == 1 and quarry[0].display_name == Board._cap(job.quarry.name), "the quarry is there, by name: %s" % job.quarry.name)
+	if quarry.is_empty():
+		level.free()
+		main.queue_free()
+		return
+	var plain := Fighter.spawn(job.quarry.id, Enemies.data_now(job.quarry.id), Fighter.Faction.DENIZEN)
+	check(quarry[0].max_hp > plain.max_hp * 1.5, "and worse than others of its kind (%d against %d)" % [quarry[0].max_hp, plain.max_hp])
+	plain.free()
+	check(level._trophy != null and not level._trophy.enabled, "its trophy is nothing yet")
+	check(not Run.job_ready(), "the job isn't done while it lives")
+	level.quarry_fell(quarry[0])
+	check(lair.get("quarry_dead", false) and level._trophy.enabled and level._trophy.visible, "dead: its trophy lies where it fell")
+	level._trophy.use(level.heroes[0])
+	check(Run.job_item() != "" and Run.job_ready(), "taken: %s, and the job's as good as done" % Run.job_item())
+	level.free()
+	Run.current_id = 0
+	Run.from_town = true
+	main._on_extract()
+	await ticks(3)
+	check(Run.job == "banished", "out of the dungeon with it: home to report")
+	var coins := Run.coins
+	main._steward()
+	await ticks(2)
+	check(Run.job == "done" and Run.coins > coins, "reported at the board: paid")
+	main.queue_free()
+	await ticks(2)
+	get_tree().paused = false
+	Tension.reset()
+
+
+func _test_retrieve() -> void:
+	section("a Retrieve: the relic, and the lost one")
+	var job := _board_job("retrieve", "barrow", 6, false)
+	var hold: Dictionary = Run.map.nodes.filter(func(n: Dictionary) -> bool: return n.get("job", "") == "hold")[0]
+	Tension.reset(40.0)
+	var level := await _enter(hold)
+	var relics := level._props.filter(func(p: Interactable) -> bool: return p is JobPrize)
+	check(relics.size() == 1 and relics[0].enabled and String(relics[0].prompt_for(level.heroes[0])).contains(job.relic.name), "the relic waits where the client said")
+	relics[0].use(level.heroes[0])
+	check(Run.job_ready(), "taken, it's the job item")
+	level.free()
+	var lost := _board_job("retrieve", "workings", 6, true)
+	check(lost.has("captive") and Run.job_progress.captive.name == lost.captive.name, "a lost one to find: %s" % lost.captive.name)
+	hold = Run.map.nodes.filter(func(n: Dictionary) -> bool: return n.get("job", "") == "hold")[0]
+	level = await _enter(hold)
+	var tied := level._props.filter(func(p: Interactable) -> bool: return p is Captive)
+	check(tied.size() == 1, "tied up in the place the client named")
+	if tied.is_empty():
+		level.free()
+		return
+	tied[0].use(level.heroes[0])
+	var walking := level.followers.filter(func(f: Fighter) -> bool: return f.has_meta("captive"))
+	check(walking.size() == 1 and Run.job_progress.captive.with and not hold.captive_here and Run.job_ready(), "cut loose, they walk with you")
+	walking[0].state = Fighter.State.DOWNED
+	level._followers_out()
+	check(not Run.job_progress.captive.with and hold.captive_here and not Run.job_ready(), "left lying, they stay where they fell")
+	level.free()
+	level = await _enter(hold)
+	tied = level._props.filter(func(p: Interactable) -> bool: return p is Captive)
+	check(tied.size() == 1, "and are there when you come back")
+	tied[0].use(level.heroes[0])
+	walking = level.followers.filter(func(f: Fighter) -> bool: return f.has_meta("captive"))
+	level._follower_died(walking[0])
+	check(Run.job_progress.captive.dead and not Run.job_ready(), "dead, there's nobody to bring home")
+	level.free()
+	Tension.reset()
+
+
+func _test_survey() -> void:
+	section("a Survey: marks, the depth, and the heart as you like it")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	var job := _board_job("survey", "barrow", 4)
+	check(int(job.marks) == 1, "a d4 Survey wants one mark")
+	var shallow: Dictionary = Run.map.nodes.filter(func(n: Dictionary) -> bool: return n.get("survey_mark", false) and n.get("job", "") != "depth")[0]
+	Tension.reset(40.0)
+	var level := await _enter(shallow)
+	var marks := level._props.filter(func(p: Interactable) -> bool: return p is SurveyMark)
+	check(marks.size() == 1, "a cairn to mark in every place")
+	var tension := Tension.value
+	marks[0].use(level.heroes[0])
+	check(shallow.surveyed and Run.survey_marks() == 1 and Tension.value > tension, "marked: slow, loud work")
+	check(not Run.job_ready(), "but not at the depth the client wants")
+	level.free()
+	var deep: Dictionary = Run.map.nodes.filter(func(n: Dictionary) -> bool: return n.get("job", "") == "depth")[0]
+	level = await _enter(deep)
+	level._props.filter(func(p: Interactable) -> bool: return p is SurveyMark)[0].use(level.heroes[0])
+	check(Run.survey_deep() and Run.job_ready(), "at the depth: done")
+	level.free()
+	# The heart too, though nobody asked: the job's done all the same, and the town hears of it
+	Run.from_town = true
+	main._on_node_finished(true, Run.map.nodes.size() - 1)
+	await ticks(3)
+	check(Run.job == "banished" and Run.job_progress.get("heart", false), "the heart cut on a Survey: still the Survey that's paid")
+	Run.come_home(0.0)
+	check(Run.limelight_due == Towns.limelight(0.0) + Run.job_limelight() + 1, "and the town hears of it: one more Limelight (%d)" % Run.limelight_due)
+	Run.job_progress.erase("heart")
+	Run.come_home(0.0)
+	check(Run.limelight_due == Towns.limelight(0.0) + Run.job_limelight(), "which a Survey alone doesn't earn")
+	main.queue_free()
+	await ticks(2)
+	get_tree().paused = false
+	Tension.reset()
 
 
 func _test_legacy() -> void:

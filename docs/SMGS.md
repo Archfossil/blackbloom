@@ -1184,6 +1184,22 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 7. New tiles for the crypts and the ruins, laid out after classic hand-drawn dungeon geomorphs (statue halls, tomb rows, an ossuary pit, a shroud chapel, a tower's spiral drum, a trapdoor cellar), built in our own style. Only the layout ideas were borrowed.
 - **Builds:** one board job at a time, and only with the town's own job not in hand (or settled): the town's job waits, as it was, until the board's is paid or failed. The board's client is reported to at the board. A Nemesis on the bigger dice comes later (batch c), as do Hunt, Retrieve and Survey (batch b). Starting a run from the title's "Work from the board" picks a town and opens its board.
 
+## Rulings (2026-12-27, Hunt, Retrieve and Survey, Phase 2, batch b)
+
+1. Every board keeps one Banish; its other two jobs are any of Hunt, Retrieve and Survey. A job put up later is a Banish about two times in five.
+2. Pay, Limelight, deadlines and terms are the same for every kind: only the die matters.
+3. Escort and Deliver wait for the road work in Phase 5.
+4. Every job dungeon keeps its heart. On a Hunt, Retrieve or Survey, cutting it is the party's choice: no more pay, but the Banish Legacy Points and one more Limelight.
+5. The job's place is marked on the chart from the start: two-thirds of the way down for a Hunt or a Retrieve, never the heart.
+6. A Hunt's quarry is a named one of the region's worst, harder than its kind and harder with the die, with a few of the place's own about it. The werewolf and the earth elemental are quarries only from d8. It stays in its lair.
+7. Its trophy lies where it falls, and taken it's the job item.
+8. A Retrieve is a thing half the time and a person the rest. Cut loose, the person walks with the party as an unarmed Follower; downed, they can be carried; left lying, they stay where they fell to be found again; dead, the job can't be done.
+9. A Survey wants one mark a step of the die (d4 one, d12 five), at least one of them at the depth the client named (the layer above the heart). A mark is a cairn at a place's far end: six seconds (three and a half Trained in INT (Survival)), loud, and 2 Tension.
+10. The job item rides home with the party: no backpack slot, never sold, dropped or left for loot, and on the road home it counts toward a heavy wagon at the job's pay. A lost party loses it.
+11. Reporting is as for a Banish, at the board. The job is done when you come out with it.
+12. Every kind earns the contract Legacy Points; the Banish ones only with a heart cut.
+- **Builds:** for the d4 and d6 jobs to be survivable, board jobs start calmer (Tension 25 at d4, up to 55 at d12, from 40 to 60), each place has one less threat, the guarded deepest layer and the region's leader over the flower come only from d8, and the crypt and wildwood peoples have more of their small fry. Balance at each die is still batch c's.
+
 ## Not in yet
 
 - Elite sections that need a monster not in the game yet.

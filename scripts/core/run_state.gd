@@ -108,6 +108,9 @@ var board_job := {}
 var board_stash: Array = []
 ## The jobs up on each town's board, by contract key.
 var boards := {}
+## How a board job's going: "item" (the trophy, relic or survey, once you have it), "captive" ({name, with,
+## dead, health} for a Retrieve of a person), "heart" (cut, on a job that didn't need it).
+var job_progress := {}
 ## The Factions in town who buy Treasure, besides the market.
 var buyers: Array[String] = []
 ## The dungeon's Nemesis, if one walks: {shape, charge, downs, checks, health (share of full)}. Empty if none.
@@ -251,6 +254,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	board_job = {}
 	board_stash = []
 	boards = {}
+	job_progress = {}
 	if purse < 0 and contract:  # sent straight out on the client's opening term
 		job = "taken"
 		terms.append("supplies")
@@ -370,6 +374,9 @@ func board_shut() -> String:
 func take_board(index: int) -> void:
 	board_stash = [job, terms.duplicate(), deadline]
 	board_job = (board_here()[index] as Dictionary).duplicate(true)
+	job_progress = {}
+	if board_job.has("captive"):
+		job_progress.captive = {"name": board_job.captive.name, "with": false, "dead": false, "health": 1.0}
 	job = ""
 	terms.clear()
 	deadline = 0
@@ -386,6 +393,7 @@ func drop_board() -> void:
 	deadline = board_stash[2]
 	board_job = {}
 	board_stash = []
+	job_progress = {}
 	Tension.reset(CONTRACTS[contract].tension)
 	_new_map()
 
@@ -401,7 +409,7 @@ func settle_board() -> bool:
 		up.erase(taken[0])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([seed_value, "board", contract, watch, board_job.seed])
-	up.append(Board.vary(Board.job(contract, Board.rank_for(party_level()), rng), up, rng))
+	up.append(Board.vary(Board.job(contract, Board.rank_for(party_level()), rng, Board.any_kind(rng)), up, rng))
 	drop_board()
 	return true
 
@@ -417,7 +425,7 @@ func board_term() -> void:
 	if board_job.is_empty() or oldest.seed != board_job.seed:
 		up.remove_at(0)
 	var ranks: Array = Board.RANKS.slice(maxi(Board.RANKS.find(Board.rank_for(party_level())) - 1, 0))
-	up.append(Board.vary(Board.job(contract, ranks[mini(rng.randi_range(0, 2), ranks.size() - 1)], rng), up, rng))
+	up.append(Board.vary(Board.job(contract, ranks[mini(rng.randi_range(0, 2), ranks.size() - 1)], rng, Board.any_kind(rng)), up, rng))
 	var i := 0
 	while up.size() > Board.OFFERS and i < up.size():
 		if not board_job.is_empty() and (up[i] as Dictionary).seed == board_job.seed:
@@ -435,6 +443,59 @@ func terms_open() -> Array[String]:
 		if not term in Board.BOARD_TERMS:
 			out.append(term)
 	return out
+
+
+## What kind of job is in hand: "banish" for the towns' own.
+func job_kind() -> String:
+	return String(board_job.get("kind", "banish"))
+
+
+## A board job's thing to bring home, in hand: the quarry's trophy, the relic or the survey.
+func job_item() -> String:
+	return String(job_progress.get("item", ""))
+
+
+## The survey marks set so far, and whether one of them is at the depth the client wants.
+func survey_marks() -> int:
+	return map.nodes.filter(func(n: Dictionary) -> bool: return n.get("surveyed", false)).size() if map else 0
+
+
+func survey_deep() -> bool:
+	return map != null and map.nodes.any(func(n: Dictionary) -> bool: return n.get("surveyed", false) and n.get("job", "") == "depth")
+
+
+## Whether the job is done, as far as getting home goes. A Banish is done by cutting the heart.
+func job_ready() -> bool:
+	match job_kind():
+		"hunt":
+			return job_item() != ""
+		"retrieve":
+			if board_job.has("captive"):
+				var c: Dictionary = job_progress.get("captive", {})
+				return c.get("with", false) and not c.get("dead", false)
+			return job_item() != ""
+		"survey":
+			return survey_marks() >= int(board_job.get("marks", 1)) and survey_deep()
+	return false
+
+
+## Where the job stands, in a line: for the chart and the level.
+func job_progress_line() -> String:
+	match job_kind():
+		"hunt":
+			return "You have %s. Get it home." % board_job.quarry.trophy.replace("its ", "the quarry's ") if job_item() else \
+				"Hunt %s, %s. It lairs where the chart marks it." % [board_job.quarry.name, board_job.quarry.what]
+		"retrieve":
+			if board_job.has("captive"):
+				var c: Dictionary = job_progress.get("captive", {})
+				if c.get("dead", false):
+					return "%s is dead. There's nothing to bring home." % c.name
+				return "%s is with you. Get them home." % c.name if c.get("with", false) else "Find %s where the chart marks it, and bring them home." % c.name
+			return "You have %s. Get it home." % board_job.relic.name if job_item() else "Find %s where the chart marks it." % board_job.relic.name
+		"survey":
+			var need := int(board_job.get("marks", 1))
+			return "Survey marks: %d of %d%s." % [mini(survey_marks(), need), need, "" if survey_deep() else ", one at the marked depth"]
+	return ""
 
 
 ## A board job's Limelight bonus once it's known, doubled for Fame. The towns' own jobs have none.
@@ -1108,6 +1169,8 @@ func ban(where := "") -> void:
 func come_home(tension: float) -> void:
 	crew.new_delve()
 	limelight_due = Towns.limelight(tension) + (job_limelight() if job == "banished" else 0) if job == "banished" or not finds.is_empty() else 0
+	if limelight_due > 0 and job_progress.get("heart", false):
+		limelight_due += 1  # the heart cut too, on a job that didn't ask for it
 
 
 ## Leaving town: two Limelight become one Influence here, then what's left fades by the town's drain.
@@ -1137,7 +1200,7 @@ func net_snapshot() -> Dictionary:
 		return d)
 	return {"contract": contract, "seed": seed_value, "depth": depth, "coins": coins, "lead": lead, "light": light,
 		"light_left": light_left, "bearer": bearer, "boons": boons, "omen": omen, "reckoning": reckoning, "standing": standing, "secrets": secrets, "climbing_gear": climbing_gear, "rescued": rescued, "holdings": holdings, "holding_paid": holding_paid, "own_wagon": own_wagon, "debt_terms": debt_terms, "estate": estate, "nemesis": nemesis,
-		"approach": approach, "rumours": rumours, "job": job, "terms": terms, "board_job": board_job, "party": members, "crew": crew.to_dict(), "bloodlines": bloodlines}
+		"approach": approach, "rumours": rumours, "job": job, "terms": terms, "board_job": board_job, "job_progress": job_progress, "party": members, "crew": crew.to_dict(), "bloodlines": bloodlines}
 
 
 func load_net_snapshot(d: Dictionary) -> void:
@@ -1168,6 +1231,7 @@ func load_net_snapshot(d: Dictionary) -> void:
 	job = d.job
 	terms.assign(d.terms)
 	board_job = d.get("board_job", {})
+	job_progress = d.get("job_progress", {})
 	crew.from_dict(d.get("crew", {}))
 	party.clear()
 	for m: Dictionary in d.party:
@@ -1193,6 +1257,7 @@ func travel_to(next: String) -> void:
 		settled[contract] = job
 	board_job = {}
 	board_stash = []
+	job_progress = {}
 	contract = next
 	crew.moved("descend")  # somewhere new
 	job = str(settled.get(next, ""))
@@ -1319,7 +1384,7 @@ func descend() -> void:
 func _new_map() -> void:
 	crew.new_delve()
 	if not board_job.is_empty():
-		map = DungeonMap.job(hash([seed_value, board_job.seed]), int(board_job.die), String(board_job.region))
+		map = DungeonMap.job(hash([seed_value, board_job.seed]), int(board_job.die), String(board_job.region), job_kind(), board_job.has("captive"))
 		current_id = 0
 		return
 	match contract:

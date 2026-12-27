@@ -156,7 +156,10 @@ static func mine(map_seed: int) -> DungeonMap:
 ## A board job's dungeon (Board): a chart as deep as its die, every place in its region's look (`look`, the
 ## tiles NodeLevel lays out) and people, a camp for every four places, a guarded last gallery, and the Bloom's
 ## heart at the bottom (`heart`, HeartLevel). d4 is three places and the heart; d12 is eleven and the heart.
-static func job(map_seed: int, die: int, region: String) -> DungeonMap:
+## kind: a Hunt or a Retrieve marks the place the client names (two-thirds down, never the heart): the
+## quarry's "lair" or the "hold" where the thing or the person is; a captive is "captive_here" there.
+## A Survey marks every place on the layer above the heart as the "depth", and every place has a mark to set.
+static func job(map_seed: int, die: int, region: String, wanted := "banish", captive := false) -> DungeonMap:
 	var map := DungeonMap.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = map_seed
@@ -183,8 +186,8 @@ static func job(map_seed: int, die: int, region: String) -> DungeonMap:
 			var kind: String = ["den", "crossing", "cache"][rng.randi_range(0, 2)]
 			var node := {"id": map.nodes.size(), "layer": layer, "lane": lane, "lanes": layers[layer], "kind": kind,
 				"seed": rng.randi(), "status": Status.UNKNOWN, "links": [], "chain": 3 + (1 if layer > 1 else 0) + mini(step - 1, 2),
-				"threat": 1 + layer + (step - 1) * 2, "race": race, "shrine": false, "look": region,
-				"mine": region == "deep", "trapped": 0, "deep": layer == layers.size() - 2 and layer > 1}
+				"threat": layer + (step - 1) * 2, "race": race, "shrine": false, "look": region,
+				"mine": region == "deep", "trapped": 0, "deep": layer == layers.size() - 2 and layer > 1 and step >= 3}  # guarded from d8
 			if layer == 0:
 				node.merge({"kind": "surface", "name": JOB_WAY_IN.get(region, "The Way In"), "status": Status.SECURED, "chain": 1, "mine": false}, true)
 			elif layer == layers.size() - 1:
@@ -204,10 +207,28 @@ static func job(map_seed: int, die: int, region: String) -> DungeonMap:
 		for i in range(1, row.size()):
 			if rng.randf() < 0.6:
 				map.link(row[i - 1], row[i])
-	# A camp for every four places, never in the first layer or the guarded last one.
-	var middle: Array = map.nodes.filter(func(n: Dictionary) -> bool: return n.layer > 1 and n.kind != "heart" and not n.deep)
+	var last_layer := layers.size() - 1
+	match wanted:
+		"hunt", "retrieve":
+			var at_layer := clampi(roundi(last_layer * 2.0 / 3.0), 1, last_layer - 1)
+			var row: Array = by_layer[at_layer]
+			var node: Dictionary = map.nodes[row[rng.randi_range(0, row.size() - 1)]]
+			node.job = "lair" if wanted == "hunt" else "hold"
+			if node.kind == "crossing":
+				node.kind = "den"
+			if captive:
+				node.captive_here = true
+		"survey":
+			for id: int in by_layer[last_layer - 1]:
+				map.nodes[id].job = "depth"
+	if wanted == "survey":
+		for n: Dictionary in map.nodes:
+			if not n.kind in ["surface", "heart"]:
+				n.survey_mark = true
+	# A camp for every four places, never in the first layer or the guarded last one, nor the job's own.
+	var middle: Array = map.nodes.filter(func(n: Dictionary) -> bool: return n.layer > 1 and n.kind != "heart" and not n.deep and not n.has("job"))
 	if middle.is_empty():
-		middle = map.nodes.filter(func(n: Dictionary) -> bool: return n.layer >= 1 and n.kind != "heart")
+		middle = map.nodes.filter(func(n: Dictionary) -> bool: return n.layer >= 1 and n.kind != "heart" and not n.has("job"))
 	for i in maxi((die - 1) / 4, 1):
 		if middle.is_empty():
 			break

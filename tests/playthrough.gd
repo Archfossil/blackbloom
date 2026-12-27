@@ -7,6 +7,7 @@ extends Node
 ##   add "level2" to "level5" and the party starts at that level, with what it would have chosen
 ##   bash tools/test.sh playthrough -- 12 four barrow [duel] [late]   (the Harrow Barrow instead)
 ##   bash tools/test.sh playthrough -- 12 four cellar [late]   (Fernhollow's cellar instead)
+##   bash tools/test.sh playthrough -- 6 four board hunt [d8]   (a board job: hunt, retrieve, survey or banish; d4 unless named)
 ##   add "back" and they come in the back way wherever a place has a crawlway
 ##   add "followers" and a level 1 Sellsword and Hedge Druid walk at the party's side
 
@@ -36,6 +37,9 @@ func _ready() -> void:
 		return
 	if "cellar" in args:
 		await _cellars(first, runs)
+		return
+	if "board" in args:
+		await _board_jobs(first, runs)
 		return
 	var wins := 0
 	var stuck := 0
@@ -104,6 +108,75 @@ func _barrows(first: int, runs: int) -> void:
 		stuck += int(outcome[0] == "STUCK")
 	print("%d/%d barrows banished, %d lost, %d stuck" % [wins, runs, lost, stuck])
 	get_tree().quit(stuck)
+
+
+## A board job each run, in each town in turn: down the shortest way to the job's place (for a Survey, to
+## its depth), doing the job on the way, then out. A Banish goes on to the heart.
+func _board_jobs(first: int, runs: int) -> void:
+	var args := OS.get_cmdline_user_args()
+	var kind := "banish"
+	for k: String in Board.KINDS:
+		if k in args:
+			kind = k
+	var die := 4
+	for d: int in Board.RANKS:
+		if "d%d" % d in args:
+			die = d
+	var done := 0
+	var lost := 0
+	var stuck := 0
+	for i in range(first, first + runs):
+		var town: String = ["barrow", "fernhollow", "workings"][i % 3]
+		Run.start_party(_party(), 4000 + i, town, true)
+		_bring_followers()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 4000 + i
+		Run.boards[Run.contract] = [Board.job(town, die, rng, kind)]
+		Run.take_board(0)
+		var agreed: Array[String] = ["supplies"]
+		Run.take_job(agreed)
+		var log_line := "%s d%d %s:" % [kind, die, town]
+		var outcome: Array = []
+		for id: int in _way_to_job():
+			Tension.add(Tension.TRAVEL)
+			outcome = await _play(Run.map.nodes[id])
+			log_line += "  %s %s %.0fs T%d hp%s" % [Run.map.nodes[id].kind, outcome[0], outcome[1], roundi(Tension.value), _hp(outcome)]
+			if outcome[0] != "secured" and outcome[0] != "bypassed":
+				break
+			Run.current_id = id
+			Run.rest()
+		var ready: bool = Run.job_ready() or (kind == "banish" and not outcome.is_empty() and outcome[0] == "secured")
+		print(log_line, "  job %s" % ("DONE" if ready else "not done"), "  ", Run.job_progress_line())
+		done += int(ready)
+		lost += int(not outcome.is_empty() and outcome[0] == "LOST")
+		stuck += int(not outcome.is_empty() and outcome[0] == "STUCK")
+	print("%d/%d %s jobs done, %d lost, %d stuck" % [done, runs, kind, lost, stuck])
+	get_tree().quit(stuck)
+
+
+## The places on the shortest way from the way in to where the job is (the heart for a Banish).
+func _way_to_job() -> Array[int]:
+	var goal := Run.map.nodes.size() - 1
+	for n: Dictionary in Run.map.nodes:
+		if n.get("job", "") in ["lair", "hold", "depth"]:
+			goal = n.id
+			break
+	var back := {0: -1}
+	var queue: Array[int] = [0]
+	while not queue.is_empty():
+		var at: int = queue.pop_front()
+		if at == goal:
+			break
+		for next: int in Run.map.nodes[at].links:
+			if not back.has(next):
+				back[next] = at
+				queue.append(next)
+	var way: Array[int] = []
+	var at := goal
+	while at > 0:
+		way.push_front(at)
+		at = back.get(at, -1)
+	return way
 
 
 ## Fernhollow's cellar, once per run, with no going back out.
@@ -232,10 +305,24 @@ func _play(info: Dictionary) -> Array:
 		if level is CellarLevel:
 			lead.brain.steer_to(_cellar_goal(level, lead), 1.0)
 			continue
-		# Nobody to fight: go and find someone, then the door.
+		if level is HeartLevel and AbilityRunner.foes_within(lead, 400.0).is_empty():
+			if level.banished:
+				level.leave()
+				continue
+			var heart: Vector3 = level._heart.global_position
+			if lead.global_position.distance_to(heart) < 1.8 and not Tension.fighting:
+				level._heart.use(lead)
+			lead.brain.steer_to(heart, 1.0)
+			continue
+		# Nobody to fight: go and find someone, then the job's own things, then the door.
 		var goal: Vector3
 		var foes := AbilityRunner.foes_within(lead, 400.0)
-		if foes.is_empty():
+		var job_thing := _job_thing(lead)
+		if foes.is_empty() and job_thing:
+			goal = job_thing.global_position
+			if Vector2(lead.global_position.x - goal.x, lead.global_position.z - goal.z).length() < 1.6:
+				job_thing.use(lead)
+		elif foes.is_empty():
 			for thing in get_tree().get_nodes_in_group("interactables"):
 				if thing is DungeonDoor and thing.kind == DungeonDoor.Kind.EXIT:
 					goal = thing.global_position
@@ -271,6 +358,14 @@ func _play(info: Dictionary) -> Array:
 	var fell := "/".join(level.heroes.map(func(h: Fighter) -> String: return str(roundi(h.hp)) if h.is_up() else "down"))
 	level.free()
 	return [result[0], took, fell]
+
+
+## A board job's thing still to do here: a trophy or relic to take, someone to cut loose, a mark to set.
+func _job_thing(lead: Fighter) -> Interactable:
+	for thing in get_tree().get_nodes_in_group("interactables"):
+		if (thing is JobPrize or thing is Captive or thing is SurveyMark) and thing.enabled and thing.is_visible_in_tree():
+			return thing
+	return null
 
 
 ## The heroes' health after a place: as they came out, or, for a party lost there, as they fell.

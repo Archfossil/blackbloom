@@ -1045,6 +1045,12 @@ func _on_node_finished(secured: bool, id: int) -> void:
 			return
 	# A contract's own place ends the job. Its other places (the Deep Workings' galleries) go back to the chart.
 	if Run.contract and str(Run.map.nodes[id].kind) in CONTRACT_ENDS:
+		if Run.job_kind() != "banish":
+			Run.job_progress.heart = true  # not what the client asked for, but the town will hear of it
+			if Run.from_town and Run.job == "taken":
+				Run.job = "banished" if Run.job_ready() else "unfinished"
+			_go_home.call_deferred(enter_town)
+			return
 		if Run.from_town and Run.job == "taken":
 			Run.job = "banished"
 		_go_home.call_deferred(_paid if Run.job == "taken" else enter_town)
@@ -1191,6 +1197,10 @@ func _on_extract() -> void:
 	var lines: Array[String] = ["You walk out of depth %d." % Run.depth]
 	if Run.contract:
 		lines = ["%s %s, and %s keeps %s money." % [_cap(_job("place")), _job("still"), _client(), _job("his")]]
+		if Run.from_town and Run.job == "taken" and Run.job_ready():
+			Run.job = "banished"  # a Hunt, Retrieve or Survey: done once you're out with it
+			_go_home.call_deferred(enter_town)
+			return
 		if Run.from_town and Run.job == "taken":
 			Run.job = "unfinished"
 			_go_home.call_deferred(enter_town)
@@ -5045,8 +5055,8 @@ func _board() -> void:
 		var job: Dictionary = up[i]
 		lines.append("d%d: %s %s" % [job.die, job.intro[0], job.intro[1]])
 		if shut == "":
-			entries.append([Board.label(job), _take_board.bind(i), "Banish the Bloom. %s %d days to do it. The client opens with %s." % [
-				job.intro[2], job.days, Run.TERMS[job.opening].get_slice(":", 0)]])
+			entries.append([Board.label(job), _take_board.bind(i), "%s. %s %d days to do it. The client opens with %s." % [
+				_cap(String(job.job_text)), job.intro[2], job.days, Run.TERMS[job.opening].get_slice(":", 0)]])
 	if shut == "":
 		lines.append("New work goes up with every job done, and each Term in town. The rank die is how deep it goes: the higher, the deeper and the better paid.")
 	entries.append(["Go on", func() -> void: pass])
@@ -6859,6 +6869,8 @@ func _rename_line(key: String) -> void:
 ## Legacy for the job: the dungeon banished, and the contract seen through.
 func _contract_legacy() -> Array[String]:
 	var deep := int(Run.job_info().get("die", 4)) >= Legacy.DEEP_DIE
+	if Run.job_kind() != "banish" and not Run.job_progress.get("heart", false):
+		return Run.earn_lp_all(Legacy.CONTRACT, "seeing the job through: %s" % _job("done"))
 	return Run.earn_lp_all((Legacy.BANISH_DEEP if deep else Legacy.BANISH) + Legacy.CONTRACT, "banishing %s and seeing the job through" % _job("place"))
 
 
