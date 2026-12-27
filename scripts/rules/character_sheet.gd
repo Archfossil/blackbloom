@@ -121,6 +121,8 @@ var ritual_book: Array[String] = []
 var grove := ""
 ## Their horse (Mounts), ridden on the road: {kind, name}. Empty: none, or it died.
 var mount := {}
+## Their weapon's edge was silvered at the Silver City's outfitter: the Workings' Bloom-taken burn at it.
+var silvered := false
 
 
 # --- Choices ---
@@ -942,7 +944,7 @@ func to_dict() -> Dictionary:
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
 		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "standing": standing, "promotions": promotions, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout, "shopped": shopped, "bought": bought, "waiting": waiting, "debts": debts, "injuries": injuries, "shut_out": shut_out, "crafting": crafting, "beast": beast, "kennel": kennel,
 		"mutation": mutation, "mutation_rolled": mutation_rolled, "mutation_owed": mutation_owed, "forms": forms, "breath": breath, "ambition": ambition, "hybrid": hybrid,
-		"mask": mask, "essence": essence, "sworn": sworn, "charms": charms, "luck": luck, "rituals": rituals, "mastered": mastered, "studying": studying, "ritual_book": ritual_book, "grove": grove, "mount": mount}
+		"mask": mask, "essence": essence, "sworn": sworn, "charms": charms, "luck": luck, "rituals": rituals, "mastered": mastered, "studying": studying, "ritual_book": ritual_book, "grove": grove, "mount": mount, "silvered": silvered}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -1015,6 +1017,7 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.studying.assign(from.get("studying", []))
 	sheet.ritual_book.assign(from.get("ritual_book", []))
 	sheet.grove = String(from.get("grove", ""))
+	sheet.silvered = bool(from.get("silvered", false))
 	var horse: Dictionary = from.get("mount", {})
 	if not horse.is_empty() and Mounts.KINDS.has(String(horse.get("kind", ""))):
 		sheet.mount = {"kind": String(horse.kind), "name": String(horse.get("name", "Bramble"))}

@@ -273,6 +273,17 @@ const DATA := {
 			},
 		},
 	},
+	# --- The Deep Workings ---
+	"miner_pick": {
+		"name": "Miner's Pick", "reach": 2.3, "side_space": 1.0, "low": "thrust", "block_cost": 1.1, "type": "Pierce",
+		"light": {"damage": 15.0, "windup": 0.62, "recover": 0.6, "stamina": 10.0},
+		"heavy": {"damage": 30.0, "windup": 1.0, "recover": 0.85, "stamina": 20.0},
+	},
+	"stone_fists": {
+		"name": "Stone Fists", "reach": 2.6, "side_space": 1.2, "low": "sweep", "block_cost": 0.7, "type": "Crush",
+		"light": {"damage": 22.0, "windup": 0.85, "recover": 0.8, "stamina": 14.0},
+		"heavy": {"damage": 44.0, "windup": 1.3, "recover": 1.0, "stamina": 28.0},
+	},
 	"wyvern_sting": {
 		"name": "Stinger", "reach": 2.8, "side_space": 0.8, "low": "thrust", "block_cost": 1.2, "type": "Pierce",
 		"light": {"damage": 16.0, "windup": 0.5, "recover": 0.5, "stamina": 9.0},

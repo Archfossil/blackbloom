@@ -36,6 +36,7 @@ const PARTS := {
 	"quarters": ["_test_standing", "_test_temple_and_favours"],
 	"city": ["_test_city_districts", "_test_city_terms", "_test_arena_bout"],
 	"mountain": ["_test_mountain_rules", "_test_mountain_cards"],
+	"mine": ["_test_mine_chart", "_test_mine_level", "_test_breach"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -12245,6 +12246,178 @@ func _test_mountain_rules() -> void:
 	check(Enemies.data("wyvern").get("flies", false) and ResourceLoader.exists("res://models/wyvern.glb") and ResourceLoader.exists("res://models/pegasus.glb"), "a wyvern flies; both new beasts have models")
 	check(Mounts.KINDS.has("pegasus") and not "pegasus" in Mounts.for_sale(), "a pegasus is a mount, and no stable sells one")
 	check(Mounts.data_for({"kind": "pegasus", "name": "Gale"}).look.body == Enemies.data("pegasus").look.body, "and it's always white")
+
+
+func _test_mine_chart() -> void:
+	section("the Deep Workings: the chart, the tiles, the foes")
+	var totals: Array[int] = []
+	var shaped := true
+	for s in 30:
+		var map := DungeonMap.mine(s)
+		totals.append(map.trapped())
+		var galleries := map.nodes.filter(func(n: Dictionary) -> bool: return n.mine)
+		shaped = shaped and map.nodes[0].name == "The Pithead" and map.nodes[0].kind == "surface" and map.nodes[-1].kind == "breach" \
+			and galleries.size() == map.nodes.size() - 2 and galleries.all(func(n: Dictionary) -> bool: return n.race == "workings") \
+			and galleries.filter(func(n: Dictionary) -> bool: return n.kind == "camp").size() == 1 and galleries.any(func(n: Dictionary) -> bool: return n.deep) \
+			and map.nodes.all(func(n: Dictionary) -> bool: return n.kind != "camp" or int(n.get("trapped", 0)) == 0)
+	check(shaped, "the Pithead, mine galleries going down with a camp among them, and the Breach at the bottom")
+	check(totals.all(func(t: int) -> bool: return t >= 1 and t <= 3), "one to three miners trapped somewhere (%s)" % [totals])
+	Run.start_party(HeroKits.companions(), 71, "workings")
+	check(Run.map.nodes[-1].kind == "breach" and Run.map.nodes.size() > 4, "the Workings contract gets the mine chart")
+	var missing: Array[String] = []
+	for path: String in Stitcher.MINE_TILES + Stitcher.MINE_CAMPS:
+		if not ResourceLoader.exists(path):
+			missing.append(path)
+			continue
+		var tile: MapTile = (load(path) as PackedScene).instantiate()
+		if tile.role == "chain" and (not tile.has_node("Rubble") or tile.markers(TileMarker.Kind.ENEMY).is_empty()):
+			missing.append(path)
+		if tile.role == "camp" and tile.markers(TileMarker.Kind.CAMPFIRE).is_empty():
+			missing.append(path)
+		tile.free()
+	check(missing.is_empty(), "every mine tile is there, with rubble to dig and foes to hold it (%s)" % ", ".join(missing))
+	var shaft: MapTile = (load(Stitcher.MINE_TILES[1]) as PackedScene).instantiate()
+	check(shaft.has_node("Lift") and shaft.has_node("Sump") and shaft.has_node("Ladder") and shaft.get_node("Sump").position.y < -5.0, "the shaft has its cage, its sump and a ladder")
+	shaft.free()
+	var junction: MapTile = (load(Stitcher.MINE_TILES[3]) as PackedScene).instantiate()
+	check(junction.has_node("Cart") and junction.has_node("CartEnd"), "the junction has a cart and somewhere for it to run to")
+	junction.free()
+	var rng := RandomNumberGenerator.new()
+	var lengths := true
+	for s in 20:
+		rng.seed = s
+		var plan := Stitcher.plan(rng, 4, s % 2 == 0, Stitcher.MINE_TILES, Stitcher.MINE_CAMPS)
+		lengths = lengths and plan.size() >= 4 and plan.all(func(p: Stitcher.Placed) -> bool: return p.path.begins_with("res://scenes/tiles/mine/"))
+	check(lengths, "the mine stitches out of its own tiles")
+	rng.seed = 3
+	var deep := Enemies.compose("workings", 6, true, rng)
+	check(deep[0] == "earth_elemental" and deep.all(func(id: String) -> bool: return Enemies.DATA[id].race == "workings"), "a deep gallery has an Earth Elemental leading the Bloom-taken (%s)" % [deep])
+	check(Enemies.data("earth_elemental").look.model == "elemental" and ResourceLoader.exists("res://models/elemental.glb"), "the elemental is its own rock")
+	check(Enemies.data("taken_miner").lightshy and Enemies.data("taken_miner").silver_burns and Enemies.data("foreman").elite, "the night shift shies from light and burns at silver; the foreman leads")
+	check(Enemies.PEOPLE.workings == "Bloom-taken" and "workings" in Enemies.SPEECHLESS, "and none of them talk")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("workings")
+	main.begin_with(HeroKits.companions()[0], 33, false)
+	await ticks(2)
+	Run.journey = null
+	Run.job = "taken"
+	var gallery: int = Run.map.nodes.find_custom(func(n: Dictionary) -> bool: return n.get("mine", false))
+	main._on_node_finished(true, gallery)
+	await ticks(3)
+	check(Run.job == "taken" and Run.map.nodes[gallery].status == DungeonMap.Status.SECURED, "clearing a gallery doesn't end the job: it's back to the chart")
+	Run.rescued = 2
+	var coins := Run.coins
+	var said: Array[String] = main._miners_brought_up()
+	check(Run.coins == coins + 2 * Run.RESCUE_PAY and Run.rescued == 0 and said.size() >= 1, "the client pays for every miner brought up")
+	main.queue_free()
+	await ticks(2)
+
+
+func _test_mine_level() -> void:
+	section("down the Deep Workings: set pieces, lamplight and silver")
+	Run.start_party(HeroKits.companions(), 71, "workings")
+	Tension.reset(0.0)
+	var node: Dictionary = Run.map.nodes.filter(func(n: Dictionary) -> bool: return n.get("mine", false) and n.kind != "camp")[0]
+	node.trapped = 2
+	var level := await _enter(node)
+	check(level.tiles.all(func(p: Stitcher.Placed) -> bool: return p.path.begins_with("res://scenes/tiles/mine/")), "a gallery is built from the mine's tiles")
+	check(level.packs.size() > 0 and level.packs.all(func(p: Pack) -> bool: return p.race == "workings"), "the Bloom-taken hold it")
+	var hero := level.heroes[0]
+	var miners: Array = level._props.filter(func(p: Interactable) -> bool: return p is TrappedMiners)
+	check(miners.size() == 1, "the trapped miners are behind the rubble somewhere")
+	if miners.size() == 1:
+		check(miners[0].seconds_for(hero) > 0.0 and miners[0].can_use(hero), "they can be dug out")
+		miners[0].use(hero)
+		check(Run.rescued == 2 and int(level.info.freed) == 2 and not miners[0].enabled, "dug out, both go up and count for the pay")
+	var foe := level._add_foe(level.packs[0], "taken_miner", level._ground(hero.global_position + Vector3(3.0, 0, 0)))
+	await ticks(2)
+	# Silver.
+	foe.hp = foe.max_hp
+	foe._in_swing = true
+	foe.take_damage(10.0, hero, "Slash")
+	var plain := foe.max_hp - foe.hp
+	foe.hp = foe.max_hp
+	hero.data.sheet["silvered"] = true
+	foe.take_damage(10.0, hero, "Slash")
+	var burned := foe.max_hp - foe.hp
+	foe._in_swing = false
+	hero.data.sheet["silvered"] = false
+	foe.hp = foe.max_hp
+	check(burned > plain * 1.4, "a silvered edge burns the Bloom-taken (%.1f against %.1f)" % [burned, plain])
+	# Lamplight.
+	hero.holds_torch = true
+	foe.global_position = hero.global_position + Vector3(3.0, 0, 0)
+	check(EnemyBrain.lamp_over(hero) == hero, "a held torch throws a bright ring")
+	check(foe.brain._balks(hero, 0.1), "the light-shy hang back from it")
+	foe.brain._balked = EnemyBrain.BALK_MOST
+	check(not foe.brain._balks(hero, 0.1), "...for a few seconds")
+	foe.brain._balked = 0.0
+	foe.hp -= 1.0
+	check(not foe.brain._balks(hero, 0.1), "and not once they're hurt")
+	foe.hp = foe.max_hp
+	hero.holds_torch = false
+	check(EnemyBrain.lamp_over(hero) == null or hero.lit_lantern(), "no light, no ring")
+	# A cart down the line.
+	var start := level._ground(hero.global_position + Vector3(0, 0, -1.5))
+	var cart := MineCart.new()
+	cart.to = start + Vector3(0, 0, -6.0)
+	level._place_prop(cart, Transform3D(Basis.IDENTITY, start))
+	foe.global_position = start + Vector3(0, 0.05, -3.0)
+	foe.velocity = Vector3.ZERO
+	var before := foe.hp
+	cart.use(hero)
+	await ticks(90)
+	check(foe.hp < before and cart.global_position.distance_to(cart.to) < 0.3, "a shoved cart runs down whoever's on the line (%.0f to %.0f)" % [before, foe.hp])
+	# Rotten timbers.
+	await ticks(100)
+	foe.hp = foe.max_hp
+	var props := RottenTimbers.new()
+	props.level = level
+	level._place_prop(props, Transform3D(Basis.IDENTITY, foe.global_position))
+	Events.noise.emit(props.global_position, 14.0, null)
+	await ticks(int(60 * (RottenTimbers.WARNING + 0.3)))
+	check(not props.enabled and foe.hp < foe.max_hp, "a loud noise by the rotten props brings the roof down on whoever's under it")
+	# The cage, and the ladder back.
+	var cage := LiftCage.new()
+	cage.level = level
+	cage.there = Transform3D(Basis.IDENTITY, hero.global_position + Vector3(0, 0, 4.0))
+	level._place_prop(cage, Transform3D(Basis.IDENTITY, hero.global_position + Vector3(0.5, 0, 0)))
+	Tension.fighting = false
+	cage.use(hero)
+	check(hero.global_position.distance_to(cage.there.origin) < 2.5 and not cage.enabled, "the cage takes whoever's in it down, once")
+	var vein := OreVein.new()
+	level._place_prop(vein, Transform3D(Basis.IDENTITY, hero.global_position))
+	var tension := Tension.value
+	check(vein.seconds_for(hero) <= OreVein.DIG, "hacking out silver takes a while")
+	vein.use(hero)
+	check(Tension.value > tension and not vein.enabled, "and it's loud")
+	level.free()
+	Tension.reset()
+
+
+func _test_breach() -> void:
+	section("the Breach")
+	var rooms := Stitcher.fixed(BreachLevel.ROOMS)
+	check(rooms.size() == 2 and not rooms[0].box.grow(-0.2).intersects(rooms[1].box.grow(-0.2)), "the last drift and the Breach")
+	Run.start_party(HeroKits.companions(), 71, "workings")
+	Tension.reset(0.0)
+	var level := await _enter(Run.map.nodes[-1]) as BreachLevel
+	check(level != null and level.packs.size() == 2, "the shift in the drift, the foreman's guard at the flower")
+	if level == null:
+		return
+	check(level.packs[1].members[0].id == "foreman" and level.packs[1].members[0].data.elite, "the foreman leads them")
+	var nav := level.get_world_3d().navigation_map
+	var goal := level._ground(level._spot(BreachLevel.Room.BREACH, "Foreman").origin)
+	var path := NavigationServer3D.map_get_path(nav, level.entrance_point(), goal, true)
+	check(not path.is_empty() and path[-1].distance_to(goal) < 0.6, "you can walk down to it")
+	_put_in(level, BreachLevel.Room.BREACH, "Heart", 1.0)
+	level._heart.use(level.heroes[0])
+	check(level.banished and level.packs.all(func(p: Pack) -> bool: return p.state == Pack.State.GONE), "cut, and every Bloom-taken thing lies down")
+	check(level._heart.prompt_for(level.heroes[0]).contains("pithead"), "then it's the climb back up")
+	level.free()
+	Tension.reset()
 
 
 func _mountain_main() -> Node:

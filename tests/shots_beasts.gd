@@ -1,7 +1,8 @@
 extends Node
 ## Screenshots of every denizen and creature in a real window, one at a time, side-on under a lamp: for
 ## judging the bodies. Then each Nemesis, and each Follower template, the same way.
-##   godot --path . res://tests/shots_beasts.tscn -- <existing folder>
+##   godot --path . res://tests/shots_beasts.tscn -- <existing folder> [id ...]
+## Ids after the folder: only those denizens, and no Nemeses or Followers.
 ## Point APPDATA somewhere else first, or it uses the real save. Heavy on the PC: ask first.
 
 var out := ""
@@ -12,6 +13,7 @@ var cam: CameraRig
 
 func _ready() -> void:
 	out = OS.get_cmdline_user_args()[0]
+	var only := OS.get_cmdline_user_args().slice(1)
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await wait(0.5)
@@ -34,12 +36,17 @@ func _ready() -> void:
 	lamp.omni_range = 9.0
 	level.add_child(lamp)
 	for id: String in Enemies.DATA:
+		if not only.is_empty() and not id in only:
+			continue
 		var foe := Fighter.spawn(id, Enemies.data(id), Fighter.Faction.DENIZEN)
 		level.add_child(foe)
 		await stand(foe, lamp)
 		await shot(id)
 		foe.retire()
 		foe.visible = false
+	if not only.is_empty():
+		main.get_tree().quit()
+		return
 	for shape: String in Nemeses.ORDER:
 		var beast := Fighter.spawn(shape, Nemeses.data(shape, 4), Fighter.Faction.DENIZEN)
 		level.add_child(beast)

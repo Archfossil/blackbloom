@@ -18,6 +18,9 @@ const CHARGE_RANGE := Vector2(3.5, 9.0)
 const KEEP_AWAY := 2.5
 const BACK_OFF_MOST := 1.5        ## ...for this many seconds, then draws its knife until there's room again
 const ROOM_AGAIN := 4.0
+const BRIGHT := 4.5        ## a lit lantern's bright light, which the light-shy Bloom-taken won't step into...
+const BALK_MOST := 4.0     ## ...for this many seconds, or once they're hurt
+const TORCH_BRIGHT := 7.0  ## a held torch throws it further
 const HURL_FROM := 7.0     ## a hurler throws at anyone further off than this, and clubs anyone nearer
 
 var pack: Pack
@@ -39,6 +42,7 @@ var _look := Vector3.ZERO
 var _nerve_tested := false
 var _charge_wait := 0.0
 var _backing := 0.0
+var _balked := 0.0
 var _mercy := MERCY
 ## The Fallen Saint: who it's sworn against, and who has hurt it how much (the Vow passes to the worst).
 var sworn: Fighter
@@ -409,6 +413,8 @@ func _combat(delta: float) -> void:
 			return
 		if fighter.data.get("hurls", false) and fighter.can_shoot() and _hurl(foe, delta):
 			return
+		if _balks(foe, delta):
+			return
 		fight(foe, delta)
 		_charge(foe, delta)
 		return
@@ -453,6 +459,38 @@ func _finish_the_fallen(delta: float) -> bool:
 
 ## Keeps Its Distance: shoot from afar, step back from anyone who closes, and draw the knife if they stay close.
 ## An ogre or a giant: rocks at anyone out of reach, the club for anyone close. True if it threw.
+## The light-shy (Enemies `lightshy`) hang at the edge of a lamp's bright light round the one they're
+## after, a few seconds, unless they've been hurt or are already swinging.
+func _balks(foe: Fighter, delta: float) -> bool:
+	if not fighter.data.get("lightshy", false) or _balked >= BALK_MOST or fighter.hp < fighter.max_hp \
+			or fighter.state != Fighter.State.FREE:
+		return false
+	var lamp := lamp_over(foe)
+	if lamp == null:
+		return false
+	_balked += delta
+	fighter.target = foe
+	var reach := bright_reach(lamp)
+	var from := fighter.global_position - lamp.global_position
+	from.y = 0.0
+	fighter.intent.face = -from
+	fighter.intent.move = from.normalized() if from.length() < reach else Vector3.ZERO
+	return true
+
+
+## A friend of the foe's carrying light whose bright ring takes the foe in, if there is one.
+static func lamp_over(foe: Fighter) -> Fighter:
+	for other: Fighter in foe.get_tree().get_nodes_in_group("fighters"):
+		if other.faction == foe.faction and other.is_up() and (other.holds_torch or other.lit_lantern()) \
+				and other.flat_distance(foe) < bright_reach(other):
+			return other
+	return null
+
+
+static func bright_reach(lamp: Fighter) -> float:
+	return (TORCH_BRIGHT if lamp.holds_torch else BRIGHT) * Nemeses.light_share(lamp)
+
+
 func _hurl(foe: Fighter, delta: float) -> bool:
 	if fighter.state == Fighter.State.FREE:
 		fighter.ranged_mode = fighter.flat_distance(foe) > HURL_FROM

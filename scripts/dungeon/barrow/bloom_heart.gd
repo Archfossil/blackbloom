@@ -6,6 +6,8 @@ extends Interactable
 var level: FixedLevel
 ## What it's called in the prompt.
 var what := "the black flower"
+## What leaving says, once it's cut.
+var way_out := "Hold to walk out into the day"
 
 var _flower := Node3D.new()
 var _light := OmniLight3D.new()
@@ -46,7 +48,7 @@ func _process(delta: float) -> void:
 
 
 func prompt_for(_hero: Fighter) -> String:
-	return "Hold to walk out into the day" if level.banished else "Hold to cut down %s" % what
+	return way_out if level.banished else "Hold to cut down %s" % what
 
 
 func seconds_for(_hero: Fighter) -> float:

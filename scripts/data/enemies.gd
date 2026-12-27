@@ -18,6 +18,8 @@ class_name Enemies
 ## upgrade = the wiki's Elite section for any of its kind, met while Tension is at least `at` (the tabletop's Tension N+
 ## at N x 10): `hp` more tabletop health and `adds` to the entry. See data(). Not the `elite` of a pack's leader.
 ## hurls = rocks at anyone out of reach (EnemyBrain._hurl), the club close up.
+## lightshy = hangs back at the edge of a lit lantern or torch a few seconds before it rushes in (EnemyBrain._balks).
+## silver_burns = a silvered edge (CharacterSheet.silvered) cuts it for half again (Fighter._taken_from).
 ## blunted = a share of its tabletop damage: a level 5 or 6 monster on the road would take a hero from full in one
 ## heavy, and a heavy is a single blow here, not a round's worth (balance).
 ## reassembles, corrodes, keeps_distance, volley = see NodeLevel._reassemble, MonsterMoves.corrode, EnemyBrain._keep_distance,
@@ -209,6 +211,39 @@ const DATA := {
 		"dirs": [1.3, 1.0, 1.0, 1.0], "courage": 1.0, "flies": true, "blunted": 0.8,
 		"look": {"form": "beast", "model": "wyvern", "body": Color("5a4a3a"), "skin": Color("8a3a2a"), "scale": 1.0, "eyes": Color("e8c040")},
 	},
+	# --- The Deep Workings: the night shift, taken by the Bloom, and what woke under them ---
+	"taken_miner": {
+		"name": "Taken Miner", "monster": "Zombie", "attack": "Slam", "race": "workings", "stamina": 110.0, "speed": 0.7, "weapon": "miner_pick",
+		"block": 0.05, "parry": 0.0, "react": 0.38, "heavy": 0.45, "rest": [1.0, 2.0], "cost": 2, "noise": 1.0,
+		"dirs": [1.4, 1.0, 0.6, 1.0], "courage": 9.0, "mute": true, "wont_stay_down": true, "lightshy": true, "silver_burns": true,
+		"omen_move": {"text": "More of the night shift come up out of the dark", "brings": ["taken_miner"], "roll": 4},
+		"look": {"body": Color("4a4238"), "trim": Color("6a5030"), "skin": Color("7a7a64"), "scale": 1.0, "bulk": 1.08, "helm": true, "eyes": Color("b98ad9"),
+			"people": "dead", "hunch": 0.3},
+	},
+	"deep_ghoul": {
+		"name": "Ghoul of the Deeps", "monster": "Ghoul", "attack": "Claws", "race": "workings", "stamina": 120.0, "speed": 1.12, "weapon": "ghoul_claws",
+		"block": 0.15, "parry": 0.0, "react": 0.24, "heavy": 0.3, "rest": [0.6, 1.4], "cost": 3, "noise": 0.5,
+		"dirs": [1.0, 1.3, 0.8, 1.3], "courage": 9.0, "heavy_stagger": 1.4, "lightshy": true, "silver_burns": true,
+		"look": {"body": Color("3a3236"), "trim": Color("5a4a40"), "skin": Color("9a9a8c"), "scale": 1.02, "bulk": 0.88, "helm": false, "eyes": Color("b98ad9"),
+			"people": "dead", "hunch": 0.45, "arms": 1.25},
+	},
+	"earth_elemental": {
+		"name": "Earth Elemental", "monster": "Earth Elemental", "attack": "Slam", "race": "workings", "stamina": 240.0, "speed": 0.75, "weapon": "stone_fists",
+		"block": 0.3, "parry": 0.0, "react": 0.34, "heavy": 0.5, "rest": [1.0, 1.9], "cost": 5, "noise": 1.4,
+		"dirs": [1.4, 1.0, 0.8, 1.0], "courage": 9.0, "heavy_stagger": 1.4, "push": 6.0, "blunted": 0.8,
+		"look": {"body": Color("5a4a3e"), "trim": Color("3d342c"), "skin": Color("6e5e4e"), "scale": 1.4, "bulk": 1.7, "helm": true, "eyes": Color("c8d0e0"),
+			"stone": true, "hunch": 0.1, "arms": 1.2, "model": "elemental"},
+	},
+	# The Breach: the foreman who went in to pick the black flower, and is the Bloom's now.
+	"foreman": {
+		"name": "The Foreman", "elite_stats": {"hp": 34, "def": 15, "atk": 16, "damage": 9.0, "role": "Standard"},
+		"monster": "Ghoul", "attack": "Claws", "race": "workings", "stamina": 160.0, "speed": 0.95, "weapon": "miner_pick",
+		"block": 0.35, "parry": 0.1, "react": 0.24, "heavy": 0.45, "rest": [0.8, 1.6], "cost": 4, "noise": 1.1,
+		"dirs": [1.3, 1.0, 1.0, 1.0], "courage": 9.0, "elite": true, "raises_atk": true, "silver_burns": true, "mute": true,
+		"omen_move": {"text": "The foreman calls the shift, and the shift comes", "brings": ["taken_miner", "taken_miner"], "delay": 4.0},
+		"look": {"body": Color("3e3a34"), "trim": Color("a08a50"), "skin": Color("8a8a78"), "scale": 1.12, "bulk": 1.25, "helm": true, "eyes": Color("c890f0"),
+			"people": "dead", "hunch": 0.2, "pauldrons": true},
+	},
 	# A Pegasus: met wild at the Aerie, and won over there, a hero's mount (Mounts). Never a foe.
 	"pegasus": {
 		"name": "Pegasus", "monster": "Pegasus", "attack": "Hooves", "race": "horse", "stamina": 240.0, "speed": 1.15, "weapon": "horse_hooves",
@@ -284,18 +319,19 @@ const DATA := {
 	},
 }
 
-const BY_RACE := {"goblin": ["goblin_cutter", "goblin_spear", "hobgoblin"], "bandit": ["bandit"], "orc": ["orc_raider"]}
-const LEADER := {"goblin": "goblin_boss", "bandit": "bandit_captain", "orc": "orc_captain"}
+const BY_RACE := {"goblin": ["goblin_cutter", "goblin_spear", "hobgoblin"], "bandit": ["bandit"], "orc": ["orc_raider"],
+	"workings": ["taken_miner", "taken_miner", "deep_ghoul", "giant_spider", "bloom_ooze"]}
+const LEADER := {"goblin": "goblin_boss", "bandit": "bandit_captain", "orc": "orc_captain", "workings": "earth_elemental"}
 ## What a group of them is called.
 const PEOPLE := {"goblin": "goblins", "bandit": "bandits", "orc": "orcs",
 	"rat": "rats", "undead": "dead", "ooze": "Bloom ooze", "wight": "barrow-king", "nemesis": "Nemesis",
 	"wolf": "wolves", "hound": "hounds", "horse": "horses", "spider": "giant spiders", "keeper": "seed-keeper's household", "watch": "the watch",
 	"house": "House soldiers", "lion": "lions", "centaur": "centaurs", "griffon": "griffon", "werewolf": "wolves of the Wolfswood", "unicorn": "unicorn",
-	"ogre": "ogre", "troll": "troll", "giant": "giant", "wyvern": "wyvern"}
+	"ogre": "ogre", "troll": "troll", "giant": "giant", "wyvern": "wyvern", "workings": "Bloom-taken"}
 ## The Bloom made these orcs. They can't speak, so they can't be talked to. (Free orcs are a playable people.)
 ## Nor can beasts, slime or most of the dead. A wight keeps his wits.
 ## The watch speaks, but not to bargain: you pay, serve or fight, at the moment they come for you.
-const SPEECHLESS := ["orc", "rat", "undead", "ooze", "nemesis", "wolf", "spider", "watch", "house", "lion", "griffon", "werewolf", "unicorn", "ogre", "troll", "wyvern"]
+const SPEECHLESS := ["orc", "rat", "undead", "ooze", "nemesis", "wolf", "spider", "watch", "house", "lion", "griffon", "werewolf", "unicorn", "ogre", "troll", "wyvern", "workings"]
 
 static var _built := {}
 

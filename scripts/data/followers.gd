@@ -23,7 +23,7 @@ const QUALITY_INFO := {
 }
 ## What a place is like to hold, by its kind on the chart. A camp room is always a Chokepoint.
 const KIND_QUALITIES := {
-	"camp": ["Chokepoint"], "gate": ["Vantage"], "crossing": ["Exposed"], "barrow": ["Enchanted"],
+	"camp": ["Chokepoint"], "gate": ["Vantage"], "crossing": ["Exposed"], "barrow": ["Enchanted"], "breach": ["Enchanted"],
 }
 
 ## The Seer reads, and the Scholar spots runes, this far out from the Checkpoint, and as much again

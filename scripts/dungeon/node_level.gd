@@ -114,6 +114,8 @@ static func open(node_info: Dictionary) -> NodeLevel:
 			level = BarrowLevel.new()
 		"cellar":
 			level = CellarLevel.new()
+		"breach":
+			level = BreachLevel.new()
 		_:
 			level = NodeLevel.new()
 	level.setup(node_info)
@@ -201,6 +203,8 @@ func _ready() -> void:
 
 
 func _lay_out() -> Array[Stitcher.Placed]:
+	if info.get("mine", false):
+		return Stitcher.plan(_rng, info.chain, info.kind == "camp", Stitcher.MINE_TILES, Stitcher.MINE_CAMPS)
 	return Stitcher.plan(_rng, info.chain, info.kind == "camp")
 
 
@@ -657,7 +661,17 @@ func _remember_the_nemesis() -> void:
 # --- Patrols ---
 
 func _patrols() -> Array:
-	return PATROLS
+	return MINE_PATROLS if info.get("mine", false) else PATROLS
+
+
+## Who walks the Deep Workings' galleries.
+const MINE_PATROLS: Array = [
+	[],
+	["workings", ["taken_miner", "taken_miner"]],
+	["workings", ["taken_miner", "taken_miner", "taken_miner"]],
+	["workings", ["deep_ghoul", "taken_miner"]],
+	["workings", ["deep_ghoul", "deep_ghoul", "taken_miner"]],
+]
 
 
 func _patrol_route() -> Array[Vector3]:
@@ -1699,6 +1713,8 @@ func _send_hunters() -> void:
 
 
 func _hunters() -> Array:
+	if info.get("mine", false):
+		return ["workings", ["deep_ghoul", "deep_ghoul"] if Tension.tier() == Tension.Tier.IN_BLOOM else ["deep_ghoul", "taken_miner"]]
 	if Tension.tier() == Tension.Tier.IN_BLOOM:
 		return ["orc", ["orc_raider", "orc_raider"]]
 	return ["goblin", ["hobgoblin", "goblin_cutter", "goblin_cutter"]]
@@ -1938,7 +1954,7 @@ func _place_torches() -> void:
 	for placed in tiles:
 		for marker in placed.node.markers(TileMarker.Kind.TORCH):
 			var torch := Torch.new()
-			torch.lit = _rng.randf() < 0.75
+			torch.lit = _rng.randf() < (0.2 if info.get("mine", false) else 0.75)  # the Workings' lamps mostly burnt out
 			add_child(torch)
 			torch.global_transform = marker.global_transform
 
@@ -2216,6 +2232,48 @@ func _spawn_props() -> void:
 		else:
 			prop = Chest.new()
 		_place_prop(prop, marker.global_transform)
+	if info.get("mine", false):
+		_spawn_mine_props()
+
+
+# --- The Deep Workings' set pieces, from SPOT markers by name (tools/build_mine_tiles.gd) ---
+
+## Vein*: silver to hack out. Timbers*: rotten pit props. Cart (and CartEnd): a cart on rails.
+## Lift (and Sump, Ladder): the cage down the shaft. Rubble: where trapped miners are, if this place has any.
+func _spawn_mine_props() -> void:
+	var rubble_left := int(info.get("trapped", 0)) > 0
+	for placed in tiles:
+		var tile: MapTile = placed.node
+		for marker in tile.markers(TileMarker.Kind.SPOT):
+			var id := String(marker.name)
+			if id.begins_with("Vein") and _rng.randf() < 0.75:
+				_place_prop(OreVein.new(), marker.global_transform)
+			elif id.begins_with("Timbers"):
+				var props := RottenTimbers.new()
+				props.level = self
+				_place_prop(props, marker.global_transform)
+			elif id == "Cart" and tile.has_node("CartEnd"):
+				var cart := MineCart.new()
+				cart.to = tile.spot("CartEnd").origin
+				_place_prop(cart, marker.global_transform)
+			elif id == "Lift" and tile.has_node("Sump") and tile.has_node("Ladder"):
+				var cage := LiftCage.new()
+				cage.level = self
+				cage.there = tile.spot("Sump")
+				_place_prop(cage, marker.global_transform)
+				var ladder := LiftCage.new()
+				ladder.down = false
+				ladder.level = self
+				ladder.there = marker.global_transform.translated_local(Vector3(0, 0, 2.2))
+				_place_prop(ladder, tile.spot("Ladder"))
+			elif id == "Rubble" and rubble_left and not placed.branch:
+				rubble_left = false
+				var miners := TrappedMiners.new()
+				miners.level = self
+				miners.count = int(info.trapped)
+				_place_prop(miners, marker.global_transform)
+				if int(info.get("freed", 0)) >= int(info.trapped):
+					miners.restore_used.call_deferred()
 
 
 func _place_prop(prop: Interactable, at: Transform3D) -> void:
@@ -2240,15 +2298,15 @@ func _spawn_packs() -> void:
 	# A champion takes a room on the main road, but not the one the gate's own leader holds.
 	var champion: Stitcher.Placed = null
 	if "champion" in info.omens:
-		var halls := rooms.filter(func(r: Stitcher.Placed) -> bool: return not r.branch and not (info.kind == "gate" and r == last))
+		var halls := rooms.filter(func(r: Stitcher.Placed) -> bool: return not r.branch and not (_guarded() and r == last))
 		champion = halls[_rng.randi_range(0, halls.size() - 1)] if not halls.is_empty() else null
 	for room in rooms:
-		var boss: bool = (info.kind == "gate" and room == last) or room == champion
+		var boss: bool = (_guarded() and room == last) or room == champion
 		if room.branch and _rng.randf() < 0.6:
 			continue
 		var race: String = info.race
-		if info.kind == "crossing" and _rng.randf() < 0.5:
-			var others := Enemies.BY_RACE.keys().filter(func(r: String) -> bool: return r != info.race)
+		if info.kind == "crossing" and not info.get("mine", false) and _rng.randf() < 0.5:
+			var others := Enemies.BY_RACE.keys().filter(func(r: String) -> bool: return r != info.race and r != "workings")
 			race = others[_rng.randi_range(0, others.size() - 1)]
 		var spend := clampi(budget / 2 + _rng.randi_range(0, 1), 1, 5)
 		if info.kind == "den" and _roomy(room):
@@ -2260,6 +2318,11 @@ func _spawn_packs() -> void:
 			spots.append(marker.global_position)
 		var pack := _make_pack(race, Grit.thin(Enemies.compose(race, spend, boss, _rng)), spots)
 		_face_the_way_in(pack, room)
+
+
+## The gate's last room has a leader in it, and so does a deep gallery of the Workings (an Earth Elemental).
+func _guarded() -> bool:
+	return info.kind == "gate" or info.get("deep", false)
 
 
 ## Caches and crossings favour sneaking: more crawlways, hidden doors and guards standing watch.

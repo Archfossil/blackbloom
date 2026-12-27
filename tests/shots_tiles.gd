@@ -10,7 +10,19 @@ const VIEWS := {
 	"cells": [[Vector3(0, 0, -9.5), Vector3(0, 0, 1)], [Vector3(7, 0, -8), Vector3(0, 0, 1)], [Vector3(-3.5, 0, -1), Vector3(1, 0, 0)]],
 	"audience_hall": [[Vector3(0, 0, 10), Vector3(0, 0, -1)], [Vector3(0, 1.2, -9), Vector3(0, 0, 1)], [Vector3(7, 0, 9), Vector3(0, 0, -1)]],
 	"well": [[Vector3(-8, 0, 4.5), Vector3(1, 0, -0.4)], [Vector3(-1, -4, 2), Vector3(0.6, 0, -1)], [Vector3(4.5, -1.5, 0), Vector3(-1, 0, 0.3)], [Vector3(0, -4, 7.5), Vector3(0, 0, 1)]],
+	# The Deep Workings (scenes/tiles/mine): the stitched galleries, then the Breach's two rooms.
+	"gallery": [[Vector3(0, 0, 7.5), Vector3(0, 0, -1)], [Vector3(1.5, 0, -6), Vector3(-0.6, 0, 1)]],
+	"shaft": [[Vector3(-4, 0, 3), Vector3(0.8, 0, -1)], [Vector3(-1.5, 0, -2), Vector3(1, 0, -0.2)], [Vector3(-0.2, -6, -1.0), Vector3(1, 0, -0.6)]],
+	"ore_chamber": [[Vector3(2, 0, 5), Vector3(-0.4, 0, -1)], [Vector3(-5, 0, -4.5), Vector3(1, 0, 0.6)]],
+	"junction": [[Vector3(0, 0, 5), Vector3(0, 0, -1)], [Vector3(-4.5, 0, 3.5), Vector3(1, 0, -0.6)]],
+	"flooded": [[Vector3(0, 0, 7), Vector3(0, 0, -1)], [Vector3(-2, 0, -6.5), Vector3(0.4, 0, 1)]],
+	"collapsed": [[Vector3(0, 0, 6.2), Vector3(0, 0, -1)], [Vector3(-3, 0, -5.5), Vector3(0.5, 0, 1)]],
+	"miners_camp": [[Vector3(0, 0, 4), Vector3(0, 0, -1)], [Vector3(2.5, 0, -3.5), Vector3(-0.6, 0, 1)]],
+	"breach_drift": [[Vector3(0, 0, 7), Vector3(0, 0, -1)]],
+	"breach": [[Vector3(0, 0, 6), Vector3(0, 0, -1)], [Vector3(4, 0, 2), Vector3(-1, 0, -0.6)]],
 }
+const MINE := "res://scenes/tiles/mine/"
+const BREACH := ["breach_drift", "breach"]
 
 var out := ""
 var level: NodeLevel
@@ -63,8 +75,14 @@ func _ready() -> void:
 ## A level built from this seed, and the tile in it, if it has one.
 func _find(map_seed: int, tile_name: String) -> Stitcher.Placed:
 	Run.start("warrior", map_seed)
-	level = NodeLevel.new()
-	level.setup({"id": 1, "name": "Shots", "kind": "den", "seed": map_seed, "chain": 6, "threat": 2, "race": "goblin", "shrine": false})
+	var mine := ResourceLoader.exists(MINE + tile_name + ".tscn")
+	if tile_name in BREACH:
+		Run.start_party(HeroKits.companions(), map_seed, "workings")
+		level = NodeLevel.open(Run.map.nodes[-1])
+	else:
+		level = NodeLevel.new()
+		level.setup({"id": 1, "name": "Shots", "kind": "camp" if tile_name == "miners_camp" else "den", "seed": map_seed, "chain": 6, "threat": 2,
+			"race": "workings" if mine else "goblin", "shrine": false, "mine": mine})
 	add_child(level)
 	while not level.ready_to_play:
 		await get_tree().physics_frame

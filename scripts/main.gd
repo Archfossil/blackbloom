@@ -949,7 +949,7 @@ func _leave_shrine() -> void:
 func _on_node_finished(secured: bool, id: int) -> void:
 	if secured:
 		DungeonMap.secure(Run.map.nodes[id])
-		if str(Run.map.nodes[id].race) in ["undead", "orc"] or Run.map.nodes[id].kind in ["barrow", "cellar"]:
+		if str(Run.map.nodes[id].race) in ["undead", "orc", "workings"] or Run.map.nodes[id].kind in CONTRACT_ENDS:
 			Run.crew.moved("banished")  # undead and Bloomspawn put down
 	else:
 		Run.map.nodes[id].status = DungeonMap.Status.BYPASSED
@@ -959,12 +959,16 @@ func _on_node_finished(secured: bool, id: int) -> void:
 		if secured:
 			_rest_at_checkpoint.call_deferred(["The patrol is dead. The Soldiers that are left close up the Checkpoint again."] as Array[String])
 			return
-	if Run.contract:
+	# A contract's own place ends the job. Its other places (the Deep Workings' galleries) go back to the chart.
+	if Run.contract and str(Run.map.nodes[id].kind) in CONTRACT_ENDS:
 		if Run.from_town and Run.job == "taken":
 			Run.job = "banished"
 		_go_home.call_deferred(_paid if Run.job == "taken" else enter_town)
 		return
 	show_map.call_deferred()
+
+
+const CONTRACT_ENDS: Array[String] = ["barrow", "cellar", "breach"]
 
 
 ## Job done: the pay, the steward's cut, then selling the rest.
@@ -4296,7 +4300,7 @@ func _win_pegasus(who: int) -> void:
 # --- Town ---
 
 const TORCH_BUNDLE := 5
-const SHOP := {"torches": 10, "lantern": 10, "oil": 10, "supplies": 10, "crew": 10, "scour": 5, "climbing": JourneyCards.CLIMBING_GEAR}
+const SHOP := {"torches": 10, "lantern": 10, "oil": 10, "supplies": 10, "crew": 10, "scour": 5, "climbing": JourneyCards.CLIMBING_GEAR, "silvering": 30}
 
 ## The town's hidden rolls: a Journey for its dice and hero tests, nothing more.
 var _dice := Journey.new()
@@ -4681,6 +4685,7 @@ func _steward() -> void:
 				", the rest of it after the Advance" if "advance" in Run.terms else ""]]
 			lines.append("The wagon goes back to %s.%s" % [_client(), " Mending it comes out of the pay: %d." % repair if repair > 0 else ""])
 			lines.append_array(_client_standing(1))
+			lines.append_array(_miners_brought_up())
 			if lent > 0:
 				lines.append("So does what the carter who answered your signal fire is owed: %d of that." % lent)
 			if Run.cut_owed() > 0:
@@ -4693,8 +4698,10 @@ func _steward() -> void:
 				_too_late("\"Not done, then, and the time's up.\" %s doesn't look at you. There's no pay." % _cap(_job("he")))
 				return
 			Run.job = "taken"
-			_tell(_client(), ["\"Not done, then.\" %s looks at the calendar on the wall." % _cap(_job("he")), _deadline_line(),
-				"The wagon's yours again when you're ready."] as Array[String])
+			var lines: Array[String] = ["\"Not done, then.\" %s looks at the calendar on the wall." % _cap(_job("he")), _deadline_line(),
+				"The wagon's yours again when you're ready."]
+			lines.append_array(_miners_brought_up())
+			_tell(_client(), lines)
 		_:
 			var entries: Array = []
 			if Run.job == "done" and "first_refusal" in Run.terms and not Run.finds.is_empty():
@@ -4926,6 +4933,20 @@ func _trade(buyer: String, note := "") -> void:
 
 
 # --- Faction Standing ---
+
+## Miners the party dug out of the Deep Workings: the client pays for each, and her Faction remembers.
+func _miners_brought_up() -> Array[String]:
+	var lines: Array[String] = []
+	if Run.rescued <= 0:
+		return lines
+	var pay := Run.rescued * Run.RESCUE_PAY
+	Run.coins += pay
+	lines.append("\"%s.\" %s pays %d for the miners you brought up." % ["One of the night shift, alive" if Run.rescued == 1 else "%d of the night shift, alive" % Run.rescued,
+		_client(), pay])
+	lines.append_array(_client_standing(1))
+	Run.rescued = 0
+	return lines
+
 
 ## The client's Faction, after its job: Standing up for a job done, down for one failed. Lines saying so.
 func _client_standing(amount: int) -> Array[String]:
@@ -5231,6 +5252,11 @@ func _outfitter(note := "") -> void:
 		if Run.party[i].alive:
 			var sheet := CharacterSheet.from_dict(Run.party[i].data.sheet)
 			entries.append(["Arms and armour for %s (%s)" % [sheet.name, sheet.job], _arms.bind(i, "")])
+	if Run.contract == "workings":  # the Silver City: silver is cheap here
+		for i in Run.party.size():
+			if Run.party[i].alive and not bool(Run.party[i].data.sheet.get("silvered", false)):
+				entries.append(["Silver %s's weapons: the Workings' Bloom-taken burn at it (%d coin)" % [Run.party[i].data.name, _cost(SHOP.silvering)],
+					_silver.bind(i)])
 	entries.append(["Ritual scrolls", _scroll_shop.bind("")])
 	entries.append(["Potions and the Alchemy Kit", _apothecary.bind("")])
 	entries.append(["Arrows, bolts and bullets", _ammo_shop.bind("")])
@@ -5566,6 +5592,18 @@ func _buy(what: String) -> void:
 	Run.light_up()
 	Sfx.play("coin")
 	_outfitter.call_deferred(said)
+
+
+## A silversmith in the Silver City washes a hero's blades in silver (CharacterSheet.silvered).
+func _silver(i: int) -> void:
+	var cost := _cost(SHOP.silvering)
+	if Run.coins < cost:
+		_outfitter.call_deferred("You can't afford it.")
+		return
+	Run.coins -= cost
+	Run.party[i].data.sheet["silvered"] = true
+	Sfx.play("coin")
+	_outfitter.call_deferred("The silversmith washes %s's weapons in silver. The Bloom-taken will feel it." % Run.party[i].data.name)
 
 
 ## Into the lead's pack first, then the others'. Who took it, or -1.

@@ -24,6 +24,16 @@ const CHAIN_TILES: Array[String] = [
 	"res://scenes/tiles/well.tscn",
 ]
 const CAMP_TILES: Array[String] = ["res://scenes/tiles/camp.tscn", "res://scenes/tiles/guardroom.tscn"]
+## The Deep Workings' own set (tools/build_mine_tiles.gd). The first is what side galleries are made of.
+const MINE_TILES: Array[String] = [
+	"res://scenes/tiles/mine/gallery.tscn",
+	"res://scenes/tiles/mine/shaft.tscn",
+	"res://scenes/tiles/mine/ore_chamber.tscn",
+	"res://scenes/tiles/mine/junction.tscn",
+	"res://scenes/tiles/mine/flooded.tscn",
+	"res://scenes/tiles/mine/collapsed.tscn",
+]
+const MINE_CAMPS: Array[String] = ["res://scenes/tiles/mine/miners_camp.tscn"]
 const BRANCH_CHANCE := 0.55
 const ATTEMPTS := 60
 
@@ -57,14 +67,15 @@ static func blueprint(path: String) -> Dictionary:
 
 
 ## Pure layout, no nodes created. Returns the chain first, then dead-end branches.
-static func plan(rng: RandomNumberGenerator, length: int, camp: bool) -> Array[Placed]:
+static func plan(rng: RandomNumberGenerator, length: int, camp: bool, tiles: Array[String] = CHAIN_TILES,
+		camps: Array[String] = CAMP_TILES) -> Array[Placed]:
 	for attempt in ATTEMPTS:
-		var chain := _try_chain(rng, length, camp)
+		var chain := _try_chain(rng, length, camp, tiles, camps)
 		if chain.size() == length:
-			_add_branches(chain, rng)
+			_add_branches(chain, rng, tiles[0])
 			return chain
 	push_error("Stitcher: no layout of length %d after %d attempts" % [length, ATTEMPTS])
-	return _try_chain(rng, 1, false)
+	return _try_chain(rng, 1, false, tiles, camps)
 
 
 ## A layout decided by hand. rooms: [{path, entry, exit}] with doors by name; the main road first, in order.
@@ -102,17 +113,18 @@ static func build(parent: Node3D, tiles: Array[Placed]) -> void:
 		placed.node.transform = placed.at
 
 
-static func _try_chain(rng: RandomNumberGenerator, length: int, camp: bool) -> Array[Placed]:
+static func _try_chain(rng: RandomNumberGenerator, length: int, camp: bool, tiles: Array[String],
+		camps: Array[String]) -> Array[Placed]:
 	var out: Array[Placed] = []
 	# Every chain tile appears once before any repeats, in a fresh order each time.
 	var bag: Array[String] = []
 	while bag.size() < length:
-		var round_tiles := CHAIN_TILES.duplicate()
+		var round_tiles := tiles.duplicate()
 		_shuffle(round_tiles, rng)
 		bag.append_array(round_tiles)
 	bag.resize(length)
 	if camp:
-		bag[rng.randi_range(1, maxi(length - 2, 1))] = CAMP_TILES[rng.randi_range(0, CAMP_TILES.size() - 1)]
+		bag[rng.randi_range(1, maxi(length - 2, 1))] = camps[rng.randi_range(0, camps.size() - 1)]
 	for i in length:
 		var placed: Placed
 		if i == 0:
@@ -153,12 +165,12 @@ static func _fit(path: String, socket: Transform3D, others: Array[Placed], rng: 
 	return null
 
 
-static func _add_branches(tiles: Array[Placed], rng: RandomNumberGenerator) -> void:
+static func _add_branches(tiles: Array[Placed], rng: RandomNumberGenerator, side_path: String) -> void:
 	for host in tiles.duplicate():
 		for index in blueprint(host.path).doors.size():
 			if index in host.used or rng.randf() > BRANCH_CHANCE:
 				continue
-			var side := _fit(CHAIN_TILES[0], door(host, index), tiles, rng)
+			var side := _fit(side_path, door(host, index), tiles, rng)
 			if side:
 				side.branch = true
 				side.used.append(side.entry)

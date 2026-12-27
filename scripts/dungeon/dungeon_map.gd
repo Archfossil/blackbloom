@@ -17,6 +17,16 @@ const KIND_INFO := {
 	"gate": "The way down. Something guards it.",
 	"barrow": "Eight rooms under a hill, and a king who won't lie still. Find the black flower and cut it down.",
 	"cellar": "A silent grange and the root cellar under it. The seed chest is somewhere below.",
+	"breach": "Where the miners broke into something old. The black flower grows there, and the foreman went in after it.",
+}
+## The Deep Workings' places, by the names the miners gave them.
+const MINE_NAMES := ["Number Three Shaft", "The Silver Drift", "The Long Level", "Hob's Stope", "The Wet Gallery",
+	"Number Five Winze", "The Old Workings", "Candle Crosscut", "The Low Drift", "Widow's Rise"]
+const MINE_INFO := {
+	"den": "The night shift is still down here. What's left of it.",
+	"crossing": "A cart junction. Rails run every way, and something uses them.",
+	"cache": "A powder store and a tally room, with the miners' traps still set.",
+	"camp": "The miners' old camp: bunks, a stove, and a door that bars.",
 }
 
 ## {id, layer, lane, lanes, name, kind, seed, status, links, chain, threat, race, shrine}
@@ -80,6 +90,63 @@ static func _one_place(map_seed: int, title: String, kind: String, chain: int) -
 		map.nodes.append(node)
 	map.link(0, 1)
 	return map
+
+
+## The Deep Workings: the Pithead, a web of galleries going down, and the Breach at the bottom.
+## Every place is `mine` (the mine tiles and set pieces), the deepest galleries are `deep` (something
+## older than the Bloom woke there), and one to three miners are still alive behind the rubble somewhere.
+static func mine(map_seed: int) -> DungeonMap:
+	var map := DungeonMap.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = map_seed
+	var layers: Array[int] = [1, 1, 2, 2, 1]
+	var names := MINE_NAMES.duplicate()
+	for i in range(names.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var swap: String = names[i]
+		names[i] = names[j]
+		names[j] = swap
+	var by_layer: Array = []
+	for layer in layers.size():
+		var row: Array[int] = []
+		for lane in layers[layer]:
+			row.append(map.nodes.size())
+			var kind: String = ["den", "crossing", "cache"][rng.randi_range(0, 2)]
+			var node := {"id": map.nodes.size(), "layer": layer, "lane": lane, "lanes": layers[layer], "kind": kind,
+				"seed": rng.randi(), "status": Status.UNKNOWN, "links": [], "chain": 3 + (1 if layer > 1 else 0),
+				"threat": 2 + layer, "race": "workings", "shrine": false, "mine": true, "deep": layer >= 3, "trapped": 0}
+			if layer == 0:
+				node.merge({"kind": "surface", "name": "The Pithead", "status": Status.SECURED, "mine": false, "chain": 1}, true)
+			elif layer == layers.size() - 1:
+				node.merge({"kind": "breach", "name": "The Breach", "mine": false, "chain": 2}, true)
+			else:
+				node.name = names.pop_back()
+				if layer == 1:
+					node.kind = "den"
+			map.nodes.append(node)
+		by_layer.append(row)
+	for layer in range(1, by_layer.size()):
+		map._link_layers(by_layer[layer - 1], by_layer[layer], rng)
+	for row: Array in by_layer:
+		for i in range(1, row.size()):
+			if rng.randf() < 0.6:
+				map.link(row[i - 1], row[i])
+	var middle: Array = by_layer[by_layer.size() - 2]
+	map.nodes[middle[rng.randi_range(0, middle.size() - 1)]].kind = "camp"
+	# The trapped miners: one to three, each behind the rubble of a gallery that isn't the camp.
+	var galleries: Array = map.nodes.filter(func(n: Dictionary) -> bool: return n.mine and n.kind != "camp")
+	for i in rng.randi_range(1, 3):
+		var at: Dictionary = galleries[rng.randi_range(0, galleries.size() - 1)]
+		at.trapped = int(at.trapped) + 1
+	return map
+
+
+## How many miners are still trapped down here, all told.
+func trapped() -> int:
+	var out := 0
+	for node in nodes:
+		out += int(node.get("trapped", 0))
+	return out
 
 
 ## Tension climbed a tier: the Bloom creeps back into cleared ground. Every cleared place but the

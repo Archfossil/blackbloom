@@ -1,0 +1,147 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/dungeon/map_tile.gd" id="1_jsqa1"]
+[ext_resource type="Material" path="res://materials/blackrock.tres" id="2_1jfvq"]
+[ext_resource type="Material" path="res://materials/bloomglass.tres" id="3_7tvm0"]
+[ext_resource type="Material" path="res://materials/minerock.tres" id="4_0usx5"]
+[ext_resource type="Script" path="res://scripts/dungeon/tile_connector.gd" id="5_1larq"]
+[ext_resource type="Material" path="res://materials/rust.tres" id="6_syl36"]
+[ext_resource type="Script" path="res://scripts/dungeon/tile_marker.gd" id="7_8rbon"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_h1ue2"]
+size = Vector3(1.2, 3.6, 0.1500001)
+
+[sub_resource type="BoxMesh" id="BoxMesh_8yb2i"]
+size = Vector3(0.9000001, 0.08, 0.14999998)
+
+[node name="Breach" type="Node3D" unique_id=1667889529]
+script = ExtResource("1_jsqa1")
+tile_id = "breach"
+bounds = AABB(-7, 0, -7, 14, 5, 14)
+role = "end"
+
+[node name="Geometry" type="CSGCombiner3D" parent="." unique_id=1085178814]
+use_collision = true
+
+[node name="Floor" type="CSGBox3D" parent="Geometry" unique_id=1670204289]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
+size = Vector3(14, 0.5, 14)
+material = ExtResource("2_1jfvq")
+
+[node name="WallN" type="CSGBox3D" parent="Geometry" unique_id=165580297]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, -6.75)
+size = Vector3(14, 3.6, 0.5)
+material = ExtResource("2_1jfvq")
+
+[node name="WallE" type="CSGBox3D" parent="Geometry" unique_id=1677828016]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.75, 1.8, 0)
+size = Vector3(0.5, 3.6, 14)
+material = ExtResource("2_1jfvq")
+
+[node name="WallS" type="CSGBox3D" parent="Geometry" unique_id=1762891921]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.25, 1.8, 6.75)
+size = Vector3(5.5, 3.6, 0.5)
+material = ExtResource("2_1jfvq")
+
+[node name="WallS2" type="CSGBox3D" parent="Geometry" unique_id=1679794618]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.25, 1.8, 6.75)
+size = Vector3(5.5, 3.6, 0.5)
+material = ExtResource("2_1jfvq")
+
+[node name="WallS3" type="CSGBox3D" parent="Geometry" unique_id=351628666]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.3, 6.75)
+size = Vector3(3, 0.5999999, 0.5)
+material = ExtResource("2_1jfvq")
+
+[node name="WallW" type="CSGBox3D" parent="Geometry" unique_id=1936788276]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.75, 1.8, 0)
+size = Vector3(0.5, 3.6, 14)
+material = ExtResource("2_1jfvq")
+
+[node name="Crystal" type="CSGBox3D" parent="Geometry" unique_id=816980150]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.8, 1.28, -4)
+size = Vector3(0.8000002, 2.56, 0.8000002)
+material = ExtResource("3_7tvm0")
+
+[node name="Crystal2" type="CSGBox3D" parent="Geometry" unique_id=727720244]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 1.25, -3)
+size = Vector3(0.8000002, 2.5, 0.8000002)
+material = ExtResource("3_7tvm0")
+
+[node name="Crystal3" type="CSGBox3D" parent="Geometry" unique_id=98884954]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.2, 1.3199999, 3.2)
+size = Vector3(0.8000002, 2.6399999, 0.8000002)
+material = ExtResource("3_7tvm0")
+
+[node name="Crystal4" type="CSGBox3D" parent="Geometry" unique_id=297275339]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 1.3, 4)
+size = Vector3(0.8000002, 2.6, 0.8000002)
+material = ExtResource("3_7tvm0")
+
+[node name="BrokenWall" type="CSGBox3D" parent="Geometry" unique_id=1336253914]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.75, 0.7, 5.85)
+size = Vector3(3.5, 1.4, 1.3000002)
+material = ExtResource("4_0usx5")
+
+[node name="Ceiling" type="CSGBox3D" parent="." unique_id=500408321]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.75, 0)
+use_collision = true
+collision_layer = 2
+size = Vector3(14, 0.3000002, 14)
+material = ExtResource("4_0usx5")
+
+[node name="DoorS" type="Marker3D" parent="." unique_id=431059770]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 7)
+script = ExtResource("5_1larq")
+
+[node name="Ceiling2" type="CSGBox3D" parent="." unique_id=1763277563]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.75, 0)
+use_collision = true
+collision_layer = 2
+size = Vector3(14, 0.3000002, 14)
+material = ExtResource("4_0usx5")
+
+[node name="Fissure" type="MeshInstance3D" parent="." unique_id=158019027]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.8, -6.4750004)
+material_override = ExtResource("3_7tvm0")
+mesh = SubResource("BoxMesh_h1ue2")
+
+[node name="Pick" type="MeshInstance3D" parent="." unique_id=323919688]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.45, 0.060000002, 1.075)
+material_override = ExtResource("6_syl36")
+mesh = SubResource("BoxMesh_8yb2i")
+
+[node name="Heart" type="Marker3D" parent="." unique_id=1413637182]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5)
+script = ExtResource("7_8rbon")
+kind = 5
+
+[node name="Foreman" type="Marker3D" parent="." unique_id=2047029300]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2.6)
+script = ExtResource("7_8rbon")
+kind = 5
+
+[node name="Guard1" type="Marker3D" parent="." unique_id=1866503627]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4, 0, -1.6)
+script = ExtResource("7_8rbon")
+kind = 5
+
+[node name="Guard2" type="Marker3D" parent="." unique_id=1173144730]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 0, -1.6)
+script = ExtResource("7_8rbon")
+kind = 5
+
+[node name="Guard3" type="Marker3D" parent="." unique_id=477888152]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.4)
+script = ExtResource("7_8rbon")
+kind = 5
+
+[node name="Vein" type="Marker3D" parent="." unique_id=58879192]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 6.35, 0, -0.5)
+script = ExtResource("7_8rbon")
+kind = 5
+
+[node name="Hoard" type="Marker3D" parent="." unique_id=2073097239]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -5.6, 0, -1)
+script = ExtResource("7_8rbon")
+kind = 5

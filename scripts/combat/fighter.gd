@@ -1407,6 +1407,9 @@ func take_pure(amount: float) -> void:
 
 func _taken_from(type: String, source: Fighter) -> float:
 	var share := type_share(type, source)
+	if silver_burns(source):
+		Events.feature_used.emit(source, self, "SILVER BURNS", Color("dfe6f0"))
+		return share * SILVER_BURN
 	var word := ""
 	if share == 0.0:
 		word = "UNHARMED BY %s"
@@ -1417,6 +1420,15 @@ func _taken_from(type: String, source: Fighter) -> float:
 	if source and not word.is_empty():
 		Events.feature_used.emit(source, self, word % type.to_upper(), Color("ffd070") if share > 1.0 else Color("8d8a80"))
 	return share
+
+
+## A silvered edge on a hero, against the Bloom-taken of the Deep Workings: half again.
+const SILVER_BURN := 1.5
+
+
+func silver_burns(source: Fighter) -> bool:
+	return source != null and _in_swing and not _magic and data.get("silver_burns", false) \
+		and bool(source.data.get("sheet", {}).get("silvered", false))
 
 
 ## Damage that magic does: spells, a Weapon Oil or Reagent, heritage magic. It gets past `resists_mundane`.

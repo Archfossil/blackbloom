@@ -11,7 +11,7 @@ signal rest
 ## Who walks first.
 signal marching
 
-const KIND_MARK := {"surface": "^", "den": "D", "crossing": "X", "cache": "C", "camp": "R", "gate": "G", "barrow": "B", "cellar": "F"}
+const KIND_MARK := {"surface": "^", "den": "D", "crossing": "X", "cache": "C", "camp": "R", "gate": "G", "barrow": "B", "cellar": "F", "breach": "!"}
 
 var _selected := -1
 var _back_ways := {}             ## node id: has a crawlway in (worked out once)
@@ -261,8 +261,15 @@ func _draw_panel() -> void:
 		var n := Run.map.nodes[_selected]
 		Ui.text(self, Vector2(x, y), str(n.name), 28, Ui.BONE)
 		y += 34
-		for line in _wrap(DungeonMap.KIND_INFO[n.kind], 38):
+		var about: String = DungeonMap.MINE_INFO.get(n.kind, DungeonMap.KIND_INFO[n.kind]) if n.get("mine", false) else DungeonMap.KIND_INFO[n.kind]
+		for line in _wrap(about, 38):
 			Ui.text(self, Vector2(x, y), line, 18, Color(Ui.BONE, 0.8))
+			y += 25
+		if n.get("deep", false):
+			Ui.text(self, Vector2(x, y), "Something older than the Bloom woke down here.", 18, Color("c8b090"))
+			y += 25
+		if int(n.get("trapped", 0)) > int(n.get("freed", 0)):
+			Ui.text(self, Vector2(x, y), "Tapping, from behind a fall of rock.", 18, Color("9fc0d8"))
 			y += 25
 		if _offers_shrine(n):
 			Ui.text(self, Vector2(x, y), "A shrine stands here.", 18, Color("b98ad9"))

@@ -1,0 +1,412 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/dungeon/map_tile.gd" id="1_mxto4"]
+[ext_resource type="Material" path="res://materials/minefloor.tres" id="2_0n3n0"]
+[ext_resource type="Material" path="res://materials/minerock.tres" id="3_ff6rt"]
+[ext_resource type="Material" path="res://materials/timber.tres" id="4_s8p1c"]
+[ext_resource type="Script" path="res://scripts/dungeon/tile_connector.gd" id="5_j4jbo"]
+[ext_resource type="Material" path="res://materials/rust.tres" id="6_0eik8"]
+[ext_resource type="Script" path="res://scripts/dungeon/tile_marker.gd" id="7_fvcxe"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_a47g5"]
+size = Vector3(0.29999995, 0.29999995, 7.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_46e81"]
+size = Vector3(0.29999995, 0.29999995, 7.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ho2hb"]
+size = Vector3(0.07999998, 0.08, 11.08)
+
+[sub_resource type="BoxMesh" id="BoxMesh_yvj1t"]
+size = Vector3(0.07999998, 0.08, 11.08)
+
+[sub_resource type="BoxMesh" id="BoxMesh_702yy"]
+size = Vector3(1.3, 0.04, 0.23999977)
+
+[sub_resource type="BoxMesh" id="BoxMesh_6woc6"]
+size = Vector3(1.3, 0.04, 0.23999977)
+
+[sub_resource type="BoxMesh" id="BoxMesh_axf8y"]
+size = Vector3(1.3, 0.04, 0.23999977)
+
+[sub_resource type="BoxMesh" id="BoxMesh_j2abl"]
+size = Vector3(1.3, 0.04, 0.23999977)
+
+[sub_resource type="BoxMesh" id="BoxMesh_y4hr4"]
+size = Vector3(1.3, 0.04, 0.24000001)
+
+[sub_resource type="BoxMesh" id="BoxMesh_sexu3"]
+size = Vector3(1.3, 0.04, 0.24000001)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ca7mv"]
+size = Vector3(1.3, 0.04, 0.24000001)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ev33h"]
+size = Vector3(1.3, 0.04, 0.24000001)
+
+[sub_resource type="BoxMesh" id="BoxMesh_bpwig"]
+size = Vector3(1.3, 0.04, 0.23999977)
+
+[sub_resource type="BoxMesh" id="BoxMesh_tyy4n"]
+size = Vector3(1.3, 0.04, 0.23999977)
+
+[sub_resource type="BoxMesh" id="BoxMesh_hhy5q"]
+size = Vector3(1.3, 0.04, 0.23999977)
+
+[sub_resource type="BoxMesh" id="BoxMesh_c6v5n"]
+size = Vector3(1.3, 0.04, 0.23999977)
+
+[sub_resource type="BoxMesh" id="BoxMesh_t8ea4"]
+size = Vector3(11.08, 0.08, 0.07999998)
+
+[sub_resource type="BoxMesh" id="BoxMesh_elq73"]
+size = Vector3(11.08, 0.08, 0.07999998)
+
+[sub_resource type="BoxMesh" id="BoxMesh_6jkao"]
+size = Vector3(0.23999977, 0.04, 1.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_habpj"]
+size = Vector3(0.23999977, 0.04, 1.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_j5ysi"]
+size = Vector3(0.23999977, 0.04, 1.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_dm0ru"]
+size = Vector3(0.23999977, 0.04, 1.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_bwlde"]
+size = Vector3(0.24000001, 0.04, 1.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_qa4lg"]
+size = Vector3(0.24000001, 0.04, 1.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_oqauj"]
+size = Vector3(0.24000001, 0.04, 1.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wwdjs"]
+size = Vector3(0.24000001, 0.04, 1.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_2l0fs"]
+size = Vector3(0.23999977, 0.04, 1.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_k11nk"]
+size = Vector3(0.23999977, 0.04, 1.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_lieni"]
+size = Vector3(0.23999977, 0.04, 1.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_yhi2r"]
+size = Vector3(0.23999977, 0.04, 1.3)
+
+[node name="Junction" type="Node3D" unique_id=756063491]
+script = ExtResource("1_mxto4")
+tile_id = "junction"
+bounds = AABB(-6, 0, -6, 12, 3.6, 12)
+
+[node name="Geometry" type="CSGCombiner3D" parent="." unique_id=34325542]
+use_collision = true
+
+[node name="Floor" type="CSGBox3D" parent="Geometry" unique_id=1474025201]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
+size = Vector3(12, 0.5, 12)
+material = ExtResource("2_0n3n0")
+
+[node name="WallN" type="CSGBox3D" parent="Geometry" unique_id=1018600952]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.75, 1.8, -5.75)
+size = Vector3(4.5, 3.6, 0.5)
+material = ExtResource("3_ff6rt")
+
+[node name="WallN2" type="CSGBox3D" parent="Geometry" unique_id=1113839064]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.75, 1.8, -5.75)
+size = Vector3(4.5, 3.6, 0.5)
+material = ExtResource("3_ff6rt")
+
+[node name="WallN3" type="CSGBox3D" parent="Geometry" unique_id=1110572549]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.3, -5.75)
+size = Vector3(3, 0.5999999, 0.5)
+material = ExtResource("3_ff6rt")
+
+[node name="WallE" type="CSGBox3D" parent="Geometry" unique_id=474871372]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.75, 1.8, -3.75)
+size = Vector3(0.5, 3.6, 4.5)
+material = ExtResource("3_ff6rt")
+
+[node name="WallE2" type="CSGBox3D" parent="Geometry" unique_id=1739845747]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.75, 1.8, 3.75)
+size = Vector3(0.5, 3.6, 4.5)
+material = ExtResource("3_ff6rt")
+
+[node name="WallE3" type="CSGBox3D" parent="Geometry" unique_id=1162204453]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.75, 3.3, 0)
+size = Vector3(0.5, 0.5999999, 3)
+material = ExtResource("3_ff6rt")
+
+[node name="WallS" type="CSGBox3D" parent="Geometry" unique_id=1324365940]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.75, 1.8, 5.75)
+size = Vector3(4.5, 3.6, 0.5)
+material = ExtResource("3_ff6rt")
+
+[node name="WallS2" type="CSGBox3D" parent="Geometry" unique_id=25241701]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.75, 1.8, 5.75)
+size = Vector3(4.5, 3.6, 0.5)
+material = ExtResource("3_ff6rt")
+
+[node name="WallS3" type="CSGBox3D" parent="Geometry" unique_id=188260054]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.3, 5.75)
+size = Vector3(3, 0.5999999, 0.5)
+material = ExtResource("3_ff6rt")
+
+[node name="WallW" type="CSGBox3D" parent="Geometry" unique_id=779392268]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.75, 1.8, -3.75)
+size = Vector3(0.5, 3.6, 4.5)
+material = ExtResource("3_ff6rt")
+
+[node name="WallW2" type="CSGBox3D" parent="Geometry" unique_id=429488414]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.75, 1.8, 3.75)
+size = Vector3(0.5, 3.6, 4.5)
+material = ExtResource("3_ff6rt")
+
+[node name="WallW3" type="CSGBox3D" parent="Geometry" unique_id=1841146386]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.75, 3.3, 0)
+size = Vector3(0.5, 0.5999999, 3)
+material = ExtResource("3_ff6rt")
+
+[node name="Prop" type="CSGBox3D" parent="Geometry" unique_id=1926675403]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.6, 1.8, -3.6)
+size = Vector3(0.29999995, 3.6, 0.29999995)
+material = ExtResource("4_s8p1c")
+
+[node name="Prop2" type="CSGBox3D" parent="Geometry" unique_id=1229949794]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.6, 1.8, 3.6)
+size = Vector3(0.29999995, 3.6, 0.29999995)
+material = ExtResource("4_s8p1c")
+
+[node name="Prop3" type="CSGBox3D" parent="Geometry" unique_id=473049947]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 1.8, -3.6)
+size = Vector3(0.29999995, 3.6, 0.29999995)
+material = ExtResource("4_s8p1c")
+
+[node name="Prop4" type="CSGBox3D" parent="Geometry" unique_id=1408944373]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 1.8, 3.6)
+size = Vector3(0.29999995, 3.6, 0.29999995)
+material = ExtResource("4_s8p1c")
+
+[node name="Buffers" type="CSGBox3D" parent="Geometry" unique_id=655939212]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 5.15)
+size = Vector3(1.6, 0.6, 0.3000002)
+material = ExtResource("4_s8p1c")
+
+[node name="Ceiling" type="CSGBox3D" parent="." unique_id=1562339681]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.75, 0)
+use_collision = true
+collision_layer = 2
+size = Vector3(12, 0.3000002, 12)
+material = ExtResource("3_ff6rt")
+
+[node name="DoorN" type="Marker3D" parent="." unique_id=572293363]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -6)
+script = ExtResource("5_j4jbo")
+
+[node name="DoorE" type="Marker3D" parent="." unique_id=504277929]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 6, 0, 0)
+script = ExtResource("5_j4jbo")
+
+[node name="DoorS" type="Marker3D" parent="." unique_id=1333100413]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 6)
+script = ExtResource("5_j4jbo")
+
+[node name="DoorW" type="Marker3D" parent="." unique_id=1515717236]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -6, 0, 0)
+script = ExtResource("5_j4jbo")
+
+[node name="CapNS" type="MeshInstance3D" parent="." unique_id=1199545773]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.6, 3.4499998, 0)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_a47g5")
+
+[node name="CapNS2" type="MeshInstance3D" parent="." unique_id=1736562877]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.6, 3.4499998, 0)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_46e81")
+
+[node name="Rail" type="MeshInstance3D" parent="." unique_id=2053040414]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.45, 0.04, 0)
+material_override = ExtResource("6_0eik8")
+mesh = SubResource("BoxMesh_ho2hb")
+
+[node name="Rail2" type="MeshInstance3D" parent="." unique_id=1801178299]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.45, 0.04, 0)
+material_override = ExtResource("6_0eik8")
+mesh = SubResource("BoxMesh_yvj1t")
+
+[node name="Sleeper" type="MeshInstance3D" parent="." unique_id=682656215]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -5.0416665)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_702yy")
+
+[node name="Sleeper2" type="MeshInstance3D" parent="." unique_id=1024524082]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -4.125)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_6woc6")
+
+[node name="Sleeper3" type="MeshInstance3D" parent="." unique_id=1856348519]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -3.2083335)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_axf8y")
+
+[node name="Sleeper4" type="MeshInstance3D" parent="." unique_id=796998753]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -2.2916667)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_j2abl")
+
+[node name="Sleeper5" type="MeshInstance3D" parent="." unique_id=204957619]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -1.375)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_y4hr4")
+
+[node name="Sleeper6" type="MeshInstance3D" parent="." unique_id=985857083]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -0.45833302)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_sexu3")
+
+[node name="Sleeper7" type="MeshInstance3D" parent="." unique_id=353281724]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0.4583335)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_ca7mv")
+
+[node name="Sleeper8" type="MeshInstance3D" parent="." unique_id=1839544783]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 1.375)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_ev33h")
+
+[node name="Sleeper9" type="MeshInstance3D" parent="." unique_id=1177952285]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 2.2916665)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_bpwig")
+
+[node name="Sleeper10" type="MeshInstance3D" parent="." unique_id=1815406294]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 3.208334)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_tyy4n")
+
+[node name="Sleeper11" type="MeshInstance3D" parent="." unique_id=274000382]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 4.125)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_hhy5q")
+
+[node name="Sleeper12" type="MeshInstance3D" parent="." unique_id=1491532369]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 5.041666)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_c6v5n")
+
+[node name="Rail3" type="MeshInstance3D" parent="." unique_id=606961986]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, -0.45)
+material_override = ExtResource("6_0eik8")
+mesh = SubResource("BoxMesh_t8ea4")
+
+[node name="Rail4" type="MeshInstance3D" parent="." unique_id=725098719]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0.45)
+material_override = ExtResource("6_0eik8")
+mesh = SubResource("BoxMesh_elq73")
+
+[node name="Sleeper13" type="MeshInstance3D" parent="." unique_id=297555074]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.0416665, 0.02, 0)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_6jkao")
+
+[node name="Sleeper14" type="MeshInstance3D" parent="." unique_id=894154303]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.125, 0.02, 0)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_habpj")
+
+[node name="Sleeper15" type="MeshInstance3D" parent="." unique_id=1263105921]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.2083335, 0.02, 0)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_j5ysi")
+
+[node name="Sleeper16" type="MeshInstance3D" parent="." unique_id=1285879849]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2916667, 0.02, 0)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_dm0ru")
+
+[node name="Sleeper17" type="MeshInstance3D" parent="." unique_id=294267443]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.375, 0.02, 0)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_bwlde")
+
+[node name="Sleeper18" type="MeshInstance3D" parent="." unique_id=1443604182]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.45833302, 0.02, 0)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_qa4lg")
+
+[node name="Sleeper19" type="MeshInstance3D" parent="." unique_id=1485412826]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4583335, 0.02, 0)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_oqauj")
+
+[node name="Sleeper20" type="MeshInstance3D" parent="." unique_id=855852244]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.375, 0.02, 0)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_wwdjs")
+
+[node name="Sleeper21" type="MeshInstance3D" parent="." unique_id=1794024265]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2916665, 0.02, 0)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_2l0fs")
+
+[node name="Sleeper22" type="MeshInstance3D" parent="." unique_id=390043589]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.208334, 0.02, 0)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_k11nk")
+
+[node name="Sleeper23" type="MeshInstance3D" parent="." unique_id=678301948]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.125, 0.02, 0)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_lieni")
+
+[node name="Sleeper24" type="MeshInstance3D" parent="." unique_id=1335975809]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.041666, 0.02, 0)
+material_override = ExtResource("4_s8p1c")
+mesh = SubResource("BoxMesh_yhi2r")
+
+[node name="Cart" type="Marker3D" parent="." unique_id=441078100]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, -4.2)
+script = ExtResource("7_fvcxe")
+kind = 5
+
+[node name="CartEnd" type="Marker3D" parent="." unique_id=1513026614]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.2)
+script = ExtResource("7_fvcxe")
+kind = 5
+
+[node name="Rubble" type="Marker3D" parent="." unique_id=1369488566]
+transform = Transform3D(0.70710677, 0, 0.70710677, 0, 1, 0, -0.70710677, 0, 0.70710677, -4.6, 0, -4.8)
+script = ExtResource("7_fvcxe")
+kind = 5
+
+[node name="Enemy1" type="Marker3D" parent="." unique_id=985238550]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 0, 1.6)
+script = ExtResource("7_fvcxe")
+
+[node name="Enemy2" type="Marker3D" parent="." unique_id=1620190309]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.8, 0, 2.2)
+script = ExtResource("7_fvcxe")
+
+[node name="Enemy3" type="Marker3D" parent="." unique_id=1540851709]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, -2)
+script = ExtResource("7_fvcxe")
+
+[node name="Trap1" type="Marker3D" parent="." unique_id=1485835959]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0, 0)
+script = ExtResource("7_fvcxe")
+kind = 1
+
+[node name="Loot1" type="Marker3D" parent="." unique_id=132771733]
+transform = Transform3D(0.70710677, 0, -0.70710677, 0, 1, 0, 0.70710677, 0, 0.70710677, 4.8, 0, -4.8)
+script = ExtResource("7_fvcxe")
+kind = 2
+
+[node name="Torch1" type="Marker3D" parent="." unique_id=1545316310]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -5.45, 2, 3)
+script = ExtResource("7_fvcxe")
+kind = 3
