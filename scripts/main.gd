@@ -105,6 +105,7 @@ func show_title() -> void:
 	_ui.add_child(MenuScreen.create("The Black Bloom", lines, [
 		["The Harrow Barrow", take_contract.bind("barrow")],
 		["Fernhollow", take_contract.bind("fernhollow")],
+		["The Silver City", take_contract.bind("workings")],
 		["The endless dungeon", take_contract.bind("")],
 		["Players: %d" % Controls.local_seats().size(), show_players],
 		["Online", show_online],
@@ -4230,6 +4231,12 @@ func _on_town_place(what: String, _hero: Fighter) -> void:
 		"killed_watch":
 			_blood_on_the_street()
 			return
+		"bout_won", "bout_lost":
+			_bout_over(_hero, what == "bout_won")
+			return
+	if _bouts_on():
+		Events.say("The bouts aren't over yet", Color("d8b65a"))
+		return
 	if what != "leave" and not _counters_open():
 		return
 	match what:
@@ -4251,6 +4258,14 @@ func _on_town_place(what: String, _hero: Fighter) -> void:
 			_train()
 		"terms":
 			_terms()
+		"library":
+			_library()
+		"noble":
+			_noble()
+		"arena":
+			_arena()
+		"undercity":
+			_undercity()
 		"leave":
 			_leave_town()
 		_:
@@ -4500,6 +4515,8 @@ func _trade(buyer: String, note := "") -> void:
 	if buyer == Factions.MARKET:
 		lines.append("The stall pays Base Price for anything, and buys gear back.")
 		lines.append(_standing_line())
+	elif buyer == Factions.FENCE:
+		lines.append("The fence pays the Reduced Price for anything, even what every hall in town refuses.")
 	elif buyer == Run.CLIENT:
 		var client: String = Run.CONTRACTS[Run.contract].client
 		lines.append("%s pays the Favoured Price for anything%s." % [_cap(_job("he")), " %s will take" % Factions.display_name(client) if client else ""])
@@ -5395,7 +5412,8 @@ func _life_of(i: int) -> Dictionary:
 	if not Lifestyles.open_in(choice.id, town) and not choice.get("favour", false) or choice.id == "recovery" and sheet.injuries <= 0 \
 			or choice.id == "faction_work" and not str(choice.get("faction", "")) in Run.buyers \
 			or choice.id == "crafting" and (Lifestyles.craft_tier(sheet) <= 0 or sheet.crafting.is_empty() and not choice.has("piece")) \
-			or choice.id == "trade" and not int(choice.get("stake", 0)) in Lifestyles.stakes(town) \
+			or choice.id in ["trade", "smuggling"] and not int(choice.get("stake", 0)) in Lifestyles.stakes(town) \
+			or choice.id == "patronage" and Run.limelight_of(i) < Lifestyles.PATRON_COST \
 			or choice.id == "inquisitor" and (not Lifestyles.inquisitor(sheet) or choice.way == "serve" and sheet.shut_out):
 		choice = {"id": "work"}
 	return choice
@@ -5415,7 +5433,7 @@ func _life_cost(i: int) -> int:
 	var cost := Lifestyles.cost(choice.id, _job("town"))
 	if choice.id == "rest" and (_trusted_here(i) or choice.get("favour", false)):
 		cost = 0  # a Faction's hall, or a friend's spare room
-	if choice.id == "trade":
+	if choice.id in ["trade", "smuggling"]:
 		cost += int(choice.stake)
 	if choice.id == "crafting" and _sheet_of(i).crafting.is_empty():
 		cost += int(choice.price) / 2
@@ -5441,6 +5459,13 @@ func _life_label(i: int) -> String:
 			var skill := Lifestyles.better_of(Run.party[i].data, skills)
 			return "Inquisitor, %s the network for %s (%s, %s)" % ["serving" if choice.way == "serve" else "robbing", Lifestyles.DROPS[choice.drop],
 				skill, Journey.bonus_text(Run.party[i].data, skill)]
+		"smuggling":
+			var skill := Lifestyles.better_of(Run.party[i].data, Lifestyles.SMUGGLE_SKILLS)
+			return "Smuggling, a load of %d coin (%s, %s)%s" % [choice.stake, skill, Journey.bonus_text(Run.party[i].data, skill), _favour_note(choice)]
+		"prize_fighting":
+			return "Prize Fighting (%d coin; a bout in the ring)" % Lifestyles.ENTRY
+		"patronage":
+			return "Patronage (%d Limelight; %s)%s" % [Lifestyles.PATRON_COST, Journey.bonus_text(Run.party[i].data, Lifestyles.PATRON_SKILL), _favour_note(choice)]
 		"faction_work":
 			var skill := Lifestyles.better_of(Run.party[i].data, _work_skills(choice.faction))
 			return "Faction Work for %s, at %s (%s)" % [Factions.display_name(choice.faction), skill, Journey.bonus_text(Run.party[i].data, skill)]
@@ -5537,18 +5562,26 @@ func _pick_life(i: int) -> void:
 	var entries: Array = []
 	for id: String in Lifestyles.ORDER:
 		var text: String = Lifestyles.DATA[id].text
-		if id == "devotion":
-			text = text % [Lifestyles.BLESS_AT, Lifestyles.BLESS, Lifestyles.BLESS_HIGH, Lifestyles.BLESS_HIGH_AT, Lifestyles.LIFT_AT]
+		match id:
+			"devotion":
+				text = text % [Lifestyles.BLESS_AT, Lifestyles.BLESS, Lifestyles.BLESS_HIGH, Lifestyles.BLESS_HIGH_AT, Lifestyles.LIFT_AT]
+			"prize_fighting":
+				text = text % Lifestyles.PURSE
+			"patronage":
+				text = text % Lifestyles.PATRON_COST
+			"research":
+				text = text % Lifestyles.RESEARCH_COST
 		if not Lifestyles.open_in(id, town):
 			# Someone owes you: a Lifestyle this town has no District for.
-			if id in ["carousing", "trade", "devotion"] and Run.influence() >= Lifestyles.FAVOUR_DISTRICT:
+			if id in Lifestyles.BY_FAVOUR and Run.influence() >= Lifestyles.FAVOUR_DISTRICT \
+					and not (id == "patronage" and Run.limelight_of(i) < Lifestyles.PATRON_COST):
 				var cost := Lifestyles.cost(id, town)
 				var label := "%s, on a favour (%d Influence%s): no %s here, but someone owes you. %s" % [Lifestyles.DATA[id].name,
 					Lifestyles.FAVOUR_DISTRICT, ", %d coin" % cost if cost > 0 else "", Lifestyles.DATA[id].district, text]
-				if id == "trade":
+				if id in ["trade", "smuggling"]:
 					for stake in Lifestyles.stakes(town):
-						entries.append(["Trade: a venture of %d coin, on a favour (%d Influence). %s" % [stake, Lifestyles.FAVOUR_DISTRICT, text],
-							set_to.bind({"id": id, "stake": stake, "favour": true})])
+						entries.append(["%s: %s of %d coin, on a favour (%d Influence). %s" % [Lifestyles.DATA[id].name, "a venture" if id == "trade" else "a load",
+							stake, Lifestyles.FAVOUR_DISTRICT, text], set_to.bind({"id": id, "stake": stake, "favour": true})])
 				else:
 					entries.append([label, set_to.bind({"id": id, "favour": true})])
 			continue
@@ -5575,6 +5608,23 @@ func _pick_life(i: int) -> void:
 							", +1 for sharing its colour" if _shares_colour(i, buyer) else "" ] if standing < Factions.TOP else "%s is already an Officer." % sheet.name])
 			"devotion":
 				entries.append(["Devotion (a donation of %d coin; %s). %s" % [Lifestyles.DONATION, Journey.bonus_text(data, Lifestyles.DEVOTION_SKILL), text],
+					set_to.bind({"id": id})])
+			"prize_fighting":
+				entries.append(["Prize Fighting (%d coin entry; a %d-coin purse). %s" % [Lifestyles.ENTRY,
+					Lifestyles.purse(sheet.level, int(sheet.promotions.get(Lifestyles.FIGHT_KEY, 0))), text], set_to.bind({"id": id})])
+			"patronage":
+				if Run.limelight_of(i) < Lifestyles.PATRON_COST:
+					lines.append("Patronage costs %d Limelight; %s has %d." % [Lifestyles.PATRON_COST, sheet.name, Run.limelight_of(i)])
+					continue
+				entries.append(["Patronage (%d Limelight; %s). %s" % [Lifestyles.PATRON_COST, Journey.bonus_text(data, Lifestyles.PATRON_SKILL), text], set_to.bind({"id": id})])
+			"smuggling":
+				var skill := Lifestyles.better_of(data, Lifestyles.SMUGGLE_SKILLS)
+				for stake in Lifestyles.stakes(town):
+					entries.append(["Smuggling: a load of %d coin (%s, %s). %s" % [stake, skill, Journey.bonus_text(data, skill), text], set_to.bind({"id": id, "stake": stake})])
+			"skulduggery", "research":
+				var skill := Lifestyles.better_of(data, Lifestyles.SKULK_SKILLS if id == "skulduggery" else Lifestyles.RESEARCH_SKILLS)
+				var cost := Lifestyles.cost(id, town)
+				entries.append(["%s%s (%s, %s). %s" % [Lifestyles.DATA[id].name, " (%d coin)" % cost if cost > 0 else "", skill, Journey.bonus_text(data, skill), text],
 					set_to.bind({"id": id})])
 			"work":
 				var skill := Lifestyles.best_skill(data)
@@ -5644,11 +5694,57 @@ func _spend_term() -> void:
 		_terms.call_deferred("Nobody here owes you that much.")
 		return
 	Run.coins -= total
+	_bouts.clear()
+	_fighting.assign(heroes.filter(func(i: int) -> bool: return _life_of(i).id == "prize_fighting"))
+	if not _fighting.is_empty() and _level is TownLevel and (_level as TownLevel).tiles[0].node.has_node("Ring"):
+		resume()
+		_next_bout.call_deferred()  # the bouts, fought for real, then the Term's summary
+		return
+	_fighting.clear()
+	_term_passes()
+
+
+# --- The Arena's bouts, in the middle of a Term ---
+
+## Heroes still to fight this Term, and how each bout went: {hero: {"won", "clean"}}.
+var _fighting: Array[int] = []
+var _bouts := {}
+## Seconds between one bout's end and the next.
+const BOUT_GAP := 2.5
+
+
+func _next_bout() -> void:
+	var level := _level as TownLevel
+	while not _fighting.is_empty():
+		var i: int = _fighting.pop_front()
+		if level and i < level.heroes.size() and level.heroes[i].is_up():
+			level.start_bout(level.heroes[i])
+			return
+	_term_passes()
+
+
+## A bout is over. The next, after a breath, or the Term goes on.
+func _bout_over(hero: Fighter, won: bool) -> void:
+	var level := _level as TownLevel
+	var i := level.heroes.find(hero) if level else -1
+	if i >= 0:
+		_bouts[i] = {"won": won, "clean": won and hero.hp > hero.max_hp * 0.5}
+	await get_tree().create_timer(BOUT_GAP).timeout
+	_next_bout()
+
+
+func _bouts_on() -> bool:
+	return _level is TownLevel and (_level as TownLevel).bout != null or not _fighting.is_empty()
+
+
+func _term_passes() -> void:
+	var heroes := _life_heroes()
 	Run.watch += Run.WATCHES_A_DAY * Lifestyles.DAYS
 	Run.rests += 1  # five days and nights
 	var lines: Array[String] = ["%d days pass in %s. It's %s." % [Lifestyles.DAYS, _job("town"), Calendar.long_date(Run.day())]]
 	for i in heroes:
 		lines.append_array(_live(i, _life_of(i)))
+	_bouts.clear()
 	lines.append_array(_raise_hounds())
 	lines.append_array(Run.crew.pay_wages())
 	var calling := Run.town_days(Lifestyles.DAYS, true)
@@ -5701,6 +5797,30 @@ func _live(i: int, choice: Dictionary) -> Array[String]:
 			lines.append_array(_faction_work(i, String(choice.faction)))
 		"devotion":
 			lines.append_array(_devotion(i))
+		"prize_fighting":
+			lines.append_array(_prize_fight(i))
+		"patronage":
+			Run.set_limelight(i, Run.limelight_of(i) - Lifestyles.PATRON_COST)
+			var roll := _dice.hero_test(i, Lifestyles.PATRON_SKILL, Lifestyles.PATRON_TWO)
+			var gained := Lifestyles.patron_influence(int(roll[1]))
+			Run.add_influence(i, gained)
+			lines.append("%s dines and hunts with the people who run %s (%d): %s" % [name, town, roll[1],
+				"Influence +%d." % gained if gained > 0 else ("they offend someone who matters. Influence -1." if gained < 0 else "pleasant, and no more.")])
+		"smuggling":
+			var stake := int(choice.stake)
+			var skill := Lifestyles.better_of(member.data, Lifestyles.SMUGGLE_SKILLS)
+			var roll := _dice.hero_test(i, skill, Lifestyles.SMUGGLE_CAUGHT)
+			if int(roll[1]) < Lifestyles.SMUGGLE_CAUGHT:
+				Run.add_influence(i, -Lifestyles.SMUGGLE_SHAME)
+				lines.append("%s is caught with the load (%s, %d): the %d coin is gone, and Influence -%d." % [name, skill, roll[1], stake, Lifestyles.SMUGGLE_SHAME])
+			else:
+				var back := Lifestyles.smuggle_return(stake, int(roll[1]))
+				Run.coins += back
+				lines.append("%s moves a load of %d coin past the House's eyes (%s, %d): it comes back as %d." % [name, stake, skill, roll[1], back])
+		"skulduggery":
+			lines.append_array(_skulduggery(i))
+		"research":
+			lines.append_array(_research(i))
 		"carousing":
 			var roll := _dice.hero_test(i, Lifestyles.CAROUSE_SKILL, Lifestyles.CAROUSE_ONE)
 			var gained := Lifestyles.carouse_influence(int(roll[1]))
@@ -5775,6 +5895,152 @@ func _devotion(i: int) -> Array[String]:
 		member.disease = ""
 		lines.append("The priests lift %s from %s." % [Disease.name_of(ill), name])
 	return lines
+
+
+## Prize Fighting: the bout fought in the ring if there was one, or the wiki's roll if not. Lines saying how it went.
+func _prize_fight(i: int) -> Array[String]:
+	var name: String = Run.party[i].data.name
+	var sheet: Dictionary = Run.party[i].data.sheet
+	var won := false
+	var clean := false
+	if _bouts.has(i):
+		won = _bouts[i].won
+		clean = _bouts[i].clean
+	else:
+		var skill := Lifestyles.better_of(Run.party[i].data, ["STR (Athletics)", "DEX (Agility)"] as Array[String])
+		var roll := _dice.hero_test(i, skill, 15)
+		if int(roll[1]) >= 10 and int(roll[1]) < 15:
+			return ["%s fights to a draw in the ring (%s, %d): no purse, and no harm done." % [name, skill, roll[1]]] as Array[String]
+		won = int(roll[1]) >= 15
+		clean = int(roll[1]) >= 20
+	if not won:
+		_injure(i, 1)
+		return ["%s is beaten in the ring, and takes an Injury." % name] as Array[String]
+	var promoted := int(sheet.get("promotions", {}).get(Lifestyles.FIGHT_KEY, 0))
+	var purse := Lifestyles.purse(int(sheet.get("level", 1)), promoted)
+	Run.coins += purse
+	Run.set_limelight(i, Run.limelight_of(i) + 1)
+	var lines: Array[String] = ["%s wins in the ring: a purse of %d coin, and Limelight +1." % [name, purse]]
+	var dc := Factions.promotion_dc(promoted)
+	var roll := _dice.roll_dice("%s: Promotion in the Arena (DC %d)" % [name, dc], Factions.PROMOTE_DIE, 1, int(clean))
+	if roll >= dc:
+		var held: Dictionary = sheet.get("promotions", {}).duplicate()
+		held[Lifestyles.FIGHT_KEY] = promoted + 1
+		sheet.promotions = held
+		lines.append("The crowd chants %s's name: a Promotion (%d against %d). The purses grow." % [name, roll, dc])
+	return lines
+
+
+## Skulduggery: a secret at 15, Influence too at 20; under 10, someone notices.
+func _skulduggery(i: int) -> Array[String]:
+	var name: String = Run.party[i].data.name
+	var skill := Lifestyles.better_of(Run.party[i].data, Lifestyles.SKULK_SKILLS)
+	var roll := _dice.hero_test(i, skill, Lifestyles.SECRET_AT)
+	var result := int(roll[1])
+	if result < Lifestyles.NOTICED_UNDER:
+		Run.add_influence(i, -1)
+		return ["%s listens at the wrong door (%s, %d), and someone notices. Influence -1." % [name, skill, result]] as Array[String]
+	if result < Lifestyles.SECRET_AT:
+		return ["%s spends the Term in the Undercity's alleys (%s, %d), and learns nothing worth selling." % [name, skill, result]] as Array[String]
+	var about: Array = Run.buyers.map(Factions.display_name)
+	var house := str(Towns.DATA.get(_job("town"), {}).get("house", ""))
+	if house:
+		about.append("House " + house)
+	var text: String = Lifestyles.SECRETS[_dice.rng.randi_range(0, Lifestyles.SECRETS.size() - 1)] % _cap(about[_dice.rng.randi_range(0, about.size() - 1)])
+	Run.secrets.append({"town": _job("town"), "text": text})
+	var lines: Array[String] = ["%s learns a secret (%s, %d): %s" % [name, skill, result, text]]
+	if result >= Lifestyles.SKULK_INFLUENCE_AT:
+		Run.add_influence(i, 1)
+		lines.append("And who owes whom: Influence +1.")
+	return lines
+
+
+## Research: for every 5 over 10, a true word about the job, or an Enigma or Vestige studied up a quality.
+func _research(i: int) -> Array[String]:
+	var name: String = Run.party[i].data.name
+	var skill := Lifestyles.better_of(Run.party[i].data, Lifestyles.RESEARCH_SKILLS)
+	var roll := _dice.hero_test(i, skill, Lifestyles.RESEARCH_FROM + Lifestyles.RESEARCH_PER)
+	var lines: Array[String] = ["%s reads in the Library (%s, %d)." % [name, skill, roll[1]]]
+	for n in Lifestyles.findings(int(roll[1])):
+		if not Rumours.unheard(Run.contract, Run.rumours).is_empty():
+			_hear(1)
+			lines.append("The scholars know of %s: \"%s\"" % [_job("place"), Rumours.DATA[Run.contract][Run.rumours[-1]].text])
+			continue
+		var studied := _study()
+		if studied.is_empty():
+			break
+		lines.append(studied)
+	if lines.size() == 1:
+		lines.append("Nothing that helps.")
+	return lines
+
+
+## The least of the Enigmas and Vestiges carried, a quality better. A line, or "" if there's nothing to study.
+func _study() -> String:
+	var tops := Treasure.QUALITIES.find(Lifestyles.STUDY_TOP)
+	var pick: Dictionary = {}
+	for find: Dictionary in Run.finds:
+		var q := Treasure.QUALITIES.find(str(find.get("quality", "")))
+		if find.get("type", "") in Lifestyles.STUDIED and q >= 0 and q < tops and (pick.is_empty() or q < Treasure.QUALITIES.find(str(pick.quality))):
+			pick = find
+	if pick.is_empty():
+		return ""
+	var was := str(pick.quality)
+	pick.quality = Treasure.QUALITIES[Treasure.QUALITIES.find(was) + 1]
+	return "Studied, the %s turns out to be worth more: %s, not %s." % [pick.name, pick.quality, was]
+
+
+# --- The city's districts ---
+
+func _library() -> void:
+	var lines: Array[String] = ["Archives, colleges and scribes. Research here is a Term's work (%d coin): for every 5 over 10 on INT (Knowledge) or WIS (Lore), something true about %s, or an Enigma or Vestige you carry studied up a quality." % [
+		Lifestyles.RESEARCH_COST, _job("place")]]
+	lines.append("Scholars and fencing masters will train you here as well as at the inn.")
+	_ask("The Library", lines, [["Train", _train], ["Leave", func() -> void: pass]])
+
+
+func _noble(note := "") -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	var house := str(Towns.DATA.get(_job("town"), {}).get("house", ""))
+	lines.append("The manor of House %s, behind its low red wall. Patronage is a Term's work: dinners, hunts and favours for %d Limelight, CHA (Poise) for Influence." % [
+		house, Lifestyles.PATRON_COST] if house else "The manor houses of the people who run %s." % _job("town"))
+	lines.append(_standing_line())
+	var entries: Array = []
+	for secret: Dictionary in Run.secrets_here():
+		entries.append(["Let a secret slip to the right ear (Influence +%d): %s" % [Lifestyles.SECRET_INFLUENCE, secret.text], func() -> void:
+			Run.secrets.erase(secret)
+			Run.add_influence(Run.lead, Lifestyles.SECRET_INFLUENCE)
+			_noble.call_deferred("Someone powerful owes %s now: Influence +%d." % [Run.party[Run.lead].data.name, Lifestyles.SECRET_INFLUENCE])])
+	entries.append(["Leave", func() -> void: pass])
+	_ask("The Noble Quarter", lines, entries)
+
+
+func _arena() -> void:
+	var lines: Array[String] = ["Fighting pits, bookmakers and crowds. Prize Fighting is a Term's work: %d coin to enter, and when the Term is spent each fighter steps into the ring against a pit fighter, who yields at half his health." % Lifestyles.ENTRY]
+	for i in _life_heroes():
+		var sheet: Dictionary = Run.party[i].data.sheet
+		lines.append("%s: a purse of %d if they win; an Injury if they're beaten." % [Run.party[i].data.name,
+			Lifestyles.purse(int(sheet.get("level", 1)), int(sheet.get("promotions", {}).get(Lifestyles.FIGHT_KEY, 0)))])
+	_ask("The Arena", lines, [["Leave", func() -> void: pass]])
+
+
+func _undercity(note := "") -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("Fences, gangs and everything the Houses ban. Smuggling and Skulduggery are a Term's work. The fence takes any Treasure at the Reduced Price, and asks nothing.")
+	var entries: Array = [["Sell to the fence", _trade.bind(Factions.FENCE, "")]]
+	var price := Lifestyles.SECRET_COIN * Lifestyles.step(_job("town"))
+	for secret: Dictionary in Run.secrets_here():
+		entries.append(["Sell a secret (%d coin): %s" % [price, secret.text], func() -> void:
+			Run.secrets.erase(secret)
+			Run.coins += price
+			Sfx.play("coin")
+			_undercity.call_deferred("Sold, for %d coin." % price)])
+	entries.append(["Leave", func() -> void: pass])
+	_ask("The Undercity", lines, entries)
 
 
 ## Caught robbing the Inquisition during a Term: the watch comes once the Term is told. [line, worth], or [].

@@ -13,15 +13,23 @@ const DATA := {
 	"crafting": {"name": "Crafting", "district": "Workshops", "text": "Make a piece from your own catalogues, a little each Term."},
 	"inquisitor": {"name": "Inquisitor", "district": "", "text": "Dead Drops: tap the Amber Inquisition's hidden network of supplies and contacts, serving it or robbing it."},
 	"faction_work": {"name": "Faction Work", "district": "", "text": "Errands, books, guard duty or broken heads for a Faction with a hall here: half the result in coin, and a chance at Promotion, which raises your Standing."},
+	"prize_fighting": {"name": "Prize Fighting", "district": "Arena", "text": "A bout in the ring, fought for real when the Term is spent: win and earn %d coin a level and a point of Limelight; lose and take an Injury."},
+	"patronage": {"name": "Patronage", "district": "Noble Quarter", "text": "Dinners, hunts and favours for the people who run the city, for %d of your own Limelight: CHA (Poise) for Influence, and under 10 you offend someone."},
+	"smuggling": {"name": "Smuggling", "district": "Undercity", "text": "Moving what the Houses ban: like Trade, but at 20 the stake comes back threefold, and under 5 you're caught."},
+	"skulduggery": {"name": "Skulduggery", "district": "Undercity", "text": "Listening at doors: at 15 you learn a secret someone would pay to keep quiet, at 20 a point of Influence too; under 10 someone notices you."},
+	"research": {"name": "Research", "district": "Library", "text": "Old maps and older books, for %d coin: for every 5 over 10, the scholars tell you something true about the job, or help you study an Enigma or Vestige up a quality."},
 	"devotion": {"name": "Devotion", "district": "Temple", "text": "Prayer and service: at %d you go into the next dungeon blessed, and the first %d Dread there passes you by (%d at %d). At %d the priests lift a curse."},
 }
-const ORDER: Array[String] = ["work", "rest", "recovery", "faction_work", "devotion", "carousing", "trade", "crafting", "inquisitor"]
+const ORDER: Array[String] = ["work", "rest", "recovery", "faction_work", "devotion", "carousing", "trade", "crafting", "prize_fighting", "patronage",
+	"smuggling", "skulduggery", "research", "inquisitor"]
+## What a favour can stand in for, where the town has no District for it (not the Arena: a bout needs a ring).
+const BY_FAVOUR: Array[String] = ["carousing", "trade", "devotion", "patronage", "smuggling", "skulduggery", "research"]
 
 const WORK_STEP := 5                ## Work's coin for each size step past Small
 const REST_PER_STEP := 5            ## Peaceful Rest and Recovery: 10 coin in a Medium town
 const CAROUSE_PER_STEP := 10        ## Carousing: 20 in a Medium town
 const STAKE_PER_STEP := 50          ## the most a venture takes: 100 in a Medium town
-const STAKES: Array[int] = [25, 50, 100]
+const STAKES: Array[int] = [25, 50, 100, 200]
 const CAROUSE_SKILL := "CHA (Performance)"
 const CAROUSE_ONE := 15             ## a point of Influence for this...
 const CAROUSE_TWO := 20             ## ...two for this
@@ -57,6 +65,46 @@ const LIFT_AT := 15                 ## and the priests lift a curse
 ## Recovery at a Temple has a free Caretaker: a priest's INT (Medicine) of d20 + CARE_SKILL, and a d4 more for each CARE_PER of it.
 const CARE_SKILL := 4
 const CARE_PER := 5
+## Prize Fighting: an entry fee; a win pays PURSE coin a level and a Limelight, and a Promotion roll (+1 if they won
+## with more than half their health), each Promotion PURSE_STEP more a level; a loss is an Injury.
+const ENTRY := 5
+const PURSE := 10
+const PURSE_STEP := 2
+const FIGHT_KEY := "prize_fighting"   ## where its Promotions are kept, beside the Factions'
+## Patronage: Limelight spent, then CHA (Poise).
+const PATRON_COST := 3
+const PATRON_SKILL := "CHA (Poise)"
+const PATRON_TWO := 15
+const PATRON_THREE := 20
+const PATRON_OFFENDS := 10
+## Smuggling: as Trade, with the better of these.
+const SMUGGLE_SKILLS: Array[String] = ["DEX (Sleight of Hand)", "CHA (Performance)"]
+const SMUGGLE_TRIPLE := 20
+const SMUGGLE_CAUGHT := 5
+const SMUGGLE_SHAME := 2           ## Influence lost when caught, with the stake
+## Skulduggery: the better of these.
+const SKULK_SKILLS: Array[String] = ["DEX (Stealth)", "PER (Insight)"]
+const SECRET_AT := 15
+const SKULK_INFLUENCE_AT := 20
+const NOTICED_UNDER := 10          ## noticed: a point of Influence
+## A secret: let slip in the Noble Quarter for SECRET_INFLUENCE, or sold to the fence for SECRET_COIN a size step.
+const SECRET_INFLUENCE := 2
+const SECRET_COIN := 10
+## What a secret is about: a Faction in town, or the House that rules it.
+const SECRETS: Array[String] = [
+	"%s's hall master has been skimming the House's tithe.",
+	"%s owes the Undercity more than it can ever pay back.",
+	"%s paid to have a rival's ledgers burned last winter.",
+	"%s is selling to the House's enemies, through a third party.",
+	"%s keeps a second set of books, and the House has never seen them.",
+]
+## Research: the better of these; a finding for every RESEARCH_PER over RESEARCH_FROM.
+const RESEARCH_COST := 10
+const RESEARCH_SKILLS: Array[String] = ["INT (Knowledge)", "WIS (Lore)"]
+const RESEARCH_FROM := 10
+const RESEARCH_PER := 5
+const STUDIED: Array[String] = ["Enigmas", "Vestiges"]
+const STUDY_TOP := "High"
 ## Influence, called in for a Term: a free Peaceful Rest, or a Lifestyle whose District the town hasn't got.
 const FAVOUR_REST := 1
 const FAVOUR_DISTRICT := 2
@@ -83,7 +131,35 @@ static func cost(id: String, town: String) -> int:
 			return CAROUSE_PER_STEP * step(town)
 		"devotion":
 			return DONATION
+		"prize_fighting":
+			return ENTRY
+		"research":
+			return RESEARCH_COST
 	return 0
+
+
+## What a venture or a smuggled load of `stake` hands back.
+static func smuggle_return(stake: int, result: int) -> int:
+	if result < SMUGGLE_CAUGHT:
+		return 0
+	return stake * 3 if result >= SMUGGLE_TRIPLE else trade_return(stake, result)
+
+
+static func patron_influence(result: int) -> int:
+	if result >= PATRON_THREE:
+		return 3
+	if result >= PATRON_TWO:
+		return 2
+	return -1 if result < PATRON_OFFENDS else 0
+
+
+static func findings(result: int) -> int:
+	return maxi(result - RESEARCH_FROM, 0) / RESEARCH_PER
+
+
+## A Prize Fighting purse for a hero of this level with this many Promotions.
+static func purse(level: int, promotions: int) -> int:
+	return (PURSE + PURSE_STEP * promotions) * level
 
 
 ## The Dread a Devotion result turns aside in the next dungeon.

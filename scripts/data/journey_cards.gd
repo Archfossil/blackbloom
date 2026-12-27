@@ -96,8 +96,8 @@ const CAMP_TILE := {"fernhollow": "forest_camp"}
 const RAIDERS := {"fernhollow": ["wolf", "wolf", "wolf"]}
 
 ## Each contract's road: the biome it crosses and how many cards long it is. "between": the road between the towns.
-const BIOME := {"barrow": "Grasslands", "fernhollow": "Forest", "between": "Grasslands"}
-const LENGTH := {"barrow": 3, "fernhollow": 4, "between": 3}
+const BIOME := {"barrow": "Grasslands", "fernhollow": "Forest", "between": "Grasslands", "workings": "Grasslands"}
+const LENGTH := {"barrow": 3, "fernhollow": 4, "between": 3, "workings": 3}
 ## About a third of a deck is Road Cards, the rest the biome's (the wiki's two-thirds and one-third).
 const ROAD_SHARE := 1.0 / 3.0
 ## Market Town: what's for sale, and what a hand costs.
@@ -126,8 +126,9 @@ const PATROL_FINE := 50          ## to have an arrest dropped
 const THING := ["werewolf", "wolf", "wolf"]
 const THING_CREW := 2            ## lost when it gets to the wagon
 ## Who holds each road (the wiki's Great Houses): their soldiers patrol it.
-const HOUSE := {"barrow": "Oakenhart", "between": "Oakenhart", "fernhollow": "Umber"}
-const HOUSE_COLOURS := {"Oakenhart": [Color("3a5a2a"), Color("d8c070")], "Umber": [Color("4a3424"), Color("9a2a22")]}
+const HOUSE := {"barrow": "Oakenhart", "between": "Oakenhart", "fernhollow": "Umber", "workings": "Carmesi"}
+const HOUSE_COLOURS := {"Oakenhart": [Color("3a5a2a"), Color("d8c070")], "Umber": [Color("4a3424"), Color("9a2a22")],
+	"Carmesi": [Color("a8322c"), Color("e8c45a")]}
 ## Bloom-touched spoils a unicorn won't come near.
 const BLOOM_AFFINITIES: Array[String] = ["Void", "Umbra"]
 

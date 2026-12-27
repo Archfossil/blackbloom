@@ -8,7 +8,14 @@ extends JourneyLevel
 const TOWN_TILES := "res://scenes/tiles/town/"
 ## Faction halls, by the tile's spot names.
 const HALLS := {"Hearthroot": "hearthroot_granges", "Saltway": "saltway_company"}
-const TILE := {"Harrow's Ford": "harrows_ford", "Thornwick": "thornwick"}
+const TILE := {"Harrow's Ford": "harrows_ford", "Thornwick": "thornwick", "The Silver City": "silver_city"}
+## A city's districts, by the tile's spot names: [spot, mark, words].
+const DISTRICTS := [
+	["Library", "library", "Hold to go into the Library"],
+	["Noble", "noble", "Hold to call at the manor in the Noble Quarter"],
+	["Arena", "arena", "Hold to look in at the Arena"],
+	["Undercity", "undercity", "Hold to go down into the Undercity"],
+]
 
 ## Where the town is: "Harrow's Ford".
 var town := ""
@@ -50,8 +57,15 @@ func _spawn_props() -> void:
 	_mark("Outfitter", "outfitter", "Hold to buy light, supplies and gear")
 	_mark("Healer", "healer", "Hold to go into the temple" if Towns.has_district(town, "Temple") else "Hold to see the healer")
 	_mark("Market", "market", "Hold to sell at the market stall")
-	for id: String in HALLS:
-		_mark(id, "hall:" + HALLS[id], "Hold to visit %s" % Factions.display_name(HALLS[id]))
+	for buyer: String in Run.buyers:
+		var at := hall_spot(buyer)
+		if at:
+			_mark(at, "hall:" + buyer, "Hold to visit %s" % Factions.display_name(buyer))
+	for district: Array in DISTRICTS:
+		if tiles[0].node.has_node(district[0]):
+			_mark(district[0], district[1], district[2])
+	if tiles[0].node.has_node("Ring"):
+		_folk(spot.call("Arena") * Transform3D(Basis.IDENTITY, Vector3(2.4, 0, 0.6)), [Color("a8322c"), Color("5a4a3a")])
 	_mark("Tavern", "tavern", "Hold to go into the tavern")
 	if Towns.has_district(town, "Tavern"):
 		_mark("Tavern", "den", "Hold to go down to the dice in the back room", false, Vector3(-2.4, 0, 0.6))
@@ -60,6 +74,54 @@ func _spawn_props() -> void:
 	_folk(spot.call("Folk"), [Color("7a5a3a"), Color("5a6a4a"), Color("8a7a9a")])
 	_folk(spot.call("Market") * Transform3D(Basis.IDENTITY, Vector3(0, 0, -1.6)), [Color("a06a3a")])
 	_folk(spot.call("Inn") * Transform3D(Basis.IDENTITY, Vector3(0, 0, 1.0)), [Color("3a4a6a")])
+
+
+## Where a Faction's hall is on this town's tile: "Hall_<faction>", or the older towns' own names. "" if it has none.
+func hall_spot(faction: String) -> String:
+	if tiles[0].node.has_node("Hall_" + faction):
+		return "Hall_" + faction
+	for id: String in HALLS:
+		if HALLS[id] == faction and tiles[0].node.has_node(id):
+			return id
+	return ""
+
+
+# --- The Arena ---
+
+## The bout being fought: its pit fighter's pack and the hero in the ring. null between bouts.
+var bout: Pack
+var bout_hero: Fighter
+
+
+## A prize fight: the hero in the ring, a pit fighter facing them, the others outside the ring. It ends in
+## landmark "bout_won" (he yields at half health) or "bout_lost" (the hero is beaten, or walks out).
+func start_bout(hero: Fighter) -> Pack:
+	var node: MapTile = tiles[0].node
+	hero.global_transform = node.spot("Ring")
+	for other in heroes:
+		if other != hero and other.is_up():
+			other.global_position = _ground(node.spot("Arena").origin + Vector3(_rng.randf_range(-1.5, 1.5), 0, _rng.randf_range(-1.0, 0.0)))
+	var ids: Array[String] = ["pit_fighter"]
+	bout = _make_pack("arena", ids, [node.spot("Corner").origin])
+	bout.bout = true
+	bout_hero = hero
+	bout.begin_duel(hero)
+	Events.say("The crowd roars. %s steps into the ring." % hero.display_name, Color("d8b65a"))
+	return bout
+
+
+func _on_pack_resolved(pack: Pack, how: String) -> void:
+	if pack == bout and how in ["bout_won", "bout_lost"]:
+		var hero := bout_hero
+		for member in pack.members:
+			member.retire()  # back to the pits
+		bout = null
+		bout_hero = null
+		if hero.state == Fighter.State.DOWNED:
+			hero.revive()
+		landmark_requested.emit(how, hero)
+		return
+	super(pack, how)
 
 
 func _announce() -> void:

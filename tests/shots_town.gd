@@ -2,7 +2,8 @@ extends Node
 ## Screenshots of Harrow's Ford in a real window: the square on arrival, each place from in front,
 ## the steward's offer, the outfitter, the tavern, a Faction hall, the healer with a dead hero,
 ## a pack with no lantern yet, and the road out.
-##   godot --path . res://tests/shots_town.tscn -- <existing folder>
+##   godot --path . res://tests/shots_town.tscn -- <existing folder> [city]
+## With "city": the Silver City instead, each district from in front, their menus and a bout in the Arena.
 ## Point APPDATA somewhere else first, or it uses the real save. Heavy on the PC: ask first.
 
 var out := ""
@@ -14,6 +15,10 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await wait(0.5)
+	if "city" in OS.get_cmdline_user_args():
+		await _city()
+		get_tree().quit()
+		return
 	main.take_contract("barrow")
 	main.begin_with(HeroKits.companions()[1], 7)
 	await ready_level()
@@ -75,6 +80,45 @@ func _ready() -> void:
 	await wait(0.3)
 	await shot("%02d_set_out" % n)
 	get_tree().quit()
+
+
+func _city() -> void:
+	main.take_contract("workings")
+	main.begin_with(HeroKits.companions()[1], 7)
+	await ready_level()
+	await shot("01_arrival")
+	var level: TownLevel = main._level
+	var n := 2
+	var places: Array[String] = ["Inn", "Outfitter", "Healer", "Library", "Noble", "Market", "Arena", "Tavern", "Undercity", "Wagon"]
+	for b: String in Run.buyers:
+		places.append(level.hall_spot(b))
+	for place: String in places:
+		await stand_at(place)
+		await shot("%02d_at_%s" % [n, place.to_lower()])
+		n += 1
+	for menu: String in ["_library", "_noble", "_arena", "_undercity"]:
+		main.call(menu)
+		await wait(0.3)
+		await shot("%02d_menu%s" % [n, menu])
+		n += 1
+		main.resume()
+	main._pick_life(0)
+	await wait(0.3)
+	await shot("%02d_city_lifestyles" % n)
+	n += 1
+	main.resume()
+	# A bout: the camera on the ring.
+	for hero in level.squad.members():
+		hero.brain.process_mode = Node.PROCESS_MODE_INHERIT
+	level.start_bout(level.heroes[1])
+	var ring: Transform3D = level.tiles[0].node.spot("Ring")
+	var lead: Fighter = level.player.fighter
+	lead.global_position = ring.origin + Vector3(0, 0, -7.5) + Vector3.UP * 0.05
+	level.player.camera.yaw = PI
+	for k in 4:
+		await wait(1.2)
+		await shot("%02d_bout_%d" % [n, k])
+		n += 1
 
 
 ## The lead a few steps in front of a place, facing it.

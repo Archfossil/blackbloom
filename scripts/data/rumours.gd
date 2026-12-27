@@ -20,6 +20,14 @@ const DATA := {
 		{"text": "The rats in that cellar were always fat. Throw them food and they'll go about their business."},
 		{"text": "The Fernhollow folk dug their cellar into an old cave. There's a pool down there that never freezes."},
 	],
+	"workings": [
+		{"text": "The night shift broke through into a cave with a black flower growing in it. The foreman went in to pick it."},
+		{"text": "Carmesi takes a tithe of every ingot. Whatever's down there, the House wants the mine working by the next tithe."},
+		{"text": "The deep levels are older than the city. The miners say somebody dug them before there was a Silver City."},
+		{"text": "Things in the dark down there hate lamplight. Keep your lamps lit and they'll keep their distance."},
+		{"text": "Silver burns the things that came up out of the Workings. The Quarrymasters are paying miners in silver picks."},
+		{"text": "The whole night shift is down there alive, waiting to be dug out."},
+	],
 }
 const ROUND := 5
 const DC := 12

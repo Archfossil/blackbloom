@@ -27,6 +27,7 @@ var level: NodeLevel
 var passing := false             ## a patrol on its way through: it walks its route once and leaves
 
 var champion: Fighter            ## the hero fighting this pack's leader alone
+var bout := false                ## a prize fight in the Arena: a lost duel ends there, nobody turns on anyone
 var omen_spent := false          ## each pack gets one Omen move
 var broken := false              ## a swarm that has lost half its number, and had its chance to run (Grit)
 var frenzy := false              ## the orcs' Blood Frenzy, bought with Omen: whoever sees one fall swings at once
@@ -251,8 +252,17 @@ func _watch_duel() -> void:
 		king.brain.pacify()
 		king.add_effect("kneeling", INF)
 		Events.say("%s kneels to %s" % [king.display_name, winner.display_name], Color("9fc08a"))
-		Events.pack_resolved.emit(self, "yielded")
+		Events.pack_resolved.emit(self, "bout_won" if bout else "yielded")
 	elif not champion.is_up() or champion.flat_distance(king) > DUEL_GROUND:
+		if bout:
+			var loser := champion
+			king.rival = null
+			champion = null
+			state = State.PACIFIED
+			king.brain.pacify()
+			Events.say("%s is beaten. The crowd roars for %s" % [loser.display_name, king.display_name], Color("c2452d"))
+			Events.pack_resolved.emit(self, "bout_lost")
+			return
 		turn_hostile(null)
 
 

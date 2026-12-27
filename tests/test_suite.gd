@@ -34,6 +34,7 @@ const PARTS := {
 	"cards": ["_test_deal", "_test_grassland_cards", "_test_road_cards"],
 	"cards2": ["_test_beast_cards", "_test_wood_cards"],
 	"quarters": ["_test_standing", "_test_temple_and_favours"],
+	"city": ["_test_city_districts", "_test_city_terms", "_test_arena_bout"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -11985,7 +11986,7 @@ func _test_campaign_road() -> void:
 	main._start_in_town()
 	while main._level == null or not main._level.ready_to_play:
 		await get_tree().process_frame
-	check(Run.roads() == (["fernhollow"] as Array[String]), "from Harrow's Ford, a road to Thornwick")
+	check(Run.roads() == (["fernhollow", "workings"] as Array[String]), "from Harrow's Ford, roads to Thornwick and the Silver City")
 	main._leave_town()
 	await ticks(1)
 	check(not main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Take the road")), "not while there's no job done")
@@ -12389,6 +12390,158 @@ func _test_temple_and_favours() -> void:
 	check(main._life_of(0).id == "work", "and none without it")
 	var lines2: Array[String] = main._live(1, {"id": "recovery"})
 	check(not lines2[0].contains("priest"), "no priest to tend you here")
+	_quarters_done(main)
+
+
+func _test_city_districts() -> void:
+	section("the Silver City: its districts")
+	check(Towns.size_of("The Silver City").limit == 20 and Towns.DATA["The Silver City"].districts.size() == 6, "a City: six Districts, Influence up to 20")
+	for id: String in ["prize_fighting", "patronage", "smuggling", "skulduggery", "research"]:
+		check(Lifestyles.open_in(id, "The Silver City") and not Lifestyles.open_in(id, "Harrow's Ford"), "%s, only in the city" % id)
+	check(200 in Lifestyles.stakes("The Silver City") and not 200 in Lifestyles.stakes("Harrow's Ford"), "a City takes bigger stakes")
+	check(Lifestyles.smuggle_return(100, 3) == 0 and Lifestyles.smuggle_return(100, 12) == 100 and Lifestyles.smuggle_return(100, 21) == 300, "Smuggling: caught, back, threefold")
+	check(Lifestyles.patron_influence(8) == -1 and Lifestyles.patron_influence(12) == 0 and Lifestyles.patron_influence(16) == 2 and Lifestyles.patron_influence(20) == 3, "Patronage: offence, nothing, 2, 3")
+	check(Lifestyles.findings(14) == 0 and Lifestyles.findings(21) == 2, "Research: a finding for every 5 over 10")
+	check(Factions.price(Factions.FENCE, {"name": "x", "type": "Vestiges", "quality": "Good"}) == Treasure.PRICES["Good"][0], "the fence: the Reduced Price for anything")
+	var main: Node = await _quarters_main("workings")
+	var level: TownLevel = main._level
+	check(level.town == "The Silver City" and level.tiles[0].node.tile_id == "silver_city", "the party starts in the Silver City")
+	for mark: String in ["library", "noble", "arena", "undercity", "market", "tavern", "healer", "outfitter", "steward", "terms"]:
+		check(level.marks.has(mark), "a place for the %s" % mark)
+	check(Run.buyers.size() == 6 and Run.buyers.all(func(b: String) -> bool: return level.marks.has("hall:" + b)), "six Faction halls, each with its door")
+	check(Run.CONTRACTS.workings.client == "quarrymasters" and JourneyCards.HOUSE.workings == "Carmesi", "the Quarrymasters' job, in Carmesi's country")
+	check(level.tiles[0].node.find_children("*Banner*", "MeshInstance3D").size() >= 4, "Carmesi's banners on the walls")
+	check("workings" in Run.roads() or Run.roads().size() == 2, "roads lead from the city to the other towns")
+	main._undercity()
+	await ticks(1)
+	check(main._pause_menu.heading == "The Undercity" and main._pause_menu.buttons[0][0] == "Sell to the fence", "the Undercity's fence")
+	main.resume()
+	for place: String in ["_library", "_noble", "_arena"]:
+		main.call(place)
+		await ticks(1)
+		check(main._pause_menu != null and not main._pause_menu.lines.is_empty(), "%s says what's there" % place)
+		main.resume()
+	_quarters_done(main)
+	# The other towns' roads lead here.
+	main = await _quarters_main("barrow")
+	check("workings" in Run.roads(), "a road from Harrow's Ford to the Silver City")
+	Run.travel_to("workings")
+	check(Run.town() == "The Silver City" and Run.buyers.size() == 6, "and the city's Factions when you get there")
+	_quarters_done(main)
+
+
+func _test_city_terms() -> void:
+	section("the Silver City: Terms in the city")
+	var main: Node = await _quarters_main("workings")
+	# Skulduggery and secrets.
+	var found := false
+	for n in 60:
+		main._skulduggery(0)
+		if not Run.secrets_here().is_empty():
+			found = true
+			break
+	check(found and Run.secrets_here()[0].text.ends_with("."), "Skulduggery turns up a secret")
+	for i in Run.party.size():
+		Run.add_influence(i, -Run.influence_of(i))
+	main._noble()
+	await ticks(1)
+	var slip: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Let a secret slip"))
+	check(slip.size() == Run.secrets_here().size(), "the Noble Quarter would hear it")
+	var held: int = Run.secrets.size()
+	slip[0][1].call()
+	await ticks(2)
+	check(Run.secrets.size() == held - 1 and Run.influence_of(Run.lead) == Lifestyles.SECRET_INFLUENCE, "let slip: Influence +2")
+	main.resume()
+	Run.secrets.append({"town": "The Silver City", "text": "A test secret."})
+	Run.coins = 0
+	main._undercity()
+	await ticks(1)
+	main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Sell a secret"))[0][1].call()
+	await ticks(2)
+	check(Run.coins == Lifestyles.SECRET_COIN * 4, "or sold to the fence, 10 coin a size step")
+	main.resume()
+	# Research: rumours first, then study.
+	var learned := false
+	for n in 40:
+		var lines: Array[String] = main._research(1)
+		if lines.any(func(l: String) -> bool: return l.begins_with("The scholars know")):
+			learned = true
+			break
+	check(learned, "Research tells you something true about the job")
+	Run.rumours.assign(range(Rumours.DATA.workings.size()))
+	var piece := {"name": "Lodestone Riddle", "kind": "treasure", "type": "Enigmas", "quality": "Low"}
+	Run.wagon.append(piece)
+	check(main._study().contains("Good") and piece.quality == "Good", "and studies an Enigma up a quality")
+	piece.quality = "High"
+	check(main._study() == "", "but never past High")
+	# Patronage and Smuggling.
+	Run.set_limelight(2, 0)
+	main._life[2] = {"id": "patronage"}
+	check(main._life_of(2).id == "work", "Patronage needs 3 Limelight")
+	Run.set_limelight(2, 3)
+	check(main._life_of(2).id == "patronage", "and takes them")
+	main._live(2, {"id": "patronage"})
+	check(Run.limelight_of(2) == 0, "spent at the dinners")
+	main._life[3] = {"id": "smuggling", "stake": 200}
+	check(main._life_cost(3) == 200 and main._life_label(3).begins_with("Smuggling"), "a load of 200, up front")
+	var smuggled: Array[String] = main._live(3, {"id": "smuggling", "stake": 50})
+	check(smuggled[0].contains("caught") or smuggled[0].contains("comes back"), "it comes back, or they're caught")
+	# Prize Fighting without a ring: the wiki's roll.
+	var outcomes := {}
+	for n in 40:
+		var line: String = main._prize_fight(0)[0]
+		outcomes["draw" if line.contains("draw") else ("won" if line.contains("wins") else "lost")] = true
+	check(outcomes.size() >= 2, "without a ring, the roll decides")
+	Run.coins = 0
+	main._bouts[0] = {"won": true, "clean": true}
+	var limelight: int = Run.limelight_of(0)
+	main._prize_fight(0)
+	check(Run.coins >= Lifestyles.purse(int(Run.party[0].data.sheet.get("level", 1)), 0), "a bout won: the purse")
+	check(Run.limelight_of(0) == limelight + 1, "and a point of Limelight")
+	var injuries: int = main._sheet_of(0).injuries
+	main._bouts[0] = {"won": false, "clean": false}
+	main._prize_fight(0)
+	check(main._sheet_of(0).injuries == injuries + 1, "a bout lost: an Injury")
+	main._bouts.clear()
+	_quarters_done(main)
+
+
+func _test_arena_bout() -> void:
+	section("the Silver City: a bout in the Arena")
+	var main: Node = await _quarters_main("workings")
+	var level: TownLevel = main._level
+	main._life.clear()
+	main._life[1] = {"id": "prize_fighting"}
+	Run.coins = 100
+	main._spend_term()
+	await ticks(2)
+	check(level.bout != null and level.bout.bout and level.bout_hero == level.heroes[1], "the Term's fighter steps into the ring")
+	check(level.bout.state == Pack.State.DUEL and not level.heroes[0].is_hostile_to(level.bout.leader()), "one on one: nobody else may strike")
+	check(main._bouts_on(), "and nothing else is open while it's fought")
+	var foe: Fighter = level.bout.leader()
+	foe.hp = foe.max_hp * 0.4
+	for n in 30:
+		await get_tree().physics_frame
+		if level.bout == null:
+			break
+	check(level.bout == null and main._bouts.get(1, {}).get("won", false), "he yields at half his health: a win")
+	check(not foe.visible, "and goes back to the pits")
+	await get_tree().create_timer(main.BOUT_GAP + 0.5).timeout
+	await ticks(2)
+	check(main._pause_menu != null and main._pause_menu.lines.any(func(l: String) -> bool: return l.contains("wins in the ring")), "then the Term goes on, and tells of it")
+	main.resume()
+	# A lost bout: the hero beaten, helped up, and nobody turns on anyone.
+	var hero: Fighter = level.heroes[2]
+	var pack: Pack = level.start_bout(hero)
+	hero.hp = 1.0
+	hero._enter(Fighter.State.DOWNED)
+	for n in 30:
+		await get_tree().physics_frame
+		if level.bout == null:
+			break
+	check(level.bout == null and pack.state == Pack.State.PACIFIED and hero.is_up(), "beaten: the bout ends, the hero is helped up, the crowd stays calm")
+	main._fighting.clear()
+	await get_tree().create_timer(main.BOUT_GAP + 0.5).timeout
 	_quarters_done(main)
 
 

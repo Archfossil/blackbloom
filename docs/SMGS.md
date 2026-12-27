@@ -1036,6 +1036,20 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - **Recovery at a Temple** has a free Caretaker: a priest's INT (Medicine) of d20+4, a d4 more for every 5. The hospice sells a healing draught for 10 coin, and cures diseases and curses as the healer did.
 - **The Influence menu** lives where each favour is used, not on one screen: a rumour and an easier haggle (as before); at the Term, a free Peaceful Rest (1) or a Lifestyle whose District the town hasn't got (2, for Carousing, Trade or Devotion); at the steward's table, one more term (2) or the town's backing (5); at the hall, an audience with its master (3), which is a Promotion roll at +2, once a visit; at the tavern, a Follower who comes to you (3); and a crime made to go away (5). The town's backing is 2 Soldiers for the wagon and 50 Camp Supplies.
 
+## Rulings (2026-12-26, the Silver City, Quarters phase 2, batch a)
+
+- **The Silver City** is House Carmesi's seat, near the middle of the Goathorns: a City (six Districts, six Factions, Influence up to 20, Limelight draining 4). Red stone walls, Carmesi's banner (red, a gold chevron, the silver eagle) on the gates, the manor and the Arena, and a silver statue of Edric Carmesi in the plaza.
+- **Districts:** Market, Tavern Row, Arena, Library, Noble Quarter and Undercity. No Barracks: the Library trains, and training stays at every inn too.
+- **Factions:** the Quarrymasters' Compact, the Red Vigil, the Vendetta, the Scarlet Salon, the Counting House and the Honest Scriveners.
+- **Its job, the Deep Workings:** Forewoman Idra Stane of the Quarrymasters pays 150 to clear the Bloom out of the silver mine above the city. For now the mine is the generated dungeon and its road is a Grasslands deck; batch b gives it the Mountain road, and batch c its own look. Roads from Harrow's Ford and Thornwick reach the city by carter for now.
+- **Prize Fighting** (Arena) is fought for real. Chosen for a Term, it costs 5 coin; when the Term is spent each fighter steps into the ring in turn against a pit fighter, one on one, before the Term's summary. He yields at half his health: a purse of 10 coin a level and Limelight +1, and a Promotion roll (1d4, +1 if they won with more than half their health), each Promotion adding 2 coin a level to the purse. Beaten or walking out of the ring, the hero is helped up and takes an Injury. Where there's no ring to fight in, the wiki's roll stands in: STR (Athletics) or DEX (Agility), 15 a win, under 10 a loss, between a draw.
+- **Patronage** (Noble Quarter) is the wiki's roll for now: 3 of the hero's own Limelight, CHA (Poise): 15 for 2 Influence, 20 for 3, under 10 an offence and Influence -1. The dinner as a parley comes later.
+- **Smuggling** (Undercity): as Trade with DEX (Sleight of Hand) or CHA (Performance), the better; 20 triples the load; under 5 caught, the load lost and Influence -2 (no watch, no choice to buy it off yet).
+- **Skulduggery** (Undercity): DEX (Stealth) or PER (Insight). From 15 a secret about a Faction in town or the House; from 20 Influence +1 too; under 10, noticed: Influence -1. A secret is let slip in the Noble Quarter for 2 Influence, or sold to the fence for 10 coin a size step (40 in a City), in its own town.
+- **Research** (Library): 10 coin, INT (Knowledge) or WIS (Lore). For every 5 over 10: a rumour about the job the party hasn't heard, and once they've heard them all, the least of the Enigmas and Vestiges carried studied up a quality (never past High). Asking about monsters, Houses and items, and learning written rituals, come later.
+- **The fence** in the Undercity buys any Treasure at the Reduced Price, even what every hall refuses. It still waits for the client's claim to be settled.
+- A City takes ventures and loads up to 200.
+
 ## Not in yet
 
 - Elite sections that need a monster not in the game yet.

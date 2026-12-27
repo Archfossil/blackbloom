@@ -68,6 +68,12 @@ const DATA := {
 		"omen_move": {"text": "More bandits step out of hiding", "brings": ["bandit"], "roll": 4},
 		"look": {"body": Color("4b3d33"), "trim": Color("6e2f2a"), "skin": Color("b08767"), "scale": 1.0, "bulk": 1.0, "helm": false, "eyes": Color(0, 0, 0), "hood": true, "mask": true},
 	},
+	"pit_fighter": {
+		"name": "Pit Fighter", "monster": "House Soldier", "attack": "Spear", "race": "arena", "stamina": 120.0, "speed": 1.05,
+		"weapon": "soldier_sword", "block": 0.45, "parry": 0.15, "react": 0.24, "heavy": 0.4, "rest": [0.8, 1.6], "cost": 1,
+		"noise": 1.0, "dirs": [1.0, 1.1, 1.0, 1.1], "courage": 1.0, "spares": true,
+		"look": {"body": Color("6a2a22"), "trim": Color("e8c45a"), "skin": Color("b08767"), "scale": 1.0, "bulk": 1.1, "helm": true, "eyes": Color(0, 0, 0)},
+	},
 	"watchman": {
 		"name": "Watchman", "monster": "House Soldier", "attack": "Spear", "race": "watch", "stamina": 110.0, "speed": 1.0,
 		"weapon": "soldier_sword", "block": 0.5, "parry": 0.1, "react": 0.25, "heavy": 0.35, "rest": [0.9, 1.8], "cost": 1,

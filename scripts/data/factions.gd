@@ -8,6 +8,8 @@ class_name Factions
 
 ## A buyer who pays the Base Price for anything.
 const MARKET := "market"
+## The Undercity's fence: the Reduced Price for anything, no questions asked.
+const FENCE := "fence"
 
 const DATA := {
 	"mint_wardens": {"name": "The Mint Wardens", "colour": "White", "favours": "Coins", "reduced": "Heirlooms", "rejects": "Luxuries", "work": ["INT (Recall)", "PER (Investigation)"]},
@@ -88,6 +90,8 @@ static func promotion_dc(promotions: int) -> int:
 
 
 static func display_name(buyer: String) -> String:
+	if buyer == FENCE:
+		return "the fence"
 	return "the market" if buyer == MARKET else DATA[buyer].name
 
 
@@ -97,6 +101,8 @@ static func price(buyer: String, find: Dictionary, standing := 0) -> int:
 	var prices: Array = Treasure.PRICES[find.quality]
 	if buyer == MARKET:
 		return prices[1]
+	if buyer == FENCE:
+		return prices[0]
 	var faction: Dictionary = DATA[buyer]
 	if find.type == faction.rejects:
 		return prices[0] if standing >= OFFICER else -1

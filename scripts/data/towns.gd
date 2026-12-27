@@ -8,6 +8,8 @@ class_name Towns
 const DATA := {
 	"Harrow's Ford": {"size": "Medium", "districts": ["Market", "Tavern", "Temple"], "shady": false},
 	"Thornwick": {"size": "Medium", "districts": ["Market", "Workshops"], "shady": false},
+	"The Silver City": {"size": "City", "districts": ["Market", "Tavern", "Arena", "Library", "Noble Quarter", "Undercity"], "shady": false,
+		"house": "Carmesi"},
 }
 ## limit: the most Influence a hero can hold there. drain: Limelight lost each time you leave.
 ## eyes: the DC to steal there (more people, more eyes). watch: how many come when you resist.

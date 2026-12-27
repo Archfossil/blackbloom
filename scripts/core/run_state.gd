@@ -42,6 +42,15 @@ const CONTRACTS := {
 		"intro": ["Reeve Odile Marsh of Thornwick pays 100 to have the valley's seed chest brought home before the sowing.",
 			"Fernhollow, a grange two days into the Wolfswood, has gone silent. Its dogs ran into town a week ago and won't go back.",
 			"Three companions go with you."]},
+	"workings": {"name": "The Deep Workings", "pay": 150, "tension": 45.0, "cut": 0.5, "die": 4,
+		"buyers": ["quarrymasters", "red_vigil", "vendetta", "scarlet_salon", "counting_house", "honest_scriveners"], "town": "The Silver City",
+		"client": "quarrymasters", "client_name": "Forewoman Idra Stane", "he": "she", "him": "her", "his": "her", "days": 12,
+		"job_text": "clear the Bloom out of the Deep Workings", "place": "the Deep Workings", "way": "up into the Goathorns",
+		"road": "The High Road", "trip": "The Deep Workings are a day's climb above the city", "done": "The Workings are clear",
+		"done_line": "The miners go back down with their lamps lit. The silver will come up again.", "still": "is still dark",
+		"intro": ["Forewoman Idra Stane of the Quarrymasters' Compact pays 150 to have the Bloom cleared out of the Deep Workings.",
+			"The silver mine above the Silver City broke into something old a month ago. The night shift didn't come up.",
+			"House Carmesi wants its silver. Three companions go with you."]},
 }
 ## What a steward can be talked into, as the town has them so far. The client opens with Supplies.
 const TERMS := {
@@ -197,6 +206,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	commissions.clear()
 	settled.clear()
 	grudges.clear()
+	secrets.clear()
 	visited.clear()
 	word_sent = ""
 	wagon_damage = 0
@@ -495,6 +505,16 @@ func trusted_client() -> bool:
 	return not client.is_empty() and faction_standing(client) >= Factions.TRUSTED
 
 
+## Secrets learned by Skulduggery: [{"town", "text"}]. Let slip in the Noble Quarter, or sold to the fence, in their own town.
+var secrets: Array[Dictionary] = []
+
+
+func secrets_here() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	out.assign(secrets.filter(func(s: Dictionary) -> bool: return s.town == town()))
+	return out
+
+
 ## A Faction backs you as a town would for 5 Influence, once a visit: an Officer's due. Factions already asked.
 var backed: Array[String] = []
 
@@ -613,7 +633,7 @@ func net_snapshot() -> Dictionary:
 		d.case = (m.case as Backpack).to_net()
 		return d)
 	return {"contract": contract, "seed": seed_value, "depth": depth, "coins": coins, "lead": lead, "light": light,
-		"light_left": light_left, "bearer": bearer, "boons": boons, "omen": omen, "reckoning": reckoning, "standing": standing, "nemesis": nemesis,
+		"light_left": light_left, "bearer": bearer, "boons": boons, "omen": omen, "reckoning": reckoning, "standing": standing, "secrets": secrets, "nemesis": nemesis,
 		"approach": approach, "rumours": rumours, "job": job, "terms": terms, "party": members, "crew": crew.to_dict()}
 
 
@@ -630,6 +650,7 @@ func load_net_snapshot(d: Dictionary) -> void:
 	omen = d.omen
 	reckoning = bool(d.get("reckoning", false))
 	standing = d.standing
+	secrets.assign(d.get("secrets", []))
 	nemesis = d.nemesis
 	approach = d.approach
 	rumours.assign(d.rumours)
