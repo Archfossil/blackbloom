@@ -3,11 +3,16 @@ class_name Estate
 ## {town, tier (0 Homestead to 4 Demesne), retainers, buildings: [{id, upgrades}], treasury, term (the
 ## last Term it ran), month (the last month it turned), bank (segments), stores (Camp Supplies from the
 ## Granary), vault (Treasure kept there), news (what happened while you were away)}.
-## Clocks, projects, building upgrades and Season Events come in batch b.
+## Batch b: projects: [{id, filled, arg}], haunted (a building the spirits have shut, or ""), rival (true while a
+## neighbour disputes the claim), matters: [{kind: "tax"/"refugees", ...}] waiting for you at the Steward,
+## tax_owed (taken out of the rent), blight and harvest (the month they hit), festival (Limelight waiting),
+## extra_slots, walls, tied (Retainers busy on the Orchard), orchard, shrine (a god's name), maps (contract ids).
 
 const GRANT_INFLUENCE := 3          ## Influence in the town for the land grant
 const FOUND_HOLDINGS := 2           ## a house and the first fields
 const FIRST_RETAINERS := 4          ## 1d4 came with the land
+const UPGRADES_MOST := 2
+const UPGRADE_HOLDINGS := 1
 const RETAINER := 10                ## coin to hire one at a tavern
 ## Tier by tier: building slots, most Retainers, Holdings to grow to it (the first is the founding).
 const SIZES := [
@@ -28,9 +33,9 @@ const LOOPHOLES_AT := 3
 const OFFICERS: Array[String] = ["Steward", "Sage", "Cartographer", "Spy"]
 const OFFICER_INFO := {
 	"Steward": "Collects the rent: each Term the Estate earns (its tier + the Steward's level) x 10 coin, less the House's share. Without a Steward it earns nothing.",
-	"Sage": "Speaks for the land and its spirits: turns aside Season Events of nature and spirits (in batch b).",
+	"Sage": "Speaks for the land and its spirits: on a d6 equal to or under their level, turns aside Blight and Restless Spirits.",
 	"Cartographer": "Before you set out, looks at one card at the top of the road deck for each of their levels, and puts the one you choose first.",
-	"Spy": "Works abroad: a secret each season, and the Estate's guard against rivals (in batch b).",
+	"Spy": "Works abroad: on a d6 equal to or under their level, a secret each season, and a rival's claim seen off.",
 }
 
 ## cost in Holdings, staff in Retainers. Staffed in the order they were built.
@@ -73,9 +78,115 @@ const GRANARY_SEASONS: Array[String] = ["spring", "autumn"]
 const ABBEY_SEASONS: Array[String] = ["summer", "winter"]
 
 
+## What an upgrade does, building by building (once or twice each). The rest have none.
+const UPGRADE := {
+	"granary": "1 more Retainer when people come, and 50 more Camp Supplies a month",
+	"abbey": "1 more Retainer when people come seeking refuge",
+	"bank": "the clock 2 Terms shorter",
+	"market_hall": "10 coin more rent a Term",
+	"herb_garden": "1 more potion or Flora a Term",
+	"watchtower": "Estate Defense +1",
+	"barracks": "Estate Defense +1",
+}
+const GRANARY_MORE := 50
+const BANK_SHORTER := 2
+
+## Projects: a clock that fills once, a segment a Term and one more for each hero on Estate Management.
+## retainers: needed free to start; used: they're used up (else tied up until it's done). holdings, coin:
+## paid at the start. officer and building: needed to start.
+const PROJECTS := {
+	"clear_land": {"name": "Clear New Land", "segments": 8, "retainers": 5, "used": true, "text": "One more building plot. The 5 Retainers become its settlers."},
+	"map": {"name": "Commission a Map", "segments": 4, "officer": "Cartographer", "text": "A map of one road: advantage against getting Lost on it, for good."},
+	"shrine": {"name": "Build a Shrine", "segments": 6, "holdings": 1,
+		"text": "Name a god. A hero who spends a Term at home in Devotion there carries its favour into the next dungeon: their first failed test there is rolled again."},
+	"feast": {"name": "Host a Feast", "segments": 2, "coin": 100, "text": "Each of you gains 2 Influence in the Estate's town."},
+	"tournament": {"name": "Host a Tournament", "segments": 4, "coin": 200, "building": "training_yard", "text": "Each of you gains Limelight equal to the Estate's tier + 2."},
+	"orchard": {"name": "Plant an Orchard", "segments": 12, "retainers": 3, "text": "A High quality Flora every month after. 3 Retainers are busy with it until it's grown."},
+	"spy": {"name": "Send a Spy Abroad", "segments": 6, "officer": "Spy", "text": "A great secret about a House or Faction: something it would go to war over."},
+	"walls": {"name": "Raise the Walls", "segments": 10, "holdings": 2, "text": "Estate Defense +4."},
+}
+const P_ORDER: Array[String] = ["clear_land", "map", "shrine", "feast", "tournament", "orchard", "spy", "walls"]
+const FEAST_INFLUENCE := 2
+const TOURNEY_LIMELIGHT := 2
+const WALLS := 4
+
+## Season Events, a d8 at each month's turn (Adapted: a season's turn every month).
+const RAID_DC := 15
+const RAID_LOSS := 4                ## 1d4 Retainers
+const TAX_PER_TIER := 50
+const TAX_INFLUENCE := 2
+const REFUGEES := 6                 ## 1d6
+const RIVAL_INFLUENCE := 3
+const FESTIVAL_RETAINERS := 4       ## 1d4
+const GREAT_SECRET := 3             ## a great secret is worth three ordinary ones
+## Something a House or Faction would go to war over.
+const GREAT_SECRETS: Array[String] = [
+	"%s is quietly raising soldiers in another House's lands.",
+	"%s has been paying the Bloom-cultists to leave its own lands alone.",
+	"%s forged the charter its oldest claim rests on.",
+	"%s has promised the same land to two Houses, and taken both their gold.",
+]
+
+
 static func found(town: String, retainers: int, term: int, month: int) -> Dictionary:
 	return {"town": town, "tier": 0, "retainers": retainers, "buildings": [], "treasury": 0, "term": term, "month": month,
-		"bank": 0, "stores": 0, "vault": [], "news": [], "herbs": 0}
+		"bank": 0, "stores": 0, "vault": [], "news": [], "herbs": 0, "projects": [], "haunted": "", "rival": false, "matters": [],
+		"tax_owed": 0, "blight": -1, "harvest": -1, "festival": 0, "extra_slots": 0, "walls": false, "tied": 0, "orchard": false,
+		"shrine": "", "maps": []}
+
+
+## A building's upgrades (0 to 2), 0 if it isn't built.
+static func ups(e: Dictionary, id: String) -> int:
+	for b: Dictionary in e.get("buildings", []):
+		if b.id == id:
+			return int(b.get("upgrades", 0))
+	return 0
+
+
+static func cant_upgrade(e: Dictionary, id: String, holdings: int) -> String:
+	if not UPGRADE.has(id):
+		return "There's nothing to add to it."
+	if ups(e, id) >= UPGRADES_MOST:
+		return "It's been upgraded twice already."
+	if holdings < UPGRADE_HOLDINGS:
+		return "An upgrade takes a Holding."
+	return ""
+
+
+static func running(e: Dictionary, id: String) -> bool:
+	return e.get("projects", []).any(func(p: Dictionary) -> bool: return p.id == id)
+
+
+static func project_segments(id: String) -> int:
+	return int(PROJECTS[id].segments)
+
+
+## Why a project can't start, or "". officer: that post's level at home (-1: nobody).
+static func cant_start(e: Dictionary, id: String, holdings: int, coin: int, officer: int) -> String:
+	var p: Dictionary = PROJECTS[id]
+	if running(e, id):
+		return "It's already under way."
+	if id == "shrine" and String(e.get("shrine", "")) != "" or id == "walls" and e.get("walls", false) or id == "orchard" and e.get("orchard", false):
+		return "That's done already."
+	if p.has("officer") and officer < 0:
+		return "It needs a %s." % p.officer
+	if p.has("building") and not has(e, p.building):
+		return "It needs a %s." % BUILDINGS[p.building].name
+	if holdings < int(p.get("holdings", 0)):
+		return "It takes %d Holding%s." % [p.holdings, "" if int(p.holdings) == 1 else "s"]
+	if coin < int(p.get("coin", 0)):
+		return "It costs %d coin." % p.coin
+	if free_hands(e) < int(p.get("retainers", 0)):
+		return "It needs %d Retainers with nothing else to do." % p.retainers
+	return ""
+
+
+## Retainers not staffing a building or busy on the Orchard.
+static func free_hands(e: Dictionary) -> int:
+	var hands := int(e.retainers) - int(e.get("tied", 0))
+	for id in working(e):
+		hands -= int(BUILDINGS[id].staff)
+	return maxi(hands, 0)
 
 
 static func size(e: Dictionary) -> Dictionary:
@@ -87,7 +198,7 @@ static func title(e: Dictionary) -> String:
 
 
 static func slots(e: Dictionary) -> int:
-	return int(size(e).slots)
+	return int(size(e).slots) + int(e.get("extra_slots", 0))
 
 
 static func most_retainers(e: Dictionary) -> int:
@@ -106,8 +217,10 @@ static func working(e: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	if e.is_empty():
 		return out
-	var hands := int(e.retainers)
+	var hands := int(e.retainers) - int(e.get("tied", 0))
 	for id in built(e):
+		if id == String(e.get("haunted", "")):
+			continue  # the spirits have it
 		var need := int(BUILDINGS[id].staff)
 		if hands >= need:
 			hands -= need
@@ -120,10 +233,10 @@ static func has(e: Dictionary, id: String) -> bool:
 
 
 static func defense(e: Dictionary) -> int:
-	var total := int(e.tier) + 1
+	var total := int(e.tier) + 1 + (WALLS if e.get("walls", false) else 0)
 	for id: String in DEFENSE:
 		if has(e, id):
-			total += int(DEFENSE[id])
+			total += int(DEFENSE[id]) + ups(e, id)
 	return total
 
 
@@ -131,7 +244,7 @@ static func defense(e: Dictionary) -> int:
 static func income(e: Dictionary, steward: int) -> int:
 	if steward < 0:
 		return 0
-	return (int(e.tier) + 1 + steward) * INCOME + (MARKET_HALL if has(e, "market_hall") else 0)
+	return (int(e.tier) + 1 + steward) * INCOME + (MARKET_HALL * (1 + ups(e, "market_hall")) if has(e, "market_hall") else 0)
 
 
 static func house_share(gross: int, steward: int) -> int:
@@ -141,10 +254,13 @@ static func house_share(gross: int, steward: int) -> int:
 ## The Lifestyles open at home: Peaceful Rest and Estate Management, and what the buildings allow.
 static func home_life(e: Dictionary) -> Array[String]:
 	var out: Array[String] = ["rest", "estate"]
+	if String(e.get("shrine", "")) != "":
+		out.append("devotion")  # prayer at the Shrine
 	for id: String in HOME_LIFE:
 		if has(e, id):
 			for life: String in HOME_LIFE[id]:
-				out.append(life)
+				if not life in out:
+					out.append(life)
 	return out
 
 
@@ -185,6 +301,7 @@ static func describe(e: Dictionary) -> Array[String]:
 	if not e.buildings.is_empty():
 		var names: Array[String] = []
 		for id in built(e):
-			names.append(String(BUILDINGS[id].name) + ("" if id in work else " (too few hands: needs %d)" % BUILDINGS[id].staff))
+			var label := String(BUILDINGS[id].name) + (" +%d" % ups(e, id) if ups(e, id) > 0 else "")
+			names.append(label + ("" if id in work else " (the spirits have it)" if id == String(e.get("haunted", "")) else " (too few hands: needs %d)" % BUILDINGS[id].staff))
 		lines.append("Buildings: %s." % ", ".join(names))
 	return lines

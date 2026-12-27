@@ -976,7 +976,7 @@ The wiki has no rules for breaking rank, scattering or a wagon being overrun: ev
 2. **The grant.** 3 Influence in the town (from the best known hero, spent) and 2 Holdings: a Homestead with 1d4 Retainers who came with the land. No contract pays in land yet.
 3. **Sizes.** Homestead, Manor, Hall, Keep and Demesne, with the wiki's plots, most Retainers and Holdings to grow. A Demesne's 5 Influence with the ruling House is the best hero's Influence in the Estate's town, until House Influence is kept.
 4. **Retainers.** A number. 1d4 with the land; more for 10 coin each at any tavern; they cost nothing to keep. Buildings are staffed in the order they were built, and one with too few hands does nothing.
-5. **Officers.** Steward, Sage, Cartographer and Spy are Follower posts. A Follower on one stays on the land: they don't ride with the wagon or hold a Checkpoint, but their wages still come due each Term. Appointing and promoting are Estate Management. (Adapted: a promotion costs no coin, as the Term is the training; it still counts against the levels you can lead.) A hero holding a post from home waits for Legacy. The Sage's and the Spy's work comes with the Season Events in batch b.
+5. **Officers.** Steward, Sage, Cartographer and Spy are Follower posts. A Follower on one stays on the land: they don't ride with the wagon or hold a Checkpoint, but their wages still come due each Term. Appointing and promoting are Estate Management. (Adapted: a promotion costs no coin, as the Term is the training; it still counts against the levels you can lead.) A hero holding a post from home waits for Legacy. The Sage's and the Spy's work came with batch b.
 6. **The Cartographer.** Before a road, shows the top cards of its deck, one for each of their levels, and puts the one you choose first. (Adapted: you choose the first, not the whole order.)
 7. **Time.** The Estate runs every 5 days of the calendar, wherever the party is, and catches up when you're next there; what happened is told as "While you were away".
 8. **Income.** (tier + the Steward's level) x 10 coin a Term, and 10 more with a Market Hall, into the Estate's Treasury. The House takes a quarter, an eighth with a Steward of level 3 or more. No Steward, no rent. Take the Treasury from the Steward at the house.
@@ -996,6 +996,32 @@ The wiki has no rules for breaking rank, scattering or a wagon being overrun: ev
 10. **Seasons.** Three months each, the year starting in spring (Estrao is the world's March). The Granary and Abbey give in their seasons' months. (Adapted: a season's turn comes every month, as a campaign covers months, not years.)
 11. **Estate Management** is a Lifestyle only at home: one action for each hero who takes it (grow, build, appoint or promote an Officer), and every clock runs a segment more. Peaceful Rest at home is free; Work and the town's Lifestyles aren't there.
 12. **Saving.** The Estate is kept with the run and in the online snapshot.
+
+## Rulings (2026-12-27, the Estate, Quarters phase 4, batch b)
+
+1. **Clocks.** Each running project fills a segment every Term, and one more for every hero on Estate Management that Term; so does the Bank. Several projects can run at once, one of each kind. Starting one is an Estate Management action, and its price is paid then.
+2. **Retainers on projects.** Clear New Land uses its 5 Retainers up: they settle the new plot. The Orchard keeps 3 busy until it's grown, then gives them back. Busy Retainers don't staff buildings.
+3. **Projects:**
+   - Clear New Land (8 Terms, 5 Retainers): one more plot.
+   - Commission a Map (4, a Cartographer): pick a contract's road; advantage against getting Lost on it from then on.
+   - Build a Shrine (6, 1 Holding): name one of the old gods the months are named for. Devotion is open at home, and a hero who takes it there carries the god's favour into the next dungeon: their first failed test from then on is rolled again. (Adapted: the game has no Omen-free d6.)
+   - Host a Feast (2, 100 coin): Influence +2 each in the Estate's town.
+   - Host a Tournament (4, the Training Yard, 200 coin): Limelight of the Estate's tier + 2 each.
+   - Plant an Orchard (12, 3 Retainers for a while): a High quality Flora every month after, kept in the Vault's store.
+   - Send a Spy Abroad (6, a Spy): a great secret about a House or Faction of the Estate's town. It's worth three ordinary ones in the Noble Quarter or to the fence, or it ends a rival's claim.
+   - Raise the Walls (10, 2 Holdings): Estate Defense +4.
+4. **Building upgrades.** Up to twice a building, a Holding and an Estate Management Term each, and one fixed upgrade each (Adapted: not the holder's choice): the Granary 1 more Retainer and 50 more Camp Supplies, the Abbey 1 more Retainer, the Bank's clock 2 Terms shorter, the Market Hall 10 more rent (Adapted: +50 would swamp the rent), the Herb Garden 1 more a Term, the Watchtower and the Barracks Defense +1. The rest have none.
+5. **Season Events.** A d8 at each month's turn (Adapted, as before: a season every month). The Estate catches up in calendar order, so a month's event lands on that month's rent.
+   - 1, Raid: d20 + Estate Defense against 15. On a failure, 1d4 Retainers and half the Treasury, unless there's a Vault. (A Raid fought in the yard can come later.)
+   - 2, Blight: no rent that month, and nothing from the Granary, unless the Sage turns it aside.
+   - 3, the Tax Collector: 50 coin x the tier, or 2 Influence, waiting at the Steward. Unpaid at the next month's turn, the House takes it from the Treasury and keeps what's still owed out of the rent. (Adapted: not a debt like an Advance, which would set Collectors on the roads.)
+   - 4, Restless Spirits: one working building shuts until someone lays them to rest with a Term of Estate Management, unless the Sage turns it aside.
+   - 5, Refugees: 1d6, taken in or turned away at the Steward; with nobody home by the next month's turn, the Steward takes in as many as the land holds.
+   - 6, a Rival: unless the Spy finds leverage, the rent is halved until it's settled: 3 Influence, a great secret, or a duel with the lord's champion in the lane below the house (who yields at half their health, as in the Arena). (Adapted: the wiki gives no cost for leaving it.)
+   - 7, Good Harvest: double rent that month.
+   - 8, Festival: 1d4 Retainers, and Limelight +1 each when you're next home.
+6. **The Sage and the Spy.** A d6 equal to or under their level: the Sage turns aside Blight and Restless Spirits, the Spy a Rival, and at each season's turn (every 3 months) the Spy sends an ordinary secret, to use in the Estate's town.
+7. **Legacy Points** for growing the Estate and for projects wait for Legacy (phase 5).
 
 ## Stages
 
@@ -1128,6 +1154,6 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - Mounts: saddles and other gear, mounted foes, flying on a pegasus (it's a fast horse for now), Equine Shifter or centaur riders, and horses in dungeons (left out on purpose).
 - Rituals: Disenchant Magic Item (no magic items yet), finding ritual books as treasure, and copying rituals into books or onto scrolls. The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose). The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
-- Town: Quarters between Terms, Promotions at Work, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Standing lost for working against a Faction other than its own job, a named faith for the Temple, Crafting on a favour. The Quarters roadmap: a city in the Goathorns with its Districts (phase 2), Holdings (3, in), the Estate (4: batch a in; clocks, projects, building upgrades and Season Events in batch b), Legacy (5). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling. Holdings still to come: the Skiff Mod, Steam Engine, Herbalist and Scrying Tables, Food Barrels, Passenger Car and Weather Gear, the Workshop Wagon, convoys, and haggling over a Holding.
+- Town: Quarters between Terms, Promotions at Work, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Standing lost for working against a Faction other than its own job, a named faith for the Temple, Crafting on a favour. The Quarters roadmap: a city in the Goathorns with its Districts (phase 2), Holdings (3, in), the Estate (4, in), Legacy (5). Estate Raids fought in the yard wait. Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling. Holdings still to come: the Skiff Mod, Steam Engine, Herbalist and Scrying Tables, Food Barrels, Passenger Car and Weather Gear, the Workshop Wagon, convoys, and haggling over a Holding.
 - The Journey (being rebuilt in phases, see its Rulings): the seven biomes no road crosses yet, House standing beyond the grudge, and things marked stolen for a patrol's search. Also the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf and the Treant, a Gatestorm's monster from another Rive, a Negotiator recruiting travellers as crew, Officers who are Followers, upgrades and Convoys.
 - Balance (2026-12-21): an AI party of four wins 10 runs of the endless dungeon in 12. The barrow (2026-12-22, starting at Tension 40) is easier: 12 in 12, and 11 in 12 if they arrive late (Tension 60, a patrol due). Fernhollow's cellar too: 8 in 8, and 4 in 4 late. Every loss in the endless dungeon is in the last node. Small samples, the same seed can end differently, and an AI party isn't a player.

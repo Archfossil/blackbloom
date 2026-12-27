@@ -787,6 +787,12 @@ func hero_test(who: int, skill: String, dc: int, adv := false, dis := false) -> 
 		result = _shut(_lucky(who, nat, nat + roll_bonus(Run.party[who].data, skill), dc), dc)
 		if not result[0]:
 			Luck.gain(Run.party[who], Run.party[who].data, 1, rng, "Seize the Day")
+	if not result[0] and dc > 0 and String(Run.party[who].get("favour_live", "")) != "":
+		var god := String(Run.party[who].favour_live)
+		Run.party[who].erase("favour_live")
+		_open("%s: %s, by the favour of %s" % [Run.party[who].data.name, skill, god])
+		nat = _d20(false)
+		result = _shut(_lucky(who, nat, nat + roll_bonus(Run.party[who].data, skill), dc), dc)
 	if not result[0] and dc > 0 and nat != 1:
 		result = _omen(who, skill, int(result[1]), dc)
 	if not result[0] and dc > 0 and Heritage.trait_in(Run.party[who].data, "Lucky Break") and not Run.party[who].has("lucky_break"):

@@ -38,7 +38,7 @@ const PARTS := {
 	"mountain": ["_test_mountain_rules", "_test_mountain_cards"],
 	"mine": ["_test_mine_chart", "_test_mine_level", "_test_breach"],
 	"holdings": ["_test_holdings", "_test_wagon_upgrades"],
-	"estate": ["_test_estate"],
+	"estate": ["_test_estate", "_test_estate_b"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -12668,6 +12668,163 @@ func _test_estate() -> void:
 	Run.load_net_snapshot(snap)
 	check(Run.estate.town == kept.town and int(Run.estate.tier) == 1 and Run.estate.vault.size() == 1, "the Estate is in the net snapshot")
 	Run.estate = {}
+	main.queue_free()
+	await ticks(2)
+
+
+func _test_estate_b() -> void:
+	section("The Estate's clocks, projects, upgrades and Season Events")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 43, true)
+	while main._level == null or not main._level.ready_to_play:
+		await ticks(1)
+	Run.add_influence(0, Estate.GRANT_INFLUENCE, "Thornwick")
+	Run.holdings = Estate.FOUND_HOLDINGS
+	Run.found_estate(4)
+	var e: Dictionary = Run.estate
+	e.tier = 2
+	e.retainers = 20
+	for id: String in ["granary", "watchtower", "vault", "herb_garden"]:
+		e.buildings.append({"id": id, "upgrades": 0})
+	# Upgrades.
+	Run.holdings = 2
+	var defense := Estate.defense(e)
+	main._live(0, {"id": "estate", "act": "upgrade", "what": "watchtower", "label": ""})
+	check(Estate.ups(e, "watchtower") == 1 and Estate.defense(e) == defense + 1 and Run.holdings == 1, "an upgraded Watchtower: Defense +1, for a Holding")
+	check(Estate.cant_upgrade(e, "vault", 5) != "", "a Vault has nothing to upgrade")
+	main._live(0, {"id": "estate", "act": "upgrade", "what": "herb_garden", "label": ""})
+	var herbs := int(e.herbs)
+	Run._estate_term(int(e.term) + 1)
+	check(int(e.herbs) == herbs + 2, "an upgraded Herb Garden grows two a Term")
+	# Projects.
+	Run.holdings = 2
+	var hands := int(e.retainers)
+	main._live(0, {"id": "estate", "act": "project", "what": "walls", "label": "raising the walls"})
+	check(Estate.running(e, "walls") and Run.holdings == 0, "raising the walls: 2 Holdings, and a clock starts")
+	defense = Estate.defense(e)
+	Run.clocks_turn(Estate.project_segments("walls"))
+	check(e.walls and Estate.defense(e) == defense + Estate.WALLS and not Estate.running(e, "walls"), "the clock fills: the walls are up, Defense +4")
+	Run.start_project("clear_land")
+	check(int(e.retainers) == hands - 5, "clearing land uses 5 Retainers up")
+	var slots := Estate.slots(e)
+	Run.clocks_turn(8)
+	check(Estate.slots(e) == slots + 1, "and gives another plot")
+	Run.start_project("orchard")
+	check(int(e.tied) == 3 and Estate.free_hands(e) == int(e.retainers) - 3 - 5, "the Orchard ties 3 Retainers up (5 more staff the buildings)")
+	Run.clocks_turn(12)
+	check(e.orchard and int(e.tied) == 0, "and gives them back when it's grown")
+	var kept: int = e.vault.size()
+	Run._estate_month(int(e.month) + 1)
+	check(e.vault.size() == kept + 1 and e.vault[-1].get("quality", "") == "High", "a grown Orchard: a High Flora every month")
+	var inf := Run.influence_of(0, "Thornwick")
+	Run.coins = 500
+	Run.start_project("feast")
+	Run.clocks_turn(2)
+	check(Run.influence_of(0, "Thornwick") == inf + Estate.FEAST_INFLUENCE and Run.coins == 400, "a Feast: 100 coin, Influence +2 each")
+	var spy := Run.crew.recruit("sellsword")
+	Run.crew.assign(spy, "Spy")
+	check(Estate.cant_start(e, "spy", 0, 0, Run.officer_level("Spy")) == "", "a Spy can be sent abroad")
+	Run.start_project("spy")
+	Run.clocks_turn(6)
+	var great := Run.secrets.filter(func(s: Dictionary) -> bool: return s.get("great", false))
+	check(great.size() == 1 and great[0].town == "Thornwick", "and comes home with a great secret")
+	Run.start_project("map", "fernhollow")
+	Run.clocks_turn(4)
+	check("fernhollow" in e.maps, "a map of the road to Fernhollow")
+	Run.start_project("shrine", "Azrey")
+	Run.clocks_turn(6)
+	check(e.shrine == "Azrey" and "devotion" in Estate.home_life(e), "a Shrine to Azrey: Devotion at home")
+	# The Shrine's favour.
+	Run.party[0].favour = "Azrey"
+	Run.answer_call()
+	check(String(Run.party[0].get("favour_live", "")) == "Azrey" and not Run.party[0].has("favour"), "the favour goes into the dungeon")
+	main._dice.hero_test(0, "STR (Athletics)", 99)
+	check(not Run.party[0].has("favour_live"), "and the first failed test there is rolled again, once")
+	# Season Events.
+	var rng := RandomNumberGenerator.new()
+	e.treasury = 100
+	e.retainers = 20
+	var built: Array = e.buildings
+	e.buildings = [{"id": "vault", "upgrades": 0}]
+	e.walls = false
+	e.tier = 0
+	var before := int(e.retainers)
+	for k in 40:  # Defense 1 now: a raid gets through sooner or later
+		if int(e.retainers) < before:
+			break
+		Run._season_event(int(e.month), "Test", rng, 1)
+	check(int(e.retainers) < before and int(e.treasury) == 100, "a raid that gets through takes Retainers, but can't touch a Treasury in the Vault")
+	e.buildings = [] as Array
+	e.retainers = 20
+	before = int(e.retainers)
+	for k in 40:
+		if int(e.retainers) < before:
+			break
+		Run._season_event(int(e.month), "Test", rng, 1)
+	check(int(e.treasury) == 50, "without a Vault it takes half the Treasury")
+	e.treasury = 100
+	e.buildings = built
+	e.walls = true
+	e.tier = 2
+	Run._season_event(int(e.month) + 1, "Test", rng, 3)
+	check(e.matters.size() == 1 and e.matters[0].kind == "tax", "the tax collector waits at the Steward")
+	e.treasury = 10
+	Run._settle_matters("Test")
+	check(int(e.treasury) == 0 and int(e.tax_owed) == Estate.TAX_PER_TIER * 3 - 10 and e.matters.is_empty(), "unpaid by the month's turn: the Treasury pays, the rent owes the rest")
+	e.tax_owed = 0
+	e.retainers = 10
+	Run._season_event(int(e.month), "Test", rng, 5)
+	var count := int(e.matters[0].count)
+	Run._settle_matters("Test")
+	check(int(e.retainers) == 10 + count, "refugees nobody turned away: the Steward takes them in")
+	var steward := Run.crew.recruit("sellsword")
+	Run.crew.assign(steward, "Steward")
+	e.rival = false
+	Run._season_event(int(e.month), "Test", rng, 6)
+	var full := Estate.income(e, Run.officer_level("Steward"))
+	if not e.rival:
+		e.rival = true  # the Spy found leverage: make one up
+	var t0 := int(e.treasury)
+	Run._estate_term(int(e.term) + 1)
+	var half := full / 2
+	check(int(e.treasury) - t0 == half - Estate.house_share(half, Run.officer_level("Steward")), "a rival halves the rent")
+	Run.add_influence(0, Estate.RIVAL_INFLUENCE, "Thornwick")
+	main.enter_estate()
+	while not (main._level is EstateLevel) or not main._level.ready_to_play:
+		await ticks(1)
+	main.resume()
+	main._estate_hall()
+	await ticks(1)
+	var settle: int = main._pause_menu.buttons.find_custom(func(b: Array) -> bool: return String(b[0]).begins_with("Settle it through friends"))
+	check(settle >= 0, "the Steward offers to settle it")
+	if settle >= 0:
+		main._pause_menu.buttons[settle][1].call()
+		await ticks(2)
+	check(not e.rival, "3 Influence settles the rival")
+	main.resume()
+	e.rival = true
+	main._rival_duel()
+	await ticks(2)
+	check(main._level.bout != null, "or a duel with their champion, in the lane")
+	main._duel_over(main._level.player.fighter, true)
+	check(not e.rival, "won, and the claim is dropped")
+	main.resume()
+	e.haunted = ""
+	Run._season_event(int(e.month), "Test", rng, 4)
+	var shut := String(e.haunted)
+	check(shut != "" and not shut in Estate.working(e), "restless spirits shut a building")
+	main._live(0, {"id": "estate", "act": "spirits", "label": ""})
+	check(e.haunted == "" and shut in Estate.working(e), "and a Term of Estate Management lays them to rest")
+	Run._season_event(int(e.month) + 1, "Test", rng, 2)
+	var t1 := int(e.treasury)
+	var blighted := int(e.blight)
+	Run._estate_term(blighted * Calendar.MONTH_DAYS / Lifestyles.DAYS)
+	check(int(e.treasury) == t1, "blight: no rent that month")
+	Run.estate = {}
+	Run.secrets.clear()
 	main.queue_free()
 	await ticks(2)
 

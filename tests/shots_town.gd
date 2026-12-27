@@ -239,6 +239,24 @@ func _estate() -> void:
 	main._pick_life(0)
 	await wait(0.3)
 	await shot("%02d_estate_management" % n)
+	n += 1
+	main.resume()
+	# Batch b: what's waiting at the Steward, a project under way, and a rival's champion in the lane.
+	Run.estate.matters = [{"kind": "tax", "amount": 100}, {"kind": "refugees", "count": 3}]
+	Run.estate.rival = true
+	Run.estate.haunted = "granary"
+	Run.start_project("walls")
+	Run.estate.projects[0].filled = 4
+	main._estate_hall()
+	await wait(0.3)
+	await shot("%02d_steward_matters" % n)
+	n += 1
+	main.resume()
+	main._rival_duel()
+	for k in 3:
+		await wait(1.2)
+		await shot("%02d_duel_%d" % [n, k])
+		n += 1
 
 
 ## The lead 6 m off a wagon's side, facing it.

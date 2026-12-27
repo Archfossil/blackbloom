@@ -141,3 +141,21 @@ func air() -> String:
 ## Back to town, not out on the road.
 func travel_on() -> void:
 	landmark_requested.emit("estate_leave", player.fighter if player else null)
+
+
+## A rival's champion: a duel in the lane, as in the Arena's ring (TownLevel.start_bout), the others
+## watching from further down. It ends in landmark "bout_won" or "bout_lost".
+func start_bout(hero: Fighter) -> Pack:
+	var node: MapTile = tiles[0].node
+	var at := func(local: Vector3) -> Vector3: return _ground(node.global_transform * local)
+	hero.global_position = at.call(Vector3(0, 0, 8.0))
+	for other in heroes:
+		if other != hero and other.is_up():
+			other.global_position = at.call(Vector3(_rng.randf_range(-1.2, 1.2), 0, _rng.randf_range(12.0, 13.5)))
+	var ids: Array[String] = ["pit_fighter"]
+	bout = _make_pack("arena", ids, [at.call(Vector3(0, 0, 3.0))])
+	bout.bout = true
+	bout_hero = hero
+	bout.begin_duel(hero)
+	Events.say("The neighbour's champion steps into the lane. %s draws." % hero.display_name, Color("d8b65a"))
+	return bout

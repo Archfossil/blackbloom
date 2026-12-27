@@ -415,6 +415,10 @@ func left_town() -> void:
 func answer_call() -> float:
 	var dread := called
 	called = 0.0
+	for member in party:
+		if String(member.get("favour", "")) != "":
+			member.favour_live = member.favour  # the Shrine's god goes in with them
+			member.erase("favour")
 	if dread > 0.0:
 		for member in party:
 			if member.alive and not member.lost:
@@ -1250,25 +1254,62 @@ func add_retainers(count: int) -> int:
 func run_estate() -> void:
 	if estate.is_empty():
 		return
-	while int(estate.term) < term_now():
-		estate.term = int(estate.term) + 1
-		_estate_term(int(estate.term))
-	while int(estate.month) < month_now():
-		estate.month = int(estate.month) + 1
-		_estate_month(int(estate.month))
+	# In the calendar's order, a month's turn before the Term that starts on the same day.
+	while int(estate.term) < term_now() or int(estate.month) < month_now():
+		var term_day := (int(estate.term) + 1) * Lifestyles.DAYS
+		var month_day := (int(estate.month) + 1) * Calendar.MONTH_DAYS
+		if int(estate.month) < month_now() and (month_day <= term_day or int(estate.term) >= term_now()):
+			estate.month = int(estate.month) + 1
+			_estate_month(int(estate.month))
+		else:
+			estate.term = int(estate.term) + 1
+			_estate_term(int(estate.term))
 
 
 func _estate_term(term: int) -> void:
 	var steward := officer_level("Steward")
 	var gross := Estate.income(estate, steward)
+	var month := term * Lifestyles.DAYS / Calendar.MONTH_DAYS
+	var why := ""
+	if month == int(estate.get("blight", -1)):
+		gross = 0
+		why = "the blight"
+	elif month == int(estate.get("harvest", -1)):
+		gross *= 2
+		why = "a good harvest: double"
+	if estate.get("rival", false) and gross > 0:
+		gross /= 2
+		why = "halved while a rival disputes the claim"
 	if gross > 0:
 		var share := Estate.house_share(gross, steward)
-		estate.treasury = int(estate.treasury) + gross - share
-		_estate_news("Term %d: the Steward collects %d coin of rent, and the House takes %d." % [term + 1, gross, share])
+		var net := gross - share
+		var owed := mini(int(estate.get("tax_owed", 0)), net)
+		estate.tax_owed = int(estate.get("tax_owed", 0)) - owed
+		estate.treasury = int(estate.treasury) + net - owed
+		_estate_news("Term %d: the Steward collects %d coin of rent%s, and the House takes %d%s." % [term + 1, gross, " (%s)" % why if why else "",
+			share, " and %d more of the tax still owed" % owed if owed > 0 else ""])
+	elif why == "the blight" and steward >= 0:
+		_estate_news("Term %d: the fields are blighted, and there's no rent." % (term + 1))
 	if Estate.has(estate, "herb_garden"):
-		estate.herbs = int(estate.get("herbs", 0)) + 1
-	if Estate.has(estate, "bank"):
-		bank_turns(1)
+		estate.herbs = int(estate.get("herbs", 0)) + 1 + Estate.ups(estate, "herb_garden")
+	clocks_turn(1)
+
+
+## Every running clock on the Estate, n segments on: the Bank's, and each project's.
+func clocks_turn(n: int) -> void:
+	bank_turns(n)
+	var done: Array = []
+	for p: Dictionary in estate.get("projects", []):
+		p.filled = int(p.filled) + n
+		if int(p.filled) >= Estate.project_segments(p.id):
+			done.append(p)
+	for p: Dictionary in done:
+		estate.projects.erase(p)
+		_project_done(p)
+
+
+func bank_segments() -> int:
+	return Estate.BANK_SEGMENTS - Estate.BANK_SHORTER * Estate.ups(estate, "bank")
 
 
 ## The Bank's clock: n segments. It pays when it fills, and starts again.
@@ -1276,10 +1317,77 @@ func bank_turns(n: int) -> void:
 	if not Estate.has(estate, "bank"):
 		return
 	estate.bank = int(estate.bank) + n
-	while int(estate.bank) >= Estate.BANK_SEGMENTS:
-		estate.bank = int(estate.bank) - Estate.BANK_SEGMENTS
+	while int(estate.bank) >= bank_segments():
+		estate.bank = int(estate.bank) - bank_segments()
 		estate.treasury = int(estate.treasury) + Estate.BANK_PAYS
 		_estate_news("The Bank's clock fills: %d coin to the Treasury." % Estate.BANK_PAYS)
+
+
+## A project begun: its price paid, its Retainers used or tied up. arg: the map's road, the shrine's god.
+func start_project(id: String, arg := "") -> void:
+	var p: Dictionary = Estate.PROJECTS[id]
+	spend_holdings(int(p.get("holdings", 0)))
+	coins -= int(p.get("coin", 0))
+	var hands := int(p.get("retainers", 0))
+	if p.get("used", false):
+		estate.retainers = int(estate.retainers) - hands
+	else:
+		estate.tied = int(estate.get("tied", 0)) + hands
+	estate.projects.append({"id": id, "filled": 0, "arg": arg})
+
+
+func _project_done(p: Dictionary) -> void:
+	var name: String = Estate.PROJECTS[p.id].name
+	match String(p.id):
+		"clear_land":
+			estate.extra_slots = int(estate.get("extra_slots", 0)) + 1
+			_estate_news("%s is done: there's a new plot to build on." % name)
+		"map":
+			estate.maps.append(p.arg)
+			_estate_news("The Cartographer's map of the road to %s is finished: you won't easily get Lost on it again." % CONTRACTS[p.arg].name)
+		"shrine":
+			estate.shrine = p.arg
+			_estate_news("The Shrine to %s is raised. Pray there in a Term at home, and carry the god's favour into the next dungeon." % p.arg)
+		"feast":
+			for i in party.size():
+				if party[i].alive and not party[i].lost and party[i].data.has("sheet"):
+					add_influence(i, Estate.FEAST_INFLUENCE, estate.town)
+			_estate_news("The Feast: half of %s comes, and talks about it for weeks. Influence +%d each there." % [estate.town, Estate.FEAST_INFLUENCE])
+		"tournament":
+			var fame := int(estate.tier) + 1 + Estate.TOURNEY_LIMELIGHT
+			for i in party.size():
+				if party[i].alive and not party[i].lost and party[i].data.has("sheet"):
+					set_limelight(i, limelight_of(i) + fame)
+			_estate_news("The Tournament: banners, jousts and a crowd. Limelight +%d each." % fame)
+		"orchard":
+			estate.orchard = true
+			estate.tied = maxi(int(estate.get("tied", 0)) - int(Estate.PROJECTS.orchard.retainers), 0)
+			_estate_news("The Orchard is grown, and its Retainers go back to the other work.")
+		"spy":
+			secrets.append({"town": estate.town, "text": _secret_text(Estate.GREAT_SECRETS, hash([seed_value, "spy", estate.term])), "great": true})
+			_estate_news("The Spy comes home with a great secret. It's worth three of any other, or it ends a rival's claim.")
+		"walls":
+			estate.walls = true
+			_estate_news("The walls are up: Estate Defense +%d." % Estate.WALLS)
+
+
+## A secret about a House or Faction of the Estate's town.
+func _secret_text(pool: Array[String], seed_from: int) -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_from
+	var about: Array = []
+	for key: String in CONTRACTS:
+		if str(CONTRACTS[key].get("town", "")) == estate.town:
+			for b: String in CONTRACTS[key].get("buyers", []):
+				if not Factions.display_name(b) in about:
+					about.append(Factions.display_name(b))
+	var house := str(Towns.DATA.get(estate.town, {}).get("house", ""))
+	if house:
+		about.append("House " + house)
+	if about.is_empty():
+		about.append("The House that rules %s" % estate.town)
+	var who: String = about[rng.randi_range(0, about.size() - 1)]
+	return pool[rng.randi_range(0, pool.size() - 1)] % (who.left(1).to_upper() + who.substr(1))
 
 
 func _estate_month(month: int) -> void:
@@ -1287,15 +1395,108 @@ func _estate_month(month: int) -> void:
 	rng.seed = hash([seed_value, "estate", month])
 	var season := Estate.season(month)
 	var month_name: String = Calendar.MONTHS[month % Calendar.MONTHS.size()]
-	if Estate.has(estate, "granary"):
-		estate.stores = int(estate.stores) + Estate.GRANARY_SUPPLIES
-		_estate_news("%s: the Granary puts by %d Camp Supplies." % [month_name, Estate.GRANARY_SUPPLIES])
+	_settle_matters(month_name)
+	_season_event(month, month_name, rng)
+	if Estate.has(estate, "granary") and month != int(estate.get("blight", -1)):
+		var put := Estate.GRANARY_SUPPLIES + Estate.GRANARY_MORE * Estate.ups(estate, "granary")
+		estate.stores = int(estate.stores) + put
+		_estate_news("%s: the Granary puts by %d Camp Supplies." % [month_name, put])
 	for id: String in ["granary", "abbey"]:
-		if Estate.has(estate, id) and season in (Estate.GRANARY_SEASONS if id == "granary" else Estate.ABBEY_SEASONS):
-			var came := add_retainers(rng.randi_range(1, Estate.RETAINER_GIFT))
+		if Estate.has(estate, id) and season in (Estate.GRANARY_SEASONS if id == "granary" else Estate.ABBEY_SEASONS) \
+				and not (id == "granary" and month == int(estate.get("blight", -1))):
+			var came := add_retainers(rng.randi_range(1, Estate.RETAINER_GIFT) + Estate.ups(estate, id))
 			if came > 0:
 				_estate_news("%s: %d %s to the %s%s, and stay%s as Retainers." % [month_name, came, "people come" if came > 1 else "person comes",
 					Estate.BUILDINGS[id].name, " for the surplus" if id == "granary" else " seeking refuge", "" if came > 1 else "s"])
+	if estate.get("orchard", false):
+		vault_or_stores(Items.treasure(["a basket of orchard fruit", "Flora", "High"]))
+		_estate_news("%s: the Orchard gives a High quality Flora, kept for you." % month_name)
+	var spy := officer_level("Spy")
+	if month % 3 == 0 and spy > 0 and rng.randi_range(1, 6) <= spy:
+		secrets.append({"town": estate.town, "text": _secret_text(Lifestyles.SECRETS, hash([seed_value, "spy season", month]))})
+		_estate_news("%s: the Spy sends word of a secret, to use in %s." % [month_name, estate.town])
+
+
+## Kept for you at the Estate: in the Vault, or with the stores if there isn't one.
+func vault_or_stores(item: Dictionary) -> void:
+	estate.vault.append(item)
+
+
+## A matter left waiting through a whole month: the House takes its tax from the Treasury (and the
+## rent, for what's left), and the Steward takes the refugees in.
+func _settle_matters(month_name: String) -> void:
+	for m: Dictionary in estate.get("matters", []).duplicate():
+		match String(m.kind):
+			"tax":
+				var took := mini(int(estate.treasury), int(m.amount))
+				estate.treasury = int(estate.treasury) - took
+				estate.tax_owed = int(estate.get("tax_owed", 0)) + int(m.amount) - took
+				_estate_news("%s: nobody paid the tax, so the House takes %d from the Treasury%s." % [month_name, took,
+					", and will keep %d more out of the rent" % (int(m.amount) - took) if int(m.amount) > took else ""])
+			"refugees":
+				var came := add_retainers(int(m.count))
+				_estate_news("%s: with nobody home to say otherwise, the Steward takes in %d of the refugees." % [month_name, came])
+		estate.matters.erase(m)
+
+
+## A d8 at the month's turn. The Sage turns aside Blight and Restless Spirits, and the Spy a Rival, on a d6
+## equal to or under their level.
+## kind: the d8's face, or 0 to roll it.
+func _season_event(month: int, month_name: String, rng: RandomNumberGenerator, kind := 0) -> void:
+	var sage := officer_level("Sage")
+	var spy := officer_level("Spy")
+	match kind if kind > 0 else rng.randi_range(1, 8):
+		1:
+			var roll := rng.randi_range(1, 20)
+			var total := roll + Estate.defense(estate)
+			if total >= Estate.RAID_DC:
+				_estate_news("%s: raiders come over the fields, and are seen off (%d + Defense %d)." % [month_name, roll, Estate.defense(estate)])
+			else:
+				var lost := mini(rng.randi_range(1, Estate.RAID_LOSS), int(estate.retainers))
+				estate.retainers = int(estate.retainers) - lost
+				var taken := 0 if Estate.has(estate, "vault") else int(estate.treasury) / 2
+				estate.treasury = int(estate.treasury) - taken
+				_estate_news("%s: a raid (%d + Defense %d, against %d). %d Retainer%s lost%s." % [month_name, roll, Estate.defense(estate), Estate.RAID_DC,
+					lost, "" if lost == 1 else "s", ", and half the Treasury, %d coin" % taken if taken > 0 else ", but the Treasury's safe in the Vault"])
+		2:
+			if sage > 0 and rng.randi_range(1, 6) <= sage:
+				_estate_news("%s: the Sage reads the signs and the fields are turned in time. No blight." % month_name)
+			else:
+				estate.blight = month
+				_estate_news("%s: blight. The fields fail: no rent this month, and nothing from the Granary." % month_name)
+		3:
+			var due := Estate.TAX_PER_TIER * (int(estate.tier) + 1)
+			estate.matters.append({"kind": "tax", "amount": due})
+			_estate_news("%s: the House's tax collector wants %d coin, or %d Influence to forget it. Unpaid by next month, it comes out of the Treasury." % [
+				month_name, due, Estate.TAX_INFLUENCE])
+		4:
+			var work := Estate.working(estate)
+			work.erase("vault")
+			if work.is_empty():
+				_estate_news("%s: something old stirs on the land, finds nothing to haunt, and settles." % month_name)
+			elif sage > 0 and rng.randi_range(1, 6) <= sage:
+				_estate_news("%s: something old stirs on the land, and the Sage speaks it back to sleep." % month_name)
+			else:
+				estate.haunted = work[rng.randi_range(0, work.size() - 1)]
+				_estate_news("%s: restless spirits. Nobody will work in the %s until they're laid to rest, with a Term of Estate Management." % [
+					month_name, Estate.BUILDINGS[estate.haunted].name])
+		5:
+			var count := rng.randi_range(1, Estate.REFUGEES)
+			estate.matters.append({"kind": "refugees", "count": count})
+			_estate_news("%s: %d refugees arrive with nowhere else to go. Take them in or turn them away; if nobody's home, the Steward takes them in." % [month_name, count])
+		6:
+			if spy > 0 and rng.randi_range(1, 6) <= spy:
+				_estate_news("%s: a neighbouring lord disputes your claim, and the Spy finds the leverage to make it go away." % month_name)
+			elif not estate.get("rival", false):
+				estate.rival = true
+				_estate_news("%s: a neighbouring lord disputes your claim. Rent is halved until it's settled: 3 Influence, a great secret, or a duel with their champion." % month_name)
+		7:
+			estate.harvest = month
+			_estate_news("%s: a good harvest. Double rent this month." % month_name)
+		8:
+			var came := add_retainers(rng.randi_range(1, Estate.FESTIVAL_RETAINERS))
+			estate.festival = 1
+			_estate_news("%s: a festival on the land. %d people stay on as Retainers, and there's Limelight for whoever's home." % [month_name, came])
 
 
 func _estate_news(line: String) -> void:
