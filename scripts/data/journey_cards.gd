@@ -181,8 +181,9 @@ const BLOOM_AFFINITIES: Array[String] = ["Void", "Umbra"]
 
 
 ## A road's deck, dealt from its seed: Road Cards and the biome's, no card twice, the debt's own cards left out.
-static func deal(contract: String, rng: RandomNumberGenerator) -> Array[String]:
-	var length: int = LENGTH.get(contract, 3)
+## length: how many cards, or -1 for the contract's own (a board job's is set by its rank).
+static func deal(contract: String, rng: RandomNumberGenerator, cards := -1) -> Array[String]:
+	var length: int = cards if cards > 0 else LENGTH.get(contract, 3)
 	var roads := roundi(length * ROAD_SHARE)
 	var land := String(BIOME.get(contract, "Grasslands"))
 	var road_pool := road_cards(land)

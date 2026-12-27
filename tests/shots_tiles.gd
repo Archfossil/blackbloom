@@ -23,6 +23,15 @@ const VIEWS := {
 }
 const MINE := "res://scenes/tiles/mine/"
 const BREACH := ["breach_drift", "breach"]
+## The board's regions (tools/build_board_tiles.gd): "crypt/<tile>" or "ruin/<tile>", by half-size [x, z].
+## Two views each: from the south door looking in, and from a far corner looking back.
+const REGION_TILES := {
+	"crypt/catacomb": [3, 8], "crypt/statue_hall": [7, 7], "crypt/tomb_row": [6, 8], "crypt/ossuary_pit": [6, 6],
+	"crypt/shroud_chapel": [5, 8], "crypt/chantry": [5, 5], "crypt/heart_stair": [3, 8], "crypt/heart": [7, 7],
+	"ruin/ivy_gallery": [3, 8], "ruin/root_hall": [7, 7], "ruin/tower_drum": [6, 6], "ruin/sunken_court": [8, 8],
+	"ruin/trapdoor_cellar": [5, 6], "ruin/hunters_lodge": [5, 5], "ruin/heart_stair": [3, 8], "ruin/heart": [7, 7],
+}
+const LOOK := {"crypt": "crypt", "ruin": "wildwood"}
 
 var out := ""
 var level: NodeLevel
@@ -32,6 +41,8 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	out = args[0]
 	var wanted: Array = args.slice(1) if args.size() > 1 else VIEWS.keys()
+	if wanted == ["regions"]:
+		wanted = REGION_TILES.keys()
 	for tile_name: String in wanted:
 		var placed: Stitcher.Placed = null
 		for s in 60:
@@ -52,8 +63,9 @@ func _ready() -> void:
 		lamp.light_energy = 0.0
 		lamp.omni_range = 14.0
 		level.add_child(lamp)
-		for i in (VIEWS[tile_name] as Array).size():
-			var view: Array = VIEWS[tile_name][i]
+		var views: Array = VIEWS.get(tile_name, _region_views(tile_name))
+		for i in views.size():
+			var view: Array = views[i]
 			var look: Vector3 = placed.at.basis * (view[1] as Vector3).normalized()
 			hero.global_position = placed.at * (view[0] as Vector3) + Vector3.UP * 0.1
 			hero.velocity = Vector3.ZERO
@@ -63,18 +75,43 @@ func _ready() -> void:
 			lamp.global_position = hero.global_position + Vector3.UP * 3.0
 			lamp.light_energy = 0.0
 			await wait(0.8)
-			await shot("%s_%d" % [tile_name, i + 1])
+			await shot("%s_%d" % [tile_name.replace("/", "_"), i + 1])
 			lamp.light_energy = 2.5
 			await wait(0.2)
-			await shot("%s_%d_lamp" % [tile_name, i + 1])
+			await shot("%s_%d_lamp" % [tile_name.replace("/", "_"), i + 1])
 		level.queue_free()
 		await get_tree().process_frame
 	get_tree().quit()
 
 
+func _region_views(tile_name: String) -> Array:
+	var half: Array = REGION_TILES.get(tile_name, [4, 4])
+	var hx := float(half[0])
+	var hz := float(half[1])
+	return [[Vector3(0, 0, hz - 1.2), Vector3(0, 0, -1)], [Vector3(hx - 1.2, 0, -hz + 1.2), Vector3(-hx, 0, hz).normalized()]]
+
+
 ## A level built from this seed, and the tile in it, if it has one.
 func _find(map_seed: int, tile_name: String) -> Stitcher.Placed:
 	Run.start("warrior", map_seed)
+	if REGION_TILES.has(tile_name):
+		var folder := tile_name.get_slice("/", 0)
+		var look: String = LOOK[folder]
+		if tile_name.ends_with("heart") or tile_name.ends_with("heart_stair"):
+			Run.start_party(HeroKits.companions(), map_seed, "barrow")
+			Run.board_job = {"region": look, "die": 6, "seed": map_seed, "tension": 45.0}
+			level = NodeLevel.open(DungeonMap.job(map_seed, 6, look).nodes[-1])
+		else:
+			level = NodeLevel.new()
+			level.setup({"id": 1, "name": "Shots", "kind": "camp" if tile_name.ends_with("chantry") or tile_name.ends_with("lodge") else "den",
+				"seed": map_seed, "chain": 6, "threat": 2, "race": Board.RACE[look], "shrine": false, "mine": false, "look": look})
+		add_child(level)
+		while not level.ready_to_play:
+			await get_tree().physics_frame
+		for p in level.tiles:
+			if p.path.ends_with(tile_name + ".tscn"):
+				return p
+		return null
 	var mine := ResourceLoader.exists(MINE + tile_name + ".tscn")
 	if tile_name in BREACH:
 		Run.start_party(HeroKits.companions(), map_seed, "workings")

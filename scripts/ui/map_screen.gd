@@ -157,8 +157,8 @@ func _draw() -> void:
 	for i in 40:
 		var p := Vector2(size.x * (1.0 - fmod(i * 0.0371, 0.5) * (0.3 + Tension.value * 0.012)), size.y * fmod(i * 0.618, 1.0))
 		draw_circle(p, 30.0 + fmod(i * 37.0, 60.0) + sin(_t * 0.6 + i) * 6.0, Color(0.33, 0.12, 0.45, 0.035 + Tension.value * 0.0006))
-	Ui.text(self, Vector2(60, 80), Run.CONTRACTS[Run.contract].name if Run.contract else "The Black Bloom", 44, Ui.BONE)
-	Ui.text(self, Vector2(60, 112), "Banish the Bloom. Pay: %d" % Run.CONTRACTS[Run.contract].pay if Run.contract else "Depth %d   Seed %d" % [Run.depth, Run.seed_value], 18, Color(Ui.BONE, 0.5))
+	Ui.text(self, Vector2(60, 80), Run.job_info().name if Run.contract else "The Black Bloom", 44, Ui.BONE)
+	Ui.text(self, Vector2(60, 112), "Banish the Bloom. Pay: %d" % Run.job_info().pay if Run.contract else "Depth %d   Seed %d" % [Run.depth, Run.seed_value], 18, Color(Ui.BONE, 0.5))
 	_draw_status()
 	_draw_crew()
 	for n in Run.map.nodes:

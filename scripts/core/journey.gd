@@ -151,12 +151,13 @@ static func out_to(p_contract: String, seed_value: int) -> Journey:
 	var j := Journey.new()
 	j.contract = p_contract
 	j.rng.seed = hash([seed_value, "road", Run.watch])
-	j.deck.assign(JourneyCards.deal(p_contract, j.rng))
+	var cards := int(Run.job_info().get("cards", -1)) if p_contract == Run.contract else -1
+	j.deck.assign(JourneyCards.deal(p_contract, j.rng, cards))
 	j.time = Run.hour()
 	j.now = j.time
 	j.now_day = Run.day()
 	j.start = str(Run.CONTRACTS[p_contract].get("town", "Town"))
-	j.goal = str(Run.CONTRACTS[p_contract].name)
+	j.goal = str(Run.job_info().name if p_contract == Run.contract else Run.CONTRACTS[p_contract].name)
 	j.supplies = Run.extra_supplies + (SUPPLIES_PER_HERO * Run.party.size() if "supplies" in Run.terms else 0)
 	j.crew += Run.extra_crew + Run.crew.people()  # Soldiers and Followers ride with the wagon too
 	j.load_wagon()

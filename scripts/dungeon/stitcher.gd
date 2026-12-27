@@ -34,6 +34,26 @@ const MINE_TILES: Array[String] = [
 	"res://scenes/tiles/mine/collapsed.tscn",
 ]
 const MINE_CAMPS: Array[String] = ["res://scenes/tiles/mine/miners_camp.tscn"]
+## The board's regions (tools/build_board_tiles.gd): Harrow's Ford's crypts and Thornwick's overgrown ruins.
+## The first of each is what side passages are made of. The Silver City's jobs use the mine's.
+const CRYPT_TILES: Array[String] = [
+	"res://scenes/tiles/crypt/catacomb.tscn",
+	"res://scenes/tiles/crypt/statue_hall.tscn",
+	"res://scenes/tiles/crypt/tomb_row.tscn",
+	"res://scenes/tiles/crypt/ossuary_pit.tscn",
+	"res://scenes/tiles/crypt/shroud_chapel.tscn",
+]
+const CRYPT_CAMPS: Array[String] = ["res://scenes/tiles/crypt/chantry.tscn"]
+const RUIN_TILES: Array[String] = [
+	"res://scenes/tiles/ruin/ivy_gallery.tscn",
+	"res://scenes/tiles/ruin/root_hall.tscn",
+	"res://scenes/tiles/ruin/tower_drum.tscn",
+	"res://scenes/tiles/ruin/sunken_court.tscn",
+	"res://scenes/tiles/ruin/trapdoor_cellar.tscn",
+]
+const RUIN_CAMPS: Array[String] = ["res://scenes/tiles/ruin/hunters_lodge.tscn"]
+## A look's tiles and camps: [tiles, camps].
+const LOOKS := {"crypt": [CRYPT_TILES, CRYPT_CAMPS], "wildwood": [RUIN_TILES, RUIN_CAMPS], "deep": [MINE_TILES, MINE_CAMPS]}
 const BRANCH_CHANCE := 0.55
 const ATTEMPTS := 60
 

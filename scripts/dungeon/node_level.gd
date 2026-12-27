@@ -116,6 +116,8 @@ static func open(node_info: Dictionary) -> NodeLevel:
 			level = CellarLevel.new()
 		"breach":
 			level = BreachLevel.new()
+		"heart":
+			level = HeartLevel.new()
 		_:
 			level = NodeLevel.new()
 	level.setup(node_info)
@@ -203,6 +205,9 @@ func _ready() -> void:
 
 
 func _lay_out() -> Array[Stitcher.Placed]:
+	if Stitcher.LOOKS.has(info.get("look", "")):
+		var set: Array = Stitcher.LOOKS[info.look]
+		return Stitcher.plan(_rng, info.chain, info.kind == "camp", set[0], set[1])
 	if info.get("mine", false):
 		return Stitcher.plan(_rng, info.chain, info.kind == "camp", Stitcher.MINE_TILES, Stitcher.MINE_CAMPS)
 	return Stitcher.plan(_rng, info.chain, info.kind == "camp")
@@ -1713,6 +1718,13 @@ func _send_hunters() -> void:
 
 
 func _hunters() -> Array:
+	if info.has("look") and Enemies.BY_RACE.has(info.race):
+		var pool: Array = Enemies.BY_RACE[info.race]
+		var count := 3 if Tension.tier() == Tension.Tier.IN_BLOOM else 2
+		var ids: Array = []
+		for i in count:
+			ids.append(pool[_rng.randi_range(0, pool.size() - 1)])
+		return [info.race, ids]
 	if info.get("mine", false):
 		return ["workings", ["deep_ghoul", "deep_ghoul"] if Tension.tier() == Tension.Tier.IN_BLOOM else ["deep_ghoul", "taken_miner"]]
 	if Tension.tier() == Tension.Tier.IN_BLOOM:
@@ -2306,7 +2318,7 @@ func _spawn_packs() -> void:
 			continue
 		var race: String = info.race
 		if info.kind == "crossing" and not info.get("mine", false) and _rng.randf() < 0.5:
-			var others := Enemies.BY_RACE.keys().filter(func(r: String) -> bool: return r != info.race and r != "workings")
+			var others := Enemies.WANDERERS.filter(func(r: String) -> bool: return r != info.race)
 			race = others[_rng.randi_range(0, others.size() - 1)]
 		var spend := clampi(budget / 2 + _rng.randi_range(0, 1), 1, 5)
 		if info.kind == "den" and _roomy(room):

@@ -1173,6 +1173,17 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 11. **Unpaid Advances.** After two Terms with an Advance unpaid, the lender repossesses: an unspent Holding first, then the newest upgrade (a Crow's Nest step before the nest itself), then the wagon. Each one taken pays 250 toward the debt.
 12. **Marks.** The moneychanger, wagon yard and wainwright stand a few steps from the Market, outfitter and Workshops marks. (Adapted: placed in code rather than drawn into the town tiles.) The wagon on the road shows its upgrades as plain shapes for now.
 
+## Rulings (2026-12-27, the contract board, Phase 2, batch a)
+
+1. A contract board by the inn in every town, three Banish jobs on it. A job done or failed comes down and a new one goes up; each Term in town, the oldest goes and a new one comes.
+2. The rank die follows the party's average level (d4 at levels 1 and 2, up to d12 from 9): one job below the party's die, one at it, one above. Pay and Limelight from the wiki's Quest Contracts table; the deadline is the town's usual (the trip there and back and a day a rank step, doubled) and never over 30 days.
+3. The client is one of the town's Factions most often, else the town itself, else its Great House, with a name and pronouns of their own. Each opens with one term of their choosing (Supplies, Advance, Time or Salvage) instead of always Supplies.
+4. Four terms only the board's jobs offer: Fame (the Limelight bonus doubles), Standing (a Faction client only: one more Standing each), Influence (2 Influence here each, for 100 less pay) and Good Word (a town or House client only: each hero rises one with the town Faction they stand lowest with).
+5. Each town's region sets the dungeon's look and people: crypts along the river below Harrow's Ford, ruins in the Wolfswood beyond Thornwick, old workings in the Goathorns above the Silver City. The die sets its size (as many places as the die, the heart last), its Tension, its threat and its camps.
+6. The road there is two Journey cards a day of travel the job names: 2 for a d4 or d6, 4 for a d8 or d10, 6 for a d12.
+7. New tiles for the crypts and the ruins, laid out after classic hand-drawn dungeon geomorphs (statue halls, tomb rows, an ossuary pit, a shroud chapel, a tower's spiral drum, a trapdoor cellar), built in our own style. Only the layout ideas were borrowed.
+- **Builds:** one board job at a time, and only with the town's own job not in hand (or settled): the town's job waits, as it was, until the board's is paid or failed. The board's client is reported to at the board. A Nemesis on the bigger dice comes later (batch c), as do Hunt, Retrieve and Survey (batch b). Starting a run from the title's "Work from the board" picks a town and opens its board.
+
 ## Not in yet
 
 - Elite sections that need a monster not in the game yet.

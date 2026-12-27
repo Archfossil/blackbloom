@@ -56,6 +56,7 @@ var _seating: PlayersScreen
 var _shrine_menu: MenuScreen
 var _kneeling: Fighter
 var _contract := ""
+var _to_board := false  ## the run began from the title's "Work from the board": open the board on arrival
 ## Heroes the players have chosen so far, in seat order.
 var _chosen: Array[CharacterSheet] = []
 ## How many heroes go down: the players' own, and companions to make up the rest. 1 is solo.
@@ -130,6 +131,7 @@ func show_title() -> void:
 		["The Harrow Barrow", take_contract.bind("barrow")],
 		["Fernhollow", take_contract.bind("fernhollow")],
 		["The Silver City", take_contract.bind("workings")],
+		["Work from the board", _board_towns, "Start in a town of your choosing and pick from its contract board: Banish jobs of every rank, made fresh each run."],
 		["The endless dungeon", take_contract.bind("")],
 		["How to play", func() -> void:
 			_clear()
@@ -329,9 +331,21 @@ func _on_guests_changed() -> void:
 		_fit_split()
 
 
-func take_contract(contract: String) -> void:
+func take_contract(contract: String, board := false) -> void:
 	_contract = contract
+	_to_board = board
 	choose_hero()
+
+
+## The title's board: which town to start in.
+func _board_towns() -> void:
+	_clear()
+	var entries: Array = []
+	for key: String in Run.CONTRACTS:
+		if Run.has_town(key):
+			entries.append(["%s (%s)" % [Run.CONTRACTS[key].town, Board.REGION_NAME[Board.REGION.get(key, "crypt")]], take_contract.bind(key, true)])
+	entries.append(["Back", show_title])
+	_ui.add_child(MenuScreen.create("Work from the board", ["Every town has a contract board by its inn. The jobs on it are made fresh each run, ranked d4 to d12 by how deep they go."] as Array[String], entries, show_title))
 
 
 ## Who takes a seat, and on what. Two or more share the screen.
@@ -1019,7 +1033,7 @@ func _leave_shrine() -> void:
 func _on_node_finished(secured: bool, id: int) -> void:
 	if secured:
 		DungeonMap.secure(Run.map.nodes[id])
-		if str(Run.map.nodes[id].race) in ["undead", "orc", "workings"] or Run.map.nodes[id].kind in CONTRACT_ENDS:
+		if str(Run.map.nodes[id].race) in ["undead", "orc", "workings", "crypt", "wildwood"] or Run.map.nodes[id].kind in CONTRACT_ENDS:
 			Run.crew.moved("banished")  # undead and Bloomspawn put down
 	else:
 		Run.map.nodes[id].status = DungeonMap.Status.BYPASSED
@@ -1038,12 +1052,12 @@ func _on_node_finished(secured: bool, id: int) -> void:
 	show_map.call_deferred()
 
 
-const CONTRACT_ENDS: Array[String] = ["barrow", "cellar", "breach"]
+const CONTRACT_ENDS: Array[String] = ["barrow", "cellar", "breach", "heart"]
 
 
 ## Job done: the pay, the steward's cut, then selling the rest.
 func _paid() -> void:
-	var pay: int = Run.CONTRACTS[Run.contract].pay
+	var pay: int = Run.job_info().pay
 	Run.coins += pay
 	Run.crew.moved("job_done")
 	Run.crew.moved("payday")
@@ -4491,9 +4505,13 @@ func _start_in_town() -> void:
 		if seen:
 			seen.store_string("1")
 	enter_town()
+	if _to_board:
+		_to_board = false
+		_board.call_deferred()
 
 
 func enter_town() -> void:
+	_board_tidy()
 	_clear()
 	_mouse(true)
 	var level := TownLevel.open_town(Run.CONTRACTS[Run.contract].town)
@@ -4783,7 +4801,14 @@ func _on_town_place(what: String, _hero: Fighter) -> void:
 		"den":
 			_den()
 		"steward":
-			_steward()
+			_board_tidy()
+			if not Run.board_job.is_empty():
+				_tell(Run.CONTRACTS[Run.contract].client_name, ["\"You've work from the board, I hear. Come and see me when that's done.\"",
+					"That job is %s's: report to %s at the board." % [Run.job_info().client_name, Run.job_info().him]] as Array[String])
+			else:
+				_steward()
+		"board":
+			_board()
 		"outfitter":
 			_outfitter()
 		"healer":
@@ -4823,12 +4848,12 @@ func _on_town_place(what: String, _hero: Fighter) -> void:
 
 
 func _client() -> String:
-	return Run.CONTRACTS[Run.contract].client_name
+	return Run.job_info().client_name
 
 
 ## The contract's own words for something: see Run.CONTRACTS.
 func _job(key: String) -> String:
-	return Run.CONTRACTS[Run.contract][key]
+	return Run.job_info()[key]
 
 
 func _cap(text: String) -> String:
@@ -4869,7 +4894,8 @@ func _steward() -> void:
 				lines.append("Your own wagon stays with you.")
 			else:
 				lines.append("The wagon goes back to %s.%s" % [_client(), " Mending it comes out of the pay: %d." % repair if repair > 0 else ""])
-			lines.append_array(_client_standing(1))
+			lines.append_array(_client_standing(2 if "standing" in Run.terms else 1))
+			lines.append_array(Run.board_rewards())
 			lines.append_array(_miners_brought_up())
 			if lent > 0:
 				lines.append("So does what the carter who answered your signal fire is owed: %d of that." % lent)
@@ -4918,7 +4944,7 @@ func _debt_lines(lines: Array[String]) -> void:
 	var owed := Run.debt(Run.contract)
 	if owed > 0:
 		lines.append("You can't pay all of the Advance: you owe %d more. Until it's paid, your name in %s is worth nothing%s, and collectors will find you on the road." % [
-			owed, _job("town"), ", %s won't deal with you anywhere" % Run.buyer_name(Run.CONTRACTS[Run.contract].client) if Run.CONTRACTS[Run.contract].client else ""])
+			owed, _job("town"), ", %s won't deal with you anywhere" % Run.buyer_name(Run.job_info().client) if Run.job_info().client else ""])
 
 
 ## A debt to this client: pay it, all or some.
@@ -4950,7 +4976,7 @@ func _pay_debt(amount: int) -> void:
 ## The steward's offer. One of you can try to talk him into more: CHA (Oration).
 func _negotiate() -> void:
 	var dc := Run.terms_dc()
-	var pay: int = Run.CONTRACTS[Run.contract].pay
+	var pay: int = Run.job_info().pay
 	var lines: Array[String] = ["%s pays %d to %s within %d days, by the end of day %d." % [
 		_client(), pay, _job("job_text"), Run.deadline_days(_offer), Run.day() + Run.deadline_days(_offer) - 1],
 		"Unless you have Salvage, %s takes half of any Treasure you bring back, at Base Price." % _job("he"),
@@ -4958,7 +4984,7 @@ func _negotiate() -> void:
 	if _haggle_note:
 		lines.push_front(_haggle_note)
 	var entries: Array = []
-	var left: Array = Run.TERMS.keys().filter(func(t: String) -> bool: return not t in _offer)
+	var left: Array = Run.terms_open().filter(func(t: String) -> bool: return not t in _offer)
 	if _picks > 0 and not left.is_empty():
 		lines.append("Choose %d more term%s." % [_picks, "" if _picks == 1 else "s"])
 		for term: String in left:
@@ -4980,8 +5006,68 @@ func _negotiate() -> void:
 			for i in Run.party.size():
 				if Run.party[i].alive:
 					entries.append(["%s haggles (%s)" % [Run.party[i].data.name, Journey.bonus_text(Run.party[i].data, "CHA (Oration)")], _haggle.bind(i)])
-	entries.append(["Not yet", func() -> void: pass])
+	entries.append(["Not yet", _not_yet])
 	_ask(_client(), lines, entries)
+
+
+## Walking away from the talk: a board job not shaken on goes back up, and the town's own job is as it was.
+func _not_yet() -> void:
+	if not Run.board_job.is_empty() and Run.job == "":
+		Run.drop_board()
+		_fresh_offer(["supplies"])
+
+
+## A new talk: the client's opening term, and none chosen yet.
+func _fresh_offer(opening: Array) -> void:
+	_offer.assign(opening)
+	_picks = 1 if Run.trusted_client() else 0
+	_haggled = false
+	_favoured = false
+	_haggle_note = ""
+
+
+# --- The contract board ---
+
+## The board beside the inn: Banish jobs posted by the town's Factions, the town and its Great House.
+## Rank dice by the party's level; one job at a time, and the town's own waits while it's in hand.
+func _board() -> void:
+	_board_tidy()
+	if not Run.board_job.is_empty():
+		_steward()  # the board's client is the one to report to
+		return
+	var lines: Array[String] = ["Notices pinned three deep. Most are old; these are fresh."]
+	var shut := Run.board_shut()
+	if shut:
+		lines.append(shut)
+	var entries: Array = []
+	var up: Array = Run.board_here()
+	for i in up.size():
+		var job: Dictionary = up[i]
+		lines.append("d%d: %s %s" % [job.die, job.intro[0], job.intro[1]])
+		if shut == "":
+			entries.append([Board.label(job), _take_board.bind(i), "Banish the Bloom. %s %d days to do it. The client opens with %s." % [
+				job.intro[2], job.days, Run.TERMS[job.opening].get_slice(":", 0)]])
+	if shut == "":
+		lines.append("New work goes up with every job done, and each Term in town. The rank die is how deep it goes: the higher, the deeper and the better paid.")
+	entries.append(["Go on", func() -> void: pass])
+	_ask("The contract board", lines, entries)
+
+
+## A board job paid or failed comes down; one talked over but never shaken on goes back up.
+func _board_tidy() -> void:
+	if Run.board_job.is_empty():
+		return
+	if Run.job == "":
+		Run.drop_board()
+		_fresh_offer(["supplies"])
+	elif Run.settle_board():
+		_fresh_offer(["supplies"])
+
+
+func _take_board(index: int) -> void:
+	Run.take_board(index)
+	_fresh_offer([Run.board_job.opening])
+	_negotiate.call_deferred()
 
 
 ## Diplomat and Polished Finish: advantage when they haggle.
@@ -5071,7 +5157,7 @@ func _trade(buyer: String, note := "") -> void:
 	elif buyer == Factions.FENCE:
 		lines.append("The fence pays the Reduced Price for anything, even what every hall in town refuses.")
 	elif buyer == Run.CLIENT:
-		var client: String = Run.CONTRACTS[Run.contract].client
+		var client: String = Run.job_info().client
 		lines.append("%s pays the Favoured Price for anything%s." % [_cap(_job("he")), " %s will take" % Factions.display_name(client) if client else ""])
 	else:
 		var f: Dictionary = Factions.DATA[buyer]
@@ -5154,7 +5240,7 @@ func _miners_brought_up() -> Array[String]:
 ## The client's Faction, after its job: Standing up for a job done, down for one failed. Lines saying so.
 func _client_standing(amount: int) -> Array[String]:
 	var lines: Array[String] = []
-	var faction: String = Run.CONTRACTS[Run.contract].client
+	var faction: String = Run.job_info().client
 	for change: Array in Run.client_standing(amount):
 		lines.append("%s is %s of %s now." % [change[0], ("an " if Factions.rank(change[1])[0] in "AEIOU" else "a ") + Factions.rank(change[1]), Factions.display_name(faction)])
 	lines.append_array(Run.legacy_news())
@@ -6772,7 +6858,7 @@ func _rename_line(key: String) -> void:
 
 ## Legacy for the job: the dungeon banished, and the contract seen through.
 func _contract_legacy() -> Array[String]:
-	var deep := int(Run.CONTRACTS[Run.contract].get("die", 4)) >= Legacy.DEEP_DIE
+	var deep := int(Run.job_info().get("die", 4)) >= Legacy.DEEP_DIE
 	return Run.earn_lp_all((Legacy.BANISH_DEEP if deep else Legacy.BANISH) + Legacy.CONTRACT, "banishing %s and seeing the job through" % _job("place"))
 
 
@@ -7218,6 +7304,8 @@ func _term_passes() -> void:
 			lines.append(line)
 		Run.estate.news = []
 	_bouts.clear()
+	if not _at_home():
+		Run.board_term()  # an old notice down, a new one up
 	lines.append_array(_raise_hounds())
 	lines.append_array(Run.crew.pay_wages())
 	lines.append_array(_debt_term())
@@ -9190,9 +9278,10 @@ func _raise(who: int) -> void:
 
 ## The road north: out to the job, or home and done.
 func _leave_town() -> void:
+	_board_tidy()
 	match Run.job:
 		"":
-			_tell("The road out", ["Nobody's paying you to go out there yet. See %s at the inn." % _client()] as Array[String])
+			_tell("The road out", ["Nobody's paying you to go out there yet. See %s at the inn, or read the contract board beside it." % _client()] as Array[String])
 		"taken":
 			var lines: Array[String] = ["The wagon is ready to go %s, to %s." % [_job("way"), _job("place")], _deadline_line()]
 			if Run.light == Run.Light.DARK:

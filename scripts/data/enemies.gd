@@ -320,18 +320,24 @@ const DATA := {
 }
 
 const BY_RACE := {"goblin": ["goblin_cutter", "goblin_spear", "hobgoblin"], "bandit": ["bandit"], "orc": ["orc_raider"],
-	"workings": ["taken_miner", "taken_miner", "deep_ghoul", "giant_spider", "bloom_ooze"]}
-const LEADER := {"goblin": "goblin_boss", "bandit": "bandit_captain", "orc": "orc_captain", "workings": "earth_elemental"}
+	"workings": ["taken_miner", "taken_miner", "deep_ghoul", "giant_spider", "bloom_ooze"],
+	"crypt": ["skeleton", "skeleton_archer", "zombie", "giant_rat", "ghoul"],
+	"wildwood": ["wolf", "wolf", "giant_spider", "goblin_cutter", "bloom_ooze"]}
+const LEADER := {"goblin": "goblin_boss", "bandit": "bandit_captain", "orc": "orc_captain", "workings": "earth_elemental",
+	"crypt": "ghoul", "wildwood": "werewolf"}
+## The peoples who wander into anyone's ground: a crossing's second people comes from these.
+const WANDERERS: Array[String] = ["goblin", "bandit", "orc"]
 ## What a group of them is called.
 const PEOPLE := {"goblin": "goblins", "bandit": "bandits", "orc": "orcs",
 	"rat": "rats", "undead": "dead", "ooze": "Bloom ooze", "wight": "barrow-king", "nemesis": "Nemesis",
 	"wolf": "wolves", "hound": "hounds", "horse": "horses", "spider": "giant spiders", "keeper": "seed-keeper's household", "watch": "the watch",
 	"house": "House soldiers", "lion": "lions", "centaur": "centaurs", "griffon": "griffon", "werewolf": "wolves of the Wolfswood", "unicorn": "unicorn",
-	"ogre": "ogre", "troll": "troll", "giant": "giant", "wyvern": "wyvern", "workings": "Bloom-taken"}
+	"ogre": "ogre", "troll": "troll", "giant": "giant", "wyvern": "wyvern", "workings": "Bloom-taken",
+	"crypt": "the crypt's dead", "wildwood": "Bloom-grown things of the wood"}
 ## The Bloom made these orcs. They can't speak, so they can't be talked to. (Free orcs are a playable people.)
 ## Nor can beasts, slime or most of the dead. A wight keeps his wits.
 ## The watch speaks, but not to bargain: you pay, serve or fight, at the moment they come for you.
-const SPEECHLESS := ["orc", "rat", "undead", "ooze", "nemesis", "wolf", "spider", "watch", "house", "lion", "griffon", "werewolf", "unicorn", "ogre", "troll", "wyvern", "workings"]
+const SPEECHLESS := ["orc", "rat", "undead", "ooze", "nemesis", "wolf", "spider", "watch", "house", "lion", "griffon", "werewolf", "unicorn", "ogre", "troll", "wyvern", "workings", "crypt", "wildwood"]
 
 static var _built := {}
 

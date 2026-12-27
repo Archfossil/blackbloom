@@ -18,7 +18,19 @@ const KIND_INFO := {
 	"barrow": "Eight rooms under a hill, and a king who won't lie still. Find the black flower and cut it down.",
 	"cellar": "A silent grange and the root cellar under it. The seed chest is somewhere below.",
 	"breach": "Where the miners broke into something old. The black flower grows there, and the foreman went in after it.",
+	"heart": "The deepest place. The black flower grows there, and whatever the Bloom loves best stands over it.",
 }
+## A board job's places, by region: what the people who fled them called them.
+const JOB_NAMES := {
+	"crypt": ["The Bone Gallery", "The Weeping Niches", "The Statue Hall", "The Lantern Stair", "The Long Shelves", "The Mourners' Walk",
+		"The Shroud Chapel", "The Drowned Vault", "The Charnel Pit", "The Abbots' Row", "The Silent Cloister", "The Low Ossuary"],
+	"wildwood": ["The Root Hall", "The Broken Tower", "The Sunken Court", "The Ivy Gallery", "The Rook Stair", "The Green Chapel",
+		"The Stag Hall", "The Fallen Cloister", "The Owl Loft", "The Moss Cellars", "The Thorn Walk", "The Old Kitchens"],
+	"deep": ["The Upper Level", "The Wet Drift", "The Copper Stope", "Number Two Winze", "The Candle Gallery", "The Old Adit",
+		"The Kibble Landing", "The Long Crosscut", "The Powder Store", "The Low Seam", "The Sump Level", "Widow's Drift"],
+}
+const JOB_HEART := {"crypt": "The Heart of the Crypt", "wildwood": "The Heart of the Ruin", "deep": "The Heart of the Delve"}
+const JOB_WAY_IN := {"crypt": "The Tomb Door", "wildwood": "The Ruin Gate", "deep": "The Adit Mouth"}
 ## The Deep Workings' places, by the names the miners gave them.
 const MINE_NAMES := ["Number Three Shaft", "The Silver Drift", "The Long Level", "Hob's Stope", "The Wet Gallery",
 	"Number Five Winze", "The Old Workings", "Candle Crosscut", "The Low Drift", "Widow's Rise"]
@@ -138,6 +150,68 @@ static func mine(map_seed: int) -> DungeonMap:
 	for i in rng.randi_range(1, 3):
 		var at: Dictionary = galleries[rng.randi_range(0, galleries.size() - 1)]
 		at.trapped = int(at.trapped) + 1
+	return map
+
+
+## A board job's dungeon (Board): a chart as deep as its die, every place in its region's look (`look`, the
+## tiles NodeLevel lays out) and people, a camp for every four places, a guarded last gallery, and the Bloom's
+## heart at the bottom (`heart`, HeartLevel). d4 is three places and the heart; d12 is eleven and the heart.
+static func job(map_seed: int, die: int, region: String) -> DungeonMap:
+	var map := DungeonMap.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = map_seed
+	var step := Board.step(die)
+	var layers: Array[int] = [1, 1]
+	var left := die - 2
+	while left > 0:
+		var wide := mini(rng.randi_range(2, 3) if step >= 3 else 2, left)
+		layers.append(wide)
+		left -= wide
+	layers.append(1)
+	var names: Array = JOB_NAMES.get(region, JOB_NAMES.crypt).duplicate()
+	for i in range(names.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var swap: String = names[i]
+		names[i] = names[j]
+		names[j] = swap
+	var race: String = Board.RACE.get(region, "crypt")
+	var by_layer: Array = []
+	for layer in layers.size():
+		var row: Array[int] = []
+		for lane in layers[layer]:
+			row.append(map.nodes.size())
+			var kind: String = ["den", "crossing", "cache"][rng.randi_range(0, 2)]
+			var node := {"id": map.nodes.size(), "layer": layer, "lane": lane, "lanes": layers[layer], "kind": kind,
+				"seed": rng.randi(), "status": Status.UNKNOWN, "links": [], "chain": 3 + (1 if layer > 1 else 0) + mini(step - 1, 2),
+				"threat": 1 + layer + (step - 1) * 2, "race": race, "shrine": false, "look": region,
+				"mine": region == "deep", "trapped": 0, "deep": layer == layers.size() - 2 and layer > 1}
+			if layer == 0:
+				node.merge({"kind": "surface", "name": JOB_WAY_IN.get(region, "The Way In"), "status": Status.SECURED, "chain": 1, "mine": false}, true)
+			elif layer == layers.size() - 1:
+				node.merge({"kind": "heart", "name": JOB_HEART.get(region, "The Heart"), "chain": 2, "mine": false}, true)
+			else:
+				node.name = names.pop_back() if not names.is_empty() else "%s %s" % [FIRST[rng.randi_range(0, 7)], SECOND[rng.randi_range(0, 7)]]
+				if layer == 1:
+					node.kind = "den"
+					node.shrine = true  # a bargain to weigh before it opens up
+				else:
+					node.shrine = rng.randf() < 0.4
+			map.nodes.append(node)
+		by_layer.append(row)
+	for layer in range(1, by_layer.size()):
+		map._link_layers(by_layer[layer - 1], by_layer[layer], rng)
+	for row: Array in by_layer:
+		for i in range(1, row.size()):
+			if rng.randf() < 0.6:
+				map.link(row[i - 1], row[i])
+	# A camp for every four places, never in the first layer or the guarded last one.
+	var middle: Array = map.nodes.filter(func(n: Dictionary) -> bool: return n.layer > 1 and n.kind != "heart" and not n.deep)
+	if middle.is_empty():
+		middle = map.nodes.filter(func(n: Dictionary) -> bool: return n.layer >= 1 and n.kind != "heart")
+	for i in maxi((die - 1) / 4, 1):
+		if middle.is_empty():
+			break
+		middle.pop_at(rng.randi_range(0, middle.size() - 1)).kind = "camp"
 	return map
 
 

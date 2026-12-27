@@ -59,6 +59,10 @@ const TERMS := {
 	"salvage": "Salvage: the client takes no cut of the Treasure",
 	"first_refusal": "First Refusal: the client buys any piece it doesn't reject at the Favoured Price",
 	"time": "Time: the deadline doubles, up to 30 days",
+	"fame": "Fame: the client announces the job, and its Limelight bonus doubles",
+	"standing": "Standing: the job done, each of you rises one more with the client's Faction",
+	"influence": "Influence: the job done, 2 Influence here for each of you instead of 100 of the pay",
+	"good_word": "Good Word: the job done, notes of merit go ahead of you: each of you rises one with a Faction here",
 }
 const LONGEST_DEADLINE := 30
 ## The clock runs in eight-hour watches: Day, Twilight, Night. A road card or a night's camp is one.
@@ -95,8 +99,15 @@ var finds: Array[Dictionary]:
 		for member in party:
 			out.append_array(member.case.treasure())
 		return out
-## A key of CONTRACTS, or "" for the endless dungeon.
+## A key of CONTRACTS, or "" for the endless dungeon. With a town, it's the town too.
 var contract := ""
+## A job from the contract board, once taken: it lays itself over the town's own contract (job_info).
+## {} while the job in hand is the town's own. See scripts/data/board.gd.
+var board_job := {}
+## The town's own job as it stood when a board job was taken: [job, terms, deadline]. Put back when it's settled.
+var board_stash: Array = []
+## The jobs up on each town's board, by contract key.
+var boards := {}
 ## The Factions in town who buy Treasure, besides the market.
 var buyers: Array[String] = []
 ## The dungeon's Nemesis, if one walks: {shape, charge, downs, checks, health (share of full)}. Empty if none.
@@ -237,6 +248,9 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	_clock = 0.0
 	from_town = purse >= 0
 	job = ""
+	board_job = {}
+	board_stash = []
+	boards = {}
 	if purse < 0 and contract:  # sent straight out on the client's opening term
 		job = "taken"
 		terms.append("supplies")
@@ -309,6 +323,126 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	else:
 		Tension.reset(CONTRACTS[contract].tension)
 	_new_map()
+
+
+## The job in hand: the town's own contract, with a board job laid over it if one is taken.
+func job_info() -> Dictionary:
+	var base: Dictionary = CONTRACTS.get(contract, {})
+	if board_job.is_empty():
+		return base
+	var out := base.duplicate()
+	out.merge(board_job, true)
+	return out
+
+
+## The jobs up on this town's board, put up the first time anyone looks.
+func board_here() -> Array:
+	if not boards.has(contract):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([seed_value, "board", contract, watch])
+		boards[contract] = Board.offers(contract, party_level(), rng)
+	return boards[contract]
+
+
+## The living heroes' average level (1 for anyone without a sheet).
+func party_level() -> float:
+	var total := 0
+	var count := 0
+	for member in party:
+		if member.alive and not member.get("lost", false):
+			total += int(member.data.get("sheet", {}).get("level", 1))
+			count += 1
+	return float(total) / maxi(count, 1)
+
+
+## Why the board's jobs can't be taken now, or "" if they can.
+func board_shut() -> String:
+	if not board_job.is_empty():
+		return "You have a job from the board already."
+	if not job in ["", "done", "failed"]:
+		return "You have a job in hand already. Finish it first."
+	if debt(contract) > 0:
+		return "Nobody here will put work your way while you owe %d." % debt(contract)
+	return ""
+
+
+## Talk terms for a board job: the town's own job is set aside until it's settled.
+func take_board(index: int) -> void:
+	board_stash = [job, terms.duplicate(), deadline]
+	board_job = (board_here()[index] as Dictionary).duplicate(true)
+	job = ""
+	terms.clear()
+	deadline = 0
+	Tension.reset(float(board_job.tension))
+	_new_map()
+
+
+## Walked away before shaking on it: the town's own job as it was.
+func drop_board() -> void:
+	if board_job.is_empty():
+		return
+	job = board_stash[0]
+	terms.assign(board_stash[1])
+	deadline = board_stash[2]
+	board_job = {}
+	board_stash = []
+	Tension.reset(CONTRACTS[contract].tension)
+	_new_map()
+
+
+## A board job paid or failed: it comes down off the board, a fresh one goes up, and the town's own job
+## is back as it was. True if one was settled.
+func settle_board() -> bool:
+	if board_job.is_empty() or not job in ["done", "failed"]:
+		return false
+	var up: Array = board_here()
+	var taken := up.filter(func(o: Dictionary) -> bool: return o.seed == board_job.seed)
+	if not taken.is_empty():
+		up.erase(taken[0])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, "board", contract, watch, board_job.seed])
+	up.append(Board.vary(Board.job(contract, Board.rank_for(party_level()), rng), up, rng))
+	drop_board()
+	return true
+
+
+## A Term in town: the oldest job on the board is gone, and a new one is up.
+func board_term() -> void:
+	if not boards.has(contract) or (boards[contract] as Array).is_empty():
+		return
+	var up: Array = boards[contract]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, "board term", contract, watch])
+	var oldest: Dictionary = up[0]
+	if board_job.is_empty() or oldest.seed != board_job.seed:
+		up.remove_at(0)
+	var ranks: Array = Board.RANKS.slice(maxi(Board.RANKS.find(Board.rank_for(party_level())) - 1, 0))
+	up.append(Board.vary(Board.job(contract, ranks[mini(rng.randi_range(0, 2), ranks.size() - 1)], rng), up, rng))
+	var i := 0
+	while up.size() > Board.OFFERS and i < up.size():
+		if not board_job.is_empty() and (up[i] as Dictionary).seed == board_job.seed:
+			i += 1  # the job in hand stays up until it's settled
+		else:
+			up.remove_at(i)
+
+
+## The terms that can be talked over for the job in hand: the board's own four only on its jobs.
+func terms_open() -> Array[String]:
+	if not board_job.is_empty():
+		return Board.terms_for(job_info())
+	var out: Array[String] = []
+	for term: String in TERMS:
+		if not term in Board.BOARD_TERMS:
+			out.append(term)
+	return out
+
+
+## A board job's Limelight bonus once it's known, doubled for Fame. The towns' own jobs have none.
+func job_limelight() -> int:
+	if board_job.is_empty():
+		return 0
+	var bonus := int(board_job.get("limelight", 1))
+	return bonus * (2 if "fame" in terms else 1)
 
 
 ## Experience for everyone still with the party, as far as this place's cap allows. Hands back how much.
@@ -826,7 +960,7 @@ func word_travels() -> Array:
 
 ## The client's Faction, after its job went well (+1) or badly (-1), for each hero here. [[name, new Standing]].
 func client_standing(amount: int) -> Array:
-	var client: String = CONTRACTS[contract].client if contract else ""
+	var client: String = job_info().client if contract else ""
 	var out: Array = []
 	if client.is_empty():
 		return out
@@ -839,9 +973,38 @@ func client_standing(amount: int) -> Array:
 	return out
 
 
+## A board job's Influence and Good Word terms, paid with the job: lines saying what each of you gets.
+## (Standing comes through client_standing; Fame through job_limelight.)
+func board_rewards() -> Array[String]:
+	var lines: Array[String] = []
+	if "influence" in terms:
+		var named: Array[String] = []
+		for i in party.size():
+			if _here(party[i]):
+				add_influence(i, Board.INFLUENCE_GAIN)
+				named.append(str(party[i].data.name))
+		if not named.is_empty():
+			lines.append("Your names go up on the board as the ones who did it: %d Influence here for %s." % [Board.INFLUENCE_GAIN, ", ".join(named)])
+	if "good_word" in terms:
+		var here: Array = buyers.filter(func(f: String) -> bool: return Factions.DATA.has(f))
+		for i in party.size():
+			if not _here(party[i]) or here.is_empty():
+				continue
+			var lowest: String = here[0]
+			for f: String in here:
+				if standing_of(i, f) < standing_of(i, lowest):
+					lowest = f
+			var before := standing_of(i, lowest)
+			var after := add_standing(i, lowest, 1)
+			if after != before:
+				lines.append("A note of merit reaches %s: %s is %s of it now." % [Factions.display_name(lowest), party[i].data.name,
+					("an " if Factions.rank(after)[0] in "AEIOU" else "a ") + Factions.rank(after)])
+	return lines
+
+
 ## The client is a Faction, and one of you is Trusted by it: its contracts open with two terms.
 func trusted_client() -> bool:
-	var client: String = CONTRACTS[contract].client if contract else ""
+	var client: String = job_info().client if contract else ""
 	return not client.is_empty() and faction_standing(client) >= Factions.TRUSTED
 
 
@@ -944,7 +1107,7 @@ func ban(where := "") -> void:
 ## Home from the job: fame if there's proof, Treasure or the job done. Rolled in town.
 func come_home(tension: float) -> void:
 	crew.new_delve()
-	limelight_due = Towns.limelight(tension) if job == "banished" or not finds.is_empty() else 0
+	limelight_due = Towns.limelight(tension) + (job_limelight() if job == "banished" else 0) if job == "banished" or not finds.is_empty() else 0
 
 
 ## Leaving town: two Limelight become one Influence here, then what's left fades by the town's drain.
@@ -974,7 +1137,7 @@ func net_snapshot() -> Dictionary:
 		return d)
 	return {"contract": contract, "seed": seed_value, "depth": depth, "coins": coins, "lead": lead, "light": light,
 		"light_left": light_left, "bearer": bearer, "boons": boons, "omen": omen, "reckoning": reckoning, "standing": standing, "secrets": secrets, "climbing_gear": climbing_gear, "rescued": rescued, "holdings": holdings, "holding_paid": holding_paid, "own_wagon": own_wagon, "debt_terms": debt_terms, "estate": estate, "nemesis": nemesis,
-		"approach": approach, "rumours": rumours, "job": job, "terms": terms, "party": members, "crew": crew.to_dict(), "bloodlines": bloodlines}
+		"approach": approach, "rumours": rumours, "job": job, "terms": terms, "board_job": board_job, "party": members, "crew": crew.to_dict(), "bloodlines": bloodlines}
 
 
 func load_net_snapshot(d: Dictionary) -> void:
@@ -1004,6 +1167,7 @@ func load_net_snapshot(d: Dictionary) -> void:
 	rumours.assign(d.rumours)
 	job = d.job
 	terms.assign(d.terms)
+	board_job = d.get("board_job", {})
 	crew.from_dict(d.get("crew", {}))
 	party.clear()
 	for m: Dictionary in d.party:
@@ -1024,8 +1188,11 @@ func roads() -> Array[String]:
 ## Into another town on the road between: its job as it was left (or a new one), its dungeon,
 ## its Factions. The party, its coin, finds and the calendar carry on.
 func travel_to(next: String) -> void:
-	if job in ["done", "failed"]:
+	settle_board()  # the town's own job back first: that's the one the town remembers
+	if board_job.is_empty() and job in ["done", "failed"]:
 		settled[contract] = job
+	board_job = {}
+	board_stash = []
 	contract = next
 	crew.moved("descend")  # somewhere new
 	job = str(settled.get(next, ""))
@@ -1151,6 +1318,10 @@ func descend() -> void:
 
 func _new_map() -> void:
 	crew.new_delve()
+	if not board_job.is_empty():
+		map = DungeonMap.job(hash([seed_value, board_job.seed]), int(board_job.die), String(board_job.region))
+		current_id = 0
+		return
 	match contract:
 		"barrow":
 			map = DungeonMap.barrow(hash([seed_value, contract]))
@@ -1432,7 +1603,7 @@ func price(buyer: String, find: Dictionary) -> int:
 func _price(buyer: String, find: Dictionary) -> int:
 	if buyer != CLIENT:
 		return Factions.price(buyer, find, faction_standing(buyer) if Factions.DATA.has(buyer) else 0)
-	var client: String = CONTRACTS[contract].client
+	var client: String = job_info().client
 	return -1 if client and Factions.price(client, find, faction_standing(client)) < 0 else int(Treasure.PRICES[find.quality][2])
 
 
@@ -1454,7 +1625,7 @@ func best_offer(find: Dictionary) -> Array:
 
 
 func buyer_name(buyer: String) -> String:
-	return "%s (First Refusal)" % CONTRACTS[contract].client_name if buyer == CLIENT else Factions.display_name(buyer)
+	return "%s (First Refusal)" % job_info().client_name if buyer == CLIENT else Factions.display_name(buyer)
 
 
 ## Each piece to the buyer chosen for it, in the same order as finds. The coin is yours.
@@ -1895,14 +2066,14 @@ func lose_packs() -> int:
 func cut_owed() -> int:
 	if not contract or "salvage" in terms:
 		return 0
-	return ceili(finds_value() * float(CONTRACTS[contract].get("cut", 0.0)))
+	return ceili(finds_value() * float(job_info().get("cut", 0.0)))
 
 
 # --- Town ---
 
 ## The negotiation's DC: 10 + the job's highest die face / 2.
 func terms_dc() -> int:
-	return 10 + int(CONTRACTS[contract].get("die", 4)) / 2
+	return 10 + int(job_info().get("die", 4)) / 2
 
 
 ## How many terms a CHA (Oration) total buys on top of the client's opening one. -1: a failure by 5 or more.
@@ -1945,7 +2116,7 @@ func days_left() -> int:
 
 ## How long the client gives you: the contract's days, doubled with the Time term.
 func deadline_days(with_terms: Array) -> int:
-	var days := int(CONTRACTS[contract].get("days", LONGEST_DEADLINE))
+	var days := int(job_info().get("days", LONGEST_DEADLINE))
 	return mini(days * 2, LONGEST_DEADLINE) if "time" in with_terms else days
 
 
@@ -1960,12 +2131,12 @@ func take_job(agreed: Array[String]) -> void:
 
 
 func advance() -> int:
-	return int(CONTRACTS[contract].pay) / 2
+	return int(job_info().pay) / 2
 
 
 ## The pay owed on coming home with the job done: less the Advance already paid.
 func pay_owed() -> int:
-	return int(CONTRACTS[contract].pay) - (advance() if "advance" in terms else 0)
+	return maxi(int(job_info().pay) - (advance() if "advance" in terms else 0) - (Board.INFLUENCE_PAY if "influence" in terms else 0), 0)
 
 
 ## Home without the job done: the Advance goes back, as much of it as you have. What you can't

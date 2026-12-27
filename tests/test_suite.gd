@@ -42,6 +42,7 @@ const PARTS := {
 	"legacy": ["_test_legacy", "_test_legacy_b"],
 	"ready": ["_test_playtest_ready"],
 	"asked": ["_test_dice_asked"],
+	"board": ["_test_board", "_test_board_levels"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -12815,6 +12816,127 @@ func _test_dice_asked() -> void:
 	main.queue_free()
 	await ticks(2)
 	get_tree().paused = false
+
+
+func _test_board() -> void:
+	section("the contract board: Banish jobs by rank")
+	check(Board.rank_for(1) == 4 and Board.rank_for(3) == 6 and Board.rank_for(9) == 12, "the rank die follows the party's level, d4 to d12")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var offers := Board.offers("barrow", 4, rng)
+	check(offers.size() == Board.OFFERS and offers.map(func(o: Dictionary) -> int: return o.die) == [4, 6, 8], "three offers: one below the party's rank, one at it, one above")
+	var kinds := {}
+	for i in 60:
+		var one := Board.job(["barrow", "fernhollow", "workings"][i % 3], Board.RANKS[i % 5], rng)
+		kinds[one.client_kind] = true
+		if int(one.pay) != int(Board.PAY[one.die]) or int(one.days) > Run.LONGEST_DEADLINE or int(one.cards) != Board.TRAVEL[one.die] * Board.CARDS_A_DAY:
+			check(false, "a job's pay, deadline and road follow its die (%s)" % str(one))
+			break
+		if (one.client_kind == "faction") != (String(one.client) != "") or not one.opening in Board.OPENINGS or not String(one.client_name).contains(" of "):
+			check(false, "a client is a Faction only if it's a Faction's job, and opens with a term (%s)" % str(one))
+			break
+	check(kinds.size() == 3, "clients: the town's Factions, the town, and its Great House (%s)" % str(kinds.keys()))
+	check(Board.label(offers[1]).begins_with("d6 The ") and Board.label(offers[1]).ends_with("coin") and Board.label(offers[1]).length() <= 40, "how the board shows one: %s" % Board.label(offers[1]))
+	check(offers[0].intro[1] != offers[1].intro[1] and offers[1].intro[1] != offers[2].intro[1] and offers[0].intro[1] != offers[2].intro[1]
+		and offers[0].name != offers[1].name, "no two notices alike")
+	var faction_job := {"client": "x"}
+	check("standing" in Board.terms_for(faction_job) and not "good_word" in Board.terms_for(faction_job), "Standing is a Faction's to give")
+	check("good_word" in Board.terms_for({"client": ""}) and not "standing" in Board.terms_for({"client": ""}), "Good Word a town's or a House's")
+	# The chart by rank
+	for die: int in Board.RANKS:
+		var map := DungeonMap.job(die * 7, die, "crypt")
+		var places := map.nodes.filter(func(n: Dictionary) -> bool: return n.kind != "surface")
+		var hearts := map.nodes.filter(func(n: Dictionary) -> bool: return n.kind == "heart")
+		check(places.size() == die and hearts.size() == 1 and map.nodes[-1].kind == "heart" and map.nodes[0].kind == "surface",
+			"a d%d job is %d places, the heart last" % [die, die])
+		check(map.nodes.all(func(n: Dictionary) -> bool: return n.look == "crypt" and n.race == "crypt"), "every place in the region's look and people")
+	var d12 := DungeonMap.job(3, 12, "wildwood")
+	check(d12.nodes.filter(func(n: Dictionary) -> bool: return n.kind == "camp").size() == 2, "a camp for every four places or so")
+	check(d12.nodes[-1].threat > DungeonMap.job(3, 4, "wildwood").nodes[-1].threat, "the higher the die, the worse what waits")
+	# Taking one, talking it over, walking away
+	Run.start_party(HeroKits.companions(), 41, "barrow", true)
+	var own_pay: int = Run.job_info().pay
+	check(Run.board_here().size() == 3 and Run.board_shut() == "", "a new town's board: three jobs, and nothing to stop you")
+	check(not Run.terms_open().any(func(t: String) -> bool: return t in Board.BOARD_TERMS), "the town's own job talks over the old terms only")
+	var pick: Dictionary = Run.board_here()[2]
+	Run.take_board(2)
+	check(Run.job_info().pay == pick.pay and Run.job_info().client_name == pick.client_name and Run.job_info().name == pick.name, "a board job lies over the town's own")
+	check(Run.map.nodes[-1].kind == "heart" and Run.map.nodes.size() == pick.die + 1, "and its dungeon is the job's")
+	check(Run.terms_open() == Board.terms_for(Run.job_info()), "with the board's own terms to talk over")
+	Run.drop_board()
+	check(Run.job_info().pay == own_pay and Run.board_job.is_empty() and Run.map.nodes[-1].kind == "barrow", "walked away: the town's own job is back")
+	# Shaken on, done, paid
+	Run.take_board(0)
+	var seed: int = Run.board_job.seed
+	var agreed: Array[String] = ["supplies", "influence", "fame", "good_word" if Run.board_job.client == "" else "standing"]
+	Run.take_job(agreed)
+	check(Run.board_shut() != "", "one board job at a time")
+	var j := Journey.out_to("barrow", 9)
+	check(j.deck.size() == int(Run.board_job.cards) or j.deck.size() == int(Run.board_job.cards) + 1, "the road there is as long as the job says (%d)" % j.deck.size())
+	check(j.goal == Run.board_job.name, "and leads to it")
+	check(Run.pay_owed() == int(Run.board_job.pay) - Board.INFLUENCE_PAY, "Influence: 100 less pay")
+	check(Run.job_limelight() == int(Run.board_job.limelight) * 2, "Fame: the Limelight bonus doubles")
+	var before := Run.influence_of(0)
+	var said := Run.board_rewards()
+	check(Run.influence_of(0) == before + Board.INFLUENCE_GAIN and said.size() >= 1, "and 2 Influence each, paid with the job")
+	Run.job = "done"
+	check(Run.settle_board() and Run.board_job.is_empty() and Run.job == "", "settled: the town's own job back as it was")
+	check(Run.board_here().size() == 3 and not Run.board_here().any(func(o: Dictionary) -> bool: return o.seed == seed), "the job comes down, and a new one goes up")
+	var oldest: Dictionary = Run.board_here()[0]
+	Run.board_term()
+	check(Run.board_here().size() == 3 and not oldest in Run.board_here(), "each Term: the oldest notice down, a new one up")
+	# In town: the board beside the inn
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.show_title()
+	await ticks(1)
+	check(_texts(main._ui).has("Work from the board"), "the title offers work from the board")
+	main.take_contract("fernhollow", true)
+	main.begin_with(HeroKits.companions()[0], 52, true)
+	await ticks(3)
+	while main._level is TownLevel and not (main._level as TownLevel).ready_to_play:
+		await get_tree().physics_frame
+	check(main._level is TownLevel and (main._level as TownLevel).marks.has("board"), "every town has its board (%s)" % str(main._level.marks.keys() if main._level is TownLevel else main._level))
+	check(_texts(main._ui).any(func(t: String) -> bool: return t.begins_with("d") and t.ends_with(" coin")), "and the run opens on it")
+	var up: Dictionary = Run.board_here()[1]
+	main._take_board(1)
+	await ticks(2)
+	var talk: Array = main._ui.get_children().filter(func(c: Node) -> bool: return c is MenuScreen and (c as MenuScreen).heading == up.client_name)
+	check(main._offer == [up.opening] and not talk.is_empty(), "the client opens with a term: %s" % up.opening)
+	main._not_yet()
+	check(Run.board_job.is_empty() and main._offer == ["supplies"], "Not yet: back on the board")
+	main.queue_free()
+	await ticks(2)
+	get_tree().paused = false
+
+
+func _test_board_levels() -> void:
+	section("the heart of a board job, in every region")
+	for region: String in ["crypt", "wildwood", "deep"]:
+		Run.start_party(HeroKits.companions(), 61, "barrow")
+		Run.board_job = {"region": region, "die": 6, "seed": 7, "tension": 45.0}
+		var map := DungeonMap.job(11, 6, region)
+		var level := await _enter(map.nodes[-1]) as HeartLevel
+		check(level != null and level.region() == region, "%s: the heart opens" % region)
+		if level == null:
+			continue
+		check(level.packs.size() == 2 and level.packs[1].members.size() >= 2, "%s: a pack on the stair, and the Bloom's best over the flower" % region)
+		var nav := level.get_world_3d().navigation_map
+		var goal := level._ground(level._spot(HeartLevel.Room.HEART, "Foreman").origin)
+		var path := NavigationServer3D.map_get_path(nav, level.entrance_point(), goal, true)
+		check(not path.is_empty() and path[-1].distance_to(goal) < 0.6, "%s: you can walk down to it" % region)
+		_put_in(level, HeartLevel.Room.HEART, "Heart", 1.0)
+		level._heart.use(level.heroes[0])
+		check(level.banished, "%s: cut, and it's done" % region)
+		level.free()
+		var middle: Dictionary = map.nodes.filter(func(n: Dictionary) -> bool: return n.kind in ["den", "crossing", "cache", "camp"])[0]
+		var place := await _enter(middle)
+		check(place.tiles.size() >= 3 and place.tiles.all(func(t: Variant) -> bool: return region == "deep" or String(t.path).contains("/crypt/" if region == "crypt" else "/ruin/")),
+			"%s: its places stitched from the region's tiles" % region)
+		place.free()
+		Tension.reset()
+	Run.board_job = {}
 
 
 func _test_legacy() -> void:

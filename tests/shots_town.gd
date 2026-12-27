@@ -35,6 +35,10 @@ func _ready() -> void:
 		await _legacy()
 		get_tree().quit()
 		return
+	if "board" in OS.get_cmdline_user_args():
+		await _board()
+		get_tree().quit()
+		return
 	main.take_contract("barrow")
 	main.begin_with(HeroKits.companions()[1], 7)
 	await ready_level()
@@ -357,6 +361,39 @@ func _legacy() -> void:
 	main._raise_heir(Legacy.heirs()[0])
 	await wait(0.6)
 	await shot("%02d_heir_creator" % n)
+
+
+## The contract board in each town, its offers, a client's opening term, and the title's way in.
+func _board() -> void:
+	main.show_title()
+	await wait(0.4)
+	await shot("01_title")
+	main._board_towns()
+	await wait(0.3)
+	await shot("02_board_towns")
+	main.resume()
+	var n := 3
+	for key: String in ["barrow", "fernhollow", "workings"]:
+		main.take_contract(key, true)
+		main.begin_with(HeroKits.companions()[1], 7)
+		await ready_level()
+		main.resume()
+		await stand_at("Inn", TownLevel.BOARD_AT)
+		await shot("%02d_%s_board" % [n, key])
+		n += 1
+		main._board()
+		await wait(0.3)
+		await shot("%02d_%s_offers" % [n, key])
+		n += 1
+		main.resume()
+		if key == "barrow":
+			main._take_board(2)
+			await wait(0.3)
+			await shot("%02d_client" % n)
+			n += 1
+			main.resume()
+		main.show_title()
+		await wait(0.3)
 
 
 ## The lead 6 m off a wagon's side, facing it.

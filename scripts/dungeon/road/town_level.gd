@@ -49,11 +49,13 @@ func _spawn_props() -> void:
 	var wagon := CaravanWagon.new()
 	add_child(wagon)
 	wagon.global_transform = spot.call("Wagon")
-	_mark("Wagon", "leave", "Hold to set out, %s" % Run.CONTRACTS[Run.contract].way if Run.job in ["", "taken", "banished", "unfinished"]
+	_mark("Wagon", "leave", "Hold to set out, %s" % Run.job_info().way if Run.job in ["", "taken", "banished", "unfinished"]
 		else "Hold to take the road on")
-	_mark("Inn", "steward", "Hold to see %s at the inn" % Run.CONTRACTS[Run.contract].client_name)
+	_mark("Inn", "steward", "Hold to see %s at the inn" % Run.job_info().client_name)
 	_mark("Inn", "train", "Hold to train in the inn's back yard", false, Vector3(2.4, 0, 0.6))
 	_mark("Inn", "terms", "Hold to spend a Term in %s (%d days)" % [town, Lifestyles.DAYS], false, Vector3(-2.4, 0, 0.6))
+	_board(spot.call("Inn") * Transform3D(Basis.IDENTITY, BOARD_AT))
+	_mark("Inn", "board", "Hold to read the contract board", false, BOARD_AT)
 	_mark("Outfitter", "outfitter", "Hold to buy light, supplies and gear")
 	_mark("Healer", "healer", "Hold to go into the temple" if Towns.has_district(town, "Temple") else "Hold to see the healer")
 	_mark("Market", "market", "Hold to sell at the market stall")
@@ -79,6 +81,25 @@ func _spawn_props() -> void:
 	_folk(spot.call("Folk"), [Color("7a5a3a"), Color("5a6a4a"), Color("8a7a9a")])
 	_folk(spot.call("Market") * Transform3D(Basis.IDENTITY, Vector3(0, 0, -1.6)), [Color("a06a3a")])
 	_folk(spot.call("Inn") * Transform3D(Basis.IDENTITY, Vector3(0, 0, 1.0)), [Color("3a4a6a")])
+
+
+## The contract board, against the inn's front wall beside the door, from the Inn spot (whose +z is the door).
+const BOARD_AT := Vector3(4.4, 0, 0.5)
+
+
+## Two posts, a roof plank, and the notices pinned up.
+func _board(at: Transform3D) -> void:
+	var board := Node3D.new()
+	add_child(board)
+	board.global_transform = at
+	var wood := Color("5a4030")
+	for x: float in [-0.75, 0.75]:
+		RoadFinds._box(board, Vector3(0.12, 2.0, 0.12), Vector3(x, 1.0, 0), wood)
+	RoadFinds._box(board, Vector3(1.6, 1.0, 0.06), Vector3(0, 1.35, 0), Color("6a4a32"))
+	RoadFinds._box(board, Vector3(1.8, 0.08, 0.3), Vector3(0, 2.0, 0), wood)
+	var paper := [Color("e8dcc0"), Color("d8c8a0"), Color("efe4cc")]
+	for i in 5:
+		RoadFinds._box(board, Vector3(0.3, 0.38, 0.01), Vector3(-0.55 + i * 0.27, 1.38 + (0.12 if i % 2 == 0 else -0.1), -0.04), paper[i % 3])
 
 
 ## Where a Faction's hall is on this town's tile: "Hall_<faction>", or the older towns' own names. "" if it has none.
@@ -140,11 +161,11 @@ func banner() -> String:
 func objective() -> String:
 	match Run.job:
 		"":
-			return "See %s at the inn about %s." % [Run.CONTRACTS[Run.contract].client_name, Run.CONTRACTS[Run.contract].place]
+			return "See %s at the inn about %s." % [Run.job_info().client_name, Run.job_info().place]
 		"taken":
 			return "Buy light and supplies, then set out from the wagon."
 		"banished", "unfinished":
-			return "Report to %s at the inn." % Run.CONTRACTS[Run.contract].client_name
+			return "Report to %s at the inn." % Run.job_info().client_name
 	if not Run.finds.is_empty():
 		return "Sell your Treasure at the halls or the market."
 	return "Your business here is done. Go to the wagon to end the run."
