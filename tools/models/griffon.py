@@ -21,25 +21,40 @@ talon = kit.mat("Talon", kit.hexcol("d8b040"), 0.6)
 claw = kit.mat("Claw", kit.hexcol("2a2420"), 0.5)
 eye = kit.mat("Eye", kit.hexcol("e8a030"), 0.4, glow=2.0)
 
-# An eagle's breast in front, a lion's body behind.
-kit.ball("Breast", (0.4, 0.48, 0.44), (0, 1.22, -0.45), white, segments=12, rings=8)
-kit.ball("Body", (0.36, 0.38, 0.62), (0, 1.14, 0.1), feather, segments=12, rings=8)
-kit.ball("Hindquarters", (0.34, 0.36, 0.36), (0, 1.1, 0.6), coat, segments=10, rings=6)
-# The head: white feathers, a hooked golden beak.
-kit.turn(kit.cylinder("Neck", 0.22, 0.45, (0, 1.6, -0.72), white, top_radius=0.17, sides=9), x=-0.6)
-kit.ball("Head", (0.2, 0.2, 0.24), (0, 1.86, -0.92), white, segments=10, rings=6)
-kit.turn(kit.cylinder("Beak", 0.09, 0.3, (0, 1.82, -1.18), beak, top_radius=0.02, axis="z", sides=6), x=0.35)
-for x in (-0.11, 0.11):
-    kit.box("Eye", (0.04, 0.03, 0.04), (x, 1.92, -1.02), eye, bevel=0.0)
-    kit.box("Brow", (0.08, 0.03, 0.08), (x, 1.96, -1.0), feather_dark, bevel=0.01)
-    kit.turn(kit.cylinder("Tuft", 0.04, 0.2, (x * 0.8, 2.04, -0.84), white, top_radius=0.0, sides=4), x=0.9)
-jaw = kit.empty("Jaw", (0, 1.76, -1.06))
-kit.turn(kit.cylinder("LowBeak", 0.05, 0.18, (0, -0.02, -0.08), beak, top_radius=0.01, axis="z", sides=6, parent=jaw), x=0.1)
-# Wings: three ranks of feathers each side, from the shoulders back along the flanks, lifted a little.
-for side in (-1, 1):
-    for i in range(3):
-        kit.turn(kit.box(f"Wing{i}", (0.06, 0.42 - 0.08 * i, 1.15 - 0.2 * i), (side * (0.4 + 0.04 * i), 1.5 - 0.1 * i, 0.15 + 0.1 * i),
-                         feather_dark if i == 2 else feather, bevel=0.01), z=side * (0.35 + 0.15 * i), x=-0.12)
+# An eagle's breast in front, a lion's body behind, joined smoothly.
+kit.ball("Breast", (0.4, 0.5, 0.46), (0, 1.24, -0.42), white, segments=16, rings=10)
+kit.ball("Body", (0.36, 0.4, 0.66), (0, 1.16, 0.1), feather, segments=16, rings=10)
+kit.ball("Hindquarters", (0.36, 0.38, 0.38), (0, 1.1, 0.58), coat, segments=14, rings=8)
+for i in range(4):  # the line where feathers give way to fur
+    kit.turn(kit.cylinder(f"Ruff{i}", 0.09, 0.26, ((i - 1.5) * 0.18, 1.32, 0.34), feather, top_radius=0.0, sides=4, bevel=0.0), x=1.9)
+# The head: white feathers, a hooked golden beak, a crest swept back.
+kit.turn(kit.cylinder("Neck", 0.24, 0.5, (0, 1.62, -0.7), white, top_radius=0.17, sides=10), x=-0.55)
+kit.ball("Head", (0.21, 0.22, 0.27), (0, 1.9, -0.92), white, segments=12, rings=8)
+kit.turn(kit.cylinder("Beak", 0.1, 0.32, (0, 1.86, -1.2), beak, top_radius=0.025, axis="z", sides=6), x=0.3)
+kit.turn(kit.cylinder("Hook", 0.04, 0.12, (0, 1.78, -1.36), beak, top_radius=0.0, sides=5, bevel=0.0), x=2.6)
+for x in (-0.12, 0.12):
+    kit.box("Eye", (0.05, 0.035, 0.045), (x, 1.95, -1.03), eye, bevel=0.0)
+    kit.box("Brow", (0.09, 0.035, 0.1), (x, 2.0, -1.01), feather_dark, bevel=0.01)
+for i, x in enumerate((-0.08, 0.0, 0.08)):
+    kit.turn(kit.cylinder(f"Crest{i}", 0.05, 0.34, (x, 2.06, -0.74), white, top_radius=0.0, sides=4), x=1.15)
+jaw = kit.empty("Jaw", (0, 1.8, -1.08))
+kit.turn(kit.cylinder("LowBeak", 0.06, 0.2, (0, -0.02, -0.09), beak, top_radius=0.01, axis="z", sides=6, parent=jaw), x=0.1)
+
+# Wings, half open and raised: an arm out from each shoulder, and a fan of long flight feathers off its back
+# edge, longest at the tip. Big enough to read from the side and from below while it circles.
+for side, tag in ((-1, "L"), (1, "R")):
+    wing = kit.empty("Wing" + tag, (side * 0.32, 1.6, -0.25))
+    kit.turn(wing, z=side * 0.55, y=side * -0.25)   # up and out, swept a little back
+    kit.cylinder("Arm", 0.08, 1.4, (side * 0.7, 0, 0), feather, axis="x", top_radius=0.05, sides=7, parent=wing)
+    kit.box("Coverts", (1.4, 0.07, 0.42), (side * 0.7, -0.01, 0.2), feather, parent=wing)
+    for i in range(7):
+        t = (i + 0.5) / 7
+        length = 0.6 + 0.75 * t
+        f = kit.box(f"Primary{i}", (0.26, 0.035, length), (side * (0.12 + 1.3 * t), -0.03, 0.3 + length / 2),
+                    feather_dark if i >= 4 else feather, bevel=0.01, parent=wing)
+        kit.turn(f, y=side * (-0.05 - 0.4 * t))   # splayed, the outer ones fanning out
+        kit.box(f"Tip{i}", (0.26, 0.03, 0.12), (side * (0.12 + 1.3 * t), -0.035, 0.3 + length - 0.04), white if i < 2 else feather_dark,
+                bevel=0.0, parent=wing).rotation_euler = f.rotation_euler
 
 # Taloned eagle legs in front, a lion's legs behind.
 L = 0.95
@@ -60,7 +75,7 @@ for name, x, z, hind in (("LF", -0.22, -0.45, False), ("LB", -0.22, 0.6, True),
             kit.turn(kit.cylinder("Talon", 0.016, 0.07, (t, -lower + 0.0, -0.17), claw, top_radius=0.0, sides=4, bevel=0.0, parent=knee), x=-2.2)
 
 tail = kit.empty("Tail", (0, 1.12, 0.9))
-kit.turn(kit.cylinder("TailRope", 0.035, 0.8, (0, -0.2, 0.3), coat, top_radius=0.025, axis="z", sides=6, parent=tail), x=0.5)
-kit.ball("Tuft", (0.07, 0.07, 0.1), (0, -0.42, 0.66), feather_dark, segments=6, rings=4, parent=tail)
+kit.turn(kit.cylinder("TailRope", 0.04, 0.85, (0, -0.2, 0.32), coat, top_radius=0.028, axis="z", sides=6, parent=tail), x=0.5)
+kit.ball("Tuft", (0.09, 0.09, 0.14), (0, -0.44, 0.7), feather_dark, segments=8, rings=5, parent=tail)
 
-kit.finish(subject_height=2.2, faces="-z")
+kit.finish(subject_height=2.6, faces="-z")
