@@ -192,6 +192,20 @@ func ask_orders(who: PlayerController) -> void:
 	orders_requested.emit(who)
 
 
+## What a tap of B would do here, for the prompt: the same reach and rules as ask_orders. "" for nothing.
+func orders_prompt(who: PlayerController) -> String:
+	if wagon == null or Run.journey == null or self is TownLevel or who.fighter == null or not who.fighter.is_up() or wagon_gone():
+		return ""
+	var at := wagon.global_position
+	var here := who.fighter.global_position
+	if Vector2(here.x - at.x, here.z - at.z).length() > ORDERS_REACH + 1.8:
+		return ""
+	var key := who.seat.label("focus")
+	if wagon._fight_near():
+		return "[%s] Break Rank: everyone scatters" % key if can_break() else ""
+	return "[%s] Orders for the wagon" % key
+
+
 ## Where the guide walks: beside the wagon, a little behind its middle. INF for anyone else, a player's
 ## hero, or with no road to go along.
 func guide_spot(f: Fighter) -> Vector3:

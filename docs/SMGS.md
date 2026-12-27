@@ -786,6 +786,7 @@ The wiki names an Inquisitor lifestyle only in the Dead Drops trait, so this one
 7. The tray shows the Omen dice, with a gold line when they're called on and a red one for a Reckoning.
 8. AI companions follow the party's choice.
 9. Out: the GM's own Omen on rolls, and starting Omen equal to the players.
+- **Changed (2026-12-27, playtest):** rulings 2 and 8 are replaced. On every failed check that Luck could save, the player is asked whether to spend it (or reroll for 3); then, if Omen dice could save it, how many to call on (from the fewest that could do it up to 3) or none. The hero's own player answers; a companion's check, the host. The pause menu's "Luck and Omen" turns either question off: Luck is then spent for you, Omen never called.
 - **Builds:** Omen now carries from one town's dungeon to the next instead of being cleared on the road between, so Omen spent on the way waits for the next dungeon. "Everything it holds" still buys each of the dungeon's four purchases at most once a node, 5 Omen in all.
 
 ## Rulings (2026-12-25, resistances that magic gets round)

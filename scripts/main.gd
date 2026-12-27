@@ -4,7 +4,7 @@ extends Node
 const CONTROLS_TEXT: Array[String] = [
 	"Left stick / WASD | Move",
 	"Right stick / mouse | Camera. Locked on: set your guard (High, Left, Right, Low)",
-	"LT / Tab | Lock on (LT is a hold, Tab toggles). B / F: next target",
+	"LT / Tab | Lock on (LT is a hold, Tab toggles). B / F: next target, or unlocked at the wagon, its orders",
 	"RB / left click | Light attack from your current guard",
 	"RT / right click | Heavy attack. Just before a blow lands, guard matching: parry",
 	"X, Y / Q, R | Special attacks. Bow and crossbow: X switches between melee and ranged. Casters: Y is a cantrip, LB + Y / Alt + R loads the next",
@@ -25,7 +25,8 @@ const CONTROLS_TEXT: Array[String] = [
 const HOW_TO_PLAY: Array[String] = [
 	"A contract sends you somewhere the Black Bloom has taken root: a barrow, a cellar, a mine. You come back with the job done, or not at all.",
 	"In town | See the client at the inn and agree terms. Buy light, food and gear at the outfitter. Hire Soldiers and Followers at the tavern. A Term (five days) lets each hero work, rest, train or more. Then take the wagon out.",
-	"On the road | The road is dealt like cards: each place has its weather, travellers and trouble. Camp at night, keep the wagon fed, and don't get lost.",
+	"On the road | The road is dealt like cards: each place has its weather, travellers and trouble. Camp at night, keep the wagon fed, and don't get lost. At the wagon, tap F (B on a controller) for its orders: who guides it, wait or roll, and Double Time.",
+	"Failed checks | When a check fails and Luck could save it, you're asked whether to spend it. Then you may call on Omen dice: they can save it too, but every one goes to the dungeon, to use against you. Turn the questions off in the pause menu.",
 	"In the dungeon | Light is everything: no light, no warning of traps, and Dread creeps in. Every fight, noise and wasted hour raises Tension, and with it what comes for you. Rest where it's safe, and your crew holds that ground behind you.",
 	"Falling | A fallen hero can crawl, be carried, or be raised by the healer in town. Left behind, or still dead when the run ends, they're gone for good.",
 	"Coming home | Report to the client and get paid, sell what you found, and train. Your heroes, their Influence and Standing, your Estate and your Line carry on to the next run. Coin doesn't.",
@@ -38,6 +39,9 @@ const FIRST_TOWN: Array[String] = [
 	"Spend a Term at the inn to rest, work or train between jobs. Your Line is there too.",
 ]
 const SEEN_TOWN := "user://seen_town"
+## Said the first time this machine's players take to the road.
+const FIRST_ROAD := "On the road: walk up to the wagon and tap F (or B) for its orders. Someone has to walk with it to keep it rolling."
+const SEEN_ROAD := "user://seen_road"
 
 var _world := Node.new()
 var _ui := CanvasLayer.new()
@@ -84,6 +88,8 @@ func _ready() -> void:
 	Net.screen_shared.connect(_watch_screen)
 	Net.screen_focus.connect(_watch_focus)
 	Net.screen_unshared.connect(_unwatch)
+	if get_parent() == get_tree().root:
+		Journey.chooser = _choose_dice  # the real game asks about Luck and Omen; tests decide for themselves
 	_ui.child_entered_tree.connect(func(node: Node) -> void:
 		if _in_run and _asking < 0 and node is Control:
 			Net.share_screen(node)
@@ -644,28 +650,32 @@ func pause() -> void:
 		["Sound", _choose_sound.bind(pause, 0), SOUND_TEXT],
 		["Players: %d" % Controls.local_seats().size(), _change_players],
 		["Marching order: %s first" % Run.party[Run.march()[0]].data.name, _marching.bind(pause), MARCHING_TEXT],
-		["Call on Omen: %s" % _omen_label(Run.omen_call), _choose_omen, OMEN_TEXT],
+		[_luck_omen_label(), _choose_omen.bind(0), OMEN_TEXT],
 		["Leave the game" if Net.is_guest() else "Abandon the run", _abandon],
 	], resume, 0.88))
 
 
-const OMEN_TEXT := "When a check fails and Luck can't save it, the party may call on Omen: a d6 each, up to this many, rolled only while they could still save it. Every die rolled goes to the dungeon, to spend against you. A 1 on any of them is a Reckoning: the check fails, the dungeon takes 3 more, and its next spend isn't held to 3."
+const OMEN_TEXT := "When a check fails, you choose: spend Luck if it could save it, then call on Omen dice. Omen is a d6 each, up to 3, rolled only while they could still save it. Every die rolled goes to the dungeon, to spend against you. A 1 on any of them is a Reckoning: the check fails, the dungeon takes 3 more, and its next spend isn't held to 3. Turn the questions off here if you'd rather not be asked."
 
 
-func _omen_label(n: int) -> String:
-	return "never" if n == 0 else "up to %d di%s" % [n, "e" if n == 1 else "ce"]
+func _luck_omen_label() -> String:
+	if Run.ask_luck and Run.ask_omen:
+		return "Luck and Omen: ask me"
+	return "Luck: %s, Omen: %s" % ["ask me" if Run.ask_luck else "spent for me", "ask me" if Run.ask_omen else "never"]
 
 
-func _choose_omen() -> void:
-	var entries: Array = []
-	for n in Run.OMEN_MOST + 1:
-		entries.append([("● " if n == Run.omen_call else "○ ") + _omen_label(n).capitalize(), func() -> void:
-			Run.omen_call = n
-			_reopen(pause), OMEN_TEXT])
-	entries.append(["Back", _reopen.bind(pause)])
-	var menu := MenuScreen.create("Call on Omen", [OMEN_TEXT] as Array[String], entries, _reopen.bind(pause), 0.88)
+func _choose_omen(focus := 0) -> void:
+	var entries: Array = [
+		[("● " if Run.ask_luck else "○ ") + "Ask me before spending Luck", func() -> void:
+			Run.ask_luck = not Run.ask_luck
+			_choose_omen(0), "On: you choose whether Luck saves a failed check. Off: it's spent for you whenever it could."],
+		[("● " if Run.ask_omen else "○ ") + "Ask me about Omen dice", func() -> void:
+			Run.ask_omen = not Run.ask_omen
+			_choose_omen(1), "On: you choose how many Omen dice to roll on a failed check, or none. Off: never call on Omen."],
+		["Back", _reopen.bind(pause)]]
+	var menu := MenuScreen.create("Luck and Omen", [OMEN_TEXT] as Array[String], entries, _reopen.bind(pause), 0.88)
 	_paused_with(menu)
-	menu.show_focus(Run.omen_call)
+	menu.show_focus(focus)
 
 
 const MARCHING_TEXT := "Who walks first. Out of a fight, you walk whoever is first in line, and your own hero follows in their place. The moment a fight starts, or you reach for a weapon or a move, you're your own hero again."
@@ -1638,7 +1648,7 @@ func _hail_wayfarers(index: int, hero: Fighter, who: int) -> void:
 			if level is LostLevel:
 				var lost := level as LostLevel
 				var k := j.rng.randi_range(0, lost.ways.size() - 1)
-				var result := j.hero_test(maxi(who, 0), SURVIVAL, 0)
+				var result := await j.hero_test(maxi(who, 0), SURVIVAL, 0)
 				lost.read_way(k, maxi(who, 0), int(result[1]) + RoadFinds.WAYFARER_READ, j.rng)
 				lines.append("They came in past %s, and tell %s how it went (%d, +%d): %s." % [RoadFinds.SIGN_NAME[lost.ways[k].sign],
 					hero.display_name, result[1], RoadFinds.WAYFARER_READ, LostLevel.odds_text(lost.ways[k])])
@@ -1665,7 +1675,7 @@ func _search_mound(index: int, hero: Fighter, who: int) -> void:
 	var level := _level as JourneyLevel
 	var j := Run.journey
 	level.take_find(index)
-	var result := j.hero_test(maxi(who, 0), "PER (Investigation)", RoadFinds.MOUND_DC)
+	var result := await j.hero_test(maxi(who, 0), "PER (Investigation)", RoadFinds.MOUND_DC)
 	var lines: Array[String] = []
 	if result[0]:
 		var coin := j.rng.randi_range(RoadFinds.MOUND_COIN.x, RoadFinds.MOUND_COIN.y)
@@ -1692,7 +1702,7 @@ func _gather_herbs(index: int, hero: Fighter, who: int) -> void:
 	var level := _level as JourneyLevel
 	var j := Run.journey
 	level.take_find(index)
-	var result := j.hero_test(who, "INT (Survival)", RoadFinds.HERB_DC)
+	var result := await j.hero_test(who, "INT (Survival)", RoadFinds.HERB_DC)
 	var count := 2 if result[0] else 1
 	var names: Array[String] = []
 	for k in count:
@@ -1740,7 +1750,7 @@ func _take_road(finder := -1) -> void:
 		if finder < 0 or finder >= Run.party.size() or not Run.party[finder].alive:
 			finder = _finders()[0] if not _finders().is_empty() else 0
 		var name: String = Run.party[finder].data.name
-		var result := j.hero_test(finder, SURVIVAL, dc, Journey.explorer(finder) or j.contract in Run.estate.get("maps", []))  # the Cartographer's map
+		var result := await j.hero_test(finder, SURVIVAL, dc, Journey.explorer(finder) or j.contract in Run.estate.get("maps", []))  # the Cartographer's map
 		if not result[0] and j.fire_flares():
 			Events.say("%s loses the way (%d), and the Signal Flares go up: nobody gets Lost for %d cards, but the whole country saw them" % [
 				name, result[1], Caravan.FLARES_CARDS], Color("e0913a"))
@@ -1836,7 +1846,7 @@ func _on_way(index: int, _hero: Fighter) -> void:
 func _read_way(index: int, who: int) -> void:
 	var level := _level as LostLevel
 	var j := Run.journey
-	var result := j.hero_test(who, SURVIVAL, 0, Journey.explorer(who))
+	var result := await j.hero_test(who, SURVIVAL, 0, Journey.explorer(who))
 	level.read_way(index, who, int(result[1]), j.rng)
 	_on_way.call_deferred(index, null)
 
@@ -1924,7 +1934,7 @@ func _break_rank() -> void:
 		if not hero.is_up():
 			held.append(i)  # lying where they fell: caught
 			continue
-		var result := j.hero_test(i, Journey.BREAK_SKILL, _break_dc, Mounts.riding(hero) or is_instance_valid(hero.aboard))
+		var result := await j.hero_test(i, Journey.BREAK_SKILL, _break_dc, Mounts.riding(hero) or is_instance_valid(hero.aboard))
 		hero.exhaustion = minf(hero.exhaustion + Journey.BREAK_STRAIN, Fighter.MAX_STRAIN)
 		if result[0]:
 			away.append(i)
@@ -2112,7 +2122,7 @@ func _climb_vantage(index: int, hero: Fighter, who: int) -> void:
 	var level := _level as JourneyLevel
 	var j := Run.journey
 	level.take_find(index)
-	var result := j.hero_test(who, "STR (Athletics)", RoadFinds.CLIMB_DC)
+	var result := await j.hero_test(who, "STR (Athletics)", RoadFinds.CLIMB_DC)
 	if not result[0]:
 		hero.take_damage(hero.max_hp * RoadFinds.HURT)
 		_tell("Vantage rock", ["%s slips halfway up and comes down hard (%d)." % [hero.display_name, result[1]]] as Array[String])
@@ -2137,7 +2147,7 @@ func _search_camp(index: int, hero: Fighter, who: int) -> void:
 	level.take_find(index)
 	var lines: Array[String] = []
 	if j.rng.randf() < RoadFinds.SNARE_CHANCE:
-		var result := j.hero_test(who, "PER (Awareness)", RoadFinds.SNARE_DC)
+		var result := await j.hero_test(who, "PER (Awareness)", RoadFinds.SNARE_DC)
 		if result[0]:
 			lines.append("%s spots a snare in the leaves and springs it with a stick (%d)." % [hero.display_name, result[1]])
 		else:
@@ -2153,7 +2163,7 @@ func _search_ruin(index: int, hero: Fighter, who: int) -> void:
 	var level := _level as JourneyLevel
 	var j := Run.journey
 	level.take_find(index)
-	var result := j.hero_test(who, "PER (Awareness)", RoadFinds.RUIN_DC)
+	var result := await j.hero_test(who, "PER (Awareness)", RoadFinds.RUIN_DC)
 	var lines: Array[String] = []
 	var pieces: Array[String] = [_find_treasure(level, hero, level.find_spot(index))]
 	if result[0]:
@@ -2366,6 +2376,11 @@ func _play(level: JourneyLevel) -> void:
 	_level = level
 	_add_hud(level)
 	_world.add_child(level)
+	if not level is TownLevel and not level is LostLevel and not FileAccess.file_exists(SEEN_ROAD) and not Net.is_guest():
+		Events.say.call_deferred(FIRST_ROAD, Color("e8dcc0"))
+		var seen := FileAccess.open(SEEN_ROAD, FileAccess.WRITE)
+		if seen:
+			seen.store_string("1")
 
 
 ## The HUD, and sharing a screen, a pane for each player under it. Backpacks open from here too.
@@ -2415,6 +2430,52 @@ func _ask(heading: String, lines: Array[String], entries: Array, on_leave := Cal
 
 func _answered() -> void:
 	resume()
+
+
+signal dice_chosen(picked: int)
+
+
+## A failed check's question (Journey.chooser): spend Luck, call on Omen, or let it fail. Asked of the
+## player whose hero rolled, on their own controller; a guest's hero, or a companion's, the host answers.
+## Whatever was on screen waits underneath, and the game holds still. -> the choice's index.
+func _choose_dice(who: int, heading: String, lines: Array[String], choices: Array) -> int:
+	var was_paused := get_tree().paused
+	get_tree().paused = true
+	var hud_was := _hud != null and _hud.visible
+	if _hud:
+		_hud.hide()  # or its text shows through the question
+	var below: Array[MenuScreen] = []
+	for child in _ui.get_children():
+		if child is MenuScreen and child.visible and not child.is_queued_for_deletion():
+			below.append(child)
+			child.visible = false
+			child.process_mode = Node.PROCESS_MODE_DISABLED
+	var seats := Controls.seats
+	var theirs := who >= 0 and who < seats.size() and not seats[who].is_remote() and Controls.sharing()
+	if theirs:
+		Controls.hand_menus_to(seats[who].device)
+		heading += " (player %d)" % (who + 1)
+	var entries: Array = []
+	for k in choices.size():
+		entries.append([choices[k][0], func() -> void: dice_chosen.emit(k), choices[k][1]])
+	var keep := choices.size() - 1  # backing out lets it be
+	var menu := MenuScreen.create(heading, lines, entries, func() -> void: dice_chosen.emit(keep), 0.8)
+	_ui.add_child(menu)
+	var picked: int = await dice_chosen
+	menu.queue_free()
+	if theirs:
+		Controls.hand_menus_to(seats[0].device)
+	for screen in below:
+		if is_instance_valid(screen):
+			screen.process_mode = Node.PROCESS_MODE_ALWAYS
+			screen.visible = true
+			screen.show_focus(screen.focus)
+			if _in_run and _asking < 0:
+				Net.share_screen(screen)
+	if _hud and hud_was and below.is_empty():
+		_hud.show()
+	get_tree().paused = was_paused
+	return picked
 
 
 func _tell(heading: String, lines: Array[String]) -> void:
@@ -2521,7 +2582,7 @@ func _waystone() -> void:
 func _read_stone(who: int) -> void:
 	var j := Run.journey
 	j.done.append("read")
-	var result := j.hero_test(who, "INT (Knowledge)", JourneyCards.dc("waystone"), Heritage.trait_in(Run.party[who].data, "Old World Memory"))
+	var result := await j.hero_test(who, "INT (Knowledge)", JourneyCards.dc("waystone"), Heritage.trait_in(Run.party[who].data, "Old World Memory"))
 	var name: String = Run.party[who].data.name
 	if not result[0] or j.deck.is_empty():
 		_tell("The waystone", ["%s can't make sense of the marks (%d)." % [name, result[1]]] as Array[String])
@@ -2638,7 +2699,7 @@ func _push_on(adv: bool) -> void:
 func _check_axle(who: int) -> void:
 	var j := Run.journey
 	j.done.append("axle")
-	var result := j.hero_test(who, "INT (Crafting)", JourneyCards.dc("rutted_road"))
+	var result := await j.hero_test(who, "INT (Crafting)", JourneyCards.dc("rutted_road"))
 	_axle_checked = result[0]
 	_tell("The axle", ["%s %s (%d)." % [Run.party[who].data.name, "packs and wedges it: push on with advantage" if result[0] else "can't do much with it", result[1]]] as Array[String])
 
@@ -2840,7 +2901,7 @@ func _sick_hero(tender: int) -> int:
 func _tend(i: int, j: Journey) -> String:
 	var satchel: bool = Run.party[i].case != null and (Run.party[i].case as Backpack).worn_names().has("Healer's Satchel") \
 		or Run.party[i].case != null and (Run.party[i].case as Backpack).items().any(func(it: Dictionary) -> bool: return String(it.get("name", "")) == "Healer's Satchel")
-	var r := j.hero_test(i, "INT (Medicine)", 0, satchel)
+	var r := await j.hero_test(i, "INT (Medicine)", 0, satchel)
 	var roll := int(r[1])
 	var sick := _sick_hero(i)
 	if sick >= 0 and roll >= TEND_CURES:
@@ -2904,27 +2965,27 @@ func _after_the_night() -> void:
 					j.supplies += found
 					lines.append("%s knows where to look, and forages %d Camp Supplies." % [name, found])
 					continue
-				var r := j.hero_test(i, "INT (Survival)", 0, Journey.explorer(i))
+				var r := await j.hero_test(i, "INT (Survival)", 0, Journey.explorer(i))
 				var found := int(r[1]) / 10 * 10
 				var snared := int(r[1]) / 5 * 5 if Journey.has_snares(i) else 0
 				j.supplies += found + snared
 				lines.append("%s forages %d Camp Supplies (%d)%s." % [name, found + snared, r[1], ", %d of it from the snares" % snared if snared else ""])
 			"Scout ahead":
-				var r := j.hero_test(i, "INT (Survival)", 15, Journey.explorer(i) or RoguePaths.scouts_ahead(Run.party[i].data))
+				var r := await j.hero_test(i, "INT (Survival)", 15, Journey.explorer(i) or RoguePaths.scouts_ahead(Run.party[i].data))
 				if r[0] and j.known < j.deck.size():
 					j.known += 1
 					lines.append("%s scouts ahead (%d) and sees what's coming." % [name, r[1]])
 				else:
 					lines.append("%s scouts ahead (%d) and learns nothing." % [name, r[1]])
 			"Tend":
-				var line := _tend(i, j)
+				var line := await _tend(i, j)
 				if line:
 					lines.append(line)
 			"Repair":
 				if j.armor >= j.max_armor:
 					lines.append("%s checks the wagon. It's sound." % name)
 				else:
-					var r := j.hero_test(i, "INT (Crafting)", 15)
+					var r := await j.hero_test(i, "INT (Crafting)", 15)
 					if r[0]:
 						j.armor += 1
 					lines.append("%s %s (%d)." % [name, "mends the wagon: Armor +1" if r[0] else "can't mend the wagon", r[1]])
@@ -2965,7 +3026,7 @@ func _after_the_night() -> void:
 				" and ".join(changed.map(func(i: int) -> String: return Run.party[i].data.name)), "changes" if changed.size() == 1 else "change"])
 	for key: int in _work:
 		if _work[key] == CALL_BACK_TASK and key < KEEPER_TASK:
-			lines.append(_call_back(key, j))
+			lines.append(await _call_back(key, j))
 			break
 	lines.append_array(_tend_after())  # Tend's health, on whoever the night left worst off
 	lines.append_array(Rituals.study(Run.party))  # a Ritualist's book, mastered
@@ -3070,7 +3131,7 @@ func _offer_at_shrine(find: Dictionary) -> void:
 func _pray_at_shrine(who: int) -> void:
 	var j := Run.journey
 	j.done.append("prayed")
-	var result := j.hero_test(who, "ATT (Divinity)", JourneyCards.dc("crossroads_shrine"))
+	var result := await j.hero_test(who, "ATT (Divinity)", JourneyCards.dc("crossroads_shrine"))
 	var name: String = Run.party[who].data.name
 	if not result[0] or j.deck.is_empty():
 		_tell("The shrine", ["%s prays (%d). Nobody answers." % [name, result[1]]] as Array[String])
@@ -3103,7 +3164,7 @@ func _deadfall() -> void:
 func _chop(who: int) -> void:
 	var j := Run.journey
 	j.done.append("axe")
-	var result := j.hero_test(who, "STR (Athletics)", JourneyCards.dc("deadfall"))
+	var result := await j.hero_test(who, "STR (Athletics)", JourneyCards.dc("deadfall"))
 	var name: String = Run.party[who].data.name
 	j.done.append("crossed")
 	j.cleared.append("deadfall")
@@ -3314,7 +3375,7 @@ func _defend_wagon() -> void:
 		for i in mini(_level.heroes.size(), Run.party.size()):
 			if _level.heroes[i].is_up():
 				up.append(i)
-		var bit := _bitten(int(up[j.rng.randi_range(0, up.size() - 1)])) if not up.is_empty() else ""
+		var bit := await _bitten(int(up[j.rng.randi_range(0, up.size() - 1)])) if not up.is_empty() else ""
 		_tell("The silence", ["It comes through the circle (%d). Two of the crew are dragged into the dark. %s %d crew left." % [result[1], bit, j.crew]] as Array[String])
 		return
 	if card == "ogre_raiders":
@@ -3418,7 +3479,7 @@ func _farmsteads() -> void:
 func _search_farms(who: int) -> void:
 	var j := Run.journey
 	j.done.append("searched")
-	var result := j.hero_test(who, "PER (Investigation)", JourneyCards.dc("burned_farmsteads"))
+	var result := await j.hero_test(who, "PER (Investigation)", JourneyCards.dc("burned_farmsteads"))
 	j.raise(1)
 	var name: String = Run.party[who].data.name
 	if not result[0]:
@@ -3471,7 +3532,7 @@ func _battlefield() -> void:
 func _search_battlefield(who: int) -> void:
 	var j := Run.journey
 	j.done.append("searched")
-	var result := j.hero_test(who, "PER (Investigation)", JourneyCards.dc("battlefield"))
+	var result := await j.hero_test(who, "PER (Investigation)", JourneyCards.dc("battlefield"))
 	var name: String = Run.party[who].data.name
 	var lines: Array[String] = []
 	if result[0]:
@@ -3629,7 +3690,7 @@ func _rush_seep() -> void:
 		var hero: Fighter = _level.heroes[i]
 		if not hero.is_up() or hero.escaped:
 			continue
-		var save := j.hero_test(i, "CON", dc)
+		var save := await j.hero_test(i, "CON", dc)
 		if save[0]:
 			lines.append("%s coughs it out (%d)." % [hero.display_name, save[1]])
 		else:
@@ -3642,7 +3703,7 @@ func _rush_seep() -> void:
 
 func _banish_seep(who: int) -> void:
 	var j := Run.journey
-	var result := j.hero_test(who, "WIS (Arcana)", JourneyCards.dc("bloom_seep"))
+	var result := await j.hero_test(who, "WIS (Arcana)", JourneyCards.dc("bloom_seep"))
 	var name: String = Run.party[who].data.name
 	if result[0]:
 		j.done.append("crossed")
@@ -3751,7 +3812,7 @@ func _pride() -> void:
 func _slip_past_pride(who: int) -> void:
 	var j := Run.journey
 	j.done.append("stalked")
-	var result := j.hero_test(who, "DEX (Stealth)", JourneyCards.dc("lion_pride"))
+	var result := await j.hero_test(who, "DEX (Stealth)", JourneyCards.dc("lion_pride"))
 	var name: String = Run.party[who].data.name
 	if result[0]:
 		j.done.append("crossed")
@@ -3900,7 +3961,7 @@ func _bitten(who: int) -> String:
 	var name: String = Run.party[who].data.name
 	if Disease.immune(Run.party[who].data):
 		return "It bites %s, but a Paladin's health turns the curse." % name
-	var save := j.hero_test(who, Disease.SKILL, int(Disease.DATA.lycanthropy.dc), Disease.hardy(Run.party[who].data))
+	var save := await j.hero_test(who, Disease.SKILL, int(Disease.DATA.lycanthropy.dc), Disease.hardy(Run.party[who].data))
 	if save[0]:
 		return "It bites %s, and the bite is only a bite (%d)." % [name, save[1]]
 	Run.party[who]["disease"] = "lycanthropy"
@@ -3987,7 +4048,7 @@ func _spiders() -> void:
 func _look_for_webs(who: int) -> void:
 	var j := Run.journey
 	j.done.append("looked")
-	var result := j.hero_test(who, "PER (Awareness)", JourneyCards.dc("webbed_hollow"))
+	var result := await j.hero_test(who, "PER (Awareness)", JourneyCards.dc("webbed_hollow"))
 	_webs_seen = result[0]
 	_tell("The webs", ["%s %s (%d)." % [Run.party[who].data.name, "spots the silk lines strung across the path: you can go round" if result[0] else "sees nothing but leaves", result[1]]] as Array[String])
 
@@ -4015,7 +4076,7 @@ func _pick_path(who: int) -> void:
 	var j := Run.journey
 	j.done.append("crossed")
 	var stars := j.now == Journey.Hour.NIGHT and Heritage.party_has("Star Navigator")  # a clear night: they know the way
-	var result := j.hero_test(who, "INT (Survival)", JourneyCards.dc("tangled_trails"), false, j.now == Journey.Hour.NIGHT and not stars)
+	var result := await j.hero_test(who, "INT (Survival)", JourneyCards.dc("tangled_trails"), false, j.now == Journey.Hour.NIGHT and not stars)
 	var name: String = Run.party[who].data.name
 	if result[0]:
 		j.cleared.append("tangled_trails")
@@ -4132,7 +4193,7 @@ func _rush_scree() -> void:
 	j.crew = maxi(j.crew - 1, 0)
 	var lines: Array[String] = ["A rumble, then the hillside comes down (%d). Armor %d, and one of the crew is gone under it: %d left." % [result[1], j.armor, j.crew]]
 	for i in _heroes_on_road():
-		var save := j.hero_test(i, "DEX (Acrobatics)", JourneyCards.SCREE_DC)
+		var save := await j.hero_test(i, "DEX (Acrobatics)", JourneyCards.SCREE_DC)
 		if save[0]:
 			lines.append("%s throws themself clear (%d)." % [Run.party[i].data.name, save[1]])
 			continue
@@ -4342,7 +4403,7 @@ func _wyvern() -> void:
 func _slip_past_wyvern(who: int) -> void:
 	var j := Run.journey
 	j.done.append("stalked")
-	var result := j.hero_test(who, "DEX (Stealth)", JourneyCards.dc("wyvern_ledge"))
+	var result := await j.hero_test(who, "DEX (Stealth)", JourneyCards.dc("wyvern_ledge"))
 	var name: String = Run.party[who].data.name
 	if result[0]:
 		j.done.append("crossed")
@@ -4369,7 +4430,7 @@ func _win_pegasus(who: int) -> void:
 	var j := Run.journey
 	var level := _level as JourneyLevel
 	j.done.append("aerie")
-	var result := j.hero_test(who, "INT (Animal Handling)", JourneyCards.dc("pegasus_aerie"), false, true)
+	var result := await j.hero_test(who, "INT (Animal Handling)", JourneyCards.dc("pegasus_aerie"), false, true)
 	var name: String = Run.party[who].data.name
 	if not result[0]:
 		var kick := j.roll_dice("Kick: %s" % name, JourneyCards.KICK_DIE, JourneyCards.KICK_DICE)
@@ -4564,7 +4625,7 @@ func _bones(stake: int, cheat: bool) -> void:
 	var loaded := false
 	if cheat:
 		var who := _dice.best_for(Towns.CHEAT_SKILL)
-		var roll := _dice.hero_test(who, Towns.CHEAT_SKILL, Towns.CHEAT_DC + Towns.CHEAT_WATCHED * _den_streak, Heritage.trait_in(Run.party[who].data, "Light Fingers"))
+		var roll := await _dice.hero_test(who, Towns.CHEAT_SKILL, Towns.CHEAT_DC + Towns.CHEAT_WATCHED * _den_streak, Heritage.trait_in(Run.party[who].data, "Light Fingers"))
 		if not roll[0]:
 			Run.coins -= stake
 			_den_streak = 0
@@ -4594,7 +4655,7 @@ func _bones(stake: int, cheat: bool) -> void:
 ## given a note. Caught, it's a crime worth `worth`.
 func _steal(what: String, worth: int, take: Callable, back: Callable) -> void:
 	var who := _dice.best_for(Towns.THEFT_SKILL)
-	var roll := _dice.hero_test(who, Towns.THEFT_SKILL, Towns.theft_dc(_job("town")))
+	var roll := await _dice.hero_test(who, Towns.THEFT_SKILL, Towns.theft_dc(_job("town")))
 	if roll[0]:
 		back.call_deferred(take.call())
 		return
@@ -4931,7 +4992,7 @@ func _negotiator(who: int) -> bool:
 func _haggle(who: int) -> void:
 	_haggled = true
 	var dc := Run.terms_dc()
-	var roll := _dice.hero_test(who, "CHA (Oration)", dc, _negotiator(who))
+	var roll := await _dice.hero_test(who, "CHA (Oration)", dc, _negotiator(who))
 	var won := Run.terms_won(roll[1], dc)
 	var name: String = Run.party[who].data.name
 	_picks = maxi(won, 0)
@@ -5358,7 +5419,7 @@ func _haggle_over(item: Dictionary, favour: bool) -> void:
 	if favour:
 		Run.spend_influence(1)
 	var who := _dice.best_for(Catalog.HAGGLE_SKILL)
-	var total: int = _dice.hero_test(who, Catalog.HAGGLE_SKILL, 0, favour or _negotiator(who))[1]
+	var total: int = (await _dice.hero_test(who, Catalog.HAGGLE_SKILL, 0, favour or _negotiator(who)))[1]
 	_haggles.append([item, maxi(total, 1), Run.day()])
 	_sell_gear.call_deferred("%s haggles: %d. They'll go to %d for the %s." % [Run.party[who].data.name, total,
 		Catalog.resale_item(item, maxi(total, 1), Run.influence()), Items.name_of(item)])
@@ -6732,7 +6793,7 @@ func _hero_named(hero_id: String) -> String:
 
 func _ask_around(who: int) -> void:
 	_asked_around = true
-	var roll := _dice.hero_test(who, "CHA (Oration)", Rumours.DC)
+	var roll := await _dice.hero_test(who, "CHA (Oration)", Rumours.DC)
 	var name: String = Run.party[who].data.name
 	if not roll[0]:
 		_tavern.call_deferred("%s's story falls flat (%d)." % [name, roll[1]])
@@ -7150,7 +7211,7 @@ func _term_passes() -> void:
 	Run.rests += 1  # five days and nights
 	var lines: Array[String] = ["%d days pass %s. It's %s." % [Lifestyles.DAYS, _term_place(), Calendar.long_date(Run.day())]]
 	for i in heroes:
-		lines.append_array(_live(i, _life_of(i)))
+		lines.append_array(await _live(i, _life_of(i)))
 	Run.run_estate()
 	if _at_home():
 		for line: String in Run.estate.get("news", []):
@@ -7189,7 +7250,7 @@ func _live(i: int, choice: Dictionary) -> Array[String]:
 	match choice.id:
 		"work":
 			var skill := Lifestyles.best_skill(member.data)
-			var roll := _dice.hero_test(i, skill, 0)
+			var roll := await _dice.hero_test(i, skill, 0)
 			var pay := maxi(int(roll[1]), 0) + Lifestyles.WORK_STEP * (Lifestyles.step(town) - 1)
 			Run.coins += pay
 			lines.append("%s works, at %s (%d): %d coin." % [name, skill, roll[1], pay])
@@ -7212,17 +7273,17 @@ func _live(i: int, choice: Dictionary) -> Array[String]:
 		"mentorship":
 			lines.append(_mentor(i))
 		"faction_work":
-			lines.append_array(_faction_work(i, String(choice.faction)))
+			lines.append_array(await _faction_work(i, String(choice.faction)))
 		"devotion":
-			lines.append_array(_devotion(i))
+			lines.append_array(await _devotion(i))
 			if _at_home() and String(Run.estate.get("shrine", "")) != "":
 				member.favour = Run.estate.shrine
 				lines.append("%s prays at the Shrine to %s, and carries the god's favour into the next dungeon." % [name, Run.estate.shrine])
 		"prize_fighting":
-			lines.append_array(_prize_fight(i))
+			lines.append_array(await _prize_fight(i))
 		"patronage":
 			Run.set_limelight(i, Run.limelight_of(i) - Run.patron_cost(i))
-			var roll := _dice.hero_test(i, Lifestyles.PATRON_SKILL, Lifestyles.PATRON_TWO)
+			var roll := await _dice.hero_test(i, Lifestyles.PATRON_SKILL, Lifestyles.PATRON_TWO)
 			var gained := Lifestyles.patron_influence(int(roll[1]))
 			Run.add_influence(i, gained)
 			lines.append("%s dines and hunts with the people who run %s (%d): %s" % [name, town, roll[1],
@@ -7230,7 +7291,7 @@ func _live(i: int, choice: Dictionary) -> Array[String]:
 		"smuggling":
 			var stake := int(choice.stake)
 			var skill := Lifestyles.better_of(member.data, Lifestyles.SMUGGLE_SKILLS)
-			var roll := _dice.hero_test(i, skill, Lifestyles.SMUGGLE_CAUGHT)
+			var roll := await _dice.hero_test(i, skill, Lifestyles.SMUGGLE_CAUGHT)
 			if int(roll[1]) < Lifestyles.SMUGGLE_CAUGHT:
 				Run.add_influence(i, -Lifestyles.SMUGGLE_SHAME)
 				lines.append("%s is caught with the load (%s, %d): the %d coin is gone, and Influence -%d." % [name, skill, roll[1], stake, Lifestyles.SMUGGLE_SHAME])
@@ -7239,11 +7300,11 @@ func _live(i: int, choice: Dictionary) -> Array[String]:
 				Run.coins += back
 				lines.append("%s moves a load of %d coin past the House's eyes (%s, %d): it comes back as %d." % [name, stake, skill, roll[1], back])
 		"skulduggery":
-			lines.append_array(_skulduggery(i))
+			lines.append_array(await _skulduggery(i))
 		"research":
-			lines.append_array(_research(i))
+			lines.append_array(await _research(i))
 		"carousing":
-			var roll := _dice.hero_test(i, Lifestyles.CAROUSE_SKILL, Lifestyles.CAROUSE_ONE)
+			var roll := await _dice.hero_test(i, Lifestyles.CAROUSE_SKILL, Lifestyles.CAROUSE_ONE)
 			var gained := Lifestyles.carouse_influence(int(roll[1]))
 			if gained > 0:
 				Run.add_influence(i, gained)
@@ -7253,14 +7314,14 @@ func _live(i: int, choice: Dictionary) -> Array[String]:
 			lines.append(_night_out(i))
 		"trade":
 			var stake := int(choice.stake)
-			var roll := _dice.hero_test(i, Lifestyles.TRADE_SKILL, 10)
+			var roll := await _dice.hero_test(i, Lifestyles.TRADE_SKILL, 10)
 			var back := Lifestyles.trade_return(stake, int(roll[1]))
 			Run.coins += back
 			lines.append("%s's venture of %d coin (%d) comes back as %d." % [name, stake, roll[1], back])
 		"crafting":
-			lines.append(_craft(i, choice))
+			lines.append(await _craft(i, choice))
 		"inquisitor":
-			lines.append_array(_inquisitor(i, choice))
+			lines.append_array(await _inquisitor(i, choice))
 	return lines
 
 
@@ -7272,7 +7333,7 @@ func _faction_work(i: int, faction: String) -> Array[String]:
 	var promoted := int(Run.party[i].data.sheet.get("promotions", {}).get(faction, 0))
 	var best := -INF
 	for n in 1 + promoted:  # a Bonus Yield for each Promotion
-		best = maxf(best, float(_dice.hero_test(i, skill, Factions.YIELD_FROM)[1]))
+		best = maxf(best, float((await _dice.hero_test(i, skill, Factions.YIELD_FROM))[1]))
 	var result := int(best)
 	var pay := floori(maxi(result, 0) * Factions.WORK_SHARE)
 	Run.coins += pay
@@ -7303,7 +7364,7 @@ func _promotion(i: int, faction: String, bonus: int) -> String:
 func _devotion(i: int) -> Array[String]:
 	var member: Dictionary = Run.party[i]
 	var name: String = member.data.name
-	var roll := _dice.hero_test(i, Lifestyles.DEVOTION_SKILL, Lifestyles.BLESS_AT)
+	var roll := await _dice.hero_test(i, Lifestyles.DEVOTION_SKILL, Lifestyles.BLESS_AT)
 	var result := int(roll[1])
 	var lines: Array[String] = []
 	var blessing := Lifestyles.blessing(result)
@@ -7330,7 +7391,7 @@ func _prize_fight(i: int) -> Array[String]:
 		clean = _bouts[i].clean
 	else:
 		var skill := Lifestyles.better_of(Run.party[i].data, ["STR (Athletics)", "DEX (Agility)"] as Array[String])
-		var roll := _dice.hero_test(i, skill, 15)
+		var roll := await _dice.hero_test(i, skill, 15)
 		if int(roll[1]) >= 10 and int(roll[1]) < 15:
 			return ["%s fights to a draw in the ring (%s, %d): no purse, and no harm done." % [name, skill, roll[1]]] as Array[String]
 		won = int(roll[1]) >= 15
@@ -7357,7 +7418,7 @@ func _prize_fight(i: int) -> Array[String]:
 func _skulduggery(i: int) -> Array[String]:
 	var name: String = Run.party[i].data.name
 	var skill := Lifestyles.better_of(Run.party[i].data, Lifestyles.SKULK_SKILLS)
-	var roll := _dice.hero_test(i, skill, Lifestyles.SECRET_AT)
+	var roll := await _dice.hero_test(i, skill, Lifestyles.SECRET_AT)
 	var result := int(roll[1])
 	if result < Lifestyles.NOTICED_UNDER:
 		Run.add_influence(i, -1)
@@ -7381,7 +7442,7 @@ func _skulduggery(i: int) -> Array[String]:
 func _research(i: int) -> Array[String]:
 	var name: String = Run.party[i].data.name
 	var skill := Lifestyles.better_of(Run.party[i].data, Lifestyles.RESEARCH_SKILLS)
-	var roll := _dice.hero_test(i, skill, Lifestyles.RESEARCH_FROM + Lifestyles.RESEARCH_PER)
+	var roll := await _dice.hero_test(i, skill, Lifestyles.RESEARCH_FROM + Lifestyles.RESEARCH_PER)
 	var lines: Array[String] = ["%s reads in the Library (%s, %d)." % [name, skill, roll[1]]]
 	for n in Lifestyles.findings(int(roll[1])):
 		if not Rumours.unheard(Run.contract, Run.rumours).is_empty():
@@ -7476,7 +7537,7 @@ func _inquisitor(i: int, choice: Dictionary) -> Array[String]:
 	var name: String = Run.party[i].data.name
 	var serve: bool = choice.way == "serve"
 	var skill := Lifestyles.better_of(Run.party[i].data, Lifestyles.SERVE_SKILLS if serve else Lifestyles.ROB_SKILLS)
-	var roll := _dice.hero_test(i, skill, Lifestyles.DROP_AT if serve else Lifestyles.CAUGHT_UNDER)
+	var roll := await _dice.hero_test(i, skill, Lifestyles.DROP_AT if serve else Lifestyles.CAUGHT_UNDER)
 	var result := int(roll[1])
 	var lines: Array[String] = []
 	if serve:
@@ -7587,7 +7648,7 @@ func _craft(i: int, choice: Dictionary) -> String:
 	var bench: Dictionary = (Run.party[i].data.sheet.get("crafting", {}) as Dictionary).duplicate()
 	if bench.is_empty():
 		bench = {"name": choice.piece, "price": int(choice.price), "progress": 0}  # materials paid up front
-	var roll := _dice.hero_test(i, Lifestyles.CRAFT_SKILL, Lifestyles.CRAFT_FAILS)
+	var roll := await _dice.hero_test(i, Lifestyles.CRAFT_SKILL, Lifestyles.CRAFT_FAILS)
 	var line := ""
 	if not roll[0]:
 		var waste := mini(int(bench.price) / 4, Run.coins)
@@ -8600,7 +8661,7 @@ func _perform(who: int, id: String, scroll: Dictionary, back: Callable) -> void:
 	var result := [true, 0]
 	if r.get("check", false):
 		var skill := Rituals.best_skill(id, Run.party[who].data)
-		result = _roller().hero_test(who, skill, int(r.get("dc", 0)), Rituals.helped(who, skill))
+		result = await _roller().hero_test(who, skill, int(r.get("dc", 0)), Rituals.helped(who, skill))
 	var said := ""
 	match id:
 		"alarm_ward":
@@ -8759,7 +8820,7 @@ func _call_back(who: int, j: Journey) -> String:
 				giver = hero
 		giver.spent["hit_dice"] = int(giver.spent.get("hit_dice", 0)) + 1
 	var skill := Rituals.best_skill("call_back_the_fallen", Run.party[who].data)
-	var result := j.hero_test(who, skill, int(r.dc), Rituals.helped(who, skill))
+	var result := await j.hero_test(who, skill, int(r.dc), Rituals.helped(who, skill))
 	var back_name: String = Run.party[dead].data.name
 	if not result[0]:
 		return "%s works all night to call %s back (%d against %d). The heart doesn't start." % [name, back_name, result[1], r.dc]

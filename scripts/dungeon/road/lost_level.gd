@@ -240,6 +240,10 @@ func ask_orders(_who: PlayerController) -> void:
 	pass
 
 
+func orders_prompt(_who: PlayerController) -> String:
+	return ""
+
+
 ## The found wait by their fire until called in.
 func guide_spot(f: Fighter) -> Vector3:
 	var i := heroes.find(f)

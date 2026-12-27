@@ -41,6 +41,7 @@ const PARTS := {
 	"estate": ["_test_estate", "_test_estate_b"],
 	"legacy": ["_test_legacy", "_test_legacy_b"],
 	"ready": ["_test_playtest_ready"],
+	"asked": ["_test_dice_asked"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -4561,7 +4562,7 @@ func _test_journey_rules() -> void:
 	check(Journey.bonus_text(hrodna, "INT (Medicine)").contains("+d4"), "a trained skill adds a d4: %s" % Journey.bonus_text(hrodna, "INT (Medicine)"))
 	check(Journey.bonus_text(Characters.DATA.warrior, "INT (Knowledge)") == "+0", "a ready-made hero rolls the bare d20")
 	for i in 30:
-		var r := j.hero_test(0, "INT (Medicine)", 12)
+		var r := await j.hero_test(0, "INT (Medicine)", 12)
 		if r[1] < 1 or r[1] > 30:
 			check(false, "a test lands between 1 and 30 (%d)" % r[1])
 	j.behind.assign(["waystone", "fellow_travellers", "rutted_road"])
@@ -5761,10 +5762,15 @@ func _test_caravan_orders() -> void:
 	var me: Fighter = level.player.fighter
 	var wagon := level.wagon
 	me.global_position = wagon.global_position + Vector3(20, 0.1, 0)
+	check(level.orders_prompt(level.player) == "", "away from the wagon, no prompt for it")
 	level.ask_orders(level.player)
 	await ticks(1)
 	check(main._pause_menu == null, "B away from the wagon gives it no orders")
 	me.global_position = wagon.global_position + Vector3(2.5, 0.1, 0)
+	check(level.orders_prompt(level.player).ends_with("Orders for the wagon") and level.orders_prompt(level.player).begins_with("[F]"),
+		"beside it, the prompt says what a tap of B does (%s)" % level.orders_prompt(level.player))
+	await ticks(2)
+	check(level.player.prompt == level.orders_prompt(level.player), "and the HUD shows it")
 	level.ask_orders(level.player)
 	await ticks(1)
 	check(main._pause_menu != null and main._pause_menu.heading == "The Caravan", "a tap of B at the wagon: the Caravan's orders")
@@ -7052,7 +7058,7 @@ func _test_dice() -> void:
 	Run.start_party(HeroKits.fill_party(HeroKits.companions()[0]), 31)
 	Journey.pending.clear()
 	var j := Journey.out_to("barrow", 31)
-	var result := j.hero_test(0, "INT (Medicine)", 12, true)
+	var result := await j.hero_test(0, "INT (Medicine)", 12, true)
 	check(Journey.pending.size() == 1, "a check leaves its roll for the tray")
 	var roll: Dictionary = Journey.pending[0]
 	var sum: int = roll.flat
@@ -9647,9 +9653,9 @@ func _test_omen_dice() -> void:
 	var j := Journey.new()
 	Run.omen = 0
 	Run.omen_call = 0
-	check(j._omen(0, "CHA (Oration)", 10, 12) == [false, 10] and Run.omen == 0, "the party's call is never: no Omen")
+	check(await j._omen(0, "CHA (Oration)", 10, 12) == [false, 10] and Run.omen == 0, "the party's call is never: no Omen")
 	Run.omen_call = 1
-	check(j._omen(0, "CHA (Oration)", 10, 17) == [false, 10] and Run.omen == 0, "one die can't close a gap of 7: it isn't rolled")
+	check(await j._omen(0, "CHA (Oration)", 10, 17) == [false, 10] and Run.omen == 0, "one die can't close a gap of 7: it isn't rolled")
 	Run.omen_call = 3
 	var saved := false
 	var reckoned := false
@@ -9658,7 +9664,7 @@ func _test_omen_dice() -> void:
 		j.rng.seed = s
 		Run.omen = 0
 		Run.reckoning = false
-		var result: Array = j._omen(0, "CHA (Oration)", 10, 14)
+		var result: Array = await j._omen(0, "CHA (Oration)", 10, 14)
 		most = maxi(most, Run.omen)
 		if result[0]:
 			saved = true
@@ -11165,10 +11171,10 @@ func _test_heritage_road() -> void:
 	check(Heritage.counsel(0, "CHA (Oration)") and Run.party[1].spent.has("counsel") and not Heritage.counsel(0, "CHA (Oration)"), "Counsel: a Sagax's word, once between camps")
 	check(not Heritage.counsel(0, "STR (Athletics)"), "on CHA and WIS tests only")
 	var tests := j.pending.size()
-	var result := j.hero_test(2, "STR (Athletics)", 99)
+	var result := await j.hero_test(2, "STR (Athletics)", 99)
 	check(not result[0] and j.pending.size() == tests + 2 and Run.party[2].spent.has("seize_the_day"), "Seize the Day: a failed test rolled again")
 	tests = j.pending.size()
-	j.hero_test(2, "STR (Athletics)", 99)
+	await j.hero_test(2, "STR (Athletics)", 99)
 	check(j.pending.size() == tests + 1, "once between camps")
 	# The road.
 	Run.start_party([_of("Amber Elf"), _of("Tiriande Human"), _of("Cragmaw")] as Array[CharacterSheet], 7)
@@ -11394,14 +11400,14 @@ func _test_luck() -> void:
 	var j := Journey.out_to("barrow", 5)
 	Run.journey = j
 	Run.party[0].luck = 5
-	var r := j.hero_test(0, "STR (Athletics)", 99)
+	var r := await j.hero_test(0, "STR (Athletics)", 99)
 	check(not r[0] and int(Run.party[0].luck) == 5, "not spent on a check it can't save")
 	var per := Luck.most_per(Run.party[0].data)
 	var saved := 0
 	var spent_any := false
 	for k in 40:
 		Run.party[0].luck = 5
-		var res := j.hero_test(0, "STR (Athletics)", 14)
+		var res := await j.hero_test(0, "STR (Athletics)", 14)
 		if int(Run.party[0].luck) < 5:
 			spent_any = true
 			if res[0]:
@@ -11412,12 +11418,12 @@ func _test_luck() -> void:
 	var lent := false
 	for k in 40:
 		Run.party[0].luck = 5
-		j.hero_test(1, "STR (Athletics)", 14)
+		await j.hero_test(1, "STR (Athletics)", 14)
 		lent = lent or int(Run.party[0].luck) < 5
 	check(lent, "Bountiful Luck: theirs saves a friend's check")
 	Run.party[2].luck = 0
 	Run.party[2].erase("lucky_break")
-	j.hero_test(2, "STR (Athletics)", 99)
+	await j.hero_test(2, "STR (Athletics)", 99)
 	check(int(Run.party[2].luck) == 1 and Run.party[2].has("lucky_break"), "Lucky Break on a failed check")
 	Run.rest()
 	check(not Run.party[2].has("lucky_break") and int(Run.party[2].luck) == 1, "camp gives Lucky Break back, and Luck stays")
@@ -12713,6 +12719,104 @@ func _test_playtest_ready() -> void:
 	await ticks(2)
 
 
+func _test_dice_asked() -> void:
+	section("Luck and Omen: the player's choice on a failed check")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	check(not Journey.chooser.is_valid(), "under a test, nobody is asked: the dice decide")
+	Run.start_party(HeroKits.fill_party(HeroKits.companions()[1]), 36, "barrow", true)
+	var j := Journey.new()
+	var asked: Array = []
+	var answers: Array[int] = []
+	Journey.chooser = func(who: int, heading: String, lines: Array[String], choices: Array) -> int:
+		asked.append({"who": who, "heading": heading, "choices": choices.map(func(c: Array) -> String: return c[0])})
+		return answers.pop_front() if not answers.is_empty() else -1
+	Run.ask_luck = true
+	Run.ask_omen = true
+	# Luck: short by 2, with 5 to spend
+	var box: Dictionary = Run.party[0]
+	box["luck"] = 5
+	answers.assign([-1])  # backing out keeps the roll
+	var total: int = await j._lucky(0, "STR (Athletics)", 10, 12, 14)
+	check(asked.size() == 1 and asked[0].choices[0].begins_with("Spend Luck") and asked[0].choices[-1] == "Keep the roll", "Luck that could save it: asked first (%s)" % str(asked))
+	check(total == 12 and int(box.luck) == 5, "kept: no Luck spent, still failed")
+	check(asked[0].choices.has("Roll the d20 again for %d Luck" % Luck.REROLL), "with 3 Luck, a reroll is offered too")
+	asked.clear()
+	answers.assign([0])
+	total = await j._lucky(0, "STR (Athletics)", 10, 12, 14)
+	check(asked.size() == 1 and int(box.luck) < 5 and (total >= 14 or int(box.luck) == 0), "spent: Luck goes in until it's enough")
+	asked.clear()
+	box["luck"] = 5
+	Run.ask_luck = false
+	total = await j._lucky(0, "STR (Athletics)", 10, 12, 14)
+	check(asked.is_empty() and int(box.luck) < 5, "with the question off, Luck is spent for you")
+	Run.ask_luck = true
+	box["luck"] = 0
+	total = await j._lucky(0, "STR (Athletics)", 10, 12, 14)
+	check(asked.is_empty(), "no Luck to spend: nothing asked")
+	# Omen: short by 4
+	Run.omen = 0
+	answers.assign([3])  # up to 1, 2, 3, or take the failure
+	var result: Array = await j._omen(0, "CHA (Oration)", 10, 14)
+	check(asked.size() == 1 and asked[0].choices.size() == 4 and asked[0].choices[-1] == "Take the failure", "Omen that could save it: asked how many (%s)" % str(asked))
+	check(result == [false, 10] and Run.omen == 0, "the failure taken: the dungeon gets nothing")
+	asked.clear()
+	answers.assign([0])
+	result = await j._omen(0, "CHA (Oration)", 10, 14)
+	check(Run.omen == 1, "up to 1: one die rolled, and it goes to the dungeon")
+	asked.clear()
+	Run.omen = 0
+	Run.omen_call = 3
+	answers.assign([3])
+	result = await j._omen(0, "CHA (Oration)", 10, 17)
+	check(asked.size() == 1 and asked[0].choices.size() == 3, "short by 7: it takes two dice at least, so the choices start there")
+	asked.clear()
+	Run.ask_omen = false
+	result = await j._omen(0, "CHA (Oration)", 10, 14)
+	check(asked.is_empty() and Run.omen == 0, "with the question off, never Omen, whatever the old call was")
+	Run.ask_omen = true
+	result = await j._omen(0, "CHA (Oration)", 10, 40)
+	check(asked.is_empty(), "past saving: nothing asked")
+	# A whole check: nothing can save a 99
+	box["luck"] = 9
+	result = await j.hero_test(0, "STR (Athletics)", 99)
+	check(asked.is_empty() and not result[0], "a check nothing could save asks nothing")
+	asked.clear()
+	result = j.hero_test_now(0, "STR (Athletics)", 22)
+	check(asked.is_empty(), "a check made where nothing can stop decides for itself")
+	Journey.chooser = Callable()
+	Run.omen_call = 1
+	# The question on screen: over whatever was there, which comes back after
+	main.show_title()
+	await ticks(1)
+	var got := [-2]
+	var ask := func() -> void:
+		got[0] = await main._choose_dice(0, "Hale's STR (Athletics) failed", ["12 against 14: short by 2."] as Array[String],
+			[["Spend Luck", "x"], ["Keep the roll", "y"]])
+	ask.call()
+	await ticks(1)
+	var title: MenuScreen = null
+	for child in main._ui.get_children():
+		if child is MenuScreen and child.heading == "The Black Bloom":
+			title = child
+	check(get_tree().paused and title != null and not title.visible and _texts(main._ui).has("Keep the roll"), "the question waits over the paused game, the menu below hidden")
+	for b in main._ui.find_children("*", "Button", true, false):
+		if (b as Button).text == "Keep the roll":
+			(b as Button).pressed.emit()
+	await ticks(2)
+	check(got[0] == 1 and title.visible and not _texts(main._ui).has("Keep the roll"), "answered: the choice comes back, and the menu below with it")
+	check(main._luck_omen_label() == "Luck and Omen: ask me", "the pause menu says the questions are on")
+	Run.ask_omen = false
+	check(main._luck_omen_label() == "Luck: ask me, Omen: never", "and when one is off (%s)" % main._luck_omen_label())
+	Run.ask_omen = true
+	check(main.HOW_TO_PLAY.any(func(l: String) -> bool: return l.contains("orders")) and main.HOW_TO_PLAY.any(func(l: String) -> bool: return l.begins_with("Failed checks")),
+		"How to play tells of the wagon's orders and failed checks")
+	main.queue_free()
+	await ticks(2)
+	get_tree().paused = false
+
+
 func _test_legacy() -> void:
 	section("Legacy: the household, Lines, Scions, retiring and heirs")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Household.PATH))
@@ -12991,7 +13095,7 @@ func _test_estate_b() -> void:
 	Run.party[0].favour = "Azrey"
 	Run.answer_call()
 	check(String(Run.party[0].get("favour_live", "")) == "Azrey" and not Run.party[0].has("favour"), "the favour goes into the dungeon")
-	main._dice.hero_test(0, "STR (Athletics)", 99)
+	await main._dice.hero_test(0, "STR (Athletics)", 99)
 	check(not Run.party[0].has("favour_live"), "and the first failed test there is rolled again, once")
 	# Season Events.
 	var rng := RandomNumberGenerator.new()

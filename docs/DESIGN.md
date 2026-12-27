@@ -302,7 +302,7 @@ Taking a boon gives the dungeon Omen. When you first enter a new node the dungeo
 | Bloodlust | 1 | Seeing a friend die: +30% damage for 8s |
 | Champion | 2 | A pack has its leader with it |
 
-Heroes add to it too: `Journey._omen` rolls the party's Omen dice (`Run.omen_call`) on a failed check after Luck and Seize the Day, each one into `Run.omen`; a 1 sets `Run.reckoning`, and `Run.settle_omen` then lets `Omens.buy` spend past `LIMIT` once. The choice is in the pause menu (`Main._choose_omen`).
+Heroes add to it too: `Journey._omen` asks the player on a failed check, after Luck and Seize the Day, how many Omen dice to call on (from the fewest that could save it up to `Run.OMEN_MOST`, or none), each one rolled into `Run.omen`; a 1 sets `Run.reckoning`, and `Run.settle_omen` then lets `Omens.buy` spend past `LIMIT` once. With nobody to ask (`Journey.chooser` unset: tests and playthroughs) `Run.omen_call` decides. The pause menu's "Luck and Omen" (`Main._choose_omen`) turns the questions off: `Run.ask_omen` off is never Omen.
 
 Tension is separate: it's how awake the dungeon is, and it moves with what you do. Omen only ever comes from a bargain. Tune in `data/boons.gd` and `data/omens.gd`.
 
@@ -608,7 +608,7 @@ Not yet: a playtest on two real machines.
 
 - **Where it lives:** the party member's dictionary (`Run.party[i].luck`), from and back to `CharacterSheet.luck` (`Run._begin`, `settle_roster`). The level hands each hero their member as `Fighter.luck_box` (`NodeLevel`, beside `spent`), so a fight and a check on the road change the same number. A fighter spawned alone keeps its own box. `HeroKits.fighter_data` gives `luck_die` (the WIS modifier die, 0 for a flat 1); a fighter without it (Followers, beasts) has no Luck. `Net.pools` sends the points to guests for the HUD.
 - **Coming in:** `Luck.gain` (Touch of Luck doubles a failure's, the roll-over to a d4 with Touch and Bountiful Luck). `failed` once a round (`WarPaths.ready` "luck"), with Lucky Break's extra point (`luck_box.lucky_break`, cleared by `short_rest` at a node secured and `rested` at camp). `blow_result` after every `receive_attack` (in `Fighter` and `Projectile`); `save_failed` in `Fighter.add_effect`, which first spends a point on a `CONTROLS` condition to halve it; `tick` for the Fortitudes.
-- **Going out on checks:** `Journey._lucky` inside `hero_test`, before the roll is shut, so the tray shows the dice: Bountiful Luck's natural 20, the 3-point reroll (`_drop_last_d20`) when only a reroll could save it, then a point at a time; friends with Bountiful Luck after the hero. Seize the Day's failed reroll and Lucky Break give their points there too. `Luck.push` does the same for a fighter's own roll (soothing a beast).
+- **Going out on checks:** `Journey._lucky` inside `hero_test`, before the roll is shut, so the tray shows the dice: Bountiful Luck's natural 20, then, when Luck could save it, the player chooses: spend it (a point at a time until it's enough), the 3-point reroll (`_drop_last_d20`, once), or keep the roll; friends with Bountiful Luck are asked after the hero. Asked, the roll so far is shut into the tray first (`_show_so_far`) and the Luck goes on a carried roll, which isn't shown if nothing went on it. With nobody to ask, or `Run.ask_luck` off, it's spent as before: the reroll only when the dice can't close the gap. Seize the Day's failed reroll and Lucky Break give their points there too. `Luck.push` does the same for a fighter's own roll (soothing a beast).
 
 ## Growth: `scripts/rules/character_sheet.gd`, `scripts/rules/roster.gd`, the training section of `scripts/main.gd`
 
@@ -1046,3 +1046,9 @@ Everything is built in code from low-poly shapes: tapered cylinders, faceted orb
   - A full party with a level 1 Sellsword and Hedge Druid at its side wins 18 to 23 runs of 24, about 20 on average. Without them it's 16 to 18. The spread between samples is about ±3.
   - Harrow Barrow: 11 in 12. Cellar: 7 in 8.
   - Weaker blows changed little. Followers help mostly by being extra bodies.
+
+## Asking on a failed check
+
+- **Who answers.** `Journey.chooser` is a Callable `(who, heading, lines, choices) -> index`; `Journey.choose` awaits it. Main sets it to `_choose_dice` only when it's the scene's root, so tests, screenshots and playthroughs (main under a test node) are never asked and their checks finish at once. `_choose_dice` hides and stops the menus on screen, pauses the game, hands the menus to the hero's own controller when sharing a screen (a guest's hero or a companion's: the host), and puts them back after. Backing out picks the last choice: keep the roll, or take the failure.
+- **It waits.** `hero_test` is a coroutine: every caller `await`s it, and the functions that call those were made to wait in turn (`_live`, `_tend`, `_bitten`, the Lifestyles). Those still called without `await` are each the last line of their function. `hero_test_now` is the version that can't stop (a disease save at rest or at camp: `Disease.shake_off`); it decides as with nobody to ask. Fights have no dice and still spend Luck by themselves (`Luck.save_failed`).
+- **The wagon's prompt.** `JourneyLevel.orders_prompt` says what a tap of B would do beside the wagon (its orders, or Break Rank in a fight), by the same rules as `ask_orders`, and `PlayerController` shows it when nothing else has the prompt and you're not locked on. None in a town or while Lost. The first road says so once (`Main.FIRST_ROAD`, `user://seen_road`), and How to play does too.

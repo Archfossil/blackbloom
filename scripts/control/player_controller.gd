@@ -215,6 +215,8 @@ func _physics_process(delta: float) -> void:
 	if _claimed and seat.just_pressed("interact"):
 		fighter.intent.dodge = false
 	_orders(delta)
+	if prompt.is_empty() and not locked and not ordering() and level is JourneyLevel:
+		prompt = (level as JourneyLevel).orders_prompt(self)  # a tap of B at the wagon
 
 
 ## Online, on a guest's machine: the host runs the game. This steers your own camera and counts

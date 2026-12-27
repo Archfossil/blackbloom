@@ -155,7 +155,11 @@ var boons: Array[String] = []
 var omen := 0
 ## A Reckoning (an Omen die showing a 1): the dungeon's next spend on a node isn't held to Omens.LIMIT.
 var reckoning := false
-## How many Omen dice the party calls on to save a failed check (0 to OMEN_MOST): a standing choice.
+## On a failed check the player is asked whether to spend Luck, and whether to call on Omen dice:
+## these turn the questions off (Luck spent for them, Omen never). Pause menu, "Luck and Omen".
+var ask_luck := true
+var ask_omen := true
+## With nobody to ask (tests, playthroughs), how many Omen dice the party calls on (0 to OMEN_MOST).
 var omen_call := 1
 const OMEN_MOST := 3
 const OMEN_DIE := 6

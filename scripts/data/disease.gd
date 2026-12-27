@@ -96,7 +96,7 @@ static func shake_off(member: Dictionary, i: int, rng: RandomNumberGenerator) ->
 	var dc := int(DATA[id].dc)
 	var passed := false
 	if Run.journey:
-		passed = bool(Run.journey.hero_test(i, SKILL, dc, hardy(member.data))[0])
+		passed = bool(Run.journey.hero_test_now(i, SKILL, dc, hardy(member.data))[0])
 	else:
 		passed = roll(member.data, rng) >= dc
 	var who := String(member.data.get("name", "Someone"))

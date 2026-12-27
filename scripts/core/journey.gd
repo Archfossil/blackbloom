@@ -780,11 +780,11 @@ func hero_test(who: int, skill: String, dc: int, adv := false, dis := false) -> 
 		or not dis and Heritage.counsel(who, skill)  # a Sagax's Counsel
 	_open("%s: %s" % [Run.party[who].data.name, skill])
 	var nat := _d20_low() if dis and not with_adv else _d20(with_adv and not dis)
-	var result := _shut(_lucky(who, nat, nat + roll_bonus(Run.party[who].data, skill), dc), dc)
+	var result := _shut(await _lucky(who, skill, nat, nat + roll_bonus(Run.party[who].data, skill), dc), dc)
 	if not result[0] and dc > 0 and Heritage.seize_the_day(who):
 		_open("%s: %s, Seize the Day" % [Run.party[who].data.name, skill])
 		nat = _d20(false)
-		result = _shut(_lucky(who, nat, nat + roll_bonus(Run.party[who].data, skill), dc), dc)
+		result = _shut(await _lucky(who, skill, nat, nat + roll_bonus(Run.party[who].data, skill), dc), dc)
 		if not result[0]:
 			Luck.gain(Run.party[who], Run.party[who].data, 1, rng, "Seize the Day")
 	if not result[0] and dc > 0 and String(Run.party[who].get("favour_live", "")) != "":
@@ -792,27 +792,60 @@ func hero_test(who: int, skill: String, dc: int, adv := false, dis := false) -> 
 		Run.party[who].erase("favour_live")
 		_open("%s: %s, by the favour of %s" % [Run.party[who].data.name, skill, god])
 		nat = _d20(false)
-		result = _shut(_lucky(who, nat, nat + roll_bonus(Run.party[who].data, skill), dc), dc)
+		result = _shut(await _lucky(who, skill, nat, nat + roll_bonus(Run.party[who].data, skill), dc), dc)
 	if not result[0] and dc > 0 and nat != 1:
-		result = _omen(who, skill, int(result[1]), dc)
+		result = await _omen(who, skill, int(result[1]), dc)
 	if not result[0] and dc > 0 and Heritage.trait_in(Run.party[who].data, "Lucky Break") and not Run.party[who].has("lucky_break"):
 		Run.party[who]["lucky_break"] = true
 		Luck.gain(Run.party[who], Run.party[who].data, 1, rng, "Lucky Break")
+	last_test = result
 	return result
 
 
-## Omen dice on a failed check, after Luck and Seize the Day: up to the party's call (Run.omen_call), each
-## a d6, rolled only while the dice left could still save it. Each goes to the dungeon (Run.omen). A 1 is a
+## The last hero_test's [passed, total].
+var last_test: Array = [false, 0]
+
+
+## hero_test where nothing can stop for a question (a rest, deep in a level): Luck and Omen are
+## decided as with nobody to ask.
+func hero_test_now(who: int, skill: String, dc: int, adv := false, dis := false) -> Array:
+	var was := chooser
+	chooser = Callable()
+	hero_test(who, skill, dc, adv, dis)  # with nobody to ask it never waits
+	chooser = was
+	return last_test
+
+
+## Omen dice on a failed check, after Luck and Seize the Day: a d6 each, rolled only while the dice
+## left could still save it. The player chooses how many (up to Run.OMEN_MOST), or none; unasked
+## (tests, or nobody to ask), Run.omen_call decides. Each die rolled goes to the dungeon (Run.omen). A 1 is a
 ## Reckoning: the check fails whatever the total, the dungeon gains 3 more, and its next spend isn't capped.
 func _omen(who: int, skill: String, total: int, dc: int) -> Array:
 	var name: String = Run.party[who].data.name
-	if Run.omen_call <= 0 or total + Run.omen_call * Run.OMEN_DIE < dc:
+	if total + Run.OMEN_MOST * Run.OMEN_DIE < dc:
+		return [false, total]
+	var call := Run.omen_call
+	if asking():
+		call = 0
+		if Run.ask_omen:
+			var need := ceili(float(dc - total) / Run.OMEN_DIE)
+			var choices: Array = []
+			for n in range(need, Run.OMEN_MOST + 1):
+				choices.append(["Call on Omen: up to %d di%s" % [n, "e" if n == 1 else "ce"],
+					"Roll up to %d d6, stopping once it's enough. Short by %d: %s." % [n, dc - total,
+						"one die could do it" if need == 1 else "it needs at least %d" % need]])
+			choices.append(["Take the failure", "The dungeon gets nothing."])
+			var picked: int = await choose(who, "%s's %s failed" % [name, skill], [
+				"%d against %d: short by %d." % [total, dc, dc - total], OMEN_ASK] as Array[String], choices)
+			if picked >= 0 and picked < choices.size() - 1:
+				call = need + picked
+	if call <= 0 or total + call * Run.OMEN_DIE < dc:
 		return [false, total]
 	_open("%s: %s, Omen" % [name, skill])
 	_flat(total)
 	var rolled := 0
 	var reckoned := false
-	while total < dc and rolled < Run.omen_call and total + (Run.omen_call - rolled) * Run.OMEN_DIE >= dc:
+	while total < dc and rolled < call and total + (call - rolled) * Run.OMEN_DIE >= dc:
 		var die := _die(Run.OMEN_DIE)
 		rolled += 1
 		Run.omen += 1
@@ -830,15 +863,49 @@ func _omen(who: int, skill: String, total: int, dc: int) -> Array:
 	return result
 
 
+const OMEN_ASK := "Each Omen die you roll goes to the dungeon, to spend against you. A 1 on any of them is a Reckoning: the check fails anyway, the dungeon takes 3 more, and its next spend isn't held back."
+
+
+# --- Asking the player ---
+
+## Who answers a failed check's question: main sets it for a real game. (who, heading, lines, choices)
+## -> the index picked, or -1. choices: [label, detail]. Unset (tests, screenshots, playthroughs), the
+## dice decide as they always did.
+static var chooser := Callable()
+
+
+func asking() -> bool:
+	return chooser.is_valid()
+
+
+## Shows the roll so far in the tray (it rolls out under the question), and carries its total on.
+func _show_so_far(total: int, dc: int, more: String) -> void:
+	if _roll.is_empty():
+		return
+	var label: String = _roll.label
+	_shut(total, dc)
+	_open("%s, %s" % [label, more])
+	_flat(total)
+	_roll["carried"] = total  # shown only if something was added to it
+
+
+func choose(who: int, heading: String, lines: Array[String], choices: Array) -> int:
+	if not asking():
+		return -1
+	return await chooser.call(who, heading, lines, choices)
+
+
 const OMEN := Color("d8b65a")
 const RECKONING := Color("c2452d")
 
 
-## Luck on a check, spent by itself and only when it could save it: each point adds the WIS modifier die
-## (a flat 1 without one); 3 buy a reroll when the dice can't close the gap. Not on a natural 1.
-## A friend with Bountiful Luck spends theirs once this hero's runs out, and a natural 20 of theirs gives
-## the friend with least Luck a point. Returns the new total, with the dice in the tray.
-func _lucky(who: int, nat: int, total: int, dc: int) -> int:
+## Luck on a check, spent only when it could save it: each point adds the WIS modifier die (a flat 1
+## without one); 3 buy a reroll of the d20. Not on a natural 1. The player chooses whether to spend it,
+## and a friend with Bountiful Luck chooses whether to spend theirs; unasked, or with Run.ask_luck off, it's
+## spent as soon as it could save the check, and the reroll only when the dice can't close the gap.
+## A natural 20 of a Bountiful Luck hero's gives the friend with least Luck a point. Returns the new
+## total, with the dice in the tray.
+func _lucky(who: int, skill: String, nat: int, total: int, dc: int) -> int:
 	if nat == 20 and Luck.talent(Run.party[who].data, "bountiful_luck"):
 		var poorest := -1
 		for i in Run.party.size():
@@ -852,42 +919,76 @@ func _lucky(who: int, nat: int, total: int, dc: int) -> int:
 	for i in Run.party.size():
 		if i != who and Run.party[i].get("alive", true) and Luck.talent(Run.party[i].data, "bountiful_luck"):
 			spenders.append(i)
+	var ask := asking() and Run.ask_luck
+	var name: String = Run.party[who].data.name
 	for i in spenders:
 		var box: Dictionary = Run.party[i]
 		var per := Luck.most_per(box.data)
-		var luck := int(box.get("luck", 0))
-		if luck * per < dc - total and luck >= Luck.REROLL and i == who and 20 + total - nat + (luck - Luck.REROLL) * per >= dc:
-			# The dice can't close it: 3 Luck for the d20 again (Bountiful Luck: twice, keep the better).
-			luck -= Luck.REROLL
-			_drop_last_d20()
-			var again := _d20(Luck.talent(box.data, "bountiful_luck"))
-			total += again - nat
-			nat = again
-			Events.say("%s spends %d Luck on a reroll." % [box.data.name, Luck.REROLL], Luck.COLOR)
-		if total >= dc or nat == 1 or luck * per < dc - total:
+		var rerolled := false
+		while total < dc and nat != 1:
+			var luck := int(box.get("luck", 0))
+			var can_spend := luck > 0 and luck * per >= dc - total
+			var can_reroll := i == who and not rerolled and luck >= Luck.REROLL and 20 + total - nat + (luck - Luck.REROLL) * per >= dc
+			if not can_spend and not can_reroll:
+				break
+			var pick := "spend" if can_spend else "reroll"
+			if ask:
+				var die := int(box.data.get("luck_die", 0))
+				var each := ("a d%d" % die) if die > 0 else "1"
+				var choices: Array = []
+				var picks: Array[String] = []
+				if can_spend:
+					choices.append(["Spend Luck%s" % ("" if i == who else ": %s's, on %s's roll" % [box.data.name, name]),
+						"%s has %d Luck. Each point adds %s, spent only until it's enough." % [box.data.name, luck, each]])
+					picks.append("spend")
+				if can_reroll:
+					choices.append(["Roll the d20 again for %d Luck" % Luck.REROLL, "%s has %d Luck. The %d is thrown out and a new d20 rolled%s." % [
+						box.data.name, luck, nat, ", twice, keeping the better" if Luck.talent(box.data, "bountiful_luck") else ""]])
+					picks.append("reroll")
+				choices.append(["Keep the roll", "Luck stays for another day."])
+				picks.append("keep")
+				_show_so_far(total, dc, "with Luck")
+				var picked: int = await choose(who, "%s's %s failed" % [name, skill], [
+					"%d against %d: short by %d." % [total, dc, dc - total], LUCK_ASK] as Array[String], choices)
+				pick = picks[picked] if picked >= 0 and picked < picks.size() else "keep"
+			if pick == "keep":
+				break
+			if pick == "reroll":
+				luck -= Luck.REROLL
+				box["luck"] = luck
+				rerolled = true
+				if not _drop_last_d20():
+					_flat(-nat)  # the d20 is in the roll already shown: take it back out of the total
+				var again := _d20(Luck.talent(box.data, "bountiful_luck"))
+				total += again - nat
+				nat = again
+				Events.say("%s spends %d Luck on a reroll." % [box.data.name, Luck.REROLL], Luck.COLOR)
+				continue
+			var spent := 0
+			while total < dc and luck > 0:
+				var die := int(box.data.get("luck_die", 0))
+				total += _die(die) if die > 0 else _flat(1)
+				luck -= 1
+				spent += 1
 			box["luck"] = luck
-			continue
-		var spent := 0
-		while total < dc and luck > 0:
-			var die := int(box.data.get("luck_die", 0))
-			total += _die(die) if die > 0 else _flat(1)
-			luck -= 1
-			spent += 1
-		box["luck"] = luck
-		Events.say("%s spends %d Luck%s." % [box.data.name, spent, "" if i == who else " on %s's roll" % Run.party[who].data.name], Luck.COLOR)
-		if total >= dc:
+			Events.say("%s spends %d Luck%s." % [box.data.name, spent, "" if i == who else " on %s's roll" % name], Luck.COLOR)
+		if total >= dc or nat == 1:
 			break
 	return total
 
 
-## A reroll: the d20 just rolled isn't kept.
-func _drop_last_d20() -> void:
+const LUCK_ASK := "Spend Luck now and it isn't there for the next one. Or let it fail: Omen dice may still save it."
+
+
+## A reroll: the d20 just rolled isn't kept. False if it isn't in the open roll.
+func _drop_last_d20() -> bool:
 	if _roll.is_empty():
-		return
+		return false
 	for k in range(_roll.dice.size() - 1, -1, -1):
 		if int(_roll.dice[k][0]) == 20 and _roll.dice[k][2]:
 			_roll.dice[k][2] = false
-			return
+			return true
+	return false
 
 
 ## A plain roll for the tray: count dice of `sides`, and `flat` on top.
@@ -996,6 +1097,8 @@ func _flat(amount: int) -> int:
 
 
 func _shut(total: int, dc: int) -> Array:
+	if not _roll.is_empty() and _roll.has("carried") and _roll.dice.is_empty() and int(_roll.flat) == int(_roll.carried):
+		_roll = {}
 	if not _roll.is_empty():
 		_roll.total = total
 		_roll.dc = dc
