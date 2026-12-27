@@ -121,6 +121,7 @@ func _ready() -> void:
 		label.add_theme_color_override("default_color", Ui.BONE)
 		add_child(label)
 	_name.placeholder_text = "Name"
+	_name.text = sheet.name  # an heir comes named
 	_name.max_length = 24
 	_name.custom_minimum_size = Vector2(PAGE_WIDTH, 46)
 	_name.add_theme_font_override("font", Ui.font())

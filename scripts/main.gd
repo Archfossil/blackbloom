@@ -324,6 +324,10 @@ func _choose_for() -> void:
 	var taken := _chosen.map(func(s: CharacterSheet) -> String: return s.name)
 	var choices := (Roster.all() + HeroKits.companions()).filter(func(s: CharacterSheet) -> bool: return not s.name in taken)
 	var entries: Array = [["Create a character", create_character]]
+	for heir: Dictionary in Legacy.heirs():
+		entries.append(["Take up %s's place: %s, level %d" % [heir.from, heir.name, heir.level], _raise_heir.bind(heir),
+			"%s's Scion, of %s. Made in the creator, with the Experience for level %d and the first training to it free, half %s's Influence in each town, and their share of the Holdings." % [
+				heir.from, heir.line, heir.level, heir.from]])
 	for sheet: CharacterSheet in choices:
 		entries.append(["%s, %s" % [sheet.name, sheet.job], _picked.bind(sheet)])
 	entries.append(["Random", func() -> void: _picked(choices.pick_random())])
@@ -476,6 +480,19 @@ func _confirm_delete(sheet: CharacterSheet, back: Callable, taken: Array) -> voi
 		Roster.remove(sheet.id)
 		_delete_menu(back, taken)]]
 	_ui.add_child(MenuScreen.create("Delete %s?" % sheet.name, ["Level %d %s %s. This can't be undone." % [sheet.level, sheet.heritage, sheet.job]] as Array[String], entries, again))
+
+
+## A Scion takes up a fallen or retired hero's place: made in the creator, named already.
+func _raise_heir(heir: Dictionary) -> void:
+	_clear()
+	var creator := CreatorScreen.open(_choose_for)
+	creator.heading = "%s, heir to %s" % [heir.name, heir.from]
+	creator.sheet.name = String(heir.name)
+	creator.created.connect(func(sheet: CharacterSheet) -> void:
+		Legacy.raise_heir(sheet, heir)
+		Roster.add(sheet)
+		_picked(sheet))
+	_ui.add_child(creator)
 
 
 func create_character() -> void:
@@ -4744,6 +4761,7 @@ func _steward() -> void:
 			lines.append_array(_miners_brought_up())
 			if lent > 0:
 				lines.append("So does what the carter who answered your signal fire is owed: %d of that." % lent)
+			lines.append_array(_contract_legacy())
 			if Run.cut_owed() > 0:
 				_town_cut(lines, [])
 				return
@@ -5027,6 +5045,7 @@ func _client_standing(amount: int) -> Array[String]:
 	var faction: String = Run.CONTRACTS[Run.contract].client
 	for change: Array in Run.client_standing(amount):
 		lines.append("%s is %s of %s now." % [change[0], ("an " if Factions.rank(change[1])[0] in "AEIOU" else "a ") + Factions.rank(change[1]), Factions.display_name(faction)])
+	lines.append_array(Run.legacy_news())
 	return lines
 
 ## Who the hall knows, and what the best of you gets from it.
@@ -5803,6 +5822,7 @@ func _estate_hall(note := "") -> void:
 			Run.estate.treasury = 0
 			Sfx.play("coin")
 			_estate_hall.call_deferred("You take %d coin from the Treasury. You have %d." % [took, Run.coins])])
+	entries.append(["Your Line", func() -> void: _your_line.call_deferred(), "Legacy, Scions, and retiring at home."])
 	entries.append(["Leave", func() -> void: pass])
 	_ask("The Steward", lines, entries)
 
@@ -5892,7 +5912,7 @@ func _estate_acts() -> Array:
 				out.append(["Estate Management: make %s the %s" % [f.name, post], {"id": "estate", "act": "appoint", "what": post, "who": f.name,
 					"label": "making %s the %s" % [f.name, post]}, "[color=#d8b65a]%s[/color]\n%s\nThey stay on the land, and don't ride with the wagon." % [post, Estate.OFFICER_INFO[post]]])
 	for f: Dictionary in Run.crew.followers:
-		if Crew.at_home(f) and int(f.level) < Run.crew.highest_hero():
+		if Crew.at_home(f) and not f.get("retired", false) and int(f.level) < _follower_cap(f):
 			out.append(["Estate Management: promote %s, the %s, to level %d" % [f.name, f.post, int(f.level) + 1], {"id": "estate", "act": "promote",
 				"who": f.name, "label": "promoting %s" % f.name}, "No coin: the Term is the training. They still count against the levels you can lead."])
 	for id in Estate.built(e):
@@ -5991,6 +6011,9 @@ func _manage(i: int, choice: Dictionary) -> Array[String]:
 				e.tier = int(e.tier) + 1
 				lines.append("%s oversees the building: the Estate is a %s now, with %d plots and room for %d Retainers." % [name, Estate.size(e).name,
 					Estate.slots(e), Estate.most_retainers(e)])
+				var said := Run.earn_lp(i, Legacy.ESTATE, "growing the Estate")
+				if said:
+					lines.append(said)
 		"build":
 			var id := String(choice.what)
 			var why := Estate.cant_build(e, id, Run.holdings)
@@ -6371,8 +6394,11 @@ func _recruit(favour := false) -> void:
 
 
 func _follower_line(f: Dictionary) -> String:
+	if f.get("retired", false):
+		return "%s, retired %s, level %d. %s" % [f.name, f.job, f.level, "Post: %s." % f.post if f.post else "At home."]
 	var kind: Dictionary = Followers.ARCHETYPES[f.archetype]
-	return "%s, %s %d, %s. Loyalty %d (%s). %s" % [f.name, Followers.TEMPLATES[f.template].name, f.level, kind.name, f.loyalty,
+	var scion := ("%s's Scion: " % _hero_named(str(f.scion_of))) if f.has("scion_of") else ""
+	return scion + "%s, %s %d, %s. Loyalty %d (%s). %s" % [f.name, Followers.TEMPLATES[f.template].name, f.level, kind.name, f.loyalty,
 		Followers.state(int(f.loyalty)), ("At your side." if f.post == Followers.SIDE else "Post: %s." % f.post) if f.post else "No post."]
 
 
@@ -6397,8 +6423,29 @@ func _follower(f: Dictionary, note := "") -> void:
 	if note:
 		lines.append(note)
 	lines.append(_follower_line(f))
-	lines.append("A %s: Loyalty rises with %s, and falls with %s." % [kind.name, kind.likes, kind.hates])
 	var entries: Array = []
+	if f.get("retired", false):
+		lines.append("Retired, and family: no wages, and they don't count against the levels you lead. A Term of Estate Management can make them an Officer of the Estate, at their own level. While they're with you, any Scion can be raised to their level.")
+		if f.post:
+			entries.append(["Take them off their post", func() -> void:
+				f.post = ""
+				_follower.call_deferred(f, "")])
+		entries.append(["Back", func() -> void: _followers_menu.call_deferred()])
+		_ask(f.name, lines, entries, func() -> void: _followers_menu())
+		return
+	lines.append("A %s: Loyalty rises with %s, and falls with %s." % [kind.name, kind.likes, kind.hates])
+	if not f.has("scion_of"):
+		for i in _life_heroes():
+			var sheet := _sheet_of(i)
+			if not Run.has_line(i) or not Run.crew.scion_of(sheet.id).is_empty():
+				continue
+			entries.append(["Name them %s's Scion" % sheet.name, func() -> void:
+				if int(f.level) > Run.scion_most(sheet.id):
+					_follower.call_deferred(f, "A Scion can't be above level %d: one under %s, or a retired mentor's level." % [Run.scion_most(sheet.id), sheet.name])
+					return
+				f.scion_of = sheet.id
+				_follower.call_deferred(f, "%s is %s's Scion now: Voidkissed, and their heir. Raise them with Legacy at the inn, or with Mentorship at home." % [f.name, sheet.name]),
+				"One Scion a hero. A Scion is a Follower who is Voidkissed. They can be raised to a level under their hero's, and they take up the hero's place when the hero falls for good or retires."])
 	if f.post != Followers.SIDE:
 		var full := not crew.side_room(f)
 		entries.append(["%s%s" % [Followers.SIDE, " (%d already are)" % Followers.SIDE_MOST if full else ""], func() -> void:
@@ -6420,7 +6467,7 @@ func _follower(f: Dictionary, note := "") -> void:
 			f.post = ""
 			_follower.call_deferred(f, "")])
 	var cost := Followers.raise_cost(int(f.level))
-	if int(f.level) < crew.highest_hero():
+	if int(f.level) < _follower_cap(f):
 		entries.append(["Train them to level %d (%d coin)" % [int(f.level) + 1, cost], func() -> void:
 			if Run.coins < cost:
 				_follower.call_deferred(f, "You can't pay for the training.")
@@ -6437,6 +6484,118 @@ func _follower(f: Dictionary, note := "") -> void:
 		_followers_menu.call_deferred("%s goes their own way." % f.name)])
 	entries.append(["Back", func() -> void: _followers_menu.call_deferred()])
 	_ask(f.name, lines, entries, func() -> void: _followers_menu())
+
+
+## Mentorship: the hero's own Experience raises their Scion a level.
+func _mentor(i: int) -> String:
+	var name: String = Run.party[i].data.name
+	var scion := Run.crew.scion_of(_sheet_of(i).id)
+	if scion.is_empty() or int(scion.level) >= Run.scion_cap(scion):
+		return "%s has nobody to teach." % name
+	if Run.crew.used() + 1 > Run.crew.capacity():
+		return "%s teaches %s, but you can't lead that many levels (%d of %d)." % [name, scion.name, Run.crew.used(), Run.crew.capacity()]
+	Run.party[i].exp = maxi(int(Run.party[i].exp) - Legacy.MENTOR_EXP, 0)
+	scion.level = int(scion.level) + 1
+	return "%s teaches %s all Term: %s is level %d now." % [name, scion.name, scion.name, scion.level]
+
+
+# --- Legacy: your Line ---
+
+## Your Line, from the Term menu at the inn or at home, or the Steward: Legacy, Scions, the Line's name, and retiring.
+func _your_line(note := "") -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	var entries: Array = []
+	var shown := {}
+	for i in _life_heroes():
+		if not Run.has_line(i):
+			continue
+		var sheet := _sheet_of(i)
+		var key := sheet.line
+		if key.is_empty():
+			lines.append("%s has no Line yet. Their first great deed begins one: %s." % [sheet.name, Legacy.title(Legacy.surname(sheet.name), Legacy.new_line())])
+		elif not shown.has(key):
+			shown[key] = true
+			var line: Dictionary = Run.bloodlines.get(key, Legacy.new_line())
+			lines.append("%s: %d Legacy to spend, %d earned in all." % [_cap(Legacy.title(key, line)), int(line.lp), int(line.earned)])
+			entries.append(["Call %s something else" % Legacy.title(key, line), _rename_line.bind(key)])
+		var scion := Run.crew.scion_of(sheet.id)
+		if scion.is_empty():
+			lines.append("%s has no Scion: recruit a Follower at the tavern, and name them %s's Scion." % [sheet.name, sheet.name])
+		else:
+			var cap := Run.scion_cap(scion)
+			lines.append("%s's Scion: %s, level %d (as far as %d)." % [sheet.name, scion.name, scion.level, cap])
+			if int(scion.level) < cap and key:
+				entries.append(["Raise %s to level %d (%d Legacy)" % [scion.name, int(scion.level) + 1, Legacy.SCION_LP], func() -> void:
+					if Run.crew.used() + 1 > Run.crew.capacity():
+						_your_line.call_deferred("You can't lead that many levels (%d of %d)." % [Run.crew.used(), Run.crew.capacity()])
+					elif not Run.spend_lp(key, Legacy.SCION_LP):
+						_your_line.call_deferred("%s hasn't the Legacy to spend." % _cap(Legacy.title(key, Run.bloodlines.get(key, {}))))
+					else:
+						scion.level = int(scion.level) + 1
+						_your_line.call_deferred("%s is level %d now." % [scion.name, scion.level]),
+					"Lessons, letters of introduction, an old sword handed down: the Line's name opens doors for its young."])
+		if sheet.retiring:
+			lines.append("%s retires when this run ends." % sheet.name)
+			entries.append(["%s stays on after all" % sheet.name, func() -> void:
+				Run.party[i].data.sheet.retiring = false
+				_your_line.call_deferred("%s isn't done yet." % sheet.name)])
+		else:
+			entries.append(["Retire %s" % sheet.name, _confirm_retire.bind(i),
+				"When this run ends, %s leaves the road for good and stays with the household: they can hold a post at the Estate, and mentor the young.%s" % [sheet.name,
+					" Their Scion, %s, takes up their place." % scion.name if not scion.is_empty() else " They have no Scion to take up their place."]])
+	for f in Run.crew.followers:
+		if f.get("retired", false):
+			lines.append("At home: %s, retired %s, level %d%s." % [f.name, f.job, f.level, ", the %s" % f.post if f.post else ""])
+	if Run.mentor_level() > 0:
+		lines.append("A retired hero mentors the young: any Scion can be raised as far as level %d." % Run.mentor_level())
+	if shown.is_empty() and lines.is_empty():
+		lines.append("Nobody here has a Line yet.")
+	entries.append(["Leave", func() -> void: pass])
+	_ask("Your Line", lines, entries)
+
+
+func _confirm_retire(i: int) -> void:
+	var name: String = Run.party[i].data.name
+	_ask("Retire %s?" % name, ["%s finishes this run with you, and then hangs up their pack for good. They leave your heroes, and stay with the household." % name] as Array[String],
+		[["Retire %s when the run ends" % name, func() -> void:
+			Run.party[i].data.sheet.retiring = true
+			_your_line.call_deferred("%s will retire when the run ends." % name)],
+		["Not yet", func() -> void: _your_line.call_deferred()]], func() -> void: _your_line())
+
+
+func _rename_line(key: String) -> void:
+	var line: Dictionary = Run.bloodlines.get(key, Legacy.new_line())
+	var entries: Array = []
+	for form in Legacy.FORMS.size():
+		entries.append([_cap(Legacy.FORMS[form] % key), func() -> void:
+			line.form = form
+			Run.bloodlines[key] = line
+			_your_line.call_deferred("You'll be known as %s." % Legacy.title(key, line))])
+	entries.append(["Back", func() -> void: _your_line.call_deferred()])
+	_ask("What are you called?", ["Now: %s." % Legacy.title(key, line)] as Array[String], entries, func() -> void: _your_line())
+
+
+## Legacy for the job: the dungeon banished, and the contract seen through.
+func _contract_legacy() -> Array[String]:
+	var deep := int(Run.CONTRACTS[Run.contract].get("die", 4)) >= Legacy.DEEP_DIE
+	return Run.earn_lp_all((Legacy.BANISH_DEEP if deep else Legacy.BANISH) + Legacy.CONTRACT, "banishing %s and seeing the job through" % _job("place"))
+
+
+## The most a Follower can be trained to: the best hero's level, or a Scion's own cap.
+func _follower_cap(f: Dictionary) -> int:
+	return Run.scion_cap(f) if f.has("scion_of") else Run.crew.highest_hero()
+
+
+func _hero_named(hero_id: String) -> String:
+	for member in Run.party:
+		if str(member.data.get("sheet", {}).get("id", "")) == hero_id:
+			return str(member.data.name)
+	for sheet in Roster.all():
+		if sheet.id == hero_id:
+			return sheet.name
+	return "a hero"
 
 
 func _ask_around(who: int) -> void:
@@ -6620,6 +6779,8 @@ func _terms(note := "") -> void:
 		lines.append("That's %d coin up front. You have %d." % [total, Run.coins])
 	for i in heroes:
 		entries.append(["%s: %s" % [Run.party[i].data.name, _life_label(i)], _pick_life.bind(i)])
+	if Run.household_on:
+		entries.append(["Your Line", func() -> void: _your_line.call_deferred(), "Legacy, Scions, the Line's name, and retiring. Not a Term: any time in town."])
 	entries.append(["Not now", func() -> void: pass])
 	_ask("A Term %s" % _term_place(), lines, entries)
 
@@ -6666,6 +6827,19 @@ func _pick_life(i: int) -> void:
 					entries.append([label, set_to.bind({"id": id, "favour": true})])
 			continue
 		match id:
+			"mentorship":
+				var scion := Run.crew.scion_of(sheet.id)
+				if scion.is_empty():
+					continue
+				if int(scion.level) >= Run.scion_cap(scion):
+					lines.append("%s can't take %s further: a Scion stays under their hero's level, or a retired mentor's." % [sheet.name, scion.name])
+					continue
+				if Run.party[i].exp - Legacy.MENTOR_EXP < CharacterSheet.exp_for(sheet.level):
+					lines.append("%s hasn't the Experience to spare for Mentorship: it takes %d past what their level needs." % [sheet.name, Legacy.MENTOR_EXP])
+					continue
+				entries.append(["Mentorship: raise %s to level %d" % [scion.name, int(scion.level) + 1], set_to.bind({"id": id}),
+					"[color=#d8b65a]Mentorship[/color]\n%s\n%s has %d Experience; their level needs %d." % [text % Legacy.MENTOR_EXP, sheet.name, Run.party[i].exp, CharacterSheet.exp_for(sheet.level)]])
+				continue
 			"estate":
 				var shrines: Array = []
 				for act: Array in _estate_acts():
@@ -6902,6 +7076,8 @@ func _live(i: int, choice: Dictionary) -> Array[String]:
 			lines.append("%s recovers %d Injur%s%s." % [name, healed, "y" if healed == 1 else "ies", ", and is whole again" if left == 0 else "; %d still to mend" % left])
 		"estate":
 			lines.append_array(_manage(i, choice))
+		"mentorship":
+			lines.append(_mentor(i))
 		"faction_work":
 			lines.append_array(_faction_work(i, String(choice.faction)))
 		"devotion":
@@ -6986,7 +7162,8 @@ func _promotion(i: int, faction: String, bonus: int) -> String:
 	held[faction] = int(held.get(faction, 0)) + 1
 	sheet.promotions = held
 	var now := Run.add_standing(i, faction, 1)
-	return "%s is promoted (%d against %d): %s of %s now. %s" % [name, roll, dc, Factions.rank(now), Factions.display_name(faction), Factions.GIVES[now]]
+	return " ".join(["%s is promoted (%d against %d): %s of %s now. %s" % [name, roll, dc, Factions.rank(now), Factions.display_name(faction), Factions.GIVES[now]]]
+		+ Run.legacy_news())
 
 
 ## Devotion: blessed for the next dungeon, and at a high enough result a curse lifted.
@@ -8595,6 +8772,10 @@ func _do_training(chosen: Array) -> void:
 				_level_steps.append(_advance_skill.bind(i, "Level 5: a Skill Advance"))
 		sheet.exp = Run.party[i].exp
 		_set_sheet(i, sheet)
+		if sheet.level >= CharacterSheet.MAX_LEVEL:
+			var said := Run.earn_lp(i, Legacy.TOP_LEVEL, "reaching level %d" % sheet.level, "top_level")
+			if said:
+				_trained_lines.append(said)
 		_trained_lines.append("%s goes from level %d to %d, and %d HP." % [sheet.name, start, sheet.level, hp])
 	_next_level_step()
 
@@ -8904,6 +9085,7 @@ func _leave_for_good(note := "") -> void:
 
 func _end(heading: String, lines: Array[String]) -> void:
 	Run.settle_roster()
+	lines.append_array(Run.legacy_news())
 	_clear()
 	_mouse(false)
 	_ui.add_child(MenuScreen.create(heading, lines, [["Back to the surface", show_title]], show_title))

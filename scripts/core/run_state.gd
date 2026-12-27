@@ -172,6 +172,19 @@ var doused := Light.DARK
 var patrol_in := PATROL_EVERY
 ## Soldiers and Followers: the support crew behind the party.
 var crew := Crew.new()
+## Legacy (docs/DESIGN.md): the household's Lines, by name: {lp, earned, talents, heirlooms}.
+var bloodlines := {}
+## Heroes who've retired: their sheets, kept in the household (a Follower entry stands for each).
+var retired: Array = []
+## Scions who'll take up a fallen or retired hero's place, waiting for the creator: {name, line, level,
+## influence {town: n}, holdings, from, hero}.
+var heirs: Array = []
+## Heroes whose Amber Elf Inheritance is in the household already, by id or name: it comes once.
+var inherited: Array = []
+## This run has a household: it began in town, and isn't a guest's.
+var household_on := false
+## LP earned and not told yet: see legacy_news().
+var legacy_said: Array[String] = []
 
 
 ## Two ready-made heroes, for tests and AI runs.
@@ -190,9 +203,14 @@ func start_party(sheets: Array[CharacterSheet], forced_seed := 0, p_contract := 
 		for sheet in sheets:
 			purse += sheet.wealth()
 	_begin(sheets.map(func(s: CharacterSheet) -> Array: return [HeroKits.KITS[s.job].body, HeroKits.fighter_data(s)]), forced_seed, p_contract, purse)
+	if purse >= 0 and not Net.is_guest():
+		_load_household()
 	for sheet in sheets:
-		if sheet.heritage == "Amber Elf" and purse >= 0:  # Inheritance: a Holding for the Caravan or the Estate
+		var key := sheet.id if sheet.id else sheet.name
+		if sheet.heritage == "Amber Elf" and purse >= 0 and not key in inherited:  # Inheritance: a Holding for the Caravan or the Estate
 			add_holdings(1, sheet.name)
+			if household_on:
+				inherited.append(key)
 
 
 static func has_town(p_contract: String) -> bool:
@@ -223,6 +241,12 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	estate = {}
 	holding_paid = {}
 	own_wagon = {}
+	bloodlines = {}
+	retired = []
+	heirs = []
+	inherited = []
+	household_on = false
+	legacy_said.clear()
 	debt_terms = 0
 	rumours.clear()
 	wagon.clear()
@@ -345,6 +369,7 @@ func settle_roster() -> void:
 		if not member.alive or member.lost:
 			Roster.remove(hero_id)
 			gone.append(hero_id)
+			_succeed(who, CharacterSheet.from_dict(saved))
 			continue
 		var sheet := CharacterSheet.from_dict(saved)
 		sheet.exp = member.exp
@@ -356,10 +381,161 @@ func settle_roster() -> void:
 		sheet.waiting.append_array(wagon)  # what was in the wagon waits in town for the next run
 		wagon.clear()
 		sheet.kit = var_to_str((member.case as Backpack).to_net())
+		if sheet.retiring:
+			_retire(who, sheet)
+			gone.append(hero_id)
+			continue
 		Roster.update(sheet)
 		news.append(sheet.to_dict())
 	commissions.clear()
 	Net.roster_news(news, gone)
+	save_household()
+
+
+# --- Legacy: the household and its Lines ---
+
+## The household this run starts with: the Estate, Holdings, the wagon, Followers and the Lines.
+## Time stands still at home while you're away: the calendar starts again each run, and so do its clocks.
+func _load_household() -> void:
+	household_on = true
+	var d: Dictionary = Household.ints(Household.load_saved())
+	estate = d.get("estate", {})
+	if not estate.is_empty():
+		estate.term = term_now()
+		estate.month = month_now()
+		estate.blight = -1
+		estate.harvest = -1
+	holdings = int(d.get("holdings", 0))
+	holding_paid = d.get("holding_paid", {})
+	own_wagon = d.get("own_wagon", {})
+	crew.followers.assign(d.get("followers", []))
+	bloodlines = d.get("lines", {})
+	retired = d.get("retired", [])
+	heirs = d.get("heirs", [])
+	inherited = d.get("inherited", [])
+
+
+func save_household() -> void:
+	if not household_on or Net.is_guest():
+		return
+	Household.save({"estate": estate, "holdings": holdings, "holding_paid": holding_paid, "own_wagon": own_wagon,
+		"followers": crew.followers, "lines": bloodlines, "retired": retired, "heirs": heirs, "inherited": inherited})
+
+
+## A hero who can have a Line here: theirs is the household's (on this roster, not a guest's or a companion).
+func has_line(who: int) -> bool:
+	if not household_on or who < 0 or who >= party.size():
+		return false
+	var hero_id := str(party[who].data.get("sheet", {}).get("id", ""))
+	return not hero_id.is_empty() and Roster.has(hero_id)
+
+
+## The hero's Line, by its family name: "" if they've none yet.
+func line_of(who: int) -> String:
+	return str(party[who].data.get("sheet", {}).get("line", ""))
+
+
+## LP for a deed. The hero's first makes their Line, named for their family. Hands back a line to tell, or "".
+## once: a deed that earns LP only the first time ("top_level", "officer:<faction>").
+func earn_lp(who: int, amount: int, why: String, once := "") -> String:
+	if not has_line(who) or not _here(party[who]):
+		return ""
+	var sheet: Dictionary = party[who].data.sheet
+	if once:
+		var done: Array = sheet.get("legacy", [])
+		if once in done:
+			return ""
+		sheet.legacy = done + [once]
+	var key := line_of(who)
+	var founded := key.is_empty()
+	if founded:
+		key = Legacy.surname(str(sheet.name))
+		sheet.line = key
+	var line: Dictionary = bloodlines.get(key, Legacy.new_line())
+	line.lp = int(line.lp) + amount
+	line.earned = int(line.earned) + amount
+	bloodlines[key] = line
+	return "%s: %d Legacy for %s, for %s.%s" % [sheet.name, amount, Legacy.title(key, line), why,
+		" A Line begins." if founded and int(line.earned) == amount else ""]
+
+
+## LP for a deed everyone here shares. Lines to tell.
+func earn_lp_all(amount: int, why: String) -> Array[String]:
+	var out: Array[String] = []
+	for i in party.size():
+		var said := earn_lp(i, amount, why)
+		if said:
+			out.append(said)
+	return out
+
+
+## Spend a Line's LP. false if it hasn't enough.
+func spend_lp(key: String, amount: int) -> bool:
+	var line: Dictionary = bloodlines.get(key, {})
+	if line.is_empty() or int(line.lp) < amount:
+		return false
+	line.lp = int(line.lp) - amount
+	return true
+
+
+## A hero's level, by id: from the party, or the roster.
+func hero_level(hero_id: String) -> int:
+	for member in party:
+		if str(member.data.get("sheet", {}).get("id", "")) == hero_id:
+			return int(member.data.get("level", 1))
+	for sheet in Roster.all():
+		if sheet.id == hero_id:
+			return sheet.level
+	return 0
+
+
+## The best of the household's retired heroes: a Scion can be raised to their level, as their mentor.
+func mentor_level() -> int:
+	var best := 0
+	for f in crew.followers:
+		if f.get("retired", false):
+			best = maxi(best, int(f.level))
+	return best
+
+
+## The most a Scion can reach: a level under their hero, or a retired mentor's level.
+func scion_cap(f: Dictionary) -> int:
+	return scion_most(str(f.get("scion_of", "")))
+
+
+func scion_most(hero_id: String) -> int:
+	return maxi(hero_level(hero_id) - 1, mentor_level())
+
+
+## Retiring, at the run's end: off the roster, into the household, where they can hold an Estate post
+## and mentor the young. Their Scion takes up their place.
+func _retire(who: int, sheet: CharacterSheet) -> void:
+	sheet.retiring = false
+	Roster.remove(sheet.id)
+	if not household_on:
+		return
+	retired.append(sheet.to_dict())
+	crew.followers.append({"name": sheet.name, "template": "wanderer", "archetype": 0, "level": sheet.level,
+		"loyalty": Followers.MOST_LOYALTY, "post": "", "retired": true, "hero": sheet.id, "job": sheet.job})
+	legacy_said.append("%s retires, and stays with the household." % sheet.name)
+	_succeed(who, sheet)
+
+
+## A hero gone for good, or retired: their Scion is their heir, with half their Influence in each town and
+## their share of the Holdings. With no Scion, the Line and its LP wait for the next of the name.
+func _succeed(_who: int, sheet: CharacterSheet) -> void:
+	if not household_on:
+		return
+	var scion := crew.scion_of(sheet.id)
+	if scion.is_empty():
+		return
+	crew.followers.erase(scion)
+	var key := sheet.line if sheet.line else Legacy.surname(sheet.name)
+	if not bloodlines.has(key):
+		bloodlines[key] = Legacy.new_line()
+	heirs.append({"name": scion.name, "line": key, "level": maxi(int(scion.level), 1), "from": sheet.name,
+		"influence": Legacy.bequest(sheet.influence), "job": sheet.job})
+	legacy_said.append("%s, %s's Scion, will take up their place: choose them when you next set out." % [scion.name, sheet.name])
 
 
 # --- Name in town: Towns ---
@@ -473,7 +649,18 @@ func add_standing(who: int, faction: String, amount: int) -> int:
 			held[first] = Factions.STARTING
 	held[faction] = clampi(int(held.get(faction, 0)) + amount, 0, Factions.TOP)
 	sheet.standing = held
+	if int(held[faction]) >= Legacy.OFFICER_STANDING:
+		var said := earn_lp(who, Legacy.OFFICER, "rising to %s of %s" % [Factions.rank(int(held[faction])), Factions.display_name(faction)], "officer:" + faction)
+		if said:
+			legacy_said.append(said)
 	return int(held[faction])
+
+
+## LP earned where nothing else tells it (a Faction's Standing): handed over once, for telling.
+func legacy_news() -> Array[String]:
+	var out := legacy_said.duplicate()
+	legacy_said.clear()
+	return out
 
 
 ## The best Standing with a Faction among the heroes here: who speaks for you all at its hall.
@@ -661,7 +848,7 @@ func net_snapshot() -> Dictionary:
 		return d)
 	return {"contract": contract, "seed": seed_value, "depth": depth, "coins": coins, "lead": lead, "light": light,
 		"light_left": light_left, "bearer": bearer, "boons": boons, "omen": omen, "reckoning": reckoning, "standing": standing, "secrets": secrets, "climbing_gear": climbing_gear, "rescued": rescued, "holdings": holdings, "holding_paid": holding_paid, "own_wagon": own_wagon, "debt_terms": debt_terms, "estate": estate, "nemesis": nemesis,
-		"approach": approach, "rumours": rumours, "job": job, "terms": terms, "party": members, "crew": crew.to_dict()}
+		"approach": approach, "rumours": rumours, "job": job, "terms": terms, "party": members, "crew": crew.to_dict(), "bloodlines": bloodlines}
 
 
 func load_net_snapshot(d: Dictionary) -> void:
@@ -685,6 +872,7 @@ func load_net_snapshot(d: Dictionary) -> void:
 	own_wagon = d.get("own_wagon", {})
 	debt_terms = int(d.get("debt_terms", 0))
 	estate = d.get("estate", {})
+	bloodlines = d.get("bloodlines", {})
 	nemesis = d.nemesis
 	approach = d.approach
 	rumours.assign(d.rumours)

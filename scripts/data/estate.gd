@@ -69,7 +69,7 @@ const ATLAS_ROAD_POSTS: Array[String] = ["guide", "outrider"]
 const FORGE := 0.9
 const DEFENSE := {"watchtower": 2, "barracks": 2}
 ## What a building lets you take at home, beside Peaceful Rest and Estate Management.
-const HOME_LIFE := {"forge": ["crafting"], "library": ["research"], "abbey": ["devotion", "recovery"]}
+const HOME_LIFE := {"forge": ["crafting"], "library": ["research", "mentorship"], "barracks": ["mentorship"], "abbey": ["devotion", "recovery"]}
 const RETAINER_GIFT := 4            ## the Granary's and the Abbey's 1d4
 
 ## The calendar's seasons, three months each: the year starts in spring (Estrao is the world's March).

@@ -7,7 +7,9 @@ extends RefCounted
 ## See docs/DESIGN.md (Support crew) and docs/SMGS.md (the rulings).
 
 var soldiers := 0
-## {name, template, archetype (index into Followers.ARCHETYPES), level, loyalty, post ("" for none)}
+## {name, template, archetype (index into Followers.ARCHETYPES), level, loyalty, post ("" for none)}.
+## A Scion also has scion_of (their hero's id). A retired hero is kept here too, with retired, hero (their id)
+## and job: no wages, no room taken, and only the Estate's posts.
 var followers: Array[Dictionary] = []
 var recruited := 0
 ## This delve's Checkpoints, oldest first: {node, held, qualities}. The last is the one the party holds
@@ -53,9 +55,9 @@ func any() -> bool:
 	return soldiers > 0 or followers.any(func(f: Dictionary) -> bool: return not str(f.post).is_empty() and f.post != Followers.SIDE and not at_home(f))
 
 
-## Everyone who rides with the wagon: not the Estate's Officers, who stay on the land.
+## Everyone who rides with the wagon: not the Estate's Officers, who stay on the land, or the retired.
 func people() -> int:
-	return soldiers + followers.filter(func(f: Dictionary) -> bool: return not at_home(f)).size()
+	return soldiers + followers.filter(func(f: Dictionary) -> bool: return not at_home(f) and not f.get("retired", false)).size()
 
 
 ## An Officer of the Estate (Steward, Sage, Cartographer, Spy) stays home.
@@ -321,7 +323,7 @@ func moved(trigger: String) -> Array[Dictionary]:
 	if _scene.has(trigger) or followers.is_empty():
 		return changed
 	_scene[trigger] = true
-	for f in followers:
+	for f in hired():
 		var by := int(Followers.EVENTS.get(trigger, 0))
 		var kind: Dictionary = Followers.ARCHETYPES[f.archetype]
 		if trigger in kind.rises:
@@ -345,11 +347,12 @@ func capacity() -> int:
 	return room
 
 
-## Follower levels, +1 for each Follower: what they take of the party's capacity.
+## Follower levels, +1 for each Follower: what they take of the party's capacity. Not the retired.
 func used() -> int:
 	var total := 0
 	for f in followers:
-		total += int(f.level) + 1
+		if not f.get("retired", false):
+			total += int(f.level) + 1
 	return total
 
 
@@ -359,6 +362,21 @@ func highest_hero() -> int:
 		if member.alive and not member.lost:
 			best = maxi(best, int(member.data.get("level", 1)))
 	return best
+
+
+## Followers who work for wages: everyone but the retired, who are family.
+func hired() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	out.assign(followers.filter(func(f: Dictionary) -> bool: return not f.get("retired", false)))
+	return out
+
+
+## A hero's Scion, by the hero's id: {} if they have none.
+func scion_of(hero_id: String) -> Dictionary:
+	for f in followers:
+		if hero_id and str(f.get("scion_of", "")) == hero_id:
+			return f
+	return {}
 
 
 func recruit(template: String) -> Dictionary:
@@ -388,7 +406,7 @@ func assign(f: Dictionary, post: String) -> void:
 
 func wages() -> int:
 	var total := 0
-	for f in followers:
+	for f in hired():
 		total += Followers.wage(int(f.level))
 	return total
 
@@ -396,11 +414,11 @@ func wages() -> int:
 ## The end of a Term: wages, paid from the purse while it lasts. Lines to tell.
 func pay_wages() -> Array[String]:
 	var lines: Array[String] = []
-	if followers.is_empty():
+	if hired().is_empty():
 		return lines
 	var paid := 0
 	var short: Array[String] = []
-	for f in followers:
+	for f in hired():
 		var owed := Followers.wage(int(f.level))
 		if Run.coins >= owed:
 			Run.coins -= owed
@@ -409,7 +427,7 @@ func pay_wages() -> Array[String]:
 			short.append(f.name)
 			f.loyalty = clampi(int(f.loyalty) + int(Followers.EVENTS.missed_wages)
 				- (1 if "missed_wages" in Followers.ARCHETYPES[f.archetype].falls else 0), 0, Followers.MOST_LOYALTY)
-	for f in followers:
+	for f in hired():
 		if not f.name in short and "paid" in Followers.ARCHETYPES[f.archetype].rises:
 			f.loyalty = mini(int(f.loyalty) + 1, Followers.MOST_LOYALTY)
 	if paid:

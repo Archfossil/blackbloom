@@ -19,6 +19,12 @@ var faction := "The Hearthroot Granges"
 ## Kept between runs: who they are to the save file, and how far they've come.
 var id := ""
 var level := 1
+## Legacy: the Line they belong to ("" until it earns its first LP), the level an heir trains to free,
+## the deeds the Line has had LP for already ("top_level", "officer:<faction>"), and retiring at the run's end.
+var line := ""
+var free_to := 0
+var legacy: Array[String] = []
+var retiring := false
 var exp := 0
 ## The HP each level after the first added, as rolled.
 var hp_gained: Array[int] = []
@@ -617,7 +623,8 @@ func ready_level() -> int:
 func training_cost() -> int:
 	var cost := 0
 	for next in range(level + 1, ready_level() + 1):
-		cost += TRAINING_PER_LEVEL * next
+		if next > free_to:  # an heir's first training, to the level they came in at, is free
+			cost += TRAINING_PER_LEVEL * next
 	return cost
 
 
@@ -944,7 +951,8 @@ func to_dict() -> Dictionary:
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
 		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "standing": standing, "promotions": promotions, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout, "shopped": shopped, "bought": bought, "waiting": waiting, "debts": debts, "injuries": injuries, "shut_out": shut_out, "crafting": crafting, "beast": beast, "kennel": kennel,
 		"mutation": mutation, "mutation_rolled": mutation_rolled, "mutation_owed": mutation_owed, "forms": forms, "breath": breath, "ambition": ambition, "hybrid": hybrid,
-		"mask": mask, "essence": essence, "sworn": sworn, "charms": charms, "luck": luck, "rituals": rituals, "mastered": mastered, "studying": studying, "ritual_book": ritual_book, "grove": grove, "mount": mount, "silvered": silvered}
+		"mask": mask, "essence": essence, "sworn": sworn, "charms": charms, "luck": luck, "rituals": rituals, "mastered": mastered, "studying": studying, "ritual_book": ritual_book, "grove": grove, "mount": mount, "silvered": silvered,
+		"line": line, "free_to": free_to, "legacy": legacy, "retiring": retiring}
 
 
 static func from_dict(from: Dictionary) -> CharacterSheet:
@@ -955,6 +963,10 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 		sheet.spent[attribute] = int(from.spent[attribute])  # JSON turns ints into floats
 	sheet.picks.assign(from.get("picks", []))
 	sheet.id = str(from.get("id", ""))
+	sheet.line = str(from.get("line", ""))
+	sheet.free_to = int(from.get("free_to", 0))
+	sheet.legacy.assign(from.get("legacy", []))
+	sheet.retiring = bool(from.get("retiring", false))
 	sheet.level = int(from.get("level", 1))
 	sheet.exp = int(from.get("exp", 0))
 	for gained: Variant in from.get("hp_gained", []):

@@ -6,6 +6,8 @@ extends Node
 ## With "city": the Silver City instead, each district from in front, their menus and a bout in the Arena.
 ## With "holdings": Thornwick's moneychanger, wagon yard and wainwright with their menus, and an owned,
 ## upgraded wagon in town and on the road.
+## With "estate": the Estate. With "legacy": the Term menu's way to Your Line, Your Line, a Scion, Mentorship at home,
+## retiring, and the heir on the hero list and in the creator.
 ## Point APPDATA somewhere else first, or it uses the real save. Heavy on the PC: ask first.
 
 var out := ""
@@ -27,6 +29,10 @@ func _ready() -> void:
 		return
 	if "estate" in OS.get_cmdline_user_args():
 		await _estate()
+		get_tree().quit()
+		return
+	if "legacy" in OS.get_cmdline_user_args():
+		await _legacy()
 		get_tree().quit()
 		return
 	main.take_contract("barrow")
@@ -257,6 +263,75 @@ func _estate() -> void:
 		await wait(1.2)
 		await shot("%02d_duel_%d" % [n, k])
 		n += 1
+
+
+func _legacy() -> void:
+	var plain: CharacterSheet = HeroKits.companions().filter(func(s: CharacterSheet) -> bool: return s.heritage != "Amber Elf")[0]
+	var hero := CharacterSheet.from_dict(plain.to_dict())
+	hero.name = "Wren Holt"
+	hero.id = ""
+	Roster.add(hero)
+	main.take_contract("fernhollow")
+	main.begin_with(hero, 7)
+	await ready_level()
+	var n := 1
+	main._terms()
+	await wait(0.3)
+	await shot("%02d_term_menu" % n)
+	n += 1
+	main.resume()
+	Run.earn_lp(0, 4, "the shots")
+	var f: Dictionary = Run.crew.recruit("hedge_druid")
+	main._follower(f)
+	await wait(0.3)
+	await shot("%02d_follower_scion" % n)
+	n += 1
+	main.resume()
+	f.scion_of = hero.id
+	Run.crew.followers.append({"name": "Aldo Holt", "template": "wanderer", "archetype": 0, "level": 4, "loyalty": 10, "post": "", "retired": true, "hero": "old", "job": "Fighter"})
+	main._your_line()
+	await wait(0.3)
+	await shot("%02d_your_line" % n)
+	n += 1
+	main.resume()
+	main._followers_menu()
+	await wait(0.3)
+	await shot("%02d_followers" % n)
+	n += 1
+	main.resume()
+	Run.add_influence(0, Estate.GRANT_INFLUENCE, "Thornwick")
+	Run.add_holdings(Estate.FOUND_HOLDINGS, "shots")
+	main._found_estate()
+	await wait(0.2)
+	await ready_level()
+	Run.estate.tier = 1
+	Run.estate.retainers = 10
+	Run.estate.buildings.append({"id": "library", "upgrades": 0})
+	Run.party[0].exp = CharacterSheet.exp_for(1) + 250
+	main.resume()
+	main._pick_life(0)
+	await wait(0.3)
+	await shot("%02d_mentorship" % n)
+	n += 1
+	main.resume()
+	main._confirm_retire(0)
+	await wait(0.3)
+	await shot("%02d_retire" % n)
+	n += 1
+	main.resume()
+	Run.party[0].data.sheet.retiring = true
+	Run.party[0].data.sheet.influence = {"Thornwick": 6}
+	main._end("The road goes on", ["You end the run."] as Array[String])
+	await wait(0.4)
+	await shot("%02d_run_end" % n)
+	n += 1
+	main.choose_hero()
+	await wait(0.4)
+	await shot("%02d_hero_list" % n)
+	n += 1
+	main._raise_heir(Legacy.heirs()[0])
+	await wait(0.6)
+	await shot("%02d_heir_creator" % n)
 
 
 ## The lead 6 m off a wagon's side, facing it.

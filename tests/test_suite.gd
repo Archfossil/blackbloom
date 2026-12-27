@@ -39,6 +39,7 @@ const PARTS := {
 	"mine": ["_test_mine_chart", "_test_mine_level", "_test_breach"],
 	"holdings": ["_test_holdings", "_test_wagon_upgrades"],
 	"estate": ["_test_estate", "_test_estate_b"],
+	"legacy": ["_test_legacy"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -84,7 +85,7 @@ var checks := 0
 func _ready() -> void:
 	# Never touch the player's real save from a test.
 	var real_saves := {}
-	for path: String in [Run.LEXICON_PATH, Roster.PATH]:
+	for path: String in [Run.LEXICON_PATH, Roster.PATH, Household.PATH]:
 		if FileAccess.file_exists(path):
 			real_saves[path] = FileAccess.get_file_as_string(path)
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -95,7 +96,7 @@ func _ready() -> void:
 		check(PARTS.has(part), "'%s' is a part of the suite" % part)
 		for test: String in PARTS.get(part, []):
 			await call(test)
-	for path: String in [Run.LEXICON_PATH, Roster.PATH]:
+	for path: String in [Run.LEXICON_PATH, Roster.PATH, Household.PATH]:
 		if real_saves.has(path):
 			FileAccess.open(path, FileAccess.WRITE).store_string(real_saves[path])
 		else:
@@ -12668,6 +12669,134 @@ func _test_estate() -> void:
 	Run.load_net_snapshot(snap)
 	check(Run.estate.town == kept.town and int(Run.estate.tier) == 1 and Run.estate.vault.size() == 1, "the Estate is in the net snapshot")
 	Run.estate = {}
+	main.queue_free()
+	await ticks(2)
+
+
+## Every button's text under a node.
+func _texts(node: Node) -> Array:
+	var out: Array = []
+	if node is Button:
+		out.append((node as Button).text)
+	for child in node.get_children():
+		out.append_array(_texts(child))
+	return out
+
+
+func _test_legacy() -> void:
+	section("Legacy: the household, Lines, Scions, retiring and heirs")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Household.PATH))
+	var plain: CharacterSheet = HeroKits.companions().filter(func(s: CharacterSheet) -> bool: return s.heritage != "Amber Elf")[0]
+	var hero := CharacterSheet.from_dict(plain.to_dict())
+	hero.name = "Wren Holt"
+	hero.id = ""
+	Roster.add(hero)
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(hero, 41, true)
+	while main._level == null or not main._level.ready_to_play:
+		await ticks(1)
+	check(Run.household_on, "a run from town keeps a household")
+	main._terms()
+	check(_texts(main._ui).has("Your Line"), "the inn's Term menu leads to your Line")
+	main.resume()
+	check(Run.has_line(0) and not Run.has_line(1), "a hero from the roster can have a Line; a companion can't")
+	# Deeds.
+	var said := Run.earn_lp(0, Legacy.CONTRACT, "a test")
+	check(Run.line_of(0) == "Holt" and int(Run.bloodlines.Holt.lp) == 1 and said.contains("the Holt line"), "the first Legacy begins a Line, named for the family: the Holt line")
+	check(Run.earn_lp(1, 1, "a test") == "", "a companion earns no Legacy")
+	Run.add_standing(0, "saltway_company", Factions.TOP)
+	Run.add_standing(0, "saltway_company", 1)
+	check(int(Run.bloodlines.Holt.lp) == 1 + Legacy.OFFICER and Run.legacy_news().size() == 1, "Officer of a Faction: 2 Legacy, once")
+	var job: Array[String] = main._contract_legacy()
+	check(job.size() == 1 and int(Run.bloodlines.Holt.lp) == 3 + Legacy.BANISH + Legacy.CONTRACT, "a d4 dungeon banished and the job done: 2 Legacy to everyone with a Line")
+	Run.earn_lp(0, Legacy.TOP_LEVEL, "the top", "top_level")
+	check(Run.earn_lp(0, Legacy.TOP_LEVEL, "the top", "top_level") == "" and int(Run.bloodlines.Holt.earned) == 6, "the top level earns its Legacy once")
+	check(Run.spend_lp("Holt", 5) and not Run.spend_lp("Holt", 2) and int(Run.bloodlines.Holt.lp) == 1, "Legacy spends, and no further than the Line has")
+	main._rename_line("Holt")
+	check(Legacy.title("Holt", {"form": 1}) == "House Holt", "a Line can be called something else")
+	main.resume()
+	# Scions.
+	var f: Dictionary = Run.crew.recruit("sellsword")
+	f.scion_of = hero.id
+	check(Run.crew.scion_of(hero.id) == f and Run.scion_cap(f) == 0, "a level 1 hero's Scion stays at level 0")
+	main._your_line()
+	check(main._ui.get_child_count() > 0, "the Line's menu opens")
+	main.resume()
+	# Mentorship at home, with a retired mentor.
+	Run.estate = Estate.found("Thornwick", 3, Run.term_now(), Run.month_now())
+	check(not "mentorship" in Estate.home_life(Run.estate), "no Mentorship at home without a Barracks or a Library")
+	Run.estate.buildings.append({"id": "library", "upgrades": 0})
+	check("mentorship" in Estate.home_life(Run.estate), "a Library at home teaches: Mentorship")
+	var mentor := {"name": "Old Holt", "template": "wanderer", "archetype": 0, "level": 3, "loyalty": 10, "post": "", "retired": true, "hero": "x", "job": "Fighter"}
+	Run.crew.followers.append(mentor)
+	var wages := Run.crew.wages()
+	var used := Run.crew.used()
+	check(Run.scion_cap(f) == 3 and wages == Followers.wage(0) and used == 1, "a retired hero mentors the Scion up to their level, draws no wages and takes no room")
+	Run.party[0].exp = CharacterSheet.exp_for(1) + Legacy.MENTOR_EXP
+	main.enter_estate()
+	while not (main._level is EstateLevel) or not main._level.ready_to_play:
+		await ticks(1)
+	main.resume()
+	main._pick_life(0)
+	var offered := _texts(main._ui).filter(func(t: String) -> bool: return t.begins_with("Mentorship"))
+	check(offered.size() == 1 and String(offered[0]).contains("raise %s to level 1" % f.name), "a Term at home can be Mentorship")
+	main.resume()
+	main._mentor(0)
+	check(int(f.level) == 1 and Run.party[0].exp == CharacterSheet.exp_for(1), "Mentorship: 100 of the hero's own Experience, a level for the Scion")
+	# Retiring, and the heir.
+	Run.party[0].data.sheet.retiring = true
+	Run.party[0].data.sheet.influence = {"Thornwick": 5}
+	Run.add_holdings(2, "Wren Holt")
+	var holdings := Run.holdings
+	Run.settle_roster()
+	check(not Roster.has(hero.id) and Run.retired.size() == 1, "a retired hero leaves the roster, and stays with the household")
+	var home: Dictionary = Household.ints(Household.load_saved())
+	var heirs: Array = home.get("heirs", [])
+	check(heirs.size() == 1 and heirs[0].name == f.name and int(heirs[0].level) == 1 and int(heirs[0].influence.Thornwick) == 2 and heirs[0].line == "Holt",
+		"the Scion is their heir: level 1, half the Influence, the same Line")
+	var kept: Array = home.followers
+	check(kept.any(func(k: Dictionary) -> bool: return k.get("retired", false) and k.name == "Wren Holt") and not kept.any(func(k: Dictionary) -> bool: return k.name == f.name),
+		"the household keeps its Followers and the retired; the heir has left them")
+	check(int(home.holdings) == holdings and home.lines.has("Holt") and not home.estate.is_empty(), "and the Holdings, the Lines and the Estate")
+	check(Legacy.heirs().size() == 1, "the heir waits for the creator")
+	var heir := CharacterSheet.from_dict(plain.to_dict())
+	heir.name = String(heirs[0].name)
+	heir.id = ""
+	Legacy.raise_heir(heir, heirs[0])
+	check(heir.line == "Holt" and heir.exp == CharacterSheet.exp_for(1) and int(heir.influence.get("Thornwick", 0)) >= 2, "the heir comes in with the Line and what they were left")
+	check(Legacy.heirs().is_empty() and int(Household.load_saved().holding_paid.get(heir.name, 0)) == 2, "and the Holdings put in go under their name")
+	heir.free_to = 3
+	heir.exp = CharacterSheet.exp_for(3)
+	check(heir.training_cost() == 0, "an heir's first training, to the level they came in at, is free")
+	# The next run starts with the household; coin doesn't carry.
+	Roster.add(heir)
+	Run.coins = 999
+	Run.start_party([heir] as Array[CharacterSheet], 9, "fernhollow", true)
+	check(Run.household_on and int(Run.bloodlines.Holt.earned) == 6 and Run.holdings == holdings and Run.estate.town == "Thornwick" and Run.coins < 999,
+		"the next run: the Lines, Holdings and Estate are home, and coin starts again")
+	check(int(Run.estate.term) == Run.term_now() and Run.crew.followers.any(func(k: Dictionary) -> bool: return k.get("retired", false)), "the Estate's calendar starts with the run, and the retired are still home")
+	# A hero gone for good, with a Scion.
+	var g: Dictionary = Run.crew.recruit("wanderer")
+	g.scion_of = heir.id
+	Run.party[0].alive = false
+	Run.settle_roster()
+	check(not Roster.has(heir.id) and Legacy.heirs().size() == 1 and Legacy.heirs()[0].name == g.name, "dead for good: their Scion is the next heir")
+	# An Amber Elf's Inheritance comes once.
+	var elf := CharacterSheet.from_dict(HeroKits.companions().filter(func(s: CharacterSheet) -> bool: return s.heritage == "Amber Elf")[0].to_dict())
+	elf.id = "elf-test"
+	var had := int(Household.load_saved().get("holdings", 0))
+	Run.start_party([elf] as Array[CharacterSheet], 9, "fernhollow", true)
+	check(Run.holdings == had + 1, "an Amber Elf's Inheritance: a Holding")
+	Run.save_household()
+	Run.start_party([elf] as Array[CharacterSheet], 9, "fernhollow", true)
+	check(Run.holdings == had + 1, "once, not every run")
+	# Runs without a town keep no household.
+	Run.start_party([elf] as Array[CharacterSheet], 9, "fernhollow")
+	check(not Run.household_on and Run.holdings == 0, "a run sent straight out has no household")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Household.PATH))
 	main.queue_free()
 	await ticks(2)
 
