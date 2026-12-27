@@ -25,6 +25,10 @@ func _ready() -> void:
 		await _holdings()
 		get_tree().quit()
 		return
+	if "estate" in OS.get_cmdline_user_args():
+		await _estate()
+		get_tree().quit()
+		return
 	main.take_contract("barrow")
 	main.begin_with(HeroKits.companions()[1], 7)
 	await ready_level()
@@ -182,6 +186,59 @@ func _holdings() -> void:
 	var level: JourneyLevel = main._level
 	await side_on(level.wagon.global_transform)
 	await shot("%02d_road_wagon" % n)
+
+
+## Thornwick's mark for land, the grant, then a Manor with a building on every plot: the lane, the house,
+## the Steward, the Vault, a Term at home and its Estate Management.
+func _estate() -> void:
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[1], 7)
+	await ready_level()
+	var n := 1
+	await stand_at("Wagon", Vector3(-3.0, 0, 1.5))
+	await shot("%02d_town_mark" % n)
+	n += 1
+	Run.add_influence(0, Estate.GRANT_INFLUENCE, "Thornwick")
+	Run.add_holdings(Estate.FOUND_HOLDINGS + 3, "shots")
+	main._estate_gate()
+	await wait(0.3)
+	await shot("%02d_grant" % n)
+	n += 1
+	main.resume()
+	main._found_estate()
+	await wait(0.2)
+	await ready_level()
+	await shot("%02d_homestead" % n)
+	n += 1
+	main.resume()
+	Run.estate.tier = 1
+	Run.estate.retainers = 10
+	for id: String in ["granary", "vault", "herb_garden", "watchtower"]:
+		Run.estate.buildings.append({"id": id, "upgrades": 0})
+	var f := Run.crew.recruit("sellsword")
+	Run.crew.assign(f, "Steward")
+	Run.estate.treasury = 45
+	main.enter_estate()
+	await ready_level()
+	await shot("%02d_manor_arrival" % n)
+	n += 1
+	for plot: String in ["Plot1", "Plot3", "Hall"]:
+		await stand_at(plot)
+		await shot("%02d_at_%s" % [n, plot.to_lower()])
+		n += 1
+	main._estate_hall()
+	await wait(0.3)
+	await shot("%02d_steward" % n)
+	n += 1
+	main.resume()
+	main._terms()
+	await wait(0.3)
+	await shot("%02d_term_at_home" % n)
+	n += 1
+	main.resume()
+	main._pick_life(0)
+	await wait(0.3)
+	await shot("%02d_estate_management" % n)
 
 
 ## The lead 6 m off a wagon's side, facing it.

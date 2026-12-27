@@ -18,10 +18,11 @@ const DATA := {
 	"smuggling": {"name": "Smuggling", "district": "Undercity", "text": "Moving what the Houses ban: like Trade, but at 20 the stake comes back threefold, and under 5 you're caught."},
 	"skulduggery": {"name": "Skulduggery", "district": "Undercity", "text": "Listening at doors: at 15 you learn a secret someone would pay to keep quiet, at 20 a point of Influence too; under 10 someone notices you."},
 	"research": {"name": "Research", "district": "Library", "text": "Old maps and older books, for %d coin: for every 5 over 10, the scholars tell you something true about the job, or help you study an Enigma or Vestige up a quality."},
+	"estate": {"name": "Estate Management", "district": "Estate", "text": "Directing the work on your land in person: grow it, build, or appoint or promote an Officer. Every clock there runs a Term faster."},
 	"devotion": {"name": "Devotion", "district": "Temple", "text": "Prayer and service: at %d you go into the next dungeon blessed, and the first %d Dread there passes you by (%d at %d). At %d the priests lift a curse."},
 }
 const ORDER: Array[String] = ["work", "rest", "recovery", "faction_work", "devotion", "carousing", "trade", "crafting", "prize_fighting", "patronage",
-	"smuggling", "skulduggery", "research", "inquisitor"]
+	"smuggling", "skulduggery", "research", "inquisitor", "estate"]
 ## What a favour can stand in for, where the town has no District for it (not the Arena: a bout needs a ring).
 const BY_FAVOUR: Array[String] = ["carousing", "trade", "devotion", "patronage", "smuggling", "skulduggery", "research"]
 

@@ -4631,9 +4631,23 @@ func _on_town_place(what: String, _hero: Fighter) -> void:
 	if _bouts_on():
 		Events.say("The bouts aren't over yet", Color("d8b65a"))
 		return
-	if what != "leave" and not _counters_open():
+	if what != "leave" and not what.begins_with("estate") and not _at_home() and not _counters_open():
 		return
 	match what:
+		"estate":
+			_estate_gate()
+		"estate_hall":
+			_estate_hall()
+		"estate_terms":
+			_terms()
+		"estate_leave":
+			enter_town()
+		"estate_vault":
+			_vault()
+		"estate_granary":
+			_granary()
+		"estate_herbs":
+			_herbs()
 		"den":
 			_den()
 		"steward":
@@ -5528,6 +5542,8 @@ func _arms(who: int, note: String) -> void:
 	lines.append(_standing_line())
 	for piece: Dictionary in Catalog.for_sale([sheet.job], Catalog.SOLD_UP_TO if advanced else 1):
 		var price := _cost(int(piece.entry.price))
+		if Estate.has(Run.estate, "forge"):
+			price = int(price * Estate.FORGE)  # your own smiths know the trade
 		var label := "%s (%d coin). %s" % [piece.name, price, Items.gear_line(piece.name)]
 		if not sheet.can_use(piece.name):
 			label += " [%s]" % Catalog.refusal(piece.name, sheet.proficiency())
@@ -5685,6 +5701,268 @@ func _mend_wagon() -> void:
 	Run.own_wagon.damage = damage - afford
 	Sfx.play("coin")
 	_wainwright.call_deferred("Mended: Armor +%d." % afford)
+
+
+# --- The Estate (Quarters phase 4) ---
+
+func _at_home() -> bool:
+	return _level is EstateLevel
+
+
+## The mark by the road out of town: your Estate, or asking about land.
+func _estate_gate() -> void:
+	if Run.estate_here():
+		enter_estate()
+		return
+	if not Run.estate.is_empty():
+		_tell("Land near %s" % _job("town"), ["Your Estate is by %s. One is all a party can hold." % Run.estate.town] as Array[String])
+		return
+	var lines: Array[String] = [
+		"Land near %s is granted by whoever rules the town: it takes %d Influence here, and %d Holdings for a house and the first fields." % [
+			_job("town"), Estate.GRANT_INFLUENCE, Estate.FOUND_HOLDINGS],
+		"It starts as a Homestead with 1d%d Retainers who came with the land. It runs while you're away, and grows with Holdings and Terms of Estate Management." % Estate.FIRST_RETAINERS,
+		"Your best Influence here: %d. Unspent Holdings: %d." % [Run.influence(), Run.holdings]]
+	var entries: Array = []
+	if Run.influence() >= Estate.GRANT_INFLUENCE and Run.holdings >= Estate.FOUND_HOLDINGS:
+		entries.append(["Take the grant and build (%d Influence, %d Holdings)" % [Estate.GRANT_INFLUENCE, Estate.FOUND_HOLDINGS], _found_estate])
+	else:
+		lines.append("You haven't the name or the Holdings for it yet. The moneychanger in any Market sells Holdings.")
+	entries.append(["Not now", func() -> void: pass])
+	_ask("Land near %s" % _job("town"), lines, entries)
+
+
+func _found_estate() -> void:
+	var first := _dice.rng.randi_range(1, Estate.FIRST_RETAINERS)
+	if not Run.found_estate(first):
+		_tell("Land near %s" % _job("town"), ["The grant falls through: you haven't the name or the Holdings for it."] as Array[String])
+		return
+	Sfx.play("coin")
+	Run.estate.news = ["The land is yours: a house going up, the first fields turned, and %d Retainer%s who came with them." % [first, "" if first == 1 else "s"],
+		"Nobody collects the rent until a Follower takes the post of Steward: appoint one with a Term of Estate Management."]
+	enter_estate.call_deferred("Your land")
+
+
+## news_heading: what the Steward's news is called ("While you were away", or the day it's founded).
+func enter_estate(news_heading := "While you were away") -> void:
+	Run.run_estate()
+	_clear()
+	_mouse(true)
+	var level := EstateLevel.open_estate()
+	level.landmark_requested.connect(_on_town_place)
+	level.party_lost.connect(_on_party_lost)
+	level.rout_requested.connect(_on_rout)
+	_play(level)
+	var news: Array = Run.estate.get("news", [])
+	if not news.is_empty():
+		Run.estate.news = []
+		var lines: Array[String] = []
+		lines.assign(news)
+		_tell.call_deferred(news_heading, lines)
+
+
+## The Steward at the house: the Estate, its Officers and its Treasury.
+func _estate_hall(note := "") -> void:
+	Run.run_estate()
+	var e := Run.estate
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append_array(Estate.describe(e))
+	for post: String in Estate.OFFICERS:
+		var f := Run.crew.officer(post)
+		lines.append("%s: %s. %s" % [post, "nobody" if f.is_empty() else "%s, working at level %d" % [f.name, Run.officer_level(post)], Estate.OFFICER_INFO[post]])
+	var steward := Run.officer_level("Steward")
+	var gross := Estate.income(e, steward)
+	if gross > 0:
+		lines.append("Each Term: %d coin of rent, of which the House takes %d%s." % [gross, Estate.house_share(gross, steward),
+			" (the Steward has found the loopholes)" if steward >= Estate.LOOPHOLES_AT else ""])
+	if Estate.has(e, "bank"):
+		lines.append("The Bank's clock: %d of %d." % [e.bank, Estate.BANK_SEGMENTS])
+	lines.append("Treasury: %d coin. Unspent Holdings: %d." % [e.treasury, Run.holdings])
+	var grow := Estate.cant_grow(e, Run.holdings, Run.influence())
+	if int(e.tier) < Estate.SIZES.size() - 1:
+		lines.append("To grow: %s" % (grow if grow else "you could, with a Term of Estate Management."))
+	lines.append("Building, growing and appointing Officers each take a hero's Term of Estate Management: spend a Term at the house door.")
+	var entries: Array = []
+	if int(e.treasury) > 0:
+		entries.append(["Take the Treasury (%d coin)" % e.treasury, func() -> void:
+			Run.coins += int(Run.estate.treasury)
+			var took := int(Run.estate.treasury)
+			Run.estate.treasury = 0
+			Sfx.play("coin")
+			_estate_hall.call_deferred("You take %d coin from the Treasury. You have %d." % [took, Run.coins])])
+	entries.append(["Leave", func() -> void: pass])
+	_ask("The Steward", lines, entries)
+
+
+## The Vault: Treasure kept here waits for a better buyer.
+func _vault(note := "") -> void:
+	var e := Run.estate
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	var kept: Array = e.vault
+	var loose := Run.wagon.filter(func(item: Dictionary) -> bool: return item.get("kind", "") == "treasure")
+	lines.append("In the Vault: %s." % (", ".join(kept.map(func(t: Dictionary) -> String: return Items.name_of(t))) if not kept.is_empty() else "nothing"))
+	lines.append("Treasure on the wagon: %d. Room on the wagon: %d." % [loose.size(), Run.cargo_left()])
+	var entries: Array = []
+	if not loose.is_empty():
+		entries.append(["Put the wagon's Treasure in the Vault (%d)" % loose.size(), func() -> void:
+			for item: Dictionary in loose:
+				Run.wagon.erase(item)
+				Run.estate.vault.append(item)
+			_vault.call_deferred("Locked away: %d piece%s." % [loose.size(), "" if loose.size() == 1 else "s"])])
+	if not kept.is_empty() and Run.cargo_left() > 0:
+		entries.append(["Load the Vault onto the wagon", func() -> void:
+			var moved := 0
+			while not Run.estate.vault.is_empty() and Run.cargo_left() > 0:
+				Run.wagon.append(Run.estate.vault.pop_front())
+				moved += 1
+			_vault.call_deferred("Loaded: %d piece%s." % [moved, "" if moved == 1 else "s"])])
+	entries.append(["Leave", func() -> void: pass])
+	_ask("The Vault", lines, entries)
+
+
+## The Granary's stores: Camp Supplies put by, for the next road.
+func _granary() -> void:
+	var stores := int(Run.estate.stores)
+	if stores <= 0:
+		_tell("The Granary", ["Nothing put by yet: the Granary fills a little each month."] as Array[String])
+		return
+	_ask("The Granary", ["%d Camp Supplies are put by. Loaded, they ride with you on the next road." % stores] as Array[String], [
+		["Load them onto the wagon", func() -> void:
+			Run.extra_supplies += stores
+			Run.estate.stores = 0
+			_tell.call_deferred("The Granary", ["%d Camp Supplies go onto the wagon." % stores] as Array[String])],
+		["Leave them", func() -> void: pass]])
+
+
+## The Herb Garden: a Minor Healing Potion or a Good Flora for every Term it grows.
+func _herbs(note := "") -> void:
+	var grown := int(Run.estate.get("herbs", 0))
+	var lines: Array[String] = [note] if note else []
+	if grown <= 0:
+		lines.append("Nothing's ready yet: the garden gives one a Term.")
+		_tell("The Herb Garden", lines)
+		return
+	lines.append("%d ready, each a Minor Healing Potion or a Good Flora to sell." % grown)
+	var take := func(item: Dictionary, what: String) -> void:
+		var who := _spread(item)
+		if who < 0:
+			_herbs.call_deferred("There's no room for it in anyone's pack.")
+			return
+		Run.estate.herbs = int(Run.estate.herbs) - 1
+		_herbs.call_deferred("%s goes into %s's pack." % [what, Run.party[who].data.name])
+	_ask("The Herb Garden", lines, [
+		["Take a Minor Healing Potion", take.bind(Alchemy.potion("minor_healing"), "A Minor Healing Potion")],
+		["Take a Good Flora", take.bind(Items.treasure(["a bundle of garden herbs", "Flora", "Good"]), "A bundle of herbs")],
+		["Leave", func() -> void: pass]])
+
+
+## What a hero can put in hand with a Term of Estate Management: [label, choice, tooltip].
+func _estate_acts() -> Array:
+	var e := Run.estate
+	var out: Array = []
+	if e.is_empty():
+		return out
+	if Estate.cant_grow(e, Run.holdings, Run.influence()).is_empty():
+		var next: Dictionary = Estate.SIZES[int(e.tier) + 1]
+		out.append(["Estate Management: grow it to a %s (%d Holdings)" % [next.name, next.holdings], {"id": "estate", "act": "grow",
+			"label": "growing it to a %s" % next.name}, "%d building plots and room for %d Retainers." % [next.slots, next.retainers]])
+	for id: String in Estate.ORDER:
+		if Estate.cant_build(e, id, Run.holdings).is_empty():
+			var b: Dictionary = Estate.BUILDINGS[id]
+			out.append(["Estate Management: build a %s (%d Holding%s, %d Retainers to staff it)" % [b.name, b.cost, "" if int(b.cost) == 1 else "s", b.staff],
+				{"id": "estate", "act": "build", "what": id, "label": "building a %s" % b.name}, "[color=#d8b65a]%s[/color]\n%s" % [b.name, b.text]])
+	for post: String in Estate.OFFICERS:
+		for f: Dictionary in Run.crew.followers:
+			if f.post != post:
+				out.append(["Estate Management: make %s the %s" % [f.name, post], {"id": "estate", "act": "appoint", "what": post, "who": f.name,
+					"label": "making %s the %s" % [f.name, post]}, "[color=#d8b65a]%s[/color]\n%s\nThey stay on the land, and don't ride with the wagon." % [post, Estate.OFFICER_INFO[post]]])
+	for f: Dictionary in Run.crew.followers:
+		if Crew.at_home(f) and int(f.level) < Run.crew.highest_hero():
+			out.append(["Estate Management: promote %s, the %s, to level %d" % [f.name, f.post, int(f.level) + 1], {"id": "estate", "act": "promote",
+				"who": f.name, "label": "promoting %s" % f.name}, "No coin: the Term is the training. They still count against the levels you can lead."])
+	return out
+
+
+func _estate_act_ok(choice: Dictionary) -> bool:
+	return not Run.estate.is_empty() and _estate_acts().any(func(a: Array) -> bool: return a[1].act == choice.get("act") \
+		and a[1].get("what", "") == choice.get("what", "") and a[1].get("who", "") == choice.get("who", ""))
+
+
+func _follower_named(name: String) -> Dictionary:
+	for f in Run.crew.followers:
+		if f.name == name:
+			return f
+	return {}
+
+
+## A hero's Term of Estate Management: the work done, and every clock a segment on. Lines to tell.
+func _manage(i: int, choice: Dictionary) -> Array[String]:
+	var e := Run.estate
+	var name: String = Run.party[i].data.name
+	var lines: Array[String] = []
+	Run.bank_turns(1)
+	match String(choice.act):
+		"grow":
+			var why := Estate.cant_grow(e, Run.holdings, Run.influence())
+			if why:
+				lines.append("%s can't grow the Estate: %s" % [name, why])
+			else:
+				Run.spend_holdings(int(Estate.SIZES[int(e.tier) + 1].holdings))
+				e.tier = int(e.tier) + 1
+				lines.append("%s oversees the building: the Estate is a %s now, with %d plots and room for %d Retainers." % [name, Estate.size(e).name,
+					Estate.slots(e), Estate.most_retainers(e)])
+		"build":
+			var id := String(choice.what)
+			var why := Estate.cant_build(e, id, Run.holdings)
+			if why:
+				lines.append("%s can't build the %s: %s" % [name, Estate.BUILDINGS[id].name, why])
+			else:
+				Run.spend_holdings(int(Estate.BUILDINGS[id].cost))
+				e.buildings.append({"id": id, "upgrades": 0})
+				lines.append("%s sees the %s built.%s" % [name, Estate.BUILDINGS[id].name,
+					"" if Estate.has(e, id) else " It needs %d Retainers to work, and there aren't enough free." % Estate.BUILDINGS[id].staff])
+		"appoint":
+			var f := _follower_named(String(choice.who))
+			if f.is_empty():
+				lines.append("%s meant to appoint %s, who isn't with you any more." % [name, choice.who])
+			else:
+				Run.crew.assign(f, String(choice.what))
+				lines.append("%s makes %s the Estate's %s. They stay on the land." % [name, f.name, choice.what])
+		"promote":
+			var f := _follower_named(String(choice.who))
+			if f.is_empty() or int(f.level) >= Run.crew.highest_hero():
+				lines.append("%s can't promote %s." % [name, choice.who])
+			elif Run.crew.used() + 1 > Run.crew.capacity():
+				lines.append("%s can't promote %s: you can't lead that many levels (%d of %d)." % [name, f.name, Run.crew.used(), Run.crew.capacity()])
+			else:
+				f.level = int(f.level) + 1
+				lines.append("%s trains %s up: the %s is level %d now." % [name, f.name, f.post, f.level])
+	return lines
+
+
+## The Cartographer, before the road: the top cards, one for each level, and you choose which comes first.
+func _chart_ahead() -> void:
+	var j := Run.journey
+	var at := Run.officer_level("Cartographer")
+	if j == null or at <= 0 or j.deck.size() < 2:
+		show_caravan()
+		return
+	var seen := mini(at, j.deck.size())
+	var holder: String = Run.crew.officer("Cartographer").name
+	var lines: Array[String] = ["%s's maps of the road ahead: the next %d card%s. Choose which you meet first." % [holder, seen, "" if seen == 1 else "s"]]
+	var entries: Array = []
+	for k in seen:
+		var id: String = j.deck[k]
+		var card: Dictionary = JourneyCards.DATA.get(id, {})
+		entries.append(["%s first%s" % [card.get("name", id.capitalize()), " (%s %d)" % [card.suit, card.rank] if card.has("suit") else ""], func() -> void:
+			j.deck.erase(id)
+			j.deck.insert(0, id)
+			show_caravan.call_deferred()])
+	entries.append(["Leave them as they lie", func() -> void: show_caravan.call_deferred()])
+	_ask("The Cartographer", lines, entries, func() -> void: show_caravan())
 
 
 ## The Workshops: armour or a shield from a pack, rebuilt in a better material (Materials). The
@@ -5891,6 +6169,18 @@ func _crew_at_the_tavern(lines: Array[String], entries: Array) -> void:
 		if Run.influence() >= Towns.FOLLOWER_FAVOUR:
 			entries.append(["Call in a favour: a Follower comes to you (%d Influence)" % Towns.FOLLOWER_FAVOUR, _recruit.bind(true),
 				"Someone who's heard of you asks to sign on, and the recruiting costs nothing."])
+	if not Run.estate.is_empty():
+		var room := Estate.most_retainers(Run.estate) - int(Run.estate.retainers)
+		lines.append("Your Estate by %s has %d Retainers, room for %d more." % [Run.estate.town, Run.estate.retainers, room])
+		if room > 0:
+			entries.append(["Send a Retainer out to your Estate (%d coin)" % Estate.RETAINER, func() -> void:
+				if Run.coins < Estate.RETAINER:
+					_tavern.call_deferred("You can't pay their way.")
+					return
+				Run.coins -= Estate.RETAINER
+				Run.add_retainers(1)
+				_tavern.call_deferred("Someone takes your coin and the road to your land. Retainers: %d." % Run.estate.retainers),
+				"Retainers live off the land and cost nothing to keep. They staff your buildings: a building with too few does nothing."])
 	if not crew.followers.is_empty():
 		entries.append(["Your Followers (%d)" % crew.followers.size(), _followers_menu.bind(""), "Posts, levels, bonuses, and letting them go. Wages come due at the end of every Term: %d coin now." % crew.wages()])
 
@@ -6023,14 +6313,22 @@ func _life_of(i: int) -> Dictionary:
 	var town: String = _job("town")
 	var choice: Dictionary = _life.get(i, {"id": "work"})
 	var sheet := _sheet_of(i)
-	if not Lifestyles.open_in(choice.id, town) and not choice.get("favour", false) or choice.id == "recovery" and sheet.injuries <= 0 \
+	if not _life_open(choice.id) and not (choice.get("favour", false) and not _at_home()) or choice.id == "recovery" and sheet.injuries <= 0 \
+			or choice.id == "estate" and not _estate_act_ok(choice) or _at_home() and choice.get("favour", false) \
 			or choice.id == "faction_work" and not str(choice.get("faction", "")) in Run.buyers \
 			or choice.id == "crafting" and (Lifestyles.craft_tier(sheet) <= 0 or sheet.crafting.is_empty() and not choice.has("piece")) \
 			or choice.id in ["trade", "smuggling"] and not int(choice.get("stake", 0)) in Lifestyles.stakes(town) \
 			or choice.id == "patronage" and Run.limelight_of(i) < Lifestyles.PATRON_COST \
 			or choice.id == "inquisitor" and (not Lifestyles.inquisitor(sheet) or choice.way == "serve" and sheet.shut_out):
-		choice = {"id": "work"}
+		choice = {"id": "rest"} if _at_home() else {"id": "work"}
 	return choice
+
+
+## A Lifestyle you can take here: in town by its Districts, at home by the Estate's buildings.
+func _life_open(id: String) -> bool:
+	if _at_home():
+		return id in Estate.home_life(Run.estate)
+	return Lifestyles.open_in(id, _job("town"))
 
 
 func _life_heroes() -> Array[int]:
@@ -6045,8 +6343,8 @@ func _life_heroes() -> Array[int]:
 func _life_cost(i: int) -> int:
 	var choice := _life_of(i)
 	var cost := Lifestyles.cost(choice.id, _job("town"))
-	if choice.id == "rest" and (_trusted_here(i) or choice.get("favour", false)):
-		cost = 0  # a Faction's hall, or a friend's spare room
+	if choice.id == "rest" and (_trusted_here(i) or choice.get("favour", false)) or _at_home() and choice.id in ["rest", "recovery"]:
+		cost = 0  # a Faction's hall, a friend's spare room, or your own roof
 	if choice.id in ["trade", "smuggling"]:
 		cost += int(choice.stake)
 	if choice.id == "crafting" and _sheet_of(i).crafting.is_empty():
@@ -6085,6 +6383,8 @@ func _life_label(i: int) -> String:
 			return "Faction Work for %s, at %s (%s)" % [Factions.display_name(choice.faction), skill, Journey.bonus_text(Run.party[i].data, skill)]
 		"devotion":
 			return "Devotion (%d coin; %s)%s" % [Lifestyles.DONATION, Journey.bonus_text(Run.party[i].data, Lifestyles.DEVOTION_SKILL), _favour_note(choice)]
+		"estate":
+			return "Estate Management: %s" % choice.label
 	var cost := _life_cost(i)
 	return "%s%s%s" % [Lifestyles.DATA[choice.id].name, " (%d coin)" % cost if cost > 0 else "", _favour_note(choice)]
 
@@ -6128,7 +6428,7 @@ func _terms(note := "") -> void:
 	var lines: Array[String] = []
 	if note:
 		lines.append(note)
-	lines.append("A Term is %d days in %s, and each of you spends it one way. It's %s." % [Lifestyles.DAYS, _job("town"), Calendar.long_date(Run.day())])
+	lines.append("A Term is %d days %s, and each of you spends it one way. It's %s." % [Lifestyles.DAYS, _term_place(), Calendar.long_date(Run.day())])
 	if Run.job == "taken":
 		lines.append(_deadline_line())
 	if Run.terms_spent >= Lifestyles.CALLS_AFTER:
@@ -6162,7 +6462,12 @@ func _terms(note := "") -> void:
 	for i in heroes:
 		entries.append(["%s: %s" % [Run.party[i].data.name, _life_label(i)], _pick_life.bind(i)])
 	entries.append(["Not now", func() -> void: pass])
-	_ask("A Term in %s" % _job("town"), lines, entries)
+	_ask("A Term %s" % _term_place(), lines, entries)
+
+
+## "in Thornwick", or "at home".
+func _term_place() -> String:
+	return "at home" if _at_home() else "in %s" % _job("town")
 
 
 func _pick_life(i: int) -> void:
@@ -6185,7 +6490,9 @@ func _pick_life(i: int) -> void:
 				text = text % Lifestyles.PATRON_COST
 			"research":
 				text = text % Lifestyles.RESEARCH_COST
-		if not Lifestyles.open_in(id, town):
+		if _at_home() and not _life_open(id):
+			continue  # nothing at home for it
+		if not _at_home() and not Lifestyles.open_in(id, town):
 			# Someone owes you: a Lifestyle this town has no District for.
 			if id in Lifestyles.BY_FAVOUR and Run.influence() >= Lifestyles.FAVOUR_DISTRICT \
 					and not (id == "patronage" and Run.limelight_of(i) < Lifestyles.PATRON_COST):
@@ -6200,7 +6507,16 @@ func _pick_life(i: int) -> void:
 					entries.append([label, set_to.bind({"id": id, "favour": true})])
 			continue
 		match id:
+			"estate":
+				for act: Array in _estate_acts():
+					entries.append([act[0], set_to.bind(act[1]), act[2]])
+				if _estate_acts().is_empty():
+					lines.append("There's nothing to put in hand at the Estate: no Holdings to build or grow with, and no Followers to make Officers.")
+				continue
 			"rest":
+				if _at_home():
+					entries.append(["Peaceful Rest at home, free. %s" % text, set_to.bind({"id": id})])
+					continue
 				if _trusted_here(i):
 					entries.append(["Peaceful Rest, free: a hall that trusts %s puts them up. %s" % [sheet.name, text], set_to.bind({"id": id})])
 					continue
@@ -6245,7 +6561,7 @@ func _pick_life(i: int) -> void:
 				entries.append(["Work: %s (%s). %s" % [skill, Journey.bonus_text(data, skill), text % Lifestyles.WORK_STEP], set_to.bind({"id": id})])
 			"recovery":
 				if sheet.injuries > 0:
-					entries.append(["Recovery (%d coin). %s" % [Lifestyles.cost(id, town), text], set_to.bind({"id": id})])
+					entries.append(["Recovery (%s). %s" % ["free, at the Abbey" if _at_home() else "%d coin" % Lifestyles.cost(id, town), text], set_to.bind({"id": id})])
 			"trade":
 				for stake in Lifestyles.stakes(town):
 					entries.append(["Trade: a venture of %d coin (%s). %s" % [stake, Journey.bonus_text(data, Lifestyles.TRADE_SKILL), text], set_to.bind({"id": id, "stake": stake})])
@@ -6355,9 +6671,14 @@ func _term_passes() -> void:
 	var heroes := _life_heroes()
 	Run.watch += Run.WATCHES_A_DAY * Lifestyles.DAYS
 	Run.rests += 1  # five days and nights
-	var lines: Array[String] = ["%d days pass in %s. It's %s." % [Lifestyles.DAYS, _job("town"), Calendar.long_date(Run.day())]]
+	var lines: Array[String] = ["%d days pass %s. It's %s." % [Lifestyles.DAYS, _term_place(), Calendar.long_date(Run.day())]]
 	for i in heroes:
 		lines.append_array(_live(i, _life_of(i)))
+	Run.run_estate()
+	if _at_home():
+		for line: String in Run.estate.get("news", []):
+			lines.append(line)
+		Run.estate.news = []
 	_bouts.clear()
 	lines.append_array(_raise_hounds())
 	lines.append_array(Run.crew.pay_wages())
@@ -6374,11 +6695,12 @@ func _term_passes() -> void:
 	if not _term_crime.is_empty():
 		var crime := _term_crime
 		_term_crime = []
-		_ask("A Term in %s" % _job("town"), lines, [["The watch is at the door", func() -> void: _crime.call_deferred(crime[0], crime[1])]],
+		_ask("A Term %s" % _term_place(), lines, [["The watch is at the door", func() -> void: _crime.call_deferred(crime[0], crime[1])]],
 			func() -> void: _crime(crime[0], crime[1]))
 		return
-	_ask("A Term in %s" % _job("town"), lines, [["Spend another Term", _terms.bind("")], ["Go on", func() -> void: enter_town.call_deferred()]],
-		func() -> void: enter_town())
+	var back := enter_estate if _at_home() else enter_town
+	_ask("A Term %s" % _term_place(), lines, [["Spend another Term", _terms.bind("")], ["Go on", func() -> void: back.call_deferred()]],
+		func() -> void: back.call())
 
 
 ## One hero's Term. Lines to tell.
@@ -6400,7 +6722,7 @@ func _live(i: int, choice: Dictionary) -> Array[String]:
 		"recovery":
 			_rested(i)
 			var dice := 1
-			if Towns.has_district(town, "Temple"):  # the Temple's free Caretaker
+			if Towns.has_district(town, "Temple") or _at_home():  # the Temple's or the Abbey's free Caretaker
 				var care := _dice.roll_dice("%s: the priest's INT (Medicine)" % name, 20, 1, Lifestyles.CARE_SKILL)
 				dice += Lifestyles.care_dice(care)
 				lines.append("A priest of the Temple tends %s (%d): %d more d4." % [name, care, Lifestyles.care_dice(care)])
@@ -6408,6 +6730,8 @@ func _live(i: int, choice: Dictionary) -> Array[String]:
 			_injure(i, -healed)
 			var left := _sheet_of(i).injuries
 			lines.append("%s recovers %d Injur%s%s." % [name, healed, "y" if healed == 1 else "ies", ", and is whole again" if left == 0 else "; %d still to mend" % left])
+		"estate":
+			lines.append_array(_manage(i, choice))
 		"faction_work":
 			lines.append_array(_faction_work(i, String(choice.faction)))
 		"devotion":
@@ -8366,7 +8690,7 @@ func _travel(next: String) -> void:
 	for gain: Array in Run.invest_limelight():
 		Events.say.call_deferred("%s's name will be remembered in %s: Influence +%d" % [gain[0], _job("town"), gain[1]], Color("d8b65a"))
 	Run.journey = Journey.between(Run.contract, next, Run.seed_value)
-	show_caravan.call_deferred()
+	_chart_ahead.call_deferred()
 
 
 ## The client's wagon went back when the job was settled: between towns, a carter takes you.
@@ -8381,7 +8705,7 @@ func _set_out() -> void:
 	Run.left_town()
 	Run.invest_limelight()
 	Run.journey = Journey.out_to(Run.contract, Run.seed_value)
-	show_caravan.call_deferred()
+	_chart_ahead.call_deferred()
 
 
 func _leave_for_good(note := "") -> void:

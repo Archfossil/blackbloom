@@ -291,7 +291,8 @@ func level_of(post: String) -> int:
 	var data: Dictionary = Run.party[posts[post]].data
 	return int(data.get("level", 1)) + (EXPLORER if data.get("job", "") == "Ranger" and post in EXPLORER_POSTS else 0) \
 		+ (EXPLORER if post == "guide" and RoguePaths.scout(data) else 0) \
-		+ (Caravan.NEST_LEVELS * (1 + int(kit.get("nest", 0))) if post == "warden" and has("crows_nest") else 0)  # Survivalist, a Crow's Nest
+		+ (Caravan.NEST_LEVELS * (1 + int(kit.get("nest", 0))) if post == "warden" and has("crows_nest") else 0) \
+		+ (Estate.ATLAS if post in Estate.ATLAS_ROAD_POSTS and Estate.has(Run.estate, "atlas_guild") else 0)  # Survivalist, a Crow's Nest, the Atlas Guild
 
 
 const EXPLORER := 2

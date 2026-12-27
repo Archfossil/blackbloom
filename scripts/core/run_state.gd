@@ -127,6 +127,8 @@ var holding_paid := {}
 var own_wagon := {}
 ## Terms spent at home with a debt unpaid: from the second, the client's backers repossess Holdings.
 var debt_terms := 0
+## The party's land (Estate): {} until it's founded. See scripts/data/estate.gd.
+var estate := {}
 ## Miners dug out of the Deep Workings since the last report: the Quarrymasters pay for each.
 var rescued := 0
 const RESCUE_PAY := 20
@@ -218,6 +220,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	climbing_gear = false
 	rescued = 0
 	holdings = 0
+	estate = {}
 	holding_paid = {}
 	own_wagon = {}
 	debt_terms = 0
@@ -653,7 +656,7 @@ func net_snapshot() -> Dictionary:
 		d.case = (m.case as Backpack).to_net()
 		return d)
 	return {"contract": contract, "seed": seed_value, "depth": depth, "coins": coins, "lead": lead, "light": light,
-		"light_left": light_left, "bearer": bearer, "boons": boons, "omen": omen, "reckoning": reckoning, "standing": standing, "secrets": secrets, "climbing_gear": climbing_gear, "rescued": rescued, "holdings": holdings, "holding_paid": holding_paid, "own_wagon": own_wagon, "debt_terms": debt_terms, "nemesis": nemesis,
+		"light_left": light_left, "bearer": bearer, "boons": boons, "omen": omen, "reckoning": reckoning, "standing": standing, "secrets": secrets, "climbing_gear": climbing_gear, "rescued": rescued, "holdings": holdings, "holding_paid": holding_paid, "own_wagon": own_wagon, "debt_terms": debt_terms, "estate": estate, "nemesis": nemesis,
 		"approach": approach, "rumours": rumours, "job": job, "terms": terms, "party": members, "crew": crew.to_dict()}
 
 
@@ -677,6 +680,7 @@ func load_net_snapshot(d: Dictionary) -> void:
 	holding_paid = d.get("holding_paid", {})
 	own_wagon = d.get("own_wagon", {})
 	debt_terms = int(d.get("debt_terms", 0))
+	estate = d.get("estate", {})
 	nemesis = d.nemesis
 	approach = d.approach
 	rumours.assign(d.rumours)
@@ -1197,6 +1201,107 @@ func cargo() -> int:
 
 func cargo_left() -> int:
 	return cargo() - wagon.size()
+
+
+# --- The Estate ---
+
+## Which Term of the calendar it is (5 days each), and which month.
+func term_now() -> int:
+	return (day() - 1) / Lifestyles.DAYS
+
+
+func month_now() -> int:
+	return (day() - 1) / Calendar.MONTH_DAYS
+
+
+## The Estate is by the town you're in.
+func estate_here() -> bool:
+	return not estate.is_empty() and estate.town == town()
+
+
+## The land granted, the house and first fields paid for: a Homestead with 1d4 Retainers. false if not.
+func found_estate(first: int) -> bool:
+	if not estate.is_empty() or holdings < Estate.FOUND_HOLDINGS or influence() < Estate.GRANT_INFLUENCE:
+		return false
+	spend_influence(Estate.GRANT_INFLUENCE)
+	spend_holdings(Estate.FOUND_HOLDINGS)
+	estate = Estate.found(town(), first, term_now(), month_now())
+	return true
+
+
+## An Officer's level at home, or -1 if nobody holds the post. The Atlas Guild counts 2 higher.
+func officer_level(post: String) -> int:
+	var at := crew.post_level(post)
+	return at
+
+
+## Retainers come to the land, up to what it holds. How many came.
+func add_retainers(count: int) -> int:
+	if estate.is_empty():
+		return 0
+	var came := clampi(count, 0, Estate.most_retainers(estate) - int(estate.retainers))
+	estate.retainers = int(estate.retainers) + came
+	return came
+
+
+## The Estate runs while you're away: every Term the Steward's rent (less the House's share), the
+## Herb Garden and the Bank; every month the Granary and the Abbey. Lines go to estate.news, for
+## when you're next home. Each Term has its own dice, so it comes out the same however it's caught up.
+func run_estate() -> void:
+	if estate.is_empty():
+		return
+	while int(estate.term) < term_now():
+		estate.term = int(estate.term) + 1
+		_estate_term(int(estate.term))
+	while int(estate.month) < month_now():
+		estate.month = int(estate.month) + 1
+		_estate_month(int(estate.month))
+
+
+func _estate_term(term: int) -> void:
+	var steward := officer_level("Steward")
+	var gross := Estate.income(estate, steward)
+	if gross > 0:
+		var share := Estate.house_share(gross, steward)
+		estate.treasury = int(estate.treasury) + gross - share
+		_estate_news("Term %d: the Steward collects %d coin of rent, and the House takes %d." % [term + 1, gross, share])
+	if Estate.has(estate, "herb_garden"):
+		estate.herbs = int(estate.get("herbs", 0)) + 1
+	if Estate.has(estate, "bank"):
+		bank_turns(1)
+
+
+## The Bank's clock: n segments. It pays when it fills, and starts again.
+func bank_turns(n: int) -> void:
+	if not Estate.has(estate, "bank"):
+		return
+	estate.bank = int(estate.bank) + n
+	while int(estate.bank) >= Estate.BANK_SEGMENTS:
+		estate.bank = int(estate.bank) - Estate.BANK_SEGMENTS
+		estate.treasury = int(estate.treasury) + Estate.BANK_PAYS
+		_estate_news("The Bank's clock fills: %d coin to the Treasury." % Estate.BANK_PAYS)
+
+
+func _estate_month(month: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, "estate", month])
+	var season := Estate.season(month)
+	var month_name: String = Calendar.MONTHS[month % Calendar.MONTHS.size()]
+	if Estate.has(estate, "granary"):
+		estate.stores = int(estate.stores) + Estate.GRANARY_SUPPLIES
+		_estate_news("%s: the Granary puts by %d Camp Supplies." % [month_name, Estate.GRANARY_SUPPLIES])
+	for id: String in ["granary", "abbey"]:
+		if Estate.has(estate, id) and season in (Estate.GRANARY_SEASONS if id == "granary" else Estate.ABBEY_SEASONS):
+			var came := add_retainers(rng.randi_range(1, Estate.RETAINER_GIFT))
+			if came > 0:
+				_estate_news("%s: %d %s to the %s%s, and stay%s as Retainers." % [month_name, came, "people come" if came > 1 else "person comes",
+					Estate.BUILDINGS[id].name, " for the surplus" if id == "granary" else " seeking refuge", "" if came > 1 else "s"])
+
+
+func _estate_news(line: String) -> void:
+	var news: Array = estate.get("news", [])
+	news.append(line)
+	estate.news = news.slice(-12)  # the latest are enough
 
 
 ## A piece onto the wagon. In an Artifact Restoration Cabinet, Treasure comes home worth more.

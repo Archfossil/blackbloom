@@ -335,7 +335,7 @@ func _draw_phase() -> void:
 	var colors := [Color("7fa8c9"), Color("c2452d"), Color("9fc08a")]
 	var at := Vector2(40, 48)
 	if level.outdoors():
-		Ui.text(self, at, ("IN TOWN" if level is TownLevel else "ON THE ROAD") if not Tension.fighting else "FIGHT", 28, Color("d0a040") if not Tension.fighting else colors[1])
+		Ui.text(self, at, ("AT HOME" if level is EstateLevel else "IN TOWN" if level is TownLevel else "ON THE ROAD") if not Tension.fighting else "FIGHT", 28, Color("d0a040") if not Tension.fighting else colors[1])
 	else:
 		Ui.text(self, at, names[level.phase], 28, colors[level.phase])
 	Ui.text(self, at + Vector2(0, 26), str(level.info.name), 18, Color(Ui.BONE, 0.75))

@@ -38,6 +38,7 @@ const PARTS := {
 	"mountain": ["_test_mountain_rules", "_test_mountain_cards"],
 	"mine": ["_test_mine_chart", "_test_mine_level", "_test_breach"],
 	"holdings": ["_test_holdings", "_test_wagon_upgrades"],
+	"estate": ["_test_estate"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -12553,6 +12554,122 @@ func _test_wagon_upgrades() -> void:
 	Run.own_wagon = {"damage": 0, "upgrades": ["climbing"], "nest": 0}
 	check(Journey.out_to("workings", 3).climbing, "Climbing Gear fitted for good")
 	Run.own_wagon = {}
+
+
+func _test_estate() -> void:
+	section("The Estate: founding, buildings, Officers, the rent, a Term at home")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 41, true)
+	while main._level == null or not main._level.ready_to_play:
+		await ticks(1)
+	check(main._level.marks.has("estate"), "the town has somewhere to ask about land")
+	Run.holdings = 0
+	check(not Run.found_estate(3), "no land without the Influence and the Holdings")
+	Run.add_influence(0, Estate.GRANT_INFLUENCE, "Thornwick")
+	Run.add_holdings(Estate.FOUND_HOLDINGS, "test")
+	check(Run.found_estate(3) and Run.estate_here() and Run.holdings == 0 and Run.influence() == 0, "a grant for 3 Influence and 2 Holdings")
+	var e: Dictionary = Run.estate
+	check(int(e.tier) == 0 and int(e.retainers) == 3 and Estate.slots(e) == 2, "a Homestead: 2 plots, and the Retainers who came with the land")
+	check(not Run.found_estate(2), "one Estate a party")
+	# Buildings and their staff.
+	e.buildings.append({"id": "granary", "upgrades": 0})
+	e.buildings.append({"id": "herb_garden", "upgrades": 0})
+	check(Array(Estate.working(e)) == ["granary", "herb_garden"], "3 Retainers staff a Granary (2) and a Herb Garden (1)")
+	check(Estate.cant_build(e, "vault", 5) != "", "every plot taken")
+	e.retainers = 2
+	check(Array(Estate.working(e)) == ["granary"], "too few hands: the last one built stops")
+	e.retainers = 3
+	# Officers.
+	check(Estate.income(e, Run.officer_level("Steward")) == 0, "no Steward, no rent")
+	var f := Run.crew.recruit("sellsword")
+	Run.crew.assign(f, "Steward")
+	check(Run.officer_level("Steward") >= 0 and Run.crew.people() == 0 and not Run.crew.any(), "the Steward stays home: not on the wagon, not at the Checkpoints")
+	var steward := Run.officer_level("Steward")
+	var gross := Estate.income(e, steward)
+	check(gross == (1 + steward) * Estate.INCOME, "rent: (tier + the Steward's level) x 10")
+	# The Estate runs while you're away.
+	var before := int(e.treasury)
+	Run.watch += Run.WATCHES_A_DAY * Lifestyles.DAYS * 2
+	Run.run_estate()
+	check(int(e.treasury) == before + 2 * (gross - Estate.house_share(gross, steward)) and int(e.herbs) == 2, "two Terms away: two Terms of rent, less the House's quarter, and two from the garden")
+	check(not e.news.is_empty(), "and the Steward has news for you")
+	var month := Run.month_now()
+	while Run.month_now() == month:
+		Run.watch += Run.WATCHES_A_DAY * Lifestyles.DAYS
+	Run.run_estate()
+	check(int(e.stores) == Estate.GRANARY_SUPPLIES, "a month turns: the Granary puts by 100 Camp Supplies")
+	check(int(e.retainers) > 3 and int(e.retainers) <= Estate.most_retainers(e), "and in spring people come for the surplus, as many as the land holds")
+	# Home.
+	main.enter_estate()
+	while not (main._level is EstateLevel) or not main._level.ready_to_play:
+		await ticks(1)
+	check(main._at_home() and main._level.marks.has("estate_hall") and main._level.marks.has("estate_terms") and main._level.marks.has("estate_leave"),
+		"the Estate is a place: the house, the Term at home, the gate")
+	check(main._level.marks.has("estate_granary") and main._level.marks.has("estate_herbs"), "the working buildings have doors to walk up to")
+	main.resume()
+	check(main._life_open("estate") and main._life_open("rest") and not main._life_open("work") and not main._life_open("crafting"), "at home: Estate Management and rest, not Work")
+	main._life.clear()
+	check(main._life_of(0).id == "rest" and main._life_cost(0) == 0, "Peaceful Rest at home is free")
+	Run.add_holdings(Estate.SIZES[1].holdings, "test")
+	var acts: Array = main._estate_acts()
+	var grow: Array = acts.filter(func(a: Array) -> bool: return a[1].act == "grow")
+	check(not grow.is_empty(), "with 3 Holdings, a Term could grow it to a Manor")
+	main._life[0] = grow[0][1]
+	main._live(0, main._life_of(0))
+	check(int(e.tier) == 1 and Estate.slots(e) == 4 and Run.holdings == 0, "Estate Management grows it: a Manor, 4 plots")
+	Run.add_holdings(1, "test")
+	main._live(0, {"id": "estate", "act": "build", "what": "vault", "label": ""})
+	check("vault" in Estate.working(e), "and builds: a Vault needs no staff")
+	var g := Run.crew.recruit("rune_scribe")
+	main._live(0, {"id": "estate", "act": "appoint", "what": "Cartographer", "who": g.name, "label": ""})
+	check(g.post == "Cartographer", "and appoints Officers")
+	main._live(0, {"id": "estate", "act": "promote", "who": g.name, "label": ""})
+	check(int(g.level) == 1, "and promotes them, for no coin")
+	# The Vault.
+	Run.wagon.clear()
+	Run.wagon.append(Items.treasure(["A gilt reliquary", "Vestiges", "Good"]))
+	main._vault()
+	await ticks(1)
+	main._pause_menu.buttons[0][1].call()
+	await ticks(2)
+	check(Run.wagon.is_empty() and e.vault.size() == 1, "Treasure goes into the Vault")
+	main.resume()
+	# The Atlas Guild and the Cartographer.
+	var cart := Run.officer_level("Cartographer")
+	e.buildings.append({"id": "atlas_guild", "upgrades": 0})
+	e.retainers = 20
+	check(Run.officer_level("Cartographer") == cart + Estate.ATLAS, "the Atlas Guild: the Cartographer counts 2 higher")
+	Run.journey = Journey.out_to("fernhollow", 9)
+	var second: String = Run.journey.deck[1]
+	main._chart_ahead()
+	await ticks(1)
+	main._pause_menu.buttons[1][1].call()
+	await ticks(2)
+	check(Run.journey.deck[0] == second, "the Cartographer's maps: the card you choose comes first")
+	main.resume()
+	# A Term at home.
+	main.enter_estate()
+	while not (main._level is EstateLevel) or not main._level.ready_to_play:
+		await ticks(1)
+	main.resume()
+	var day := Run.day()
+	main._life.clear()
+	main._spend_term()
+	await ticks(2)
+	check(Run.day() == day + Lifestyles.DAYS, "a Term at home passes five days")
+	main.resume()
+	# Saved with the run.
+	var snap := Run.net_snapshot()
+	var kept := Run.estate.duplicate(true)
+	Run.estate = {}
+	Run.load_net_snapshot(snap)
+	check(Run.estate.town == kept.town and int(Run.estate.tier) == 1 and Run.estate.vault.size() == 1, "the Estate is in the net snapshot")
+	Run.estate = {}
+	main.queue_free()
+	await ticks(2)
 
 
 func _mountain_main() -> Node:

@@ -60,6 +60,7 @@ func _spawn_props() -> void:
 	if Towns.has_district(town, "Market"):
 		_mark("Market", "moneychanger", "Hold to see the moneychanger (Holdings)", false, Vector3(2.4, 0, 0.6))
 	_mark("Outfitter", "wagons", "Hold to look over the wagon yard", false, Vector3(-2.4, 0, 0.6))
+	_mark("Wagon", "estate", "Hold to ride out to your Estate" if Run.estate_here() else "Hold to ask about land near %s" % town, false, Vector3(-3.0, 0, 1.5))
 	for buyer: String in Run.buyers:
 		var at := hall_spot(buyer)
 		if at:

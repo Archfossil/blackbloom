@@ -50,11 +50,17 @@ func new_scene() -> void:
 
 ## Anyone to make a Checkpoint with.
 func any() -> bool:
-	return soldiers > 0 or followers.any(func(f: Dictionary) -> bool: return not str(f.post).is_empty() and f.post != Followers.SIDE)
+	return soldiers > 0 or followers.any(func(f: Dictionary) -> bool: return not str(f.post).is_empty() and f.post != Followers.SIDE and not at_home(f))
 
 
+## Everyone who rides with the wagon: not the Estate's Officers, who stay on the land.
 func people() -> int:
-	return soldiers + followers.size()
+	return soldiers + followers.filter(func(f: Dictionary) -> bool: return not at_home(f)).size()
+
+
+## An Officer of the Estate (Steward, Sage, Cartographer, Spy) stays home.
+static func at_home(f: Dictionary) -> bool:
+	return String(f.post) in Estate.OFFICERS
 
 
 ## Soldiers left behind on the line.
@@ -102,7 +108,9 @@ static func works_at(f: Dictionary) -> int:
 ## The post's level, or -1 if nobody does it.
 func post_level(post: String) -> int:
 	var f := officer(post)
-	return -1 if f.is_empty() else works_at(f)
+	if f.is_empty():
+		return -1
+	return works_at(f) + (Estate.ATLAS if post in Estate.ATLAS_POSTS and Estate.has(Run.estate, "atlas_guild") else 0)
 
 
 ## How far out the Seer reads, or the Scholar spots runes. -1: nobody does.
