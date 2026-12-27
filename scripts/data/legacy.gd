@@ -14,6 +14,17 @@ const OFFICER_STANDING := 4
 const SCION_LP := 1                 ## LP to raise a Scion a level
 const MENTOR_EXP := 100             ## the hero's own Experience to raise their Scion a level, by Mentorship
 const INFLUENCE_SHARE := 2          ## the heir gets the fallen hero's Influence in each town divided by this
+const HEIRLOOM_LP := 2              ## LP to make a weapon, armour or shield an Heirloom
+const HEIRLOOMS_MOST := 3           ## a Line's
+const HEIRLOOM_TOP := 3             ## the most an Heirloom grows: +1 a generation
+const FAMILY_LP := 3                ## LP for a Family Talent...
+const FAMILY_EVERY := 10            ## ...one for every this many LP the Line has earned
+const SWORN_LP := 5                 ## LP to become a Sworn House...
+const SWORN_EARNED := 15            ## ...with this many earned,
+const SWORN_TIER := 2               ## an Estate this size or bigger (a Hall),
+const SWORN_INFLUENCE := 5          ## and this much Influence in a town the House rules, held by one of the Line
+const SWORN_WELCOME := 1            ## Influence the first time each hero of a Sworn House comes to a town of its House
+const SWORN_PATRONAGE := 1          ## Limelight off Patronage in the House's towns: they count as nobility there
 ## What a Line can be called. %s: the family name.
 const FORMS: Array[String] = ["the %s line", "House %s", "Clan %s", "the %s kin"]
 
@@ -51,6 +62,8 @@ static func raise_heir(sheet: CharacterSheet, heir: Dictionary) -> void:
 	sheet.free_to = int(heir.level)
 	for town: String in heir.get("influence", {}):
 		sheet.influence[town] = maxi(int(sheet.influence.get(town, 0)), int(heir.influence[town]))
+	for item: Dictionary in heir.get("heirlooms", []):  # sent on, into their pack on their first run
+		sheet.waiting.append(item)
 	var home := Household.load_saved()
 	var waiting: Array = home.get("heirs", [])
 	home.heirs = waiting.filter(func(h: Dictionary) -> bool: return not (h.name == heir.name and h.from == heir.from))
@@ -60,6 +73,31 @@ static func raise_heir(sheet: CharacterSheet, heir: Dictionary) -> void:
 		paid.erase(heir.from)
 		home.holding_paid = paid
 	Household.save(home)
+
+
+## A piece that could be made an Heirloom: a weapon, armour or a shield, not one already.
+static func can_heirloom(item: Dictionary) -> bool:
+	if item.get("kind", "") != "gear" or item.has("heirloom") or Ammo.is_case(item):
+		return false
+	var e := Catalog.entry(String(item.name))
+	return Catalog.is_weapon(e) or Catalog.is_armour(e) or Catalog.is_shield(e)
+
+
+## An Heirloom passed to a new generation: a step stronger, as far as HEIRLOOM_TOP.
+static func grown(item: Dictionary) -> Dictionary:
+	var out := item.duplicate(true)
+	out.step = mini(int(item.get("step", 0)) + 1, HEIRLOOM_TOP)
+	return out
+
+
+## Family Talents the Line could still choose: one for every FAMILY_EVERY LP earned.
+static func family_room(line: Dictionary) -> int:
+	return int(line.get("earned", 0)) / FAMILY_EVERY - Array(line.get("talents", [])).size()
+
+
+## The Great House that rules a town, or "".
+static func house_of(town: String) -> String:
+	return String(Towns.DATA.get(town, {}).get("house", ""))
 
 
 static func heirs() -> Array:

@@ -214,11 +214,12 @@ static func lists_for(job: String) -> Array[String]:
 ## Why this hero can't take it, or "".
 static func refusal(sheet: CharacterSheet, id: String) -> String:
 	var t: Dictionary = DATA[id]
-	if not String(t.list) in lists_for(sheet.job):
-		return "not a %s's" % sheet.job
-	var unmet := unmet(sheet, id)
-	if not unmet.is_empty():
-		return unmet
+	if not id in family(sheet):  # a Family Talent: anyone of the Line can take it
+		if not String(t.list) in lists_for(sheet.job):
+			return "not a %s's" % sheet.job
+		var unmet := unmet(sheet, id)
+		if not unmet.is_empty():
+			return unmet
 	if not t.get("again", false) and sheet.has_talent(id):
 		return "taken"
 	if t.has("choice") and choices(sheet, id).is_empty():
@@ -242,6 +243,13 @@ static func unmet(sheet: CharacterSheet, id: String) -> String:
 	if t.get("casts", false) and not sheet.casts():
 		return "takes Spellcasting"
 	return ""
+
+
+## The Family Talents of the hero's Line (Legacy): theirs to take whatever their class or scores.
+static func family(sheet: CharacterSheet) -> Array:
+	if sheet.line.is_empty():
+		return []
+	return Run.bloodlines.get(sheet.line, {}).get("talents", [])
 
 
 ## Every Talent this hero could take now, in the catalogue's order.

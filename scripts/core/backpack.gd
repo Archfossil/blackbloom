@@ -236,10 +236,13 @@ func worn_names() -> Array:
 ## naming each worn masterwork piece's material.
 func hands() -> Dictionary:
 	var materials := {}
+	var heirlooms := {}  # Legacy: each worn Heirloom's step, by name
 	for item: Dictionary in worn.values():
 		if Materials.material_of(item):
 			materials[item.name] = item.material
-	return {"main": in_slot("main"), "off": in_slot("off"), "worn": worn_names(), "materials": materials}
+		if int(item.get("step", 0)) > 0:
+			heirlooms[item.name] = int(item.step)
+	return {"main": in_slot("main"), "off": in_slot("off"), "worn": worn_names(), "materials": materials, "heirlooms": heirlooms}
 
 
 ## What's in a slot, by name, or "".

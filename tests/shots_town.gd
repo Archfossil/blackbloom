@@ -7,7 +7,7 @@ extends Node
 ## With "holdings": Thornwick's moneychanger, wagon yard and wainwright with their menus, and an owned,
 ## upgraded wagon in town and on the road.
 ## With "estate": the Estate. With "legacy": the Term menu's way to Your Line, Your Line, a Scion, Mentorship at home,
-## retiring, and the heir on the hero list and in the creator.
+## retiring, the heir on the hero list and in the creator, an Heirloom, a Family Talent and a Sworn House at the Steward.
 ## Point APPDATA somewhere else first, or it uses the real save. Heavy on the PC: ask first.
 
 var out := ""
@@ -280,7 +280,7 @@ func _legacy() -> void:
 	await shot("%02d_term_menu" % n)
 	n += 1
 	main.resume()
-	Run.earn_lp(0, 4, "the shots")
+	Run.earn_lp(0, 20, "the shots")
 	var f: Dictionary = Run.crew.recruit("hedge_druid")
 	main._follower(f)
 	await wait(0.3)
@@ -299,14 +299,39 @@ func _legacy() -> void:
 	await shot("%02d_followers" % n)
 	n += 1
 	main.resume()
+	# Batch b: an Heirloom, a Family Talent, and the Line's menu with both.
+	main._make_heirloom("Holt")
+	await wait(0.3)
+	await shot("%02d_make_heirloom" % n)
+	n += 1
+	main.resume()
+	Run.make_heirloom(0, (Run.party[0].case as Backpack).worn.get("main", {}))
+	main._family_talent("Holt")
+	await wait(0.3)
+	await shot("%02d_family_talent" % n)
+	n += 1
+	main.resume()
+	Run.bloodlines.Holt.talents = [Talents.DATA.keys()[0]]
+	Run.spend_lp("Holt", Legacy.FAMILY_LP)
+	main._your_line()
+	await wait(0.3)
+	await shot("%02d_your_line_b" % n)
+	n += 1
+	main.resume()
 	Run.add_influence(0, Estate.GRANT_INFLUENCE, "Thornwick")
 	Run.add_holdings(Estate.FOUND_HOLDINGS, "shots")
 	main._found_estate()
 	await wait(0.2)
 	await ready_level()
-	Run.estate.tier = 1
+	Run.estate.tier = Legacy.SWORN_TIER
 	Run.estate.retainers = 10
 	Run.estate.buildings.append({"id": "library", "upgrades": 0})
+	Run.add_influence(0, Legacy.SWORN_INFLUENCE, "Thornwick")
+	main._estate_hall()
+	await wait(0.3)
+	await shot("%02d_steward_sworn" % n)
+	n += 1
+	main.resume()
 	Run.party[0].exp = CharacterSheet.exp_for(1) + 250
 	main.resume()
 	main._pick_life(0)

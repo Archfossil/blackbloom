@@ -66,7 +66,10 @@ static func material_of(item: Dictionary) -> String:
 ## "Drakescale Leather Armor".
 static func title(item: Dictionary) -> String:
 	var material := material_of(item)
-	return "%s %s" % [material, item.name] if material else String(item.name)
+	var plain := "%s %s" % [material, item.name] if material else String(item.name)
+	if item.has("heirloom"):  # Legacy: "the Holt Arming Sword +1"
+		return "the %s %s%s" % [item.heirloom, plain, " +%d" % int(item.step) if int(item.get("step", 0)) > 0 else ""]
+	return plain
 
 
 ## What it costs new: the piece, and the material on top.

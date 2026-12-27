@@ -797,6 +797,12 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 		defense += 1.0  # Armor Expert
 	var materials := Materials.working(hands.get("materials", {}), sheet.proficiency())
 	defense += Materials.AR * materials.size()  # Masterwork: +1 AR, a shield +1 Defense
+	var heirlooms: Dictionary = hands.get("heirlooms", {})
+	for piece: String in heirlooms:  # Heirlooms: a weapon's blows +1 a step, armour +1 AR, a shield +1 Defense
+		if piece == String(hands.main) and Catalog.is_weapon(main):
+			style.damage += HP_SCALE * int(heirlooms[piece])
+		elif not Catalog.is_weapon(Catalog.entry(piece, sheet.job)):
+			defense += float(heirlooms[piece])
 	var disciplined := sheet.talents.count("weapon_discipline:%s" % String(hands.main))
 	style.damage += Talents.DISCIPLINE * HeroKits.HP_SCALE * disciplined  # Weapon Discipline
 	var guard := Catalog.shield_guard(off)

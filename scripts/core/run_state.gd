@@ -181,6 +181,8 @@ var retired: Array = []
 var heirs: Array = []
 ## Heroes whose Amber Elf Inheritance is in the household already, by id or name: it comes once.
 var inherited: Array = []
+## Heirlooms with no heir to take them, by Line: they come with the next hero of it.
+var heirlooms_waiting := {}
 ## This run has a household: it began in town, and isn't a guest's.
 var household_on := false
 ## LP earned and not told yet: see legacy_news().
@@ -205,6 +207,7 @@ func start_party(sheets: Array[CharacterSheet], forced_seed := 0, p_contract := 
 	_begin(sheets.map(func(s: CharacterSheet) -> Array: return [HeroKits.KITS[s.job].body, HeroKits.fighter_data(s)]), forced_seed, p_contract, purse)
 	if purse >= 0 and not Net.is_guest():
 		_load_household()
+		_join_lines()
 	for sheet in sheets:
 		var key := sheet.id if sheet.id else sheet.name
 		if sheet.heritage == "Amber Elf" and purse >= 0 and not key in inherited:  # Inheritance: a Holding for the Caravan or the Estate
@@ -245,6 +248,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	retired = []
 	heirs = []
 	inherited = []
+	heirlooms_waiting = {}
 	household_on = false
 	legacy_said.clear()
 	debt_terms = 0
@@ -413,13 +417,126 @@ func _load_household() -> void:
 	retired = d.get("retired", [])
 	heirs = d.get("heirs", [])
 	inherited = d.get("inherited", [])
+	heirlooms_waiting = d.get("heirlooms_waiting", {})
+
+
+## A hero of an existing Line's family name belongs to it from the start (Family Talents, Heirlooms), and
+## Heirlooms waiting for the Line come with them.
+func _join_lines() -> void:
+	for i in party.size():
+		if not has_line(i):
+			continue
+		var sheet: Dictionary = party[i].data.sheet
+		if str(sheet.get("line", "")).is_empty() and bloodlines.has(Legacy.surname(str(sheet.name))):
+			sheet.line = Legacy.surname(str(sheet.name))
+		var key := line_of(i)
+		for item: Dictionary in heirlooms_waiting.get(key, []):
+			if not party[i].case.stow(item):
+				wagon.append(item)
+			legacy_said.append("%s brings home %s." % [sheet.name, Materials.title(item)])
+		heirlooms_waiting.erase(key)
 
 
 func save_household() -> void:
 	if not household_on or Net.is_guest():
 		return
 	Household.save({"estate": estate, "holdings": holdings, "holding_paid": holding_paid, "own_wagon": own_wagon,
-		"followers": crew.followers, "lines": bloodlines, "retired": retired, "heirs": heirs, "inherited": inherited})
+		"followers": crew.followers, "lines": bloodlines, "retired": retired, "heirs": heirs, "inherited": inherited,
+		"heirlooms_waiting": heirlooms_waiting})
+
+
+## Make a piece an Heirloom of the hero's Line. "" if done, or why not.
+func make_heirloom(who: int, item: Dictionary) -> String:
+	var key := line_of(who)
+	if not has_line(who) or key.is_empty():
+		return "%s has no Line yet." % party[who].data.name
+	if not Legacy.can_heirloom(item):
+		return "Only a weapon, armour or a shield can be an Heirloom."
+	if heirloom_count(key) >= Legacy.HEIRLOOMS_MOST:
+		return "%s has %d Heirlooms already." % [Legacy.title(key, bloodlines[key]).capitalize(), Legacy.HEIRLOOMS_MOST]
+	if not spend_lp(key, Legacy.HEIRLOOM_LP):
+		return "An Heirloom takes %d Legacy." % Legacy.HEIRLOOM_LP
+	item.heirloom = key
+	item.step = 0
+	var line: Dictionary = bloodlines[key]
+	line.heirlooms = Array(line.get("heirlooms", [])) + [String(item.name)]
+	return ""
+
+
+## A Line's Heirlooms, wherever they are: carried, or waiting at home.
+func heirloom_count(key: String) -> int:
+	return Array(bloodlines.get(key, {}).get("heirlooms", [])).size()
+
+
+## Every Heirloom a hero carries, packed or worn.
+func heirlooms_on(who: int) -> Array[Dictionary]:
+	var pack := party[who].case as Backpack
+	var out: Array[Dictionary] = []
+	for item: Dictionary in pack.items() + pack.worn.values():
+		if item.has("heirloom"):
+			out.append(item)
+	return out
+
+
+## An Heirloom always comes home: off a hero gone for good or retired, for their heir, a step stronger,
+## or to wait for the next of the Line.
+func _take_heirlooms(who: int, heir: bool) -> Array:
+	var out: Array = []
+	for item in heirlooms_on(who):
+		(party[who].case as Backpack).remove(item)
+		out.append(Legacy.grown(item) if heir else item)
+	return out
+
+
+## A Sworn House's welcome: Influence the first time each hero of it comes to a town its House rules.
+func sworn_welcome() -> Array[String]:
+	var out: Array[String] = []
+	var house := Legacy.house_of(town())
+	if house.is_empty():
+		return out
+	for i in party.size():
+		if not has_line(i) or not _here(party[i]) or str(bloodlines.get(line_of(i), {}).get("sworn", "")) != house:
+			continue
+		var sheet: Dictionary = party[i].data.sheet
+		var done: Array = sheet.get("legacy", [])
+		if "welcome:" + town() in done:
+			continue
+		sheet.legacy = done + ["welcome:" + town()]
+		add_influence(i, Legacy.SWORN_WELCOME)
+		out.append("%s of %s, sworn to House %s, is welcome in %s: Influence +%d." % [sheet.name, Legacy.title(line_of(i), bloodlines[line_of(i)]),
+			house, town(), Legacy.SWORN_WELCOME])
+	return out
+
+
+## Patronage's Limelight for a hero here: less in a town of their Sworn House, where they count as nobility.
+func patron_cost(who: int) -> int:
+	var house := Legacy.house_of(town())
+	var sworn := has_line(who) and house != "" and str(bloodlines.get(line_of(who), {}).get("sworn", "")) == house
+	return Lifestyles.PATRON_COST - (Legacy.SWORN_PATRONAGE if sworn else 0)
+
+
+## Why a Line can't swear to a House yet, or "".
+func cant_swear(key: String, house: String) -> String:
+	var line: Dictionary = bloodlines.get(key, {})
+	if line.is_empty():
+		return "no Line"
+	if str(line.get("sworn", "")) != "":
+		return "sworn to House %s already" % line.sworn
+	if int(line.earned) < Legacy.SWORN_EARNED:
+		return "%d Legacy earned, of %d" % [int(line.earned), Legacy.SWORN_EARNED]
+	if estate.is_empty() or int(estate.tier) < Legacy.SWORN_TIER:
+		return "an Estate of %s size or bigger" % Estate.SIZES[Legacy.SWORN_TIER].name
+	var known := false
+	for i in party.size():
+		if has_line(i) and line_of(i) == key:
+			for t: String in party[i].data.sheet.get("influence", {}):
+				if Legacy.house_of(t) == house and influence_of(i, t) >= Legacy.SWORN_INFLUENCE:
+					known = true
+	if not known:
+		return "%d Influence in a town of House %s, held by one of the Line" % [Legacy.SWORN_INFLUENCE, house]
+	if int(line.lp) < Legacy.SWORN_LP:
+		return "%d Legacy to spend" % Legacy.SWORN_LP
+	return ""
 
 
 ## A hero who can have a Line here: theirs is the household's (on this roster, not a guest's or a companion).
@@ -523,18 +640,23 @@ func _retire(who: int, sheet: CharacterSheet) -> void:
 
 ## A hero gone for good, or retired: their Scion is their heir, with half their Influence in each town and
 ## their share of the Holdings. With no Scion, the Line and its LP wait for the next of the name.
-func _succeed(_who: int, sheet: CharacterSheet) -> void:
+func _succeed(who: int, sheet: CharacterSheet) -> void:
 	if not household_on:
 		return
 	var scion := crew.scion_of(sheet.id)
 	if scion.is_empty():
+		if sheet.line:
+			var kept := _take_heirlooms(who, false)
+			if not kept.is_empty():
+				heirlooms_waiting[sheet.line] = Array(heirlooms_waiting.get(sheet.line, [])) + kept
+				legacy_said.append("%s's Heirlooms go home, to wait for the next of %s." % [sheet.name, Legacy.title(sheet.line, bloodlines.get(sheet.line, {}))])
 		return
 	crew.followers.erase(scion)
 	var key := sheet.line if sheet.line else Legacy.surname(sheet.name)
 	if not bloodlines.has(key):
 		bloodlines[key] = Legacy.new_line()
 	heirs.append({"name": scion.name, "line": key, "level": maxi(int(scion.level), 1), "from": sheet.name,
-		"influence": Legacy.bequest(sheet.influence), "job": sheet.job})
+		"influence": Legacy.bequest(sheet.influence), "job": sheet.job, "heirlooms": _take_heirlooms(who, true)})
 	legacy_said.append("%s, %s's Scion, will take up their place: choose them when you next set out." % [scion.name, sheet.name])
 
 

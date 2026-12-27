@@ -6,8 +6,8 @@ class_name Towns
 ## size: Small, Medium, Large or City. districts: beyond the Common, which every town has. A Tavern
 ## district has dice in the back room. shady: higher stakes, and a watch that's cheaper to square.
 const DATA := {
-	"Harrow's Ford": {"size": "Medium", "districts": ["Market", "Tavern", "Temple"], "shady": false},
-	"Thornwick": {"size": "Medium", "districts": ["Market", "Workshops"], "shady": false},
+	"Harrow's Ford": {"size": "Medium", "districts": ["Market", "Tavern", "Temple"], "shady": false, "house": "Oakenhart"},
+	"Thornwick": {"size": "Medium", "districts": ["Market", "Workshops"], "shady": false, "house": "Umber"},
 	"The Silver City": {"size": "City", "districts": ["Market", "Tavern", "Arena", "Library", "Noble Quarter", "Undercity"], "shady": false,
 		"house": "Carmesi"},
 }

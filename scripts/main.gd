@@ -4395,6 +4395,8 @@ func enter_town() -> void:
 		Events.say.call_deferred(line, Color("d8b65a"))
 	for line: String in Run.crew.arrive_in_town():
 		Events.say.call_deferred(line, Color("e0913a"))
+	for line: String in Run.sworn_welcome() + Run.legacy_news():
+		Events.say.call_deferred(line, Color("d8b65a"))
 	if Run.limelight_due > 0:
 		_homecoming.call_deferred()
 	if Run.banned():
@@ -5279,8 +5281,8 @@ func _sell_gear(note: String) -> void:
 			if item.kind == "ritual_book":
 				entries.append(["Sell %s from %s's pack for %d" % [item.name, Run.party[i].data.name, Rituals.book_resale(item)], _gear_sold.bind(i, item, Rituals.book_resale(item))])
 				continue
-			if item.kind != "gear" or Catalog.resale_item(item) <= 0:
-				continue
+			if item.kind != "gear" or Catalog.resale_item(item) <= 0 or item.has("heirloom"):
+				continue  # an Heirloom belongs to the Line, not to be sold
 			var total := _haggle_total(item)
 			var price := Catalog.resale_item(item, total, inf)
 			var whose: String = Run.party[i].data.name
@@ -5822,6 +5824,7 @@ func _estate_hall(note := "") -> void:
 			Run.estate.treasury = 0
 			Sfx.play("coin")
 			_estate_hall.call_deferred("You take %d coin from the Treasury. You have %d." % [took, Run.coins])])
+	_sworn_house(lines, entries)
 	entries.append(["Your Line", func() -> void: _your_line.call_deferred(), "Legacy, Scions, and retiring at home."])
 	entries.append(["Leave", func() -> void: pass])
 	_ask("The Steward", lines, entries)
@@ -6518,8 +6521,23 @@ func _your_line(note := "") -> void:
 		elif not shown.has(key):
 			shown[key] = true
 			var line: Dictionary = Run.bloodlines.get(key, Legacy.new_line())
-			lines.append("%s: %d Legacy to spend, %d earned in all." % [_cap(Legacy.title(key, line)), int(line.lp), int(line.earned)])
+			lines.append("%s: %d Legacy to spend, %d earned in all.%s" % [_cap(Legacy.title(key, line)), int(line.lp), int(line.earned),
+				" Sworn to House %s." % line.sworn if str(line.get("sworn", "")) != "" else ""])
+			var family: Array = line.get("talents", [])
+			if not family.is_empty():
+				lines.append("Family Talents: %s. Anyone of the Line can take them, whatever their class." % ", ".join(family.map(func(id: String) -> String: return Talents.title(id))))
+			for item: Dictionary in Run.heirlooms_waiting.get(key, []):
+				lines.append("At home, waiting for the next of the Line: %s." % Materials.title(item))
+			if Legacy.family_room(line) > 0:
+				entries.append(["Choose a Family Talent (%d Legacy)" % Legacy.FAMILY_LP, _family_talent.bind(key),
+					"One Talent every hero of the Line can take at their Talent picks, even outside their class and without its requirements. One for every %d Legacy the Line has earned." % Legacy.FAMILY_EVERY])
+			if Run.heirloom_count(key) < Legacy.HEIRLOOMS_MOST:
+				entries.append(["Make an Heirloom (%d Legacy)" % Legacy.HEIRLOOM_LP, _make_heirloom.bind(key),
+					"A weapon, armour or a shield that belongs to the Line. Each time it passes to an heir it grows a step, as far as +%d: a weapon's blows +1, armour +1 AR, a shield +1 Defense. It can't be sold, and it always comes home. %d of %d." % [
+						Legacy.HEIRLOOM_TOP, Run.heirloom_count(key), Legacy.HEIRLOOMS_MOST]])
 			entries.append(["Call %s something else" % Legacy.title(key, line), _rename_line.bind(key)])
+		for item in Run.heirlooms_on(i):
+			lines.append("%s carries %s." % [sheet.name, Materials.title(item)])
 		var scion := Run.crew.scion_of(sheet.id)
 		if scion.is_empty():
 			lines.append("%s has no Scion: recruit a Follower at the tavern, and name them %s's Scion." % [sheet.name, sheet.name])
@@ -6554,6 +6572,71 @@ func _your_line(note := "") -> void:
 		lines.append("Nobody here has a Line yet.")
 	entries.append(["Leave", func() -> void: pass])
 	_ask("Your Line", lines, entries)
+
+
+## At the Steward: a Line of the household can become a Sworn House of a Great House.
+func _sworn_house(lines: Array[String], entries: Array) -> void:
+	var seen := {}
+	for i in _life_heroes():
+		var key := Run.line_of(i)
+		if not Run.has_line(i) or key.is_empty() or seen.has(key):
+			continue
+		seen[key] = true
+		var line: Dictionary = Run.bloodlines.get(key, {})
+		if str(line.get("sworn", "")) != "":
+			continue
+		var houses: Array[String] = []
+		for town: String in Towns.DATA:
+			var house := Legacy.house_of(town)
+			if house and not house in houses:
+				houses.append(house)
+		var why_not: Array[String] = []
+		for house in houses:
+			var why := Run.cant_swear(key, house)
+			if why:
+				why_not.append("House %s: %s" % [house, why])
+				continue
+			entries.append(["Swear %s to House %s (%d Legacy)" % [Legacy.title(key, line), house, Legacy.SWORN_LP], func() -> void:
+				if Run.cant_swear(key, house) or not Run.spend_lp(key, Legacy.SWORN_LP):
+					_estate_hall.call_deferred("Not now.")
+					return
+				line.sworn = house
+				_estate_hall.call_deferred("%s is a Sworn House of House %s: a minor noble house in its own right." % [_cap(Legacy.title(key, line)), house]),
+				"Its heroes count as nobility in House %s's lands (Patronage there costs %d less Limelight), and each gains %d Influence the first time they come to a town it rules." % [
+					house, Legacy.SWORN_PATRONAGE, Legacy.SWORN_WELCOME]])
+		if not why_not.is_empty() and int(line.get("earned", 0)) >= Legacy.SWORN_EARNED / 2:
+			lines.append("%s could become a Sworn House, with %s." % [_cap(Legacy.title(key, line)), "; ".join(why_not)])
+
+
+func _family_talent(key: String) -> void:
+	var line: Dictionary = Run.bloodlines.get(key, {})
+	var entries: Array = []
+	for id: String in Talents.DATA:
+		if id in line.get("talents", []):
+			continue
+		entries.append(["%s (%s): %s" % [Talents.title(id), Talents.DATA[id].list, Talents.DATA[id].text], func() -> void:
+			if Legacy.family_room(line) <= 0 or not Run.spend_lp(key, Legacy.FAMILY_LP):
+				_your_line.call_deferred("%s can't take another Family Talent now." % _cap(Legacy.title(key, line)))
+				return
+			line.talents = Array(line.get("talents", [])) + [id]
+			_your_line.call_deferred("%s is a Family Talent of %s now." % [Talents.title(id), Legacy.title(key, line)])])
+	entries.append(["Back", func() -> void: _your_line.call_deferred()])
+	_ask("A Family Talent", ["Which Talent runs in the family? It still takes a Talent pick to learn."] as Array[String], entries, func() -> void: _your_line())
+
+
+func _make_heirloom(key: String) -> void:
+	var entries: Array = []
+	for i in _life_heroes():
+		if Run.line_of(i) != key or not Run.has_line(i):
+			continue
+		var pack := Run.party[i].case as Backpack
+		for item: Dictionary in pack.worn.values() + pack.items():
+			if Legacy.can_heirloom(item):
+				entries.append(["%s's %s" % [Run.party[i].data.name, Materials.title(item)], func() -> void:
+					var why := Run.make_heirloom(i, item)
+					_your_line.call_deferred(why if why else "%s is an Heirloom now: %s." % [String(item.name), Materials.title(item)])])
+	entries.append(["Back", func() -> void: _your_line.call_deferred()])
+	_ask("Make an Heirloom", ["Which piece belongs to the Line from now on?"] as Array[String], entries, func() -> void: _your_line())
 
 
 func _confirm_retire(i: int) -> void:
@@ -6636,7 +6719,7 @@ func _life_of(i: int) -> Dictionary:
 			or choice.id == "faction_work" and not str(choice.get("faction", "")) in Run.buyers \
 			or choice.id == "crafting" and (Lifestyles.craft_tier(sheet) <= 0 or sheet.crafting.is_empty() and not choice.has("piece")) \
 			or choice.id in ["trade", "smuggling"] and not int(choice.get("stake", 0)) in Lifestyles.stakes(town) \
-			or choice.id == "patronage" and Run.limelight_of(i) < Lifestyles.PATRON_COST \
+			or choice.id == "patronage" and Run.limelight_of(i) < Run.patron_cost(i) \
 			or choice.id == "inquisitor" and (not Lifestyles.inquisitor(sheet) or choice.way == "serve" and sheet.shut_out):
 		choice = {"id": "rest"} if _at_home() else {"id": "work"}
 	return choice
@@ -6695,7 +6778,7 @@ func _life_label(i: int) -> String:
 		"prize_fighting":
 			return "Prize Fighting (%d coin; a bout in the ring)" % Lifestyles.ENTRY
 		"patronage":
-			return "Patronage (%d Limelight; %s)%s" % [Lifestyles.PATRON_COST, Journey.bonus_text(Run.party[i].data, Lifestyles.PATRON_SKILL), _favour_note(choice)]
+			return "Patronage (%d Limelight; %s)%s" % [Run.patron_cost(i), Journey.bonus_text(Run.party[i].data, Lifestyles.PATRON_SKILL), _favour_note(choice)]
 		"faction_work":
 			var skill := Lifestyles.better_of(Run.party[i].data, _work_skills(choice.faction))
 			return "Faction Work for %s, at %s (%s)" % [Factions.display_name(choice.faction), skill, Journey.bonus_text(Run.party[i].data, skill)]
@@ -6815,7 +6898,7 @@ func _pick_life(i: int) -> void:
 		if not _at_home() and not Lifestyles.open_in(id, town):
 			# Someone owes you: a Lifestyle this town has no District for.
 			if id in Lifestyles.BY_FAVOUR and Run.influence() >= Lifestyles.FAVOUR_DISTRICT \
-					and not (id == "patronage" and Run.limelight_of(i) < Lifestyles.PATRON_COST):
+					and not (id == "patronage" and Run.limelight_of(i) < Run.patron_cost(i)):
 				var cost := Lifestyles.cost(id, town)
 				var label := "%s, on a favour (%d Influence%s): no %s here, but someone owes you. %s" % [Lifestyles.DATA[id].name,
 					Lifestyles.FAVOUR_DISTRICT, ", %d coin" % cost if cost > 0 else "", Lifestyles.DATA[id].district, text]
@@ -6887,10 +6970,11 @@ func _pick_life(i: int) -> void:
 				entries.append(["Prize Fighting (%d coin entry; a %d-coin purse). %s" % [Lifestyles.ENTRY,
 					Lifestyles.purse(sheet.level, int(sheet.promotions.get(Lifestyles.FIGHT_KEY, 0))), text], set_to.bind({"id": id})])
 			"patronage":
-				if Run.limelight_of(i) < Lifestyles.PATRON_COST:
-					lines.append("Patronage costs %d Limelight; %s has %d." % [Lifestyles.PATRON_COST, sheet.name, Run.limelight_of(i)])
+				if Run.limelight_of(i) < Run.patron_cost(i):
+					lines.append("Patronage costs %d Limelight; %s has %d." % [Run.patron_cost(i), sheet.name, Run.limelight_of(i)])
 					continue
-				entries.append(["Patronage (%d Limelight; %s). %s" % [Lifestyles.PATRON_COST, Journey.bonus_text(data, Lifestyles.PATRON_SKILL), text], set_to.bind({"id": id})])
+				entries.append(["Patronage (%d Limelight%s; %s). %s" % [Run.patron_cost(i), ", as nobility of a Sworn House" if Run.patron_cost(i) < Lifestyles.PATRON_COST else "",
+					Journey.bonus_text(data, Lifestyles.PATRON_SKILL), text], set_to.bind({"id": id})])
 			"smuggling":
 				var skill := Lifestyles.better_of(data, Lifestyles.SMUGGLE_SKILLS)
 				for stake in Lifestyles.stakes(town):
@@ -7088,7 +7172,7 @@ func _live(i: int, choice: Dictionary) -> Array[String]:
 		"prize_fighting":
 			lines.append_array(_prize_fight(i))
 		"patronage":
-			Run.set_limelight(i, Run.limelight_of(i) - Lifestyles.PATRON_COST)
+			Run.set_limelight(i, Run.limelight_of(i) - Run.patron_cost(i))
 			var roll := _dice.hero_test(i, Lifestyles.PATRON_SKILL, Lifestyles.PATRON_TWO)
 			var gained := Lifestyles.patron_influence(int(roll[1]))
 			Run.add_influence(i, gained)
@@ -8838,8 +8922,9 @@ func _gear_step(i: int, then: Callable) -> void:
 func _pick_talent(i: int, then: Callable) -> void:
 	var sheet := _sheet_of(i)
 	var entries: Array = []
+	var family := Talents.family(sheet)
 	for id in Talents.open_for(sheet):
-		entries.append(["%s (%s): %s" % [Talents.title(id), Talents.DATA[id].list, Talents.DATA[id].text], _talent_chosen.bind(i, id, then)])
+		entries.append(["%s (%s%s): %s" % [Talents.title(id), Talents.DATA[id].list, ", Family" if id in family else "", Talents.DATA[id].text], _talent_chosen.bind(i, id, then)])
 	entries.append(["Back", then])
 	var lists := ", ".join(Talents.lists_for(sheet.job))
 	_ask("%s: a Talent" % sheet.name, ["A %s chooses from the %s Talents." % [sheet.job, lists]] as Array[String], entries)

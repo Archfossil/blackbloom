@@ -39,7 +39,7 @@ const PARTS := {
 	"mine": ["_test_mine_chart", "_test_mine_level", "_test_breach"],
 	"holdings": ["_test_holdings", "_test_wagon_upgrades"],
 	"estate": ["_test_estate", "_test_estate_b"],
-	"legacy": ["_test_legacy"],
+	"legacy": ["_test_legacy", "_test_legacy_b"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -12796,6 +12796,97 @@ func _test_legacy() -> void:
 	# Runs without a town keep no household.
 	Run.start_party([elf] as Array[CharacterSheet], 9, "fernhollow")
 	check(not Run.household_on and Run.holdings == 0, "a run sent straight out has no household")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Household.PATH))
+	main.queue_free()
+	await ticks(2)
+
+
+func _test_legacy_b() -> void:
+	section("Legacy: Heirlooms, Family Talents and Sworn Houses")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Household.PATH))
+	var plain: CharacterSheet = HeroKits.companions().filter(func(s: CharacterSheet) -> bool: return s.heritage != "Amber Elf")[0]
+	var hero := CharacterSheet.from_dict(plain.to_dict())
+	hero.name = "Wren Holt"
+	hero.id = ""
+	Roster.add(hero)
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(hero, 41, true)
+	while main._level == null or not main._level.ready_to_play:
+		await ticks(1)
+	Run.earn_lp(0, 20, "a test")
+	var line: Dictionary = Run.bloodlines.Holt
+	# Heirlooms.
+	var pack := Run.party[0].case as Backpack
+	var sword: Dictionary = pack.worn.get("main", {})
+	check(not sword.is_empty() and Legacy.can_heirloom(sword) and not Legacy.can_heirloom({"kind": "torch"}), "a weapon can be an Heirloom; a torch can't")
+	var before := float(HeroKits.worn_numbers(main._sheet_of(0), pack.hands()).style_damage)
+	check(Run.make_heirloom(0, sword) == "" and sword.heirloom == "Holt" and int(line.lp) == 18 and Materials.title(sword) == "the Holt %s" % sword.name,
+		"2 Legacy makes it an Heirloom of the Line: the Holt %s" % sword.name)
+	check(float(HeroKits.worn_numbers(main._sheet_of(0), pack.hands()).style_damage) == before, "a new Heirloom is no stronger yet")
+	sword.step = 1
+	check(is_equal_approx(float(HeroKits.worn_numbers(main._sheet_of(0), pack.hands()).style_damage), before + HeroKits.HP_SCALE) and Materials.title(sword).ends_with("+1"),
+		"a step on, its blows do 1 more")
+	sword.step = 0
+	check(int(Legacy.grown({"kind": "gear", "name": "x", "step": 2}).step) == 3 and int(Legacy.grown({"kind": "gear", "name": "x", "step": 3}).step) == 3, "it grows a step a generation, as far as +3")
+	check(Run.make_heirloom(0, sword) != "", "not twice")
+	main._sell_gear("")
+	check(not _texts(main._ui).any(func(t: String) -> bool: return t.contains("the Holt")), "an Heirloom isn't for sale")
+	main.resume()
+	# Family Talents.
+	var sheet: CharacterSheet = main._sheet_of(0)
+	var foreign := ""
+	for id: String in Talents.DATA:
+		if Talents.refusal(sheet, id).begins_with("not a") and not Talents.DATA[id].has("choice"):
+			foreign = id
+			break
+	check(foreign != "" and Legacy.family_room(line) == 2, "20 Legacy earned: room for 2 Family Talents")
+	line.talents = [foreign]
+	check(Talents.refusal(main._sheet_of(0), foreign) == "" and foreign in Talents.open_for(main._sheet_of(0)), "a Family Talent is open to the Line whatever its class")
+	main._your_line()
+	check(_texts(main._ui).has("Make an Heirloom (2 Legacy)") and _texts(main._ui).has("Choose a Family Talent (3 Legacy)"), "Your Line offers Heirlooms and Family Talents")
+	main.resume()
+	# A Sworn House.
+	check(Legacy.house_of("Thornwick") == "Umber" and Legacy.house_of("Harrow's Ford") == "Oakenhart", "every town has its Great House")
+	check(Run.cant_swear("Holt", "Umber") != "", "no Sworn House without the Estate and the Influence")
+	Run.estate = Estate.found("Thornwick", 3, Run.term_now(), Run.month_now())
+	Run.estate.tier = Legacy.SWORN_TIER
+	Run.add_influence(0, Legacy.SWORN_INFLUENCE, "Thornwick")
+	check(Run.cant_swear("Holt", "Umber") == "" and Run.cant_swear("Holt", "Oakenhart") != "", "15 earned, a Hall, and 5 Influence in an Umber town: Umber will have you, Oakenhart not")
+	main._estate_hall()
+	check(_texts(main._ui).any(func(t: String) -> bool: return t.begins_with("Swear the Holt line to House Umber")), "the Steward puts it to you")
+	main.resume()
+	line.sworn = "Umber"
+	check(Run.patron_cost(0) == Lifestyles.PATRON_COST - Legacy.SWORN_PATRONAGE, "nobility in Umber's towns: Patronage costs less")
+	var had := Run.influence_of(0, "Thornwick")
+	check(Run.sworn_welcome().size() == 1 and Run.influence_of(0, "Thornwick") == had + 1 and Run.sworn_welcome().is_empty(), "welcome in a town of the House: Influence +1, once")
+	# Passing down.
+	var f: Dictionary = Run.crew.recruit("sellsword")
+	f.scion_of = hero.id
+	Run.party[0].data.sheet.retiring = true
+	Run.settle_roster()
+	var heir_rec: Dictionary = Legacy.heirs()[0]
+	check(Array(heir_rec.heirlooms).size() == 1 and int(heir_rec.heirlooms[0].step) == 1, "the heir inherits the Heirloom, a step stronger")
+	var heir := CharacterSheet.from_dict(plain.to_dict())
+	heir.name = String(heir_rec.name)
+	heir.id = ""
+	Legacy.raise_heir(heir, heir_rec)
+	check(heir.waiting.size() == 1 and heir.waiting[0].heirloom == "Holt", "and it's sent on into their pack")
+	Roster.add(heir)
+	Run.start_party([heir] as Array[CharacterSheet], 9, "fernhollow", true)
+	check(Run.heirlooms_on(0).size() == 1, "on their first run, they have it")
+	# No Scion: it waits for the next of the Line.
+	Run.party[0].alive = false
+	Run.settle_roster()
+	check(Array(Household.ints(Household.load_saved()).heirlooms_waiting.get("Holt", [])).size() == 1, "no Scion: the Heirloom goes home and waits")
+	var cousin := CharacterSheet.from_dict(plain.to_dict())
+	cousin.name = "Bran Holt"
+	cousin.id = ""
+	Roster.add(cousin)
+	Run.start_party([cousin] as Array[CharacterSheet], 9, "fernhollow", true)
+	check(Run.line_of(0) == "Holt" and Run.heirlooms_on(0).size() == 1 and Run.heirlooms_waiting.is_empty(), "the next of the name joins the Line, and brings it home")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Household.PATH))
 	main.queue_free()
 	await ticks(2)
