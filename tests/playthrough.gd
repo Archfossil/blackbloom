@@ -59,8 +59,7 @@ func _ready() -> void:
 			Run.approach = Run.Approach.BACK_WAY if "back" in args else (Run.Approach.BREACH if breach else Run.Approach.CASE)
 			Tension.add(Tension.TRAVEL)
 			var outcome: Array = await _play(Run.map.nodes[id])
-			log_line += "  %s %.0fs T%d hp%s" % [outcome[0], outcome[1], roundi(Tension.value),
-				"/".join(Run.party.map(func(m: Dictionary) -> String: return str(roundi(m.hp)) if m.alive else "dead"))]
+			log_line += "  %s %.0fs T%d hp%s" % [outcome[0], outcome[1], roundi(Tension.value), _hp(outcome)]
 			if outcome[0] == "STUCK":
 				stuck += 1
 			if outcome[0] != "secured" and outcome[0] != "bypassed":
@@ -90,6 +89,7 @@ func _bring_followers() -> void:
 ## The Harrow Barrow, once per run, with no going back out.
 func _barrows(first: int, runs: int) -> void:
 	var wins := 0
+	var lost := 0
 	var stuck := 0
 	for i in range(first, first + runs):
 		Run.start_party(_party(), 2000 + i, "barrow")
@@ -98,17 +98,18 @@ func _barrows(first: int, runs: int) -> void:
 			Tension.reset(60.0)
 			Run.patrol_in = 20.0
 		var outcome: Array = await _play(Run.map.nodes[1])
-		var up := Run.party.map(func(m: Dictionary) -> String: return str(roundi(m.hp)) if m.alive else "dead")
-		print("barrow %d: %s %.0fs T%d hp%s, Treasure %d" % [i, outcome[0], outcome[1], roundi(Tension.value), "/".join(up), Run.finds_value()])
+		print("barrow %d: %s %.0fs T%d hp%s, Treasure %d" % [i, outcome[0], outcome[1], roundi(Tension.value), _hp(outcome), Run.finds_value()])
 		wins += int(outcome[0] == "secured")
+		lost += int(outcome[0] == "LOST")
 		stuck += int(outcome[0] == "STUCK")
-	print("%d/%d barrows banished, %d stuck" % [wins, runs, stuck])
+	print("%d/%d barrows banished, %d lost, %d stuck" % [wins, runs, lost, stuck])
 	get_tree().quit(stuck)
 
 
 ## Fernhollow's cellar, once per run, with no going back out.
 func _cellars(first: int, runs: int) -> void:
 	var wins := 0
+	var lost := 0
 	var stuck := 0
 	for i in range(first, first + runs):
 		Run.start_party(_party(), 3000 + i, "fernhollow")
@@ -117,11 +118,11 @@ func _cellars(first: int, runs: int) -> void:
 			Tension.reset(60.0)
 			Run.patrol_in = 20.0
 		var outcome: Array = await _play(Run.map.nodes[1])
-		var up := Run.party.map(func(m: Dictionary) -> String: return str(roundi(m.hp)) if m.alive else "dead")
-		print("cellar %d: %s %.0fs T%d hp%s, Treasure %d" % [i, outcome[0], outcome[1], roundi(Tension.value), "/".join(up), Run.finds_value()])
+		print("cellar %d: %s %.0fs T%d hp%s, Treasure %d" % [i, outcome[0], outcome[1], roundi(Tension.value), _hp(outcome), Run.finds_value()])
 		wins += int(outcome[0] == "secured")
+		lost += int(outcome[0] == "LOST")
 		stuck += int(outcome[0] == "STUCK")
-	print("%d/%d cellars banished, %d stuck" % [wins, runs, stuck])
+	print("%d/%d cellars banished, %d lost, %d stuck" % [wins, runs, lost, stuck])
 	get_tree().quit(stuck)
 
 
@@ -266,8 +267,17 @@ func _play(info: Dictionary) -> Array:
 		print("   lead ", lead.name if lead else "none", " helping ", lead.brain.helping if lead else null, " fighting ", Tension.fighting, " crawling ", lead.has_effect("crawling") if lead else false,
 			" foes ", AbilityRunner.foes_within(lead, 400.0).map(func(f: Fighter) -> String: return "%s %s mood %d" % [f.name, f.global_position, f.brain.mood if f.brain else -1]) if lead else [])
 	var took := level.clock
+	# A party that falls never goes back to the run: say how they fell, not how they came in.
+	var fell := "/".join(level.heroes.map(func(h: Fighter) -> String: return str(roundi(h.hp)) if h.is_up() else "down"))
 	level.free()
-	return [result[0], took]
+	return [result[0], took, fell]
+
+
+## The heroes' health after a place: as they came out, or, for a party lost there, as they fell.
+func _hp(outcome: Array) -> String:
+	if outcome[0] == "LOST":
+		return String(outcome[2])
+	return "/".join(Run.party.map(func(m: Dictionary) -> String: return str(roundi(m.hp)) if m.alive else "dead"))
 
 
 ## The companions, with Tamsin a Fighter if the run asks for one.

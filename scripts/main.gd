@@ -21,6 +21,24 @@ const CONTROLS_TEXT: Array[String] = [
 	"LB + View / I | Open your backpack. Everything you carry has to fit",
 ]
 
+## The game in a page, from the title screen.
+const HOW_TO_PLAY: Array[String] = [
+	"A contract sends you somewhere the Black Bloom has taken root: a barrow, a cellar, a mine. You come back with the job done, or not at all.",
+	"In town | See the client at the inn and agree terms. Buy light, food and gear at the outfitter. Hire Soldiers and Followers at the tavern. A Term (five days) lets each hero work, rest, train or more. Then take the wagon out.",
+	"On the road | The road is dealt like cards: each place has its weather, travellers and trouble. Camp at night, keep the wagon fed, and don't get lost.",
+	"In the dungeon | Light is everything: no light, no warning of traps, and Dread creeps in. Every fight, noise and wasted hour raises Tension, and with it what comes for you. Rest where it's safe, and your crew holds that ground behind you.",
+	"Falling | A fallen hero can crawl, be carried, or be raised by the healer in town. Left behind, or still dead when the run ends, they're gone for good.",
+	"Coming home | Report to the client and get paid, sell what you found, and train. Your heroes, their Influence and Standing, your Estate and your Line carry on to the next run. Coin doesn't.",
+	"Controls are on their own page. Every menu: up and down to choose, Enter or A to take it, Esc or B to go back.",
+]
+## Said the first time this machine's players come to a town.
+const FIRST_TOWN: Array[String] = [
+	"Your first town: the client waits at the inn. Walk up to a door and hold E (or A) to go in.",
+	"Before you set out: light (a lantern and oil, or torches) from the outfitter. The dungeon is dark.",
+	"Spend a Term at the inn to rest, work or train between jobs. Your Line is there too.",
+]
+const SEEN_TOWN := "user://seen_town"
+
 var _world := Node.new()
 var _ui := CanvasLayer.new()
 var _level: NodeLevel
@@ -107,6 +125,9 @@ func show_title() -> void:
 		["Fernhollow", take_contract.bind("fernhollow")],
 		["The Silver City", take_contract.bind("workings")],
 		["The endless dungeon", take_contract.bind("")],
+		["How to play", func() -> void:
+			_clear()
+			_ui.add_child(MenuScreen.create("How to play", HOW_TO_PLAY, [["Back", show_title]], show_title))],
 		["Players: %d" % Controls.local_seats().size(), show_players],
 		["Online", show_online],
 		["Controls", show_controls],
@@ -122,12 +143,16 @@ func show_online() -> void:
 	_clear()
 	var lines: Array[String] = [
 		"The host runs the game. Everyone else joins with the host's address, on port %d: the host forwards that port on their router." % Net.PORT,
-		"Each machine can bring up to four players, sharing its screen. Online players play in the dungeons; the road and towns are the host's, for now.",
+		"Each machine can bring up to four players, sharing its screen. Everyone plays every place: dungeons, the road and the towns. The host's menus show on every screen, and each player packs their own backpack and chooses their own hero.",
 	]
 	var entries: Array = []
 	if Net.is_host():
 		lines.append("")
 		lines.append("Hosting: %d guest machine%s connected." % [Net.guests.size(), "" if Net.guests.size() == 1 else "s"])
+		var here := Net.local_addresses()
+		lines.append("On your home network, guests join at %s. Over the internet they need your public address (your router shows it), and port %d forwarded to this machine." % [
+			" or ".join(here) if not here.is_empty() else "this machine's address", Net.PORT])
+		lines.append("Build %d: every guest needs the same one." % Net.build())
 		entries.append(["Stop hosting", func() -> void:
 			Net.leave()
 			show_online()])
@@ -332,6 +357,9 @@ func _choose_for() -> void:
 		entries.append(["%s, %s" % [sheet.name, sheet.job], _picked.bind(sheet)])
 	entries.append(["Random", func() -> void: _picked(choices.pick_random())])
 	_offer_delete(entries, _choose_for, taken)
+	if i == 0 and FileAccess.file_exists(Household.PATH):
+		entries.append(["Start a new household", _new_household,
+			"Start over: the Estate, Holdings, your own wagon, Followers, Lines, Heirlooms and heirs waiting are cleared. You choose whether your heroes go too."])
 	if i == 0:
 		var least := maxi(Controls.local_seats().size() + Controls.remote_seats().size(), 1)
 		_party_size = clampi(_party_size, least, HeroKits.PARTY_SIZE)
@@ -471,6 +499,21 @@ func _delete_menu(back: Callable, taken: Array) -> void:
 		entries.append(["%s, level %d %s %s" % [sheet.name, sheet.level, sheet.heritage, sheet.job], _confirm_delete.bind(sheet, back, taken)])
 	entries.append(["Back", back])
 	_ui.add_child(MenuScreen.create("Delete a character", ["Who goes? A deleted character is gone for good."] as Array[String], entries, back))
+
+
+## Starting over, for a new playtest or a new family. Nothing is cleared without a second press.
+func _new_household() -> void:
+	_clear()
+	var wipe := func(heroes: bool) -> void:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Household.PATH))
+		if heroes:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(Roster.PATH))
+		choose_hero()
+	var entries: Array = [["Keep everything", _choose_for],
+		["Clear the household, keep my heroes", wipe.bind(false)],
+		["Clear the household and every hero", wipe.bind(true)]]
+	_ui.add_child(MenuScreen.create("Start a new household?", ["The Estate, Holdings, your own wagon, Followers, Lines, Heirlooms and heirs waiting all go. This can't be undone."] as Array[String],
+		entries, _choose_for))
 
 
 func _confirm_delete(sheet: CharacterSheet, back: Callable, taken: Array) -> void:
@@ -4380,6 +4423,12 @@ func _start_in_town() -> void:
 		_picks = 1  # a Trusted Faction's contracts open with two terms
 	for word: Array in Run.word_travels():
 		Events.say.call_deferred("Word of the Voidkissed got here first: %s is an Associate of %s" % [word[0], Factions.display_name(word[1])], Color("d8b65a"))
+	if not FileAccess.file_exists(SEEN_TOWN) and not Net.is_guest():
+		for hint in FIRST_TOWN:
+			Events.say.call_deferred(hint, Color("e8dcc0"))
+		var seen := FileAccess.open(SEEN_TOWN, FileAccess.WRITE)
+		if seen:
+			seen.store_string("1")
 	enter_town()
 
 

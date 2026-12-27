@@ -73,7 +73,7 @@ func _ready() -> void:
 	multiplayer.peer_connected.connect(func(_id: int) -> void: pass)
 	multiplayer.peer_disconnected.connect(_on_peer_left)
 	multiplayer.connected_to_server.connect(_on_connected)
-	multiplayer.connection_failed.connect(func() -> void: _drop("Couldn't reach the host."))
+	multiplayer.connection_failed.connect(func() -> void: _drop(unreachable()))
 	multiplayer.server_disconnected.connect(func() -> void: _drop("The host has gone."))
 	Events.toast.connect(func(text: String, color: Color) -> void:
 		if _relaying():
@@ -96,6 +96,24 @@ func _ready() -> void:
 	Tension.changed.connect(func(_value: float, delta: float, reason: String) -> void:
 		if _relaying() and not reason.is_empty():
 			_tension_note.rpc(delta, reason))
+
+
+## Said when a join fails: the usual reasons, in order of likelihood.
+static func unreachable() -> String:
+	return "\n".join(["Couldn't reach the host. Check that:",
+		"- the address is right: the host's Online screen shows it;",
+		"- the host forwarded port %d (UDP) on their router, if you're not on the same home network;" % PORT,
+		"- Windows Firewall lets the game through on the host's machine (it asks the first time they host);",
+		"- you're both on the same version of the game."])
+
+
+## This machine's addresses on its home network, for a guest there to type in. Not the internet address.
+static func local_addresses() -> Array[String]:
+	var out: Array[String] = []
+	for address in IP.get_local_addresses():
+		if address.begins_with("192.168.") or address.begins_with("10.") or address.begins_with("172."):
+			out.append(address)
+	return out
 
 
 func online() -> bool:
@@ -153,8 +171,33 @@ func leave() -> void:
 
 
 func _on_connected() -> void:
-	_hello.rpc_id(1, Controls.local_seats().size())
+	_hello.rpc_id(1, Controls.local_seats().size(), build())
 	joined_game.emit()
+
+
+var _build := 0
+
+## This build's fingerprint: every script's class, functions and plain constants (where the rules and
+## the balance live). The same from the editor or an export; a guest on another one is turned away.
+func build() -> int:
+	if _build == 0:
+		var parts: Array = []
+		var classes := ProjectSettings.get_global_class_list()
+		classes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a["class"]) < String(b["class"]))
+		for c: Dictionary in classes:
+			var script := load(String(c.path)) as Script
+			if script == null:
+				continue
+			var names: Array = script.get_script_method_list().map(func(m: Dictionary) -> String: return String(m.name))
+			names.sort()
+			var plain := {}
+			var constants := script.get_script_constant_map()
+			for key: String in constants:
+				if not constants[key] is Object:
+					plain[key] = constants[key]
+			parts.append([String(c["class"]), names, var_to_str(plain).hash()])
+		_build = absi(hash(parts)) % 1000000
+	return _build
 
 
 func _drop(reason: String) -> void:
@@ -179,10 +222,16 @@ func _on_peer_left(id: int) -> void:
 
 ## A guest says hello with how many of them are playing there.
 @rpc("any_peer", "call_remote", "reliable")
-func _hello(seats: int) -> void:
+func _hello(seats: int, their_build := 0) -> void:
 	if not is_host():
 		return
 	var id := multiplayer.get_remote_sender_id()
+	if their_build != build():
+		_refused.rpc_id(id, "The host is on another version of the game (build %d; yours is %d). You both need the same build." % [build(), their_build])
+		(func() -> void:
+			if multiplayer.multiplayer_peer:
+				multiplayer.multiplayer_peer.disconnect_peer(id)).call_deferred()
+		return
 	guests[id] = clampi(seats, 1, 4)
 	Controls.set_remote_seats(id, guests[id])
 	guests_changed.emit()
@@ -287,6 +336,12 @@ func _enter(message: Dictionary) -> void:
 	roster = message.roster
 	_piles_waiting = message.get("piles", [])
 	enter_requested.emit(message)
+
+
+## Guest: the host won't have us, and says why.
+@rpc("authority", "call_remote", "reliable")
+func _refused(reason: String) -> void:
+	_drop(reason)
 
 
 @rpc("authority", "call_remote", "reliable")

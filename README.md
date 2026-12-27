@@ -1,12 +1,12 @@
 # The Black Bloom
 
-Co-op tactical dungeon crawler in **Godot 4.7** (GDScript). Four-direction duels, torch-lit dungeons stitched from hand-made tiles, a casing phase before every fight, and denizens you can talk to if you learn their language.
+Co-op tactical dungeon crawler in **Godot 4.8** (GDScript). Four-direction duels, torch-lit dungeons stitched from hand-made tiles, a casing phase before every fight, and denizens you can talk to if you learn their language.
 
 This is the first **vertical slice**. Art is greybox built in code; sound is synthesised placeholders.
 
 ## Run it
 
-Open the folder in Godot 4.7+ and press **F5**.
+Open the folder in Godot 4.8+ and press **F5**. For a Windows build to hand to playtesters, `bash tools/export.sh` (it needs Godot's Windows export templates) makes `export/BlackBloom.exe`; see [docs/PLAYTEST.md](docs/PLAYTEST.md) and [docs/PLAYING_ONLINE.md](docs/PLAYING_ONLINE.md).
 
 ## Controls
 

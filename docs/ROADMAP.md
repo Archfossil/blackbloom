@@ -48,3 +48,14 @@ The order of work is now in [SMGS.md](SMGS.md). This is the state of the origina
 8. Combat feel pass and art, from playtesting (in: hit-stop, recoil, spray, camera kick; low-poly art for people, creatures, Nemeses, stone and props; Blender models for the chest, torch, door, shrine and all five Nemeses; a faint glow round heroes; sound: blows, shots, spells, cries, footsteps, each place's air and a drone that follows Tension, on four volume channels)
    - Tougher fights and Jaquaysed dungeons (in: Grit health, poise and swarms; crawlways, barred shortcuts and the back way; the Overlook and the Collapsed Hall; guards facing the way in; places leaning to fight or stealth; weenies)
 9. Online co-op: in everywhere; last, a playtest on two real machines
+
+## The plan from here (2026-12-27)
+
+The Adventure, Journey and Quarters pillars are in, with the Quarters roadmap done (the Silver City, Holdings, the Estate and Legacy). Next:
+
+1. **Ready for playtests.** A fix to how the playthrough reports a lost party, starting a new household, a How to play page and first-town hints, online on two machines (a build check, clearer join errors, [PLAYING_ONLINE.md](PLAYING_ONLINE.md)), a Windows build (`bash tools/export.sh`), and [PLAYTEST.md](PLAYTEST.md).
+2. **Random contracts and procedural dungeons.** A contract board in every town, with clients and rank dice from d4 to d12 (pay, Limelight and deadlines from the Quest Contracts tables); procedural contract dungeons built for the job, their size, Tension die and roster from the die and their look from the region; quest kinds beyond Banish (Hunt, Retrieve, Survey); longer, deeper dungeons for the bigger dice; and balance runs at each die.
+3. **Magic items and Estate Raids.** Enchanted arms and armour from hoards (and the Disenchant ritual with them), and Raids fought in the Estate's yard.
+4. **Alchemy and crafting with materials.** The Alchemy Lifestyle, Cultivate Ingredients, the Herbalist post, blade poisons, and Enchantments.
+5. **Journey loose ends.** House standing on the road (and a Sworn House's nobility at its checkpoints), convoys, the biomes no road crosses yet, and the Negotiator.
+6. **Look and feel.** Better textures, the backpack and camp as scenes, and rebinding buttons at a rest, steered by what the playtests find.

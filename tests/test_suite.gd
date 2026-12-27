@@ -40,6 +40,7 @@ const PARTS := {
 	"holdings": ["_test_holdings", "_test_wagon_upgrades"],
 	"estate": ["_test_estate", "_test_estate_b"],
 	"legacy": ["_test_legacy", "_test_legacy_b"],
+	"ready": ["_test_playtest_ready"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -12681,6 +12682,35 @@ func _texts(node: Node) -> Array:
 	for child in node.get_children():
 		out.append_array(_texts(child))
 	return out
+
+
+func _test_playtest_ready() -> void:
+	section("Ready for playtests: How to play, a new household, the build check")
+	check(Net.build() > 0 and Net.build() == Net.build(), "the build has a fingerprint, the same every time it's asked")
+	check(Net.unreachable().contains(str(Net.PORT)), "a failed join says which port to forward")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.show_title()
+	check(_texts(main._ui).has("How to play"), "the title screen has How to play")
+	Household.save({"holdings": 3})
+	main.take_contract("barrow")
+	check(_texts(main._ui).has("Start a new household"), "with a household saved, the hero list offers to start a new one")
+	main._new_household()
+	check(_texts(main._ui).has("Keep everything") and FileAccess.file_exists(Household.PATH), "it asks first, and nothing's gone yet")
+	var plain := CharacterSheet.from_dict(HeroKits.companions()[0].to_dict())
+	plain.id = ""
+	plain.name = "Keeper"
+	Roster.add(plain)
+	for b in main._ui.find_children("*", "Button", true, false):
+		if (b as Button).text == "Clear the household, keep my heroes":
+			(b as Button).pressed.emit()
+	await ticks(2)
+	check(not FileAccess.file_exists(Household.PATH) and Roster.has(plain.id), "the household's cleared, the heroes kept")
+	check(not _texts(main._ui).has("Start a new household"), "and there's nothing to clear now")
+	Roster.remove(plain.id)
+	main.queue_free()
+	await ticks(2)
 
 
 func _test_legacy() -> void:
