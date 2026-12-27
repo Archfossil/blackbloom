@@ -46,6 +46,14 @@ var crew := 3
 var supplies := 0
 ## Climbing Gear on the wagon: advantage on the Narrow Pass.
 var climbing := false
+## The wagon on this road: the party's own ({upgrades, nest}, a copy), or {} for a lent cart.
+var kit := {}
+var own := false
+var max_armor := 5
+var flared := false                  ## Signal Flares went up this road
+var flares_left := 0                 ## cards still to go that nobody gets Lost on
+var tea_used := ""                   ## the card the Tea Service was poured on
+var in_camp := false
 ## post: party index. guide, warden, wainwright, quartermaster: each filled by a hero, working at level_of().
 var posts := {}
 ## The next card's tests have advantage: friendly travellers sharing the road.
@@ -149,9 +157,9 @@ static func out_to(p_contract: String, seed_value: int) -> Journey:
 	j.now_day = Run.day()
 	j.start = str(Run.CONTRACTS[p_contract].get("town", "Town"))
 	j.goal = str(Run.CONTRACTS[p_contract].name)
-	j.climbing = Run.climbing_gear
 	j.supplies = Run.extra_supplies + (SUPPLIES_PER_HERO * Run.party.size() if "supplies" in Run.terms else 0)
 	j.crew += Run.extra_crew + Run.crew.people()  # Soldiers and Followers ride with the wagon too
+	j.load_wagon()
 	j.low = j.caravan_profile()
 	j.profile = j.low
 	j.add_collectors()
@@ -171,7 +179,6 @@ static func between(from_contract: String, to_contract: String, seed_value: int)
 	j.to = to_contract
 	j.rng.seed = hash([seed_value, "between", Run.watch])
 	j.deck.assign(JourneyCards.deal(j.contract, j.rng))
-	j.climbing = Run.climbing_gear
 	j.start = str(Run.CONTRACTS[from_contract].get("town", "Town"))
 	j.goal = str(Run.CONTRACTS[to_contract].get("town", "Town"))
 	j.time = Run.hour()
@@ -179,6 +186,7 @@ static func between(from_contract: String, to_contract: String, seed_value: int)
 	j.now_day = Run.day()
 	j.supplies = Run.extra_supplies
 	j.crew += Run.extra_crew + Run.crew.people()  # Soldiers and Followers ride with the wagon too
+	j.load_wagon()
 	j.low = j.caravan_profile()
 	j.profile = j.low
 	j.add_collectors()
@@ -206,11 +214,60 @@ func way_home(tension: float) -> void:
 	helped = false
 
 
-## 1 for the wagon, +1 for every 3 people, +1 for a heavy load. Never above the die.
+## The party's own wagon if it can roll (Run.wagon_rolls), or the client's cart: its Armor, Mobility and
+## what's fitted. Damage on your own wagon carries from road to road.
+func load_wagon() -> void:
+	own = Run.wagon_rolls()
+	kit = Run.own_wagon.duplicate(true) if own else {}
+	max_armor = Caravan.max_armor(kit)
+	armor = max_armor - int(kit.get("damage", 0))
+	mobility = Caravan.mobility(kit)
+	climbing = Run.climbing_gear or "climbing" in Caravan.fitted(kit)
+
+
+## Is this upgrade on the wagon, and working (its crew station filled)?
+func has(id: String) -> bool:
+	return id in Caravan.working(kit, crew)
+
+
+## Off the road: what the wagon came back as. Your own keeps its damage; a lent cart's goes on the bill.
+func return_wagon() -> void:
+	if own and not Run.own_wagon.is_empty():
+		Run.own_wagon.damage = clampi(max_armor - armor, 0, max_armor)
+		if not has("flares") and flared:
+			Run.own_wagon.upgrades = Caravan.fitted(Run.own_wagon).filter(func(id: String) -> bool: return id != "flares")
+	else:
+		Run.wagon_damage += maxi(Run.WAGON_ARMOR - armor, 0)  # charged when it goes back
+
+
+## 1 for the wagon, +1 for every 3 people, +1 for a heavy load, and what the upgrades add or take
+## (Caravan). Never below 1 nor above the die.
 func caravan_profile() -> int:
 	var people := crew + Run.party.filter(func(m: Dictionary) -> bool: return m.alive).size()
 	var heavy := 1 if Run.finds_value() >= HEAVY_WAGON else 0
-	return mini(1 + people / 3 + heavy, die)
+	var floor_at := 1 + people / 3 + heavy
+	for id: String in Caravan.working(kit, crew):
+		floor_at += int(Caravan.PROFILE_ADD.get(id, 0))
+	var land: String = JourneyCards.biome_of(current(), contract) if not behind.is_empty() else JourneyCards.BIOME.get(contract, "")
+	if has("camouflage") and land in Caravan.CAMO_LANDS:
+		floor_at -= Caravan.CAMO
+	if has("false_flag") and (behind.size() <= Caravan.FLAG_CARDS or deck.size() < Caravan.FLAG_CARDS):
+		floor_at -= Caravan.FALSE_FLAG
+	if flared:
+		floor_at += Caravan.FLARES_PROFILE
+	return clampi(floor_at, 1, die)
+
+
+## Signal Flares, the first time you'd get Lost: up they go, and nobody gets Lost for three cards. True if they went.
+func fire_flares() -> bool:
+	if flared or not has("flares"):
+		return false
+	flared = true
+	flares_left = Caravan.FLARES_CARDS
+	kit.upgrades = Caravan.fitted(kit).filter(func(id: String) -> bool: return id != "flares")
+	low = caravan_profile()
+	profile = maxi(profile, low)
+	return true
 
 
 ## The dungeon wakes as loud as the road was: Profile 3 is Tension 40, 4 is 50.
@@ -233,7 +290,8 @@ func level_of(post: String) -> int:
 		return 0
 	var data: Dictionary = Run.party[posts[post]].data
 	return int(data.get("level", 1)) + (EXPLORER if data.get("job", "") == "Ranger" and post in EXPLORER_POSTS else 0) \
-		+ (EXPLORER if post == "guide" and RoguePaths.scout(data) else 0)  # Survivalist
+		+ (EXPLORER if post == "guide" and RoguePaths.scout(data) else 0) \
+		+ (Caravan.NEST_LEVELS * (1 + int(kit.get("nest", 0))) if post == "warden" and has("crows_nest") else 0)  # Survivalist, a Crow's Nest
 
 
 const EXPLORER := 2
@@ -273,7 +331,7 @@ func eats() -> int:
 
 ## What everyone eats tonight at `each` a head: the crew's, and each hero's own (Heritage.eats).
 func needed(each: int) -> int:
-	var total := crew * each
+	var total := crew * (maxi(each - Caravan.STEW, 0) if has("stew_pot") else each)  # the Stew Pot feeds the crew on less
 	var heroes := Run.party.filter(func(m: Dictionary) -> bool: return m.alive)
 	for member: Dictionary in heroes:
 		total += Heritage.eats(member.data, each, sunlit)
@@ -394,7 +452,7 @@ const WINDOWS := [[5, 1.0], [10, 0.8], [15, 0.6], [20, 0.3], [25, 0.0]]
 ## The DC to find the way to the next card, or 0 when there's no getting lost: by day, with a Guide, or
 ## knowing north. A Star Navigator makes a clear night no worse than twilight.
 func lost_dc() -> int:
-	if level_of("guide") > 0 or knows_north():
+	if level_of("guide") > 0 or knows_north() or flares_left > 0:
 		return 0
 	var hour := time
 	if hour == Hour.NIGHT and Heritage.party_has("Star Navigator"):
@@ -592,6 +650,12 @@ func draw() -> String:
 	for member in Run.party:
 		if member.alive and not (forest and Heritage.trait_in(member.data, "Forest Walker")):
 			member.exhaustion = minf(float(member.exhaustion) + cost, Fighter.MAX_STRAIN)
+	in_camp = false
+	flares_left = maxi(flares_left - 1, 0)
+	if now == Hour.NIGHT and has("ornate_torch"):
+		now = Hour.TWILIGHT  # the Ornate Torch: night met as twilight
+	low = caravan_profile()
+	profile = maxi(profile, low)
 	if Heritage.party_has("Stone Speaker") and stone_day != Run.day() and not deck.is_empty():
 		stone_day = Run.day()  # once a day, a stone remembers what lies ahead
 		known = mini(known + 1, deck.size())
@@ -638,7 +702,8 @@ func camp(grove := false, keeper := false, welcome := false, warded := false) ->
 	now = time
 	now_day = Run.day()
 	var roll := rng.randi_range(1, die)
-	var found := not grove and not welcome and not warded and roll < profile - level_of("warden")
+	var found := not grove and not welcome and not warded and roll < profile - level_of("warden") - (Caravan.TARPS if has("tarps") else 0)
+	in_camp = true
 	Run.pass_watch()
 	time = Run.hour()
 	return {"found": found, "hungry": hungry, "roll": roll, "hour": rng.randi_range(1, 8), "need": need, "each": each}
@@ -681,8 +746,8 @@ func rest() -> void:
 	sunlit = false
 	hold = -1  # a night's work mends the wagon
 	limping = false
-	if level_of("wainwright") > 0 and armor < 5:
-		armor += 1
+	if level_of("wainwright") > 0 and armor < max_armor:
+		armor = mini(armor + level_of("wainwright"), max_armor)
 
 
 # --- Tests ---
@@ -690,21 +755,27 @@ func rest() -> void:
 ## The wagon: d20 + Mobility (+ the Guide's level). [passed, total]
 func mobility_test(dc: int, adv := false) -> Array:
 	_open("The wagon: Mobility")
-	var total := _d20(adv or helped) + _flat(mobility + level_of("guide"))
+	var sail := Caravan.SAIL if has("sail") and JourneyCards.biome_of(current(), contract) in Caravan.SAIL_LANDS else 0  # the Enchanted Sail
+	var total := _d20(adv or helped) + _flat(mobility + level_of("guide") + sail)
 	return _shut(total, dc)
 
 
 ## The wagon holding out against an attack: d20 + Armor. [passed, total]
 func defend_test(dc: int) -> Array:
 	_open("The wagon: Armor")
-	var total := _d20(helped) + _flat(armor)
+	var total := _d20(helped) + _flat(defence())
 	return _shut(total, dc)
+
+
+## The wagon's Armor against an attack: a Spiked Ram adds to it.
+func defence() -> int:
+	return armor + (Caravan.RAM if has("ram") else 0)
 
 
 ## One hero's test: d20, the attribute's modifier die and the skill's proficiency die.
 ## skill is a wiki skill such as "INT (Knowledge)". dis: disadvantage, which advantage cancels. [passed, total]
 func hero_test(who: int, skill: String, dc: int, adv := false, dis := false) -> Array:
-	var with_adv := adv or helped or skill == "INT (Use Magic Device)" and scholar(who) or Oaths.advantage(Run.party[who].data, skill) \
+	var with_adv := adv or helped or in_camp and skill.begins_with("PER") and has("lamps") or skill == "INT (Use Magic Device)" and scholar(who) or Oaths.advantage(Run.party[who].data, skill) \
 		or not dis and Heritage.counsel(who, skill)  # a Sagax's Counsel
 	_open("%s: %s" % [Run.party[who].data.name, skill])
 	var nat := _d20_low() if dis and not with_adv else _d20(with_adv and not dis)
@@ -863,6 +934,11 @@ func disposition(sides: int) -> int:
 	_open("Their mood: 5 or less friendly, 14 or more hostile")
 	var total := _die(sides) + _flat(profile)
 	_shut(total, 0)
+	if total >= 14 and 1 + profile < 14 and has("tea") and tea_used != current():  # the Tea Service, once a card
+		tea_used = current()
+		_open("Tea is poured: their mood again")
+		total = _die(sides) + _flat(profile)
+		_shut(total, 0)
 	return total
 
 

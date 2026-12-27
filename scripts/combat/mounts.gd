@@ -8,7 +8,7 @@ class_name Mounts
 const KINDS := {
 	"horse": {"name": "Riding Horse", "price": 50, "skittish": true,
 		"text": "A saddled horse that will carry you on the road. It panics the first time it's hurt in a fight."},
-	"warhorse": {"name": "Warhorse", "price": 200, "trample": true,
+	"warhorse": {"name": "Warhorse", "price": 0, "holding": true, "trample": true,
 		"text": "War-trained: more health, it doesn't panic, and galloping through a foe knocks it down."},
 	"pegasus": {"name": "Pegasus", "price": 0, "wild": true,
 		"text": "Won over at an aerie in the Goathorns, never bought: faster than any horse, and it doesn't panic."},

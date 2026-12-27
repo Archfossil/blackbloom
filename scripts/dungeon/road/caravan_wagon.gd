@@ -46,12 +46,56 @@ func _ready() -> void:
 		_block(Vector3(0.3, 0.45, 0.6), Vector3(x, 1.6, -3.6), Color("5a4030"))
 		for z: float in [-2.2, -3.2]:
 			_block(Vector3(0.12, 0.85, 0.12), Vector3(x, 0.42, z), Color("4a3226"))
+	var fitted: Array[String] = []
+	if Run.journey:
+		fitted = Caravan.fitted(Run.journey.kit)
+	elif Run.wagon_rolls():
+		fitted = Caravan.fitted(Run.own_wagon)
+	_fittings(fitted)
 	for i in Run.journey.crew if Run.journey else 0:  # the crew, standing by
 		var at := Vector3(1.5 + 0.6 * (i % 2), 0, -0.8 + 0.9 * i)
 		_block(Vector3(0.45, 1.1, 0.3), at + Vector3(0, 0.95, 0), Color("6a5a48"))
 		_block(Vector3(0.28, 0.28, 0.28), at + Vector3(0, 1.65, 0), Color("c8a888"))
 		_block(Vector3(0.14, 0.8, 0.14), at + Vector3(-0.1, 0.4, 0), Color("3a3028"))
 		_block(Vector3(0.14, 0.8, 0.14), at + Vector3(0.1, 0.4, 0), Color("3a3028"))
+
+
+## What's fitted to it, where you'd see it (Caravan): lamps, plating, a nest, trunks, the ram, the bolt-throwers,
+## a sail, a second pair of horses.
+func _fittings(ups: Array[String]) -> void:
+	var iron := Color("5a5e64")
+	for id in ups:
+		match id:
+			"lamps", "ornate_torch":
+				for x: float in [-0.95, 0.95]:
+					_block(Vector3(0.14, 0.22, 0.14), Vector3(x, 1.9, -1.6), Color("f0c060") if id == "lamps" else Color("ffa040"))
+			"plating", "iron_wheels":
+				for x: float in [-0.88, 0.88]:
+					_block(Vector3(0.05, 0.45, 3.1), Vector3(x, 0.8, 0), iron)
+			"crows_nest":
+				_block(Vector3(0.1, 1.6, 0.1), Vector3(0, 2.7, 1.2), WOOD)
+				_block(Vector3(0.7, 0.35, 0.7), Vector3(0, 3.5, 1.2), WOOD)
+			"trunk", "deep_trunk", "smugglers_trunk", "strongbox", "deep_strongbox", "cabinet":
+				var at := Vector3(0, 0.85, 1.75 + 0.05 * ups.find(id))
+				_block(Vector3(1.2, 0.55, 0.45), at, iron if id.ends_with("strongbox") else Color("5a3a22"))
+			"ram":
+				_block(Vector3(1.4, 0.3, 0.5), Vector3(0, 0.6, -1.85), iron)
+				for x: float in [-0.5, 0.0, 0.5]:
+					_block(Vector3(0.1, 0.1, 0.5), Vector3(x, 0.6, -2.2), Color("c8ccd0"))
+			"ballistae":
+				for x: float in [-0.6, 0.6]:
+					_block(Vector3(0.6, 0.12, 0.2), Vector3(x, 2.05, 0.6), WOOD)
+					_block(Vector3(0.08, 0.08, 0.9), Vector3(x, 2.1, 0.6), iron)
+			"sail":
+				_block(Vector3(0.08, 1.8, 0.08), Vector3(0, 2.8, -0.6), WOOD)
+				_block(Vector3(0.05, 1.2, 1.2), Vector3(0.05, 3.0, -0.6), Color("b8d0e8"))
+			"double_hitch":
+				for x: float in [-0.45, 0.45]:
+					_block(Vector3(0.45, 0.7, 1.5), Vector3(x, 1.2, -4.4), Color("4a3428"))
+					_block(Vector3(0.3, 0.45, 0.6), Vector3(x, 1.6, -5.3), Color("4a3428"))
+			"pennant":
+				_block(Vector3(0.06, 1.4, 0.06), Vector3(-0.8, 2.6, -1.3), WOOD)
+				_block(Vector3(0.04, 0.4, 0.7), Vector3(-0.8, 3.1, -1.0), Color("a8322c"))
 
 
 func _make_ring() -> void:

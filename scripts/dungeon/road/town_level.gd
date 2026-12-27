@@ -57,6 +57,9 @@ func _spawn_props() -> void:
 	_mark("Outfitter", "outfitter", "Hold to buy light, supplies and gear")
 	_mark("Healer", "healer", "Hold to go into the temple" if Towns.has_district(town, "Temple") else "Hold to see the healer")
 	_mark("Market", "market", "Hold to sell at the market stall")
+	if Towns.has_district(town, "Market"):
+		_mark("Market", "moneychanger", "Hold to see the moneychanger (Holdings)", false, Vector3(2.4, 0, 0.6))
+	_mark("Outfitter", "wagons", "Hold to look over the wagon yard", false, Vector3(-2.4, 0, 0.6))
 	for buyer: String in Run.buyers:
 		var at := hall_spot(buyer)
 		if at:
@@ -71,6 +74,7 @@ func _spawn_props() -> void:
 		_mark("Tavern", "den", "Hold to go down to the dice in the back room", false, Vector3(-2.4, 0, 0.6))
 	if tiles[0].node.has_node("Workshops"):
 		_mark("Workshops", "workshops", "Hold to look in at the Workshops")
+		_mark("Workshops", "wainwright", "Hold to see the wainwright", false, Vector3(2.4, 0, 0.6))
 	_folk(spot.call("Folk"), [Color("7a5a3a"), Color("5a6a4a"), Color("8a7a9a")])
 	_folk(spot.call("Market") * Transform3D(Basis.IDENTITY, Vector3(0, 0, -1.6)), [Color("a06a3a")])
 	_folk(spot.call("Inn") * Transform3D(Basis.IDENTITY, Vector3(0, 0, 1.0)), [Color("3a4a6a")])

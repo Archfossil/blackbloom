@@ -4,6 +4,8 @@ extends Node
 ## a pack with no lantern yet, and the road out.
 ##   godot --path . res://tests/shots_town.tscn -- <existing folder> [city]
 ## With "city": the Silver City instead, each district from in front, their menus and a bout in the Arena.
+## With "holdings": Thornwick's moneychanger, wagon yard and wainwright with their menus, and an owned,
+## upgraded wagon in town and on the road.
 ## Point APPDATA somewhere else first, or it uses the real save. Heavy on the PC: ask first.
 
 var out := ""
@@ -17,6 +19,10 @@ func _ready() -> void:
 	await wait(0.5)
 	if "city" in OS.get_cmdline_user_args():
 		await _city()
+		get_tree().quit()
+		return
+	if "holdings" in OS.get_cmdline_user_args():
+		await _holdings()
 		get_tree().quit()
 		return
 	main.take_contract("barrow")
@@ -121,10 +127,76 @@ func _city() -> void:
 		n += 1
 
 
+func _holdings() -> void:
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[1], 7)
+	await ready_level()
+	Run.coins = 2000
+	Run.add_holdings(6, "shots")
+	var n := 1
+	for mark: Array in [["Market", Vector3(2.4, 0, 0.6)], ["Outfitter", Vector3(-2.4, 0, 0.6)], ["Workshops", Vector3(2.4, 0, 0.6)]]:
+		await stand_at(mark[0], mark[1])
+		await shot("%02d_mark_%s" % [n, String(mark[0]).to_lower()])
+		n += 1
+	main._moneychanger()
+	await wait(0.3)
+	await shot("%02d_moneychanger" % n)
+	n += 1
+	main.resume()
+	main._wagon_yard()
+	await wait(0.3)
+	await shot("%02d_wagon_yard" % n)
+	n += 1
+	main.resume()
+	main._buy_wagon()
+	await wait(0.3)
+	main.resume()
+	await wait(0.2)
+	Run.own_wagon.upgrades = ["lamps", "plating", "crows_nest"]
+	main._wainwright()
+	await wait(0.3)
+	await shot("%02d_wainwright" % n)
+	n += 1
+	main.resume()
+	main._wainwright("", "Armor")
+	await wait(0.3)
+	await shot("%02d_wainwright_armor" % n)
+	n += 1
+	main.resume()
+	# Every fitting at once (more than the Frame allows), to see them all: the town, then the road.
+	var all := ["lamps", "plating", "crows_nest", "trunk", "ram", "ballistae", "sail", "double_hitch", "pennant"]
+	Run.own_wagon.upgrades = all.duplicate()
+	Run.own_wagon.nest = 1
+	main.enter_town()
+	await ready_level()
+	await stand_at("Wagon")
+	await shot("%02d_town_wagon" % n)
+	n += 1
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[1], 7, false)
+	await wait(0.3)
+	Run.journey.kit = {"damage": 0, "upgrades": all.duplicate(), "nest": 1}
+	Run.journey.own = true
+	main._enter_road("camp")
+	await ready_level()
+	var level: JourneyLevel = main._level
+	await side_on(level.wagon.global_transform)
+	await shot("%02d_road_wagon" % n)
+
+
+## The lead 6 m off a wagon's side, facing it.
+func side_on(at: Transform3D) -> void:
+	var hero: Fighter = main._level.player.fighter
+	hero.global_position = at.origin + at.basis.x.normalized() * 6.0 + Vector3.UP * 0.05
+	var to := at.origin - hero.global_position
+	main._level.player.camera.yaw = atan2(-to.x, -to.z)
+	await wait(1.0)
+
+
 ## The lead a few steps in front of a place, facing it.
-func stand_at(place: String) -> void:
+func stand_at(place: String, shift := Vector3.ZERO) -> void:
 	var level: TownLevel = main._level
-	var spot: Transform3D = level.tiles[0].node.spot(place)
+	var spot: Transform3D = level.tiles[0].node.spot(place) * Transform3D(Basis.IDENTITY, shift)
 	var hero: Fighter = level.player.fighter
 	var back := -spot.basis.z.normalized()  # the spots face the door
 	if place == "Wagon":

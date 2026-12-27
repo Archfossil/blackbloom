@@ -37,6 +37,7 @@ const PARTS := {
 	"city": ["_test_city_districts", "_test_city_terms", "_test_arena_bout"],
 	"mountain": ["_test_mountain_rules", "_test_mountain_cards"],
 	"mine": ["_test_mine_chart", "_test_mine_level", "_test_breach"],
+	"holdings": ["_test_holdings", "_test_wagon_upgrades"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -9831,9 +9832,14 @@ func _test_mounts_road() -> void:
 	check(Run.party[0].data.sheet.mount.is_empty(), "a dead horse is gone for good")
 	# The stable
 	Run.coins = 1000
+	Run.holdings = 0
 	main._buy_horse(1, "warhorse")
 	await ticks(1)
-	check(Run.party[1].data.sheet.mount.kind == "warhorse" and Run.coins == 1000 - main._cost(Mounts.price("warhorse")), "the stable sells a Warhorse")
+	check(Run.party[1].data.sheet.mount.is_empty(), "no Warhorse without a Holding")
+	Run.add_holdings(1, "test")
+	main._buy_horse(1, "warhorse")
+	await ticks(1)
+	check(Run.party[1].data.sheet.mount.get("kind", "") == "warhorse" and Run.coins == 1000 and Run.holdings == 0, "the stable sells a Warhorse for a Holding")
 	# The Outrider
 	j.posts["outrider"] = 1
 	j.legs = 0
@@ -12418,6 +12424,135 @@ func _test_breach() -> void:
 	check(level._heart.prompt_for(level.heroes[0]).contains("pithead"), "then it's the climb back up")
 	level.free()
 	Tension.reset()
+
+
+func _test_holdings() -> void:
+	section("Holdings: bought, sold, a wagon of your own")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 33, true)
+	await ticks(2)
+	var elves := Run.party.filter(func(m: Dictionary) -> bool: return String(m.data.get("sheet", {}).get("heritage", "")) == "Amber Elf").size()
+	check(Run.holdings == elves and Run.own_wagon.is_empty() and not Run.wagon_rolls(), "no wagon to start, and a Holding only for an Amber Elf's Inheritance")
+	Run.holdings = 0
+	Run.holding_paid = {}
+	Run.coins = 600
+	var who := String(Run.party[0].data.name)
+	main._buy_holding(who)
+	main._buy_holding(who)
+	await ticks(2)
+	check(Run.holdings == 2 and Run.coins == 600 - 2 * Caravan.HOLDING and int(Run.holding_paid[who]) == 2, "a Holding is 250 at the moneychanger, written in someone's name")
+	main._sell_holding()
+	await ticks(2)
+	check(Run.holdings == 1 and Run.coins == 600 - 2 * Caravan.HOLDING + Caravan.SELL_BACK, "an unspent one sells back for 125")
+	main._buy_wagon()
+	await ticks(2)
+	check(Run.holdings == 0 and Run.wagon_rolls() and Caravan.max_armor(Run.own_wagon) == 5 and Caravan.cargo(Run.own_wagon) == 20, "a standard wagon is a Holding")
+	check(main._carter() == 0, "between towns you drive your own")
+	var j := Journey.out_to("fernhollow", 5)
+	check(j.own and j.armor == 5 and j.mobility == 5 and j.max_armor == 5, "out on the road in your own wagon")
+	j.armor -= 2
+	j.return_wagon()
+	check(int(Run.own_wagon.damage) == 2 and Run.wagon_damage == 0, "its damage stays with it, and nobody bills you")
+	var j2 := Journey.out_to("fernhollow", 6)
+	check(j2.armor == 3, "next road it's still dented")
+	Run.coins = 7
+	main._mend_wagon()
+	await ticks(2)
+	check(int(Run.own_wagon.damage) == 1 and Run.coins == 2, "the wainwright mends it at 5 a point, as far as the coin goes")
+	# Cargo.
+	Run.own_wagon.damage = 0
+	Run.wagon.clear()
+	for k in 25:
+		Run.party[0].case.stow(Items.treasure(["A pebble %d" % k, "Stones", "Junk"]))
+	Run.to_wagon()
+	check(Run.wagon.size() <= Caravan.CARGO and Run.cargo_left() >= 0, "the wagon carries its Cargo, and no more (%d on it)" % Run.wagon.size())
+	check(not Run.give(Items.treasure(["One more", "Stones", "Junk"]), Run.WAGON) or Run.wagon.size() <= Caravan.CARGO, "a full wagon takes nothing else")
+	Run.wagon.clear()
+	# Repossession.
+	Run.holdings = 1
+	Run.own_wagon.upgrades = ["plating"]
+	Run.add_debt("fernhollow", 600)
+	check(Run.repossess() == "an unspent Holding" and Run.holdings == 0 and Run.debt_total() == 600 - Caravan.HOLDING, "a repossession takes unspent Holdings first, toward the debt")
+	check(Run.repossess() == "Steel Plating" and Caravan.fitted(Run.own_wagon).is_empty(), "then the wagon's upgrades")
+	check(Run.repossess() == "your wagon" and Run.own_wagon.is_empty(), "then the wagon")
+	Run.pay_debt("fernhollow", 9999)
+	Run.debt_terms = 0
+	check(main._debt_term().is_empty() and Run.debt_terms == 0, "no debt, no writ")
+	# The Warhorse.
+	check(Mounts.KINDS.warhorse.get("holding", false), "a Warhorse is a Holding")
+	Run.holdings = 1
+	main._buy_horse(0, "warhorse")
+	await ticks(2)
+	check(Run.holdings == 0 and String(Run.party[0].data.sheet.mount.kind) == "warhorse", "bought with one")
+	main.queue_free()
+	await ticks(2)
+	# Inheritance.
+	var sheets := HeroKits.companions()
+	sheets[0].heritage = "Amber Elf"
+	Run.start_party(sheets, 9, "fernhollow", true)
+	var heirs := sheets.filter(func(s: CharacterSheet) -> bool: return s.heritage == "Amber Elf").size()
+	check(Run.holdings == heirs and Run.holding_paid.has(sheets[0].name), "every Amber Elf's Inheritance is a Holding (%d)" % heirs)
+
+
+func _test_wagon_upgrades() -> void:
+	section("the wagon's upgrades")
+	Run.start_party(HeroKits.companions(), 9, "fernhollow", true)
+	Run.own_wagon = {"damage": 0, "upgrades": ["plating", "iron_wheels", "trunk"], "nest": 0}
+	check(Caravan.max_armor(Run.own_wagon) == 8 and Caravan.mobility(Run.own_wagon) == 4 and Caravan.cargo(Run.own_wagon) == 23 and Caravan.frame_left(Run.own_wagon) == 0,
+		"plating and iron wheels add Armor (wheels cost Mobility), a trunk Cargo, and they fill the Frame")
+	Run.own_wagon.upgrades = ["ballistae", "crows_nest"]
+	check(Caravan.working(Run.own_wagon, 3).is_empty() and Caravan.working(Run.own_wagon, 5) == ["ballistae"] and Caravan.working(Run.own_wagon, 6).size() == 2,
+		"stations work only with their hands aboard, past the wagon's own three")
+	var j := Journey.out_to("fernhollow", 3)
+	j.crew = 6
+	j.posts = {"warden": 0}
+	var plain := int(Run.party[0].data.get("level", 1))
+	check(j.level_of("warden") == plain + Caravan.NEST_LEVELS, "a Crow's Nest lifts the Warden's level")
+	Run.own_wagon.nest = 2
+	j = Journey.out_to("fernhollow", 3)
+	j.crew = 6
+	j.posts = {"warden": 0}
+	check(j.level_of("warden") == plain + 3 * Caravan.NEST_LEVELS, "raised twice, +6")
+	Run.own_wagon = {"damage": 0, "upgrades": ["lamps"], "nest": 0}
+	j = Journey.out_to("fernhollow", 3)
+	Run.own_wagon = {}
+	var bare := Journey.out_to("fernhollow", 3)
+	check(j.caravan_profile() > bare.caravan_profile() or j.caravan_profile() == j.die, "Carriage Lamps make the caravan easier to see")
+	Run.own_wagon = {"damage": 0, "upgrades": ["tarps", "stew_pot", "ram"], "nest": 0}
+	j = Journey.out_to("fernhollow", 3)
+	j.crew = 4
+	j.supplies = 1000
+	var found := false
+	for k in 30:
+		j.profile = j.die
+		found = found or bool(j.camp().found)
+	check(not found, "under Obfuscating Tarps the camp isn't found")
+	check(j.needed(10) < bare.needed(10) + (j.crew - bare.crew) * 10, "the Stew Pot feeds the crew on less")
+	check(j.defence() == j.armor + Caravan.RAM, "a Spiked Ram counts on Defend")
+	Run.own_wagon = {"damage": 0, "upgrades": ["flares"], "nest": 0}
+	j = Journey.out_to("fernhollow", 3)
+	check(j.fire_flares() and j.flares_left == Caravan.FLARES_CARDS and j.lost_dc() == 0 and not j.fire_flares(), "Signal Flares: once, and nobody gets Lost for three cards")
+	j.return_wagon()
+	check(not "flares" in Caravan.fitted(Run.own_wagon), "then they're gone")
+	Run.own_wagon = {"damage": 0, "upgrades": ["cabinet"], "nest": 0}
+	Run.extra_crew = 1
+	var piece := Items.treasure(["A silver cup", "Heirlooms", "Good"])
+	Run.wagon.clear()
+	check(Run.give(piece, Run.WAGON) and piece.get("restored", false), "Treasure in the Restoration Cabinet is restored")
+	var plain_piece := Items.treasure(["A silver cup", "Heirlooms", "Good"])
+	check(Run.price(Factions.MARKET, piece) > Run.price(Factions.MARKET, plain_piece), "and sells for more")
+	Run.wagon.clear()
+	Run.extra_crew = 0
+	Run.own_wagon = {"damage": 0, "upgrades": ["strongbox"], "nest": 0}
+	Run.wagon.append(Items.treasure(["Locked away", "Coins", "Low"]))
+	check(Run._wagon_treasure().is_empty(), "nobody takes what's in the Strongbox")
+	Run.wagon.clear()
+	Run.own_wagon = {"damage": 0, "upgrades": ["climbing"], "nest": 0}
+	check(Journey.out_to("workings", 3).climbing, "Climbing Gear fitted for good")
+	Run.own_wagon = {}
 
 
 func _mountain_main() -> Node:

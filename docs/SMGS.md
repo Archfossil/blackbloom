@@ -52,7 +52,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 ## Rulings (2026-12-22, Fernhollow)
 
 - Fernhollow is its own choice on the title screen, starting in Thornwick. The towns are now linked: see the campaign rulings.
-- The reeve lends the town's wagon. Buying wagons waits for Holdings and the Workshops.
+- The reeve lends the town's wagon, unless the party owns one (Holdings, Quarters phase 3).
 - The deadline is 15 days.
 - **The Wolf Pack** can be fought, defended against, run from, or fed (10 Camp Supplies a wolf). Killing or feeding them settles them for the whole trip: on the way home they're passed with no test. Defending or running doesn't.
 - Side paths are in: The Grove, Webbed Hollow, Tangled Trails.
@@ -283,7 +283,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Injuries** are lost max HP and Exhaustion that only Recovery clears. No lost skill points.
 - **The Bloom calls:** past 6 Terms in town, each further day adds Dread the heroes start the next dungeon with.
 - **Debts:** a failed job's Advance that can't be paid back is a debt on each hero's sheet; that town takes Influence until it's paid, and it lasts between runs.
-- **The lent wagon** goes back when the contract is settled. The next client lends one again, until Holdings (250 gp) buy the party their own, later.
+- **The lent wagon** goes back when the contract is settled. The next client lends one again, unless the party has bought its own with a Holding.
 - **Order:** the road between towns and second visits, then debts and the wagon, then Lifestyles, each committed on its own.
 ## Rulings (2026-12-23, debts and the wagon)
 
@@ -1072,6 +1072,26 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - **Set pieces.** Silver veins to hack out for silver ore (Stones), which takes a while and rings down the galleries (noise, Tension +3). Ore carts on rails: shove one and it runs down whoever's on the line (Crush, knocked down). The lift cage at a shaft head drops whoever's in it to the sump below, once and loudly; a ladder climbs back. Rotten pit props: a heavy blow beside them, or a big noise, brings the roof down on whoever's under (36 Crush, knocked down).
 - **The Breach.** Two rooms: the last drift, and the cave with the flower. Cut it and every Bloom-taken thing lies down; then climb back up to the pithead.
 
+## Rulings (2026-12-27, Holdings, Quarters phase 3)
+
+1. **One pool.** Holdings belong to the party, with a ledger of which hero paid for each (for Legacy later).
+2. **The moneychanger** stands in every Market (Harrow's Ford, Thornwick, the Silver City): a Holding costs 250 coin, and an unspent one sells back for 125. No haggling.
+3. **Your own wagon** costs 1 Holding at any town's wagon yard, beside the outfitter: Armor 5, Mobility 5, Profile never below 1, Frame 3, two horses. It goes from job to job, and clients stop lending theirs. Its damage stays until mended, by the Wainwright on the road or at the Workshops for 5 coin a point, and nothing comes off the pay for it. Wrecked and left on the road, it's gone.
+4. **Crew.** The client still sends 3 crew to work it either way. (Adapted: the book has the owners find their own.)
+5. **Cargo.** 20 slots; each piece of Treasure or gear is one, and Camp Supplies don't count. The lent cart has the same 20. What doesn't fit stays in the packs.
+6. **Upgrades** are fitted only at Thornwick's Workshops, by the wainwright. Each takes Frame (the wagon has 3), costs a Holding, and a few need crew to work: past the first 3 crew, spare hands go to the stations in the order they were fitted, and an unmanned station does nothing.
+   - Profile: Carriage Lamps (+5 Profile, advantage on PER to spot what comes at the camp), Ornate Torch (+3; night counts as twilight), Pennant of Renown (+4; each hero gains 1d6 Limelight when a road ends), Obfuscating Tarps (the camp is 10 harder to find), Signal Flares (fire on their own when the party gets Lost: +10 Profile and no getting Lost for 3 cards), Camouflage Canvas (-5 Profile in its own country), False Flag Set (-3 Profile for the first and last 2 cards of a road).
+   - Armor: Iron Banded Wheels (+2 Armor, -1 Mobility), Reinforced Axles (+1 Armor; a failed test never leaves the wagon Stuck, though waiting by choice still does), Spiked Ram (+3 to beat off an attack), Steel Plating (+1), Crow's Nest (the Warden counts 2 levels higher; raised twice more for 2 each, needs 1 crew), Mounted Ballistae (+3 Armor, +2 Profile, 2 crew).
+   - Mobility: Suspension (+1), Enchanted Sail (+2 Mobility in open country, 1 crew), Double Hitch (+4 Mobility, +2 Profile).
+   - Cargo: trunks and strongboxes (+2 to +7 slots; the smuggler's trunk is hidden, which only matters once searches come in).
+   - Comfort: Restoration Cabinet (+3 slots, and Treasure carried in it sells for a tenth more; 1 crew), Medical Supplies (a short rest on the road heals with the best dice), Stew Pot (2 fewer hands needed at camp; 1 crew), Tea Service (once a card, a hostile Wayfarer's mood is rolled again), Waffle Iron (breakfast; only words for now).
+7. **Climbing Gear** stays a 25-coin kit for the lent cart; an owned wagon can have it fitted for good at the Workshops.
+8. **One wagon** a party. No convoys yet.
+9. **The Warhorse** now costs 1 Holding instead of 200 coin. The Workshop Wagon waits.
+10. **An Amber Elf's Inheritance** is one Holding at the start.
+11. **Unpaid Advances.** After two Terms with an Advance unpaid, the lender repossesses: an unspent Holding first, then the newest upgrade (a Crow's Nest step before the nest itself), then the wagon. Each one taken pays 250 toward the debt.
+12. **Marks.** The moneychanger, wagon yard and wainwright stand a few steps from the Market, outfitter and Workshops marks. (Adapted: placed in code rather than drawn into the town tiles.) The wagon on the road shows its upgrades as plain shapes for now.
+
 ## Not in yet
 
 - Elite sections that need a monster not in the game yet.
@@ -1081,6 +1101,6 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - Mounts: saddles and other gear, mounted foes, flying on a pegasus (it's a fast horse for now), Equine Shifter or centaur riders, and horses in dungeons (left out on purpose).
 - Rituals: Disenchant Magic Item (no magic items yet), finding ritual books as treasure, and copying rituals into books or onto scrolls. The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose). The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
-- Town: Quarters between Terms, Promotions at Work, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Standing lost for working against a Faction other than its own job, a named faith for the Temple, Crafting on a favour, and owning a wagon (Holdings). The Quarters roadmap: a city in the Goathorns with its Districts (phase 2), Holdings (3), the Estate (4), Legacy (5). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.
+- Town: Quarters between Terms, Promotions at Work, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Standing lost for working against a Faction other than its own job, a named faith for the Temple, Crafting on a favour, The Quarters roadmap: a city in the Goathorns with its Districts (phase 2), Holdings (3, in), the Estate (4), Legacy (5). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling. Holdings still to come: the Skiff Mod, Steam Engine, Herbalist and Scrying Tables, Food Barrels, Passenger Car and Weather Gear, the Workshop Wagon, convoys, and haggling over a Holding.
 - The Journey (being rebuilt in phases, see its Rulings): the seven biomes no road crosses yet, House standing beyond the grudge, and things marked stolen for a patrol's search. Also the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf and the Treant, a Gatestorm's monster from another Rive, a Negotiator recruiting travellers as crew, Officers who are Followers, upgrades and Convoys.
 - Balance (2026-12-21): an AI party of four wins 10 runs of the endless dungeon in 12. The barrow (2026-12-22, starting at Tension 40) is easier: 12 in 12, and 11 in 12 if they arrive late (Tension 60, a patrol due). Fernhollow's cellar too: 8 in 8, and 4 in 4 late. Every loss in the endless dungeon is in the last node. Small samples, the same seed can end differently, and an AI party isn't a player.

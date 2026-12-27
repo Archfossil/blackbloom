@@ -41,6 +41,8 @@ static func short_rest(f: Fighter) -> float:
 	var healed := 0.0
 	while left(f) > 0 and (not f.is_up() or f.max_hp - f.hp >= average(f)):
 		var face := f.rng.randi_range(1, sides(f))
+		if Run.journey and Run.journey.has("medical") and f.get_parent() is JourneyLevel:
+			face = sides(f)  # Medical Supplies in the wagon
 		if face == 1 and patchwork:
 			rerolled += 1
 			face = f.rng.randi_range(1, sides(f))

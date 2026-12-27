@@ -1681,7 +1681,10 @@ func _take_road(finder := -1) -> void:
 			finder = _finders()[0] if not _finders().is_empty() else 0
 		var name: String = Run.party[finder].data.name
 		var result := j.hero_test(finder, SURVIVAL, dc, Journey.explorer(finder))
-		if not result[0]:
+		if not result[0] and j.fire_flares():
+			Events.say("%s loses the way (%d), and the Signal Flares go up: nobody gets Lost for %d cards, but the whole country saw them" % [
+				name, result[1], Caravan.FLARES_CARDS], Color("e0913a"))
+		elif not result[0]:
 			_get_lost(["%s leads the way in the %s and loses it (%d against %d). By the time anyone says so, the road is nowhere." % [
 				name, Journey.TIME_NAME[j.time].to_lower(), result[1], dc]] as Array[String])
 			return
@@ -1932,12 +1935,20 @@ func _return_to_wagon() -> void:
 	j.wrecked = true
 	j.wreck_card = id
 	j.limping = false
+	var lost_own := j.own
+	if j.own:  # your own wagon, wrecked and left: the Holdings in it are gone
+		Run.own_wagon = {}
+		j.own = false
+		j.kit = {}
 	j.crew = maxi(j.crew - 1, 0)
 	j.mobility -= 1
 	var hands := Run.party.filter(func(m: Dictionary) -> bool: return m.alive).size() - home.size()
 	j.supplies = mini(j.supplies, Journey.CARRY_EACH * maxi(hands, 1))
-	Run.wagon_damage = maxi(Run.wagon_damage, Run.LOST_CART / Run.REPAIR_PER)  # a lost cart, charged at settling
+	if not lost_own:
+		Run.wagon_damage = maxi(Run.wagon_damage, Run.LOST_CART / Run.REPAIR_PER)  # a lost cart, charged at settling
 	lines.append("The wagon is on its side, the cargo scattered and trampled, a crewman and a horse dead. You gather what you can carry: %d Camp Supplies." % j.supplies)
+	if lost_own:
+		lines.append("It was your own wagon, and everything fitted to it. It's firewood now.")
 	if not Run.wagon.is_empty():
 		lines.append("The Treasure that rode in it is gone, all %d pieces. Only what's in your own packs is left." % Run.wagon.size())
 		Run.wagon.clear()
@@ -2816,6 +2827,8 @@ func _after_the_night() -> void:
 	var j := Run.journey
 	var level := _level as JourneyLevel
 	var lines: Array[String] = []
+	if j.has("waffles"):
+		lines.append("Waffles for breakfast, off the iron. Everyone likes waffles.")
 	_tending = []
 	for key: int in _work:
 		var i := key % KEEPER_TASK
@@ -2848,7 +2861,7 @@ func _after_the_night() -> void:
 				if line:
 					lines.append(line)
 			"Repair":
-				if j.armor >= 5:
+				if j.armor >= j.max_armor:
 					lines.append("%s checks the wagon. It's sound." % name)
 				else:
 					var r := j.hero_test(i, "INT (Crafting)", 15)
@@ -2946,8 +2959,12 @@ func _linger() -> void:
 # --- The Wolfswood ---
 
 ## Eight hours lost on the spot: a leg for the clock and for Exhaustion.
-func _stuck(heading: String, first: String) -> void:
+## failed: the wagon is stuck because a test failed, which Reinforced Axles shrug off.
+func _stuck(heading: String, first: String, failed := false) -> void:
 	var j := Run.journey
+	if failed and j.has("axles"):
+		_tell(heading, ["%s The Reinforced Axles take it, and you're on your way without losing the hours." % first] as Array[String])
+		return
 	var cost := j.stuck()
 	(_level as JourneyLevel).tire(cost)
 	_tell(heading, ["%s It's %s when you're through.%s" % [first, Journey.TIME_NAME[j.time].to_lower(),
@@ -3045,7 +3062,7 @@ func _drive_round() -> void:
 		_tell("The deadfall", ["The wagon jolts round through the trees and back onto the road (%d)." % result[1]] as Array[String])
 		return
 	j.armor -= 1
-	_stuck("The deadfall", "The wagon jams between two trunks (%d). Armor %d. Eight hours getting it out." % [result[1], j.armor])
+	_stuck("The deadfall", "The wagon jams between two trunks (%d). Armor %d. Eight hours getting it out." % [result[1], j.armor], true)
 
 
 func _woodcutters() -> void:
@@ -3375,7 +3392,7 @@ func _ford_it() -> void:
 		_tell("The ford", ["The horses find their feet, and the wagon comes out dripping on the far bank (%d)." % result[1]] as Array[String])
 		return
 	j.armor -= 1
-	_stuck("The ford", "The current takes the wagon sideways (%d). Armor %d, and the river has %s. Eight hours to get it out." % [result[1], j.armor, _lose_cargo(2)])
+	_stuck("The ford", "The current takes the wagon sideways (%d). Armor %d, and the river has %s. Eight hours to get it out." % [result[1], j.armor, _lose_cargo(2)], true)
 
 
 func _battlefield() -> void:
@@ -3647,7 +3664,7 @@ func _ford_below() -> void:
 		return
 	var food := mini(JourneyCards.TOLL_LOSS, j.supplies)
 	j.supplies -= food
-	_stuck("The bridge", "The wagon sticks midstream (%d), and the water gets into the sacks: %d Camp Supplies gone. He watches from his chair the whole time." % [result[1], food])
+	_stuck("The bridge", "The wagon sticks midstream (%d), and the water gets into the sacks: %d Camp Supplies gone. He watches from his chair the whole time." % [result[1], food], true)
 
 
 # --- Batch 2: the cards with new monsters ---
@@ -3959,6 +3976,18 @@ func _pick_path(who: int) -> void:
 		[["Go on", func() -> void: (_level as JourneyLevel).leave()]])
 
 
+## Into a town at the end of a road: the wagon comes back as it is (Journey.return_wagon), and under a
+## Pennant of Renown everyone's name arrives ahead of them.
+func _off_the_road(j: Journey) -> void:
+	j.return_wagon()
+	if j.has("pennant"):
+		for i in Run.party.size():
+			if Run.party[i].alive and not Run.party[i].lost and Run.party[i].data.has("sheet"):
+				var fame := j.rng.randi_range(1, Caravan.PENNANT_DIE)
+				Run.set_limelight(i, Run.limelight_of(i) + fame)
+				Events.say.call_deferred("The Pennant of Renown goes before %s: Limelight +%d" % [Run.party[i].data.name, fame], Color("d8b65a"))
+
+
 ## The end of the deck: the barrow, or home.
 func _arrive() -> void:
 	var j := Run.journey
@@ -3969,11 +3998,12 @@ func _arrive() -> void:
 		Events.say.call_deferred("%s found their own way to %s" % [_names(all), j.goal], Color("9fc08a"))
 		j.missing.clear()
 	if j.home:
-		Run.wagon_damage += maxi(Run.WAGON_ARMOR - j.armor, 0)  # charged when it goes back
+		_off_the_road(j)
 		Run.journey = null
 		_home_then.call()
 		return
 	if j.to:
+		_off_the_road(j)
 		Run.journey = null
 		Run.travel_to(j.to)
 		_start_in_town()
@@ -4077,7 +4107,7 @@ func _take_ledge() -> void:
 		_tell("The pass", ["Roped together, a wheel's width from nothing, you inch the wagon along the ledge (%d). Nobody looks down." % result[1]] as Array[String])
 		return
 	j.mobility -= 1
-	_stuck("The pass", "A wheel goes over (%d). You save the wagon, but not the horse, nor %s. Mobility %d. You go the long way after all." % [result[1], _lose_cargo(JourneyCards.LEDGE_CARGO), j.mobility])
+	_stuck("The pass", "A wheel goes over (%d). You save the wagon, but not the horse, nor %s. Mobility %d. You go the long way after all." % [result[1], _lose_cargo(JourneyCards.LEDGE_CARGO), j.mobility], true)
 
 
 func _razorhail() -> void:
@@ -4618,6 +4648,12 @@ func _on_town_place(what: String, _hero: Fighter) -> void:
 			_tavern()
 		"workshops":
 			_workshops()
+		"moneychanger":
+			_moneychanger()
+		"wagons":
+			_wagon_yard()
+		"wainwright":
+			_wainwright()
 		"train":
 			_train()
 		"terms":
@@ -4683,7 +4719,10 @@ func _steward() -> void:
 			Run.coins += pay
 			var lines: Array[String] = [_job("done_line"), "%s counts out %d%s." % [_client(), pay,
 				", the rest of it after the Advance" if "advance" in Run.terms else ""]]
-			lines.append("The wagon goes back to %s.%s" % [_client(), " Mending it comes out of the pay: %d." % repair if repair > 0 else ""])
+			if Run.wagon_rolls() and repair == 0:
+				lines.append("Your own wagon stays with you.")
+			else:
+				lines.append("The wagon goes back to %s.%s" % [_client(), " Mending it comes out of the pay: %d." % repair if repair > 0 else ""])
 			lines.append_array(_client_standing(1))
 			lines.append_array(_miners_brought_up())
 			if lent > 0:
@@ -4934,6 +4973,23 @@ func _trade(buyer: String, note := "") -> void:
 
 # --- Faction Standing ---
 
+## A Term at home with a debt unpaid. From the second, the client's backers repossess a Holding's worth
+## toward it: an unspent Holding, then the wagon's upgrades, then the wagon (Run.repossess).
+func _debt_term() -> Array[String]:
+	var lines: Array[String] = []
+	if Run.debt_total() <= 0:
+		Run.debt_terms = 0
+		return lines
+	Run.debt_terms += 1
+	if Run.debt_terms < 2:
+		lines.append("Your debt is still unpaid. Another Term like this and they'll come for your Holdings.")
+		return lines
+	var taken := Run.repossess()
+	if taken:
+		lines.append("Your creditors' men come with a writ: they take %s, %d toward what you owe." % [taken, Caravan.HOLDING])
+	return lines
+
+
 ## Miners the party dug out of the Deep Workings: the client pays for each, and her Faction remembers.
 func _miners_brought_up() -> Array[String]:
 	var lines: Array[String] = []
@@ -5100,8 +5156,8 @@ func _stable(note: String) -> void:
 		for kind: String in Mounts.for_sale():
 			if rider.mount.get("kind", "") == kind:
 				continue
-			var price := _cost(Mounts.price(kind))
-			entries.append(["A %s for %s (%d coin)%s" % [Mounts.KINDS[kind].name.to_lower(), rider.name, price, ", instead of %s" % rider.mount.name if not rider.mount.is_empty() else ""],
+			var price := "1 Holding" if Mounts.KINDS[kind].get("holding", false) else "%d coin" % _cost(Mounts.price(kind))
+			entries.append(["A %s for %s (%s)%s" % [Mounts.KINDS[kind].name.to_lower(), rider.name, price, ", instead of %s" % rider.mount.name if not rider.mount.is_empty() else ""],
 				_buy_horse.bind(i, kind), "[color=#d8b65a]%s[/color]\n%s" % [Mounts.KINDS[kind].name, Mounts.KINDS[kind].text]])
 	entries.append(["Back", _trade.bind(Factions.MARKET, "")])
 	_ask("The stable", lines, entries)
@@ -5109,11 +5165,16 @@ func _stable(note: String) -> void:
 
 ## A horse for one hero: the one they had, if any, is sold back for nothing.
 func _buy_horse(i: int, kind: String) -> void:
-	var price := _cost(Mounts.price(kind))
-	if Run.coins < price:
-		_stable.call_deferred("You can't pay for that.")
-		return
-	Run.coins -= price
+	if Mounts.KINDS[kind].get("holding", false):  # a Warhorse is a Holding's worth of animal
+		if not Run.spend_holdings(1):
+			_stable.call_deferred("A warhorse is a Holding, and you have none unspent. The moneychanger sells them.")
+			return
+	else:
+		var price := _cost(Mounts.price(kind))
+		if Run.coins < price:
+			_stable.call_deferred("You can't pay for that.")
+			return
+		Run.coins -= price
 	var kept: Dictionary = Run.party[i].data.sheet
 	var name := Mounts.name_for(String(kept.name) + kind + str(Run.day()), [String(kept.get("mount", {}).get("name", ""))])
 	kept["mount"] = {"kind": kind, "name": name}
@@ -5246,7 +5307,7 @@ func _outfitter(note := "") -> void:
 	if Run.journey == null:
 		lines.append("Camp Supplies bought: %d%s." % [Run.extra_supplies, ", on top of the client's" if Run.job in ["", "taken"] else ", for the road to the next town"])
 		entries.append(["50 Camp Supplies for the wagon (%d coin)" % _cost(SHOP.supplies), _buy.bind("supplies")])
-		if not Run.climbing_gear:
+		if not Run.climbing_gear and not "climbing" in Caravan.fitted(Run.own_wagon):
 			entries.append(["Climbing Gear for the wagon: ropes, pitons, chocks (%d coin)" % _cost(SHOP.climbing), _buy.bind("climbing")])
 	for i in Run.party.size():
 		if Run.party[i].alive:
@@ -5474,6 +5535,156 @@ func _arms(who: int, note: String) -> void:
 	entries.append(["Pocket something while the keeper's busy (%s)" % _steal_line(), _steal_arms.bind(who)])
 	entries.append(["Back", _outfitter.bind("")])
 	_ask("The outfitter: %s" % sheet.name, lines, entries)
+
+
+# --- Holdings and the wagon (Caravan) ---
+
+## The Market's moneychanger: Holdings bought for 250 in someone's name, or an unspent one sold back for 125.
+func _moneychanger(note := "") -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("\"A Holding is a share in something big: a wagon, a building, a field. %d buys one. I'll take one back unspent for %d.\"" % [Caravan.HOLDING, Caravan.SELL_BACK])
+	lines.append("Unspent Holdings: %d. You have %d coin.%s" % [Run.holdings, Run.coins, _holding_record()])
+	var entries: Array = []
+	for i in Run.party.size():
+		if Run.party[i].alive and not Run.party[i].lost:
+			entries.append(["A Holding in %s's name (%d coin)" % [Run.party[i].data.name, Caravan.HOLDING], _buy_holding.bind(String(Run.party[i].data.name))])
+	if Run.holdings > 0:
+		entries.append(["Sell an unspent Holding back (%d coin)" % Caravan.SELL_BACK, _sell_holding])
+	entries.append(["Leave", func() -> void: pass])
+	_ask("The moneychanger", lines, entries)
+
+
+## Who has put what into the party's Holdings, for the record.
+func _holding_record() -> String:
+	if Run.holding_paid.is_empty():
+		return ""
+	var parts: Array[String] = []
+	for who: String in Run.holding_paid:
+		parts.append("%s %d" % [who, int(Run.holding_paid[who])])
+	return " Put in so far: %s." % ", ".join(parts)
+
+
+func _buy_holding(who: String) -> void:
+	if Run.coins < Caravan.HOLDING:
+		_moneychanger.call_deferred("You can't pay for that.")
+		return
+	Run.coins -= Caravan.HOLDING
+	Run.add_holdings(1, who)
+	Sfx.play("coin")
+	_moneychanger.call_deferred("The moneychanger writes a Holding into the book in %s's name." % who)
+
+
+func _sell_holding() -> void:
+	if not Run.spend_holdings(1):
+		return
+	Run.coins += Caravan.SELL_BACK
+	Sfx.play("coin")
+	_moneychanger.call_deferred("Sold back: %d coin." % Caravan.SELL_BACK)
+
+
+## The Common's wagon yard: a standard wagon with two horses for a Holding.
+func _wagon_yard(note := "") -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append(Caravan.describe(Run.own_wagon))
+	var entries: Array = []
+	if Run.own_wagon.is_empty():
+		lines.append("A standard wagon with two horses: Armor %d, Mobility %d, Cargo %d, room for %d upgrades. It costs a Holding (unspent: %d)%s." % [
+			Caravan.ARMOR, Caravan.MOBILITY, Caravan.CARGO, Caravan.FRAME, Run.holdings,
+			"" if Run.holdings > 0 else "; the moneychanger at a Market sells them" if not Towns.has_district(Run.town(), "Market") else "; the moneychanger is at the Market"])
+		lines.append("With your own, no client lends you a cart: it goes job to job with you, and its damage stays until it's mended. Clients still send three hands with a job.")
+		if Run.holdings > 0:
+			entries.append(["Buy the wagon (1 Holding)", _buy_wagon])
+	else:
+		if not Run.wagon_rolls():
+			lines.append("It's wrecked. Until it's mended, clients lend you a cart.")
+		lines.append("Upgrades and mending are at a Workshop%s." % (" (the wainwright, in the Workshops)" if Towns.has_district(Run.town(), "Workshops") else " (Thornwick's)"))
+	entries.append(["Leave", func() -> void: pass])
+	_ask("The wagon yard", lines, entries)
+
+
+func _buy_wagon() -> void:
+	if not Run.own_wagon.is_empty() or not Run.spend_holdings(1):
+		return
+	Run.own_wagon = {"damage": 0, "upgrades": [], "nest": 0}
+	Sfx.play("coin")
+	_wagon_yard.call_deferred("The wagon is yours: two horses, new canvas, and your names chalked on the tailboard.")
+
+
+## The Workshops' wainwright: upgrades for a Holding each, the Crow's Nest raised, and mending at 5 a point.
+func _wainwright(note := "", group := "") -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append(Caravan.describe(Run.own_wagon))
+	var entries: Array = []
+	if Run.own_wagon.is_empty():
+		lines.append("\"Bring me a wagon of your own and I'll fit it out.\" The wagon yard by the outfitter sells them.")
+		entries.append(["Leave", func() -> void: pass])
+		_ask("The wainwright", lines, entries)
+		return
+	var w := Run.own_wagon
+	var damage := int(w.get("damage", 0))
+	lines.append("Unspent Holdings: %d. You have %d coin. Each upgrade is a Holding and takes a point of Frame (%d left)." % [Run.holdings, Run.coins, Caravan.frame_left(w)])
+	if damage > 0:
+		var cost := damage * Caravan.REPAIR
+		entries.append(["Mend the wagon: Armor +%d (%d coin)" % [damage, cost], _mend_wagon])
+	if group.is_empty():
+		for g in Caravan.GROUPS:
+			var open := Caravan.UPGRADES.keys().filter(func(id: String) -> bool: return Caravan.UPGRADES[id].group == g and not id in Caravan.fitted(w)).size()
+			entries.append(["%s upgrades (%d to fit)" % [g, open], _wainwright.bind("", g)])
+		if "crows_nest" in Caravan.fitted(w) and int(w.get("nest", 0)) < Caravan.NEST_MOST:
+			entries.append(["Raise the Crow's Nest: the Warden's level +2 more (1 Holding)", _raise_nest])
+		entries.append(["Leave", func() -> void: pass])
+	else:
+		for id: String in Caravan.UPGRADES:
+			var up: Dictionary = Caravan.UPGRADES[id]
+			if up.group != group or id in Caravan.fitted(w):
+				continue
+			entries.append(["%s (1 Holding)" % up.name, _fit_upgrade.bind(id), "[color=#d8b65a]%s[/color]\n%s" % [up.name, up.text]])
+		entries.append(["Back", _wainwright.bind("", "")])
+	_ask("The wainwright", lines, entries)
+
+
+func _fit_upgrade(id: String) -> void:
+	var w := Run.own_wagon
+	if Caravan.frame_left(w) <= 0:
+		_wainwright.call_deferred("\"There's no room left on her for it.\" Every point of Frame is taken.", Caravan.UPGRADES[id].group)
+		return
+	if not Run.spend_holdings(1):
+		_wainwright.call_deferred("That's a Holding, and you have none unspent. The moneychanger at a Market sells them.", Caravan.UPGRADES[id].group)
+		return
+	var ups := Caravan.fitted(w)
+	ups.append(id)
+	w.upgrades = ups
+	Sfx.play("coin")
+	var crew := int(Caravan.UPGRADES[id].get("crew", 0))
+	_wainwright.call_deferred("Fitted: %s.%s" % [Caravan.UPGRADES[id].name,
+		" It needs %d hand%s past the wagon's own three, or it does nothing: hire crew at the outfitter." % [crew, "" if crew == 1 else "s"] if crew > 0 else ""])
+
+
+func _raise_nest() -> void:
+	if not Run.spend_holdings(1):
+		_wainwright.call_deferred("That's a Holding, and you have none unspent.")
+		return
+	Run.own_wagon.nest = int(Run.own_wagon.get("nest", 0)) + 1
+	Sfx.play("coin")
+	_wainwright.call_deferred("The nest goes up another stage.")
+
+
+func _mend_wagon() -> void:
+	var damage := int(Run.own_wagon.get("damage", 0))
+	var afford := mini(damage, Run.coins / Caravan.REPAIR)
+	if afford <= 0:
+		_wainwright.call_deferred("You can't pay for that.")
+		return
+	Run.coins -= afford * Caravan.REPAIR
+	Run.own_wagon.damage = damage - afford
+	Sfx.play("coin")
+	_wainwright.call_deferred("Mended: Armor +%d." % afford)
 
 
 ## The Workshops: armour or a shield from a pack, rebuilt in a better material (Materials). The
@@ -6150,6 +6361,7 @@ func _term_passes() -> void:
 	_bouts.clear()
 	lines.append_array(_raise_hounds())
 	lines.append_array(Run.crew.pay_wages())
+	lines.append_array(_debt_term())
 	var calling := Run.town_days(Lifestyles.DAYS, true)
 	if calling > 0.0:
 		lines.append("The Bloom is calling, and you're still here: Dread %d each when you reach the next dungeon." % int(Run.called))
@@ -7675,8 +7887,8 @@ func _leyline_menu(who: int, scroll: Dictionary, back: Callable) -> void:
 func _leyline_to(c: String) -> void:
 	var j := Run.journey
 	if j:
-		if j.home:
-			Run.wagon_damage += maxi(Run.WAGON_ARMOR - j.armor, 0)  # charged when it goes back
+		if j.home or j.to:
+			_off_the_road(j)
 		Run.journey = null
 		if c == Run.contract:
 			if j.home and _home_then.is_valid():
@@ -8120,7 +8332,8 @@ func _leave_town() -> void:
 			var entries: Array = []
 			for next: String in Run.roads():
 				var town: String = Run.CONTRACTS[next].town
-				entries.append(["Take the road to %s (%s; a carter's wagon, %d coin)" % [town, "been there" if Run.settled.has(next) else "they have work", _carter()],
+				entries.append(["Take the road to %s (%s; %s)" % [town, "been there" if Run.settled.has(next) else "they have work",
+					"your own wagon" if Run.wagon_rolls() else "a carter's wagon, %d coin" % _carter()],
 					_travel.bind(next)])
 			for caster: Array in _leyline_casters():
 				if not _leyline_places().is_empty():
@@ -8158,6 +8371,8 @@ func _travel(next: String) -> void:
 
 ## The client's wagon went back when the job was settled: between towns, a carter takes you.
 func _carter() -> int:
+	if Run.wagon_rolls():
+		return 0  # you drive your own
 	return Run.CARTER * Run.party.filter(func(m: Dictionary) -> bool: return m.alive and not m.lost).size()
 
 

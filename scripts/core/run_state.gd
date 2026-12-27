@@ -121,6 +121,12 @@ var extra_supplies := 0
 var extra_crew := 0
 ## Climbing Gear, bought once at an outfitter: every wagon after has it (advantage on the Narrow Pass).
 var climbing_gear := false
+## Holdings (Caravan): unspent ones, who put in what (by hero name, for Legacy), and the party's own wagon.
+var holdings := 0
+var holding_paid := {}
+var own_wagon := {}
+## Terms spent at home with a debt unpaid: from the second, the client's backers repossess Holdings.
+var debt_terms := 0
 ## Miners dug out of the Deep Workings since the last report: the Quarrymasters pay for each.
 var rescued := 0
 const RESCUE_PAY := 20
@@ -182,6 +188,9 @@ func start_party(sheets: Array[CharacterSheet], forced_seed := 0, p_contract := 
 		for sheet in sheets:
 			purse += sheet.wealth()
 	_begin(sheets.map(func(s: CharacterSheet) -> Array: return [HeroKits.KITS[s.job].body, HeroKits.fighter_data(s)]), forced_seed, p_contract, purse)
+	for sheet in sheets:
+		if sheet.heritage == "Amber Elf" and purse >= 0:  # Inheritance: a Holding for the Caravan or the Estate
+			add_holdings(1, sheet.name)
 
 
 static func has_town(p_contract: String) -> bool:
@@ -208,6 +217,10 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	extra_crew = 0
 	climbing_gear = false
 	rescued = 0
+	holdings = 0
+	holding_paid = {}
+	own_wagon = {}
+	debt_terms = 0
 	rumours.clear()
 	wagon.clear()
 	commissions.clear()
@@ -640,7 +653,7 @@ func net_snapshot() -> Dictionary:
 		d.case = (m.case as Backpack).to_net()
 		return d)
 	return {"contract": contract, "seed": seed_value, "depth": depth, "coins": coins, "lead": lead, "light": light,
-		"light_left": light_left, "bearer": bearer, "boons": boons, "omen": omen, "reckoning": reckoning, "standing": standing, "secrets": secrets, "climbing_gear": climbing_gear, "rescued": rescued, "nemesis": nemesis,
+		"light_left": light_left, "bearer": bearer, "boons": boons, "omen": omen, "reckoning": reckoning, "standing": standing, "secrets": secrets, "climbing_gear": climbing_gear, "rescued": rescued, "holdings": holdings, "holding_paid": holding_paid, "own_wagon": own_wagon, "debt_terms": debt_terms, "nemesis": nemesis,
 		"approach": approach, "rumours": rumours, "job": job, "terms": terms, "party": members, "crew": crew.to_dict()}
 
 
@@ -660,6 +673,10 @@ func load_net_snapshot(d: Dictionary) -> void:
 	secrets.assign(d.get("secrets", []))
 	climbing_gear = bool(d.get("climbing_gear", false))
 	rescued = int(d.get("rescued", 0))
+	holdings = int(d.get("holdings", 0))
+	holding_paid = d.get("holding_paid", {})
+	own_wagon = d.get("own_wagon", {})
+	debt_terms = int(d.get("debt_terms", 0))
 	nemesis = d.nemesis
 	approach = d.approach
 	rumours.assign(d.rumours)
@@ -797,9 +814,9 @@ func collected() -> Array:
 
 
 func _wagon_treasure() -> Dictionary:
-	for item: Dictionary in wagon:
-		if item.kind == "treasure":
-			return item
+	for i in range(safe_in_wagon(), wagon.size()):  # what's in the Strongbox stays there
+		if wagon[i].kind == "treasure":
+			return wagon[i]
 	return {}
 
 
@@ -1086,6 +1103,11 @@ func _two_buyers() -> Array:
 
 ## What buyer pays for find. The client under First Refusal pays the Favoured Price for any type it takes.
 func price(buyer: String, find: Dictionary) -> int:
+	var paid := _price(buyer, find)
+	return int(paid * Caravan.CABINET) if paid > 0 and find.get("restored", false) else paid  # it rode home in the Cabinet
+
+
+func _price(buyer: String, find: Dictionary) -> int:
 	if buyer != CLIENT:
 		return Factions.price(buyer, find, faction_standing(buyer) if Factions.DATA.has(buyer) else 0)
 	var client: String = CONTRACTS[contract].client
@@ -1135,9 +1157,84 @@ func carried_by(who: int) -> Array[Dictionary]:
 ## Into who's pack wherever it fits, or onto the wagon. False, and not taken, if there's no room.
 func give(item: Dictionary, who: int) -> bool:
 	if who == WAGON:
-		wagon.append(item)
+		if cargo_left() <= 0:
+			return false
+		_load(item)
 		return true
 	return party[who].case.stow(item)
+
+
+# --- Holdings and the wagon (Caravan) ---
+
+## Holdings bought or given: `who` (a hero's name) is recorded as having put them in.
+func add_holdings(count: int, who: String) -> void:
+	holdings += count
+	holding_paid[who] = int(holding_paid.get(who, 0)) + count
+
+
+## Spend unspent Holdings on something (the wagon, an upgrade, a Warhorse). False if there aren't enough.
+func spend_holdings(count: int) -> bool:
+	if holdings < count:
+		return false
+	holdings -= count
+	return true
+
+
+## The wagon on the road: the party's own, or the standard cart a client lends ({} has nothing fitted).
+func the_wagon() -> Dictionary:
+	return own_wagon
+
+
+## Whether the party's own wagon can roll: it has one, and it isn't wrecked.
+func wagon_rolls() -> bool:
+	return not own_wagon.is_empty() and Caravan.max_armor(own_wagon) - int(own_wagon.get("damage", 0)) > 0
+
+
+## How many pieces the wagon can carry, and how many more fit.
+func cargo() -> int:
+	return Caravan.cargo(own_wagon if wagon_rolls() else {})
+
+
+func cargo_left() -> int:
+	return cargo() - wagon.size()
+
+
+## A piece onto the wagon. In an Artifact Restoration Cabinet, Treasure comes home worth more.
+func _load(item: Dictionary) -> void:
+	if item.get("kind", "") == "treasure" and wagon_rolls() and "cabinet" in Caravan.working(own_wagon, extra_crew + Caravan.CREW + crew.people()):
+		item["restored"] = true
+	wagon.append(item)
+
+
+## Pieces in a Strongbox (the first ones loaded): nobody steals them.
+func safe_in_wagon() -> int:
+	if not wagon_rolls():
+		return 0
+	var safe := 0
+	for id in Caravan.fitted(own_wagon):
+		if id in ["strongbox", "deep_strongbox"]:
+			safe += int(Caravan.CARGO_ADD[id])
+	return safe
+
+
+## Two Terms with a debt unpaid: one Holding's worth is repossessed toward it, unspent Holdings first,
+## then the wagon's upgrades, then the wagon. Hands back what was taken, or "".
+func repossess() -> String:
+	var taken := ""
+	if holdings > 0:
+		holdings -= 1
+		taken = "an unspent Holding"
+	elif not own_wagon.is_empty():
+		taken = Caravan.strip(own_wagon)
+		if taken.is_empty():
+			own_wagon = {}
+			taken = "your wagon"
+	if taken.is_empty():
+		return ""
+	for key: String in debts():
+		pay_debt(key, mini(debt(key), Caravan.HOLDING))
+		break
+	return taken
 
 
 ## Out of wherever it is: the wagon or a pack.
@@ -1151,10 +1248,15 @@ func remove_find(item: Dictionary) -> void:
 			return
 
 
-## Out at the entrance, the porters load the Treasure you carried onto the wagon.
+## Out at the entrance, the porters load the Treasure you carried onto the wagon, as much as its Cargo
+## takes. What doesn't fit stays in the packs.
 func to_wagon() -> void:
 	for member in party:
-		wagon.append_array(member.case.take_treasure())
+		for item: Dictionary in member.case.take_treasure():
+			if cargo_left() > 0:
+				_load(item)
+			else:
+				member.case.stow(item)
 
 
 ## Whatever the lost carried stays in the dark: Treasure and spare light. (The dead spilled theirs
