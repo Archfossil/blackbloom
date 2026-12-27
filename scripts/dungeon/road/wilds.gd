@@ -18,9 +18,14 @@ const SPUR_LENGTH := 2
 const _TURN := Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1)), Vector3.ZERO)
 
 
-## "forest" or "field": what a card's ground looks like.
+## "forest", "mountain" or "field": what a card's ground looks like.
 static func look(card: String) -> String:
-	return "forest" if JourneyCards.biome_of(card) == "Forest" else "field"
+	match JourneyCards.biome_of(card):
+		"Forest":
+			return "forest"
+		"Mountain":
+			return "mountain"
+	return "field"
 
 
 ## {tiles: the road in order, then a camp if asked for, then the side road, then the side ground; chain: how

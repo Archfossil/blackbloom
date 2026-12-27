@@ -3,32 +3,32 @@ class_name RoadFinds
 ## has a lure, something tall enough to see over the hedges from the road (the weenie that draws you off
 ## it), and what you find when you get there. Rewards stay small: worth the walk, never the dungeon's worth.
 
-## forest/field: how often each turns up in that look of country.
+## forest/field/mountain: how often each turns up in that look of country.
 const DATA := {
-	"herbs": {"name": "Herb patch", "lure": "a lone white tree", "words": "Hold to look over the herbs", "forest": 3, "field": 1,
+	"herbs": {"name": "Herb patch", "lure": "a lone white tree", "words": "Hold to look over the herbs", "forest": 3, "field": 1, "mountain": 1,
 		"text": "Under a pale tree, a patch of herbs worth taking: Affinity Materials, if someone knows what to pick (INT (Survival), DC 10)."},
-	"traveller": {"name": "Dead traveller", "lure": "crows circling", "words": "Hold to search the body", "forest": 2, "field": 2,
+	"traveller": {"name": "Dead traveller", "lure": "crows circling", "words": "Hold to search the body", "forest": 2, "field": 2, "mountain": 2,
 		"text": "Crows rise off a body in the grass: a traveller who never got where they were going, and their pack."},
-	"shrine": {"name": "Wayside shrine", "lure": "a standing stone", "words": "Hold to kneel at the stone", "forest": 1, "field": 3,
+	"shrine": {"name": "Wayside shrine", "lure": "a standing stone", "words": "Hold to kneel at the stone", "forest": 1, "field": 3, "mountain": 2,
 		"text": "An old stone with a niche worn into it, and a spring at its foot. A moment's rest here does everyone good."},
-	"den": {"name": "Beast den", "lure": "a dead tree", "words": "Hold to look into the den", "forest": 3, "field": 1,
+	"den": {"name": "Beast den", "lure": "a dead tree", "words": "Hold to look into the den", "forest": 3, "field": 1, "mountain": 3,
 		"text": "Bones under a dead tree, and a hole beneath its roots. Something lives in there."},
-	"hermit": {"name": "Hermit", "lure": "a curl of smoke", "words": "Hold to talk to the hermit", "forest": 1, "field": 2,
+	"hermit": {"name": "Hermit", "lure": "a curl of smoke", "words": "Hold to talk to the hermit", "forest": 1, "field": 2, "mountain": 2,
 		"text": "Someone lives out here by a small fire. They'll trade a little, or tell you what's down the road."},
-	"vantage": {"name": "Vantage rock", "lure": "a tall rock", "words": "Hold to climb the rock", "forest": 1, "field": 3,
+	"vantage": {"name": "Vantage rock", "lure": "a tall rock", "words": "Hold to climb the rock", "forest": 1, "field": 3, "mountain": 3,
 		"text": "A rock high enough to see over the country from (STR (Athletics), DC 10). Up there, you'd see what's ahead."},
-	"camp": {"name": "Abandoned camp", "lure": "a torn flag on a pole", "words": "Hold to search the camp", "forest": 2, "field": 2,
+	"camp": {"name": "Abandoned camp", "lure": "a torn flag on a pole", "words": "Hold to search the camp", "forest": 2, "field": 2, "mountain": 2,
 		"text": "Someone left in a hurry: a cold fire, a fallen tent, sacks. Maybe something worth having, maybe a snare."},
-	"ruin": {"name": "Ruin cache", "lure": "a broken tower", "words": "Hold to search the stones", "forest": 1, "field": 2,
+	"ruin": {"name": "Ruin cache", "lure": "a broken tower", "words": "Hold to search the stones", "forest": 1, "field": 2, "mountain": 2,
 		"text": "Old stones, and a gap where something was hidden. Hidden things are often trapped (PER (Awareness), DC 13)."},
 	# Encounters: something alive out there, about three draws in ten.
-	"prowlers": {"name": "Carcass", "lure": "an overturned cart", "words": "Hold to search the carcass", "forest": 3, "field": 2,
+	"prowlers": {"name": "Carcass", "lure": "an overturned cart", "words": "Hold to search the carcass", "forest": 3, "field": 2, "mountain": 2,
 		"text": "A cart on its side, and what's left of the mule that pulled it. Whatever ate it is close."},
-	"wayfarers": {"name": "Wayfarers", "lure": "a banner on a pole", "words": "Hold to hail the wayfarers", "forest": 1, "field": 2,
+	"wayfarers": {"name": "Wayfarers", "lure": "a banner on a pole", "words": "Hold to hail the wayfarers", "forest": 1, "field": 2, "mountain": 1,
 		"text": "Travellers resting off the road under a banner. They watch you come."},
-	"bandits": {"name": "Bandit camp", "lure": "a lookout platform", "words": "Hold to search the bandits' camp", "forest": 2, "field": 1,
+	"bandits": {"name": "Bandit camp", "lure": "a lookout platform", "words": "Hold to search the bandits' camp", "forest": 2, "field": 1, "mountain": 2,
 		"text": "A platform on poles, a fire pit and bedrolls: someone watches the road from here."},
-	"mound": {"name": "Grave mound", "lure": "a crooked stone", "words": "Hold to search the mound", "forest": 0, "field": 2,
+	"mound": {"name": "Grave mound", "lure": "a crooked stone", "words": "Hold to search the mound", "forest": 0, "field": 2, "mountain": 1,
 		"text": "A long low mound with a stone leaning on it. Old dead, and old dead are buried with things (PER (Investigation), DC 13)."},
 }
 ## The kinds with something alive at them, fought or talked to before they're found.
@@ -46,7 +46,7 @@ const HERMIT_SUPPLIES := 10
 const SHRINE_HEAL := 0.25         ## a share of everyone's health
 const HURT := 0.12                ## a share of health a snare, a trap or a fall takes
 const TREASURE_TENSION := 15.0    ## finds off the road are from the low end of the Treasure table
-const DEN_BEAST := {"forest": "wolf", "field": "giant_rat"}
+const DEN_BEAST := {"forest": "wolf", "field": "giant_rat", "mountain": "wolf"}
 const PROWLERS_NIGHT := 2         ## one prowler at the carcass by day, a pair at night
 const CARCASS_COIN := Vector2i(3, 15)
 const BANDITS := Vector2i(2, 3)   ## at the camp

@@ -417,7 +417,7 @@ func wake_den(index: int, hero: Fighter) -> Pack:
 	return pack
 
 
-## "forest" or "field": what this ground looks like.
+## "forest", "mountain" or "field": what this ground looks like.
 func look() -> String:
 	return Wilds.look(ground_card if ground_card != "" else card)
 
@@ -509,7 +509,7 @@ func _hedge(at: Transform3D) -> void:
 	hedge.size = Vector3(3.2, 2.6, 0.5)
 	hedge.use_collision = true
 	hedge.collision_layer = 1
-	hedge.material = load("res://materials/%s.tres" % ("thicket" if stitched() and look() == "forest" else "hedge"))
+	hedge.material = load("res://materials/%s.tres" % ({"forest": "thicket", "mountain": "redrock"}.get(look(), "hedge") if stitched() else "hedge"))
 	_region.add_child(hedge)
 	hedge.global_transform = at * Transform3D(Basis.IDENTITY, Vector3(0, 1.3, 0.25))
 	_edges.append((at * Vector3(0, 0, EDGE_IN)) * Vector3(1, 0, 1) + Vector3(0, at.origin.y, 0))
@@ -614,6 +614,24 @@ func _spawn_props() -> void:
 		"unicorn_sighting":
 			_mark("Spring", "unicorn", "Hold to go to it quietly")
 			_spawn_unicorn()
+		"loose_scree":
+			_mark("Scree", "scree", "Hold to decide how to get past the scree")
+		"narrow_pass":
+			_mark("Ledge", "ledge", "Hold to decide how to get past the ledge")
+		"razorhail":
+			_mark("Hail", "hail", "Hold to decide what to do about the hail")
+		"ogre_raiders":
+			_mark("Ogre", "ogre", "Hold to face what's by the fire")
+		"giants_toll":
+			_mark("Toll", "giant", "Hold to speak to the giant")
+		"wyvern_ledge":
+			_mark("Ledge", "wyvern", "Hold to decide what to do about the wyvern")
+		"mountain_hermitage":
+			marks.fire = _mark("Fire", "hermitage", "Hold to rest with the monks", true)
+			_folk(event_tile().node.spot("Hermitage"), [Color("8a6a3a"), Color("7a5a32"), Color("9a7a48")])
+		"pegasus_aerie":
+			_mark("Aerie", "aerie", "Hold to look up at the herd")
+			_spawn_pegasus()
 	if Run.journey and Run.journey.wrecked:
 		stow_wagon(Run.journey.wreck_card == card)
 
@@ -652,6 +670,8 @@ func _horses_out() -> void:
 		var horse := heroes[i].horse
 		if not is_instance_valid(horse):
 			continue
+		if String(Run.party[i].data.get("sheet", {}).get("mount", {}).get("name", "")) != horse.display_name:
+			continue  # let go for a pegasus at the Aerie: what became of it is nobody's business now
 		if horse.state == Fighter.State.DEAD:
 			var sheet: Dictionary = Run.party[i].data.get("sheet", {})
 			Events.say("%s is dead" % horse.display_name, Mounts.COLOR)
@@ -684,6 +704,30 @@ func _house_banner() -> void:
 
 ## The unicorn at the spring, watching: it won't fight, and it leaves if anyone strikes it.
 var unicorn: Pack
+var pegasus: Pack     ## the wild one grazing under the Pegasus Aerie
+
+
+func _spawn_pegasus() -> void:
+	if mirror or Run.journey.done.has("aerie"):
+		return
+	var ids: Array[String] = ["pegasus"]
+	pegasus = _make_pack("pegasus", ids, [event_tile().node.spot("Pegasus").origin])
+	pegasus.state = Pack.State.PACIFIED
+	for member in pegasus.members:
+		member.brain.patrol.clear()
+		member.brain.pacify()
+
+
+## Gone up the crag: won over, or kicked and fled.
+func pegasus_leaves() -> void:
+	if pegasus == null:
+		return
+	for member in pegasus.members:
+		if is_instance_valid(member) and member.is_up():
+			member.retire()
+	pegasus = null
+	if not Run.journey.done.has("aerie"):
+		Run.journey.done.append("aerie")
 
 
 func _spawn_unicorn() -> void:
@@ -816,6 +860,12 @@ func objective() -> String:
 			"lion_pride": "Lions in the long grass. Decide what to do.", "centaur_herd": "Centaurs bar the road. Meet them.",
 			"griffon_hunt": "A griffon circles the caravan. Decide what to do.", "house_patrol": "A House patrol blocks the road. Speak to them.",
 			"thing_in_the_wolfswood": "Something in the trees. Decide what to do.",
+			"loose_scree": "A slope of loose rock hangs over the road. Decide how to get past.",
+			"narrow_pass": "The road becomes a ledge. Decide how to get the wagon past.",
+			"razorhail": "Hail like knives over the pass. Decide what to do.",
+			"ogre_raiders": "Something big by a fire on the road. Face it.",
+			"giants_toll": "A giant wants a toll for the pass. Speak to it.",
+			"wyvern_ledge": "A wyvern nests above the road. Decide what to do.",
 			"the_grove": "Rest at the fire, or take the road on."}.get(card, "")
 	if stitched() and wagon and not wagon_gone() and not wagon.at_end():
 		return "Walk with the wagon to the far end of the road."
@@ -825,7 +875,7 @@ func objective() -> String:
 ## The cards whose place the wagon can't pass until you've chosen how.
 const BLOCKING: Array[String] = ["rutted_road", "deadfall", "wolf_pack", "webbed_hollow", "tangled_trails", "collectors",
 	"swollen_ford", "bandit_ambush", "bloom_seep", "gatestorm", "toll_bridge", "lion_pride", "centaur_herd", "griffon_hunt",
-	"house_patrol", "thing_in_the_wolfswood"]
+	"house_patrol", "thing_in_the_wolfswood", "loose_scree", "narrow_pass", "razorhail", "ogre_raiders", "giants_toll", "wyvern_ledge"]
 
 
 ## Whether the wagon has to wait for a choice before going on.

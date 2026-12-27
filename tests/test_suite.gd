@@ -35,6 +35,7 @@ const PARTS := {
 	"cards2": ["_test_beast_cards", "_test_wood_cards"],
 	"quarters": ["_test_standing", "_test_temple_and_favours"],
 	"city": ["_test_city_districts", "_test_city_terms", "_test_arena_bout"],
+	"mountain": ["_test_mountain_rules", "_test_mountain_cards"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -12188,6 +12189,197 @@ func _test_lifestyles() -> void:
 		if c is DiceTray:
 			c.free()
 	main.free()
+
+
+# --- The Goathorns: the Mountain road ---
+
+const MOUNTAIN_CARDS := {"loose_scree": "Scree", "narrow_pass": "Ledge", "razorhail": "Hail", "ogre_raiders": "Ogre", "giants_toll": "Toll",
+	"wyvern_ledge": "Ledge", "mountain_hermitage": "Fire", "pegasus_aerie": "Aerie"}
+
+
+func _test_mountain_rules() -> void:
+	section("the Mountain road: its deck, its look, its places and its foes")
+	check(JourneyCards.biome("Mountain").size() == 8 and MOUNTAIN_CARDS.keys().all(func(id: String) -> bool: return JourneyCards.DATA[id].biome == "Mountain"),
+		"eight Mountain cards")
+	var fine := true
+	for s in 40:
+		for contract: String in ["climb", "workings"]:
+			var r := RandomNumberGenerator.new()
+			r.seed = s
+			var deck := JourneyCards.deal(contract, r)
+			fine = fine and deck.size() == JourneyCards.LENGTH[contract] and deck.all(func(id: String) -> bool:
+				return JourneyCards.DATA[id].biome == "Mountain" or JourneyCards.DATA[id].has("mountain_tile"))
+	check(fine, "a Mountain road deals Mountain cards, and only the Road Cards with a place up there")
+	var missing: Array[String] = []
+	for id: String in JourneyCards.road_cards("Mountain") + JourneyCards.biome("Mountain"):
+		var mark: String = MOUNTAIN_CARDS.get(id, {"fellow_travellers": "Cart", "rutted_road": "Ruts", "bandit_ambush": "Ambush", "house_patrol": "Patrol"}.get(id, ""))
+		var path: String = JourneyLevel.TILES + JourneyCards.tile_for(id, "mountain") + ".tscn"
+		var found := false
+		if ResourceLoader.exists(path):
+			var state := (load(path) as PackedScene).get_state()
+			for k in state.get_node_count():
+				found = found or (state.get_node_name(k) == mark and state.get_node_type(k) == "Marker3D")
+		if not found:
+			missing.append(id)
+	check(missing.is_empty(), "every card up there has its place and its mark (%s)" % ", ".join(missing))
+	var pieces: Array[String] = []
+	pieces.append_array(Wilds.ROAD_PIECES)
+	pieces.append_array(Wilds.SIDE_PIECES)
+	check(pieces.all(func(p: String) -> bool: return ResourceLoader.exists(Wilds.FOLDER + "mountain_%s.tscn" % p))
+		and ResourceLoader.exists(JourneyLevel.TILES + "mountain_camp.tscn"), "the whole wild kit in red rock, and a camp")
+	check(RoadFinds.DATA.values().all(func(d: Dictionary) -> bool: return d.has("mountain")) and RoadFinds.DEN_BEAST.has("mountain"), "things off the road up there")
+	Run.start_party(HeroKits.companions(), 5, "workings")
+	Run.journey = Journey.out_to("workings", 5)
+	check(Wilds.look("loose_scree") == "mountain" and Wilds.look("bandit_ambush") == "mountain" and JourneyCards.tile_for("bandit_ambush", "mountain") == "ambush_mountain",
+		"out to the Deep Workings, it's all mountain")
+	check(Run.journey.forks() and Run.journey.side_paths().all(func(id: String) -> bool: return JourneyCards.DATA[id].biome == "Mountain"), "with Mountain side paths")
+	check(Wilds.plan(7, JourneyLevel.TILES + "scree.tscn", "mountain").tiles.size() >= Wilds.LENGTH.x, "a Mountain card's ground stitches")
+	Run.journey = Journey.between("barrow", "workings", 5)
+	check(Run.journey.contract == "climb" and JourneyCards.HOUSE.climb == "Carmesi" and Run.journey.deck.size() == JourneyCards.LENGTH.climb, "the road up to the Silver City climbs, through House Carmesi's mountains")
+	Run.journey = Journey.between("barrow", "fernhollow", 5)
+	check(Run.journey.contract == "between", "the road between the lowland towns doesn't")
+	Run.journey = null
+	var ogre := Enemies.data("ogre")
+	check(ogre.hp > Enemies.data("orc_captain").hp and Weapons.DATA[ogre.weapon].has("ranged") and ogre.get("hurls", false), "an ogre: big, a club, and rocks to throw")
+	check(Enemies.data("giant").hp > Enemies.data("troll").hp and Enemies.data("troll").hp > ogre.hp, "a giant outweighs a troll, a troll an ogre")
+	check(Enemies.data("wyvern").get("flies", false) and ResourceLoader.exists("res://models/wyvern.glb") and ResourceLoader.exists("res://models/pegasus.glb"), "a wyvern flies; both new beasts have models")
+	check(Mounts.KINDS.has("pegasus") and not "pegasus" in Mounts.for_sale(), "a pegasus is a mount, and no stable sells one")
+	check(Mounts.data_for({"kind": "pegasus", "name": "Gale"}).look.body == Enemies.data("pegasus").look.body, "and it's always white")
+
+
+func _mountain_main() -> Node:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("workings")
+	main.begin_with(HeroKits.companions()[0], 33, false)
+	await ticks(2)
+	Run.journey.time = Journey.Hour.DAY
+	return main
+
+
+func _test_mountain_cards() -> void:
+	section("the Mountain cards")
+	var main: Node = await _mountain_main()
+	var j := Run.journey
+	var level := await _road_card(main, "loose_scree")
+	check(level.blocked() and level.marks.has("scree") and level.look() == "mountain", "Loose Scree: in the way, on red rock")
+	j.mobility = -100
+	var armor := j.armor
+	var crew := j.crew
+	var hurt := level.heroes.map(func(h: Fighter) -> float: return h.hp)
+	main._rush_scree()
+	check(j.armor == armor - 2 and j.crew == crew - 1 and not level.blocked() and level.heroes.all(func(h: Fighter) -> bool: return h.hp >= 1.0),
+		"rushed and failed: Damage 2, a crewman under it, and nobody killed")
+	main.resume()
+
+	level = await _road_card(main, "narrow_pass")
+	Run.wagon.append({"name": "A silver goblet", "type": "Heirlooms", "quality": "Low"})
+	var mobility := j.mobility
+	var watch := Run.watch
+	main._take_ledge()
+	check(j.mobility == mobility - 1 and Run.wagon.is_empty() and Run.watch == watch + 1 and not level.blocked(), "the ledge, failed: a horse and the load over the edge, and the long way anyway")
+	main.resume()
+	j.mobility = 5
+	Run.climbing_gear = true
+	check(Journey.out_to("workings", 9).climbing, "Climbing Gear rides with every wagon after it's bought")
+	Run.climbing_gear = false
+
+	level = await _road_card(main, "razorhail")
+	j.mobility = -100
+	main._cross_hail()
+	check(level.heroes.all(func(h: Fighter) -> bool: return not h.is_up() or h.has_effect("bleed")) and not level.blocked(), "Razorhail crossed and failed: everyone bleeds")
+	main.resume()
+	j.mobility = 5
+
+	level = await _road_card(main, "ogre_raiders")
+	j.profile = 30
+	main._ogre()
+	main.resume()
+	check(j.done.has("troll") and level.blocked(), "Ogre Raiders on a loud road: a troll came instead")
+	main._fight_threat(false)
+	check(level.threat.members.size() == 1 and level.threat.members[0].id == "troll", "and that's what you fight")
+	j.profile = 2
+	level = await _road_card(main, "ogre_raiders")
+	j.done.append("hailed")
+	j.armor = -100
+	j.supplies = 100
+	main._defend_wagon()
+	check(j.supplies == 100 - JourneyCards.OGRE_BRIBE, "defended and failed: it makes off with the food")
+	main.resume()
+	j.armor = 5
+	level = await _road_card(main, "ogre_raiders")
+	main._fight_threat(false)
+	var ogre: Fighter = level.threat.members[0]
+	var hero: Fighter = level.heroes[0]
+	ogre.global_position = hero.global_position + Vector3(0, 0, 12)
+	(ogre.brain as EnemyBrain)._hurl(hero, 0.1)
+	check(ogre.ranged_mode, "an ogre throws rocks at anyone far off")
+	ogre.global_position = hero.global_position + Vector3(0, 0, 2)
+	check(not (ogre.brain as EnemyBrain)._hurl(hero, 0.1) and not ogre.ranged_mode, "and clubs anyone close")
+	main.resume()
+
+	level = await _road_card(main, "giants_toll")
+	Run.wagon.append({"name": "A cask of salt", "type": "Luxuries", "quality": "Low", "kind": "treasure"})
+	main._giants_toll()
+	await ticks(1)
+	var labels: Array = main._pause_menu.buttons.map(func(e: Array) -> String: return e[0])
+	check(labels.has("Give it A cask of salt"), "Giant's Toll: a Luxury will do")
+	main._pause_menu.buttons[labels.find("Give it A cask of salt")][1].call()
+	check(Run.wagon.is_empty() and not level.blocked(), "and it lets you by")
+	main.resume()
+	level = await _road_card(main, "giants_toll")
+	j.profile = 30
+	main._talk_to_giant()
+	main.resume()
+	j.armor = -100
+	armor = j.armor
+	main._defend_wagon()
+	check(j.armor == armor - JourneyCards.GIANT_DAMAGE, "angered and defended badly: Damage 3")
+	main.resume()
+	j.armor = 5
+	j.profile = 2
+
+	level = await _road_card(main, "wyvern_ledge")
+	main._fight_threat(false)
+	check(level.threat.members[0].id == "wyvern" and Wings.flies(level.threat.members[0]), "Wyvern's Ledge: a wyvern, on the wing")
+	main.resume()
+	j.time = Journey.Hour.TWILIGHT
+	level = await _road_card(main, "wyvern_ledge")
+	main._wyvern()
+	await ticks(1)
+	labels = main._pause_menu.buttons.map(func(e: Array) -> String: return e[0])
+	check(labels.any(func(l: String) -> bool: return l.contains("leads the wagon past")), "at twilight it's out hunting: sneak past")
+	main.resume()
+	j.time = Journey.Hour.DAY
+
+	level = await _road_card(main, "mountain_hermitage")
+	check(not level.blocked() and level.marks.has("fire"), "the Hermitage: a fire to rest at")
+	j.supplies = 60
+	j.profile = 4
+	main._hermitage_rest = true
+	main._sleep()
+	check(j.supplies == 60 and j.profile == 2, "the monks feed you, and the road goes quiet: Profile -2")
+	main.resume()
+
+	level = await _road_card(main, "pegasus_aerie")
+	check(level.pegasus != null and level.pegasus.members[0].id == "pegasus", "the Aerie: a pegasus grazing under the crag")
+	j.helped = true  # advantage against the disadvantage: a plain roll
+	var old_seed := j.rng.seed
+	var won := false
+	for attempt in 30:
+		j.done.erase("aerie")
+		if level.pegasus == null:
+			level._spawn_pegasus()
+		j.rng.seed = old_seed + attempt
+		main._win_pegasus(0)
+		main.resume()
+		if Run.party[0].data.sheet.get("mount", {}).get("kind", "") == "pegasus":
+			won = true
+			break
+	check(won and level.pegasus == null and j.done.has("aerie"), "won over: a pegasus to ride from now on")
+	main.free()
+	Run.start("warrior", 5)
 
 
 func _quarters_main(contract: String) -> Node:

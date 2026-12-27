@@ -1,7 +1,8 @@
 class_name JourneyCards
 ## Overworld cards from the wiki's biome pages, and how a contract's deck is dealt from them. Each card is
 ## one 8-hour leg of road, and a small 3D area to walk through (tile: scenes/tiles/road/<tile>.tscn).
-## A Road Card turns up in any biome, so it has a place in each look (forest_tile: in the woods).
+## A Road Card turns up in any biome, so it has a place in each look (forest_tile: in the woods,
+## mountain_tile: up in the Goathorns). Only Road Cards with a mountain_tile turn up on a Mountain road.
 ## Only the cards here are playable so far.
 
 const SUIT_COLOR := {"Threat": Color("c2452d"), "Hazard": Color("d0a040"), "Wayfarer": Color("6fa8d0"), "Wonder": Color("9fc08a")}
@@ -11,9 +12,11 @@ const DATA := {
 		"text": "A standing stone at a crossroads, carved with the marks of every caravan that passed.",
 		"how": "Read the marks (INT Knowledge) to see the next two cards and choose their order."},
 	"fellow_travellers": {"name": "Fellow Travellers", "suit": "Wayfarer", "rank": 1, "biome": "Road", "tile": "travellers", "forest_tile": "travellers_forest",
+		"mountain_tile": "travellers_mountain",
 		"text": "A family of tinkers with a painted cart, heading the same way.",
 		"how": "Pass them by, or stop and talk. Friendly travellers share the road and trade."},
 	"rutted_road": {"name": "Rutted Road", "suit": "Hazard", "rank": 2, "biome": "Road", "tile": "rutted_road", "forest_tile": "rutted_road_forest",
+		"mountain_tile": "rutted_road_mountain",
 		"text": "The road ahead is washed out, with ruts as deep as a wagon wheel.",
 		"how": "Go slow and lose eight hours, or push on and risk an axle."},
 	# --- The Wolfswood ---
@@ -72,6 +75,7 @@ const DATA := {
 		"how": "Go to it quietly. If it's friendly, it heals one of you and lifts every disease and curse."},
 	# --- Road Cards: any biome ---
 	"bandit_ambush": {"name": "Bandit Ambush", "suit": "Threat", "rank": 3, "biome": "Road", "tile": "ambush", "forest_tile": "ambush_forest",
+		"mountain_tile": "ambush_mountain",
 		"text": "A tree across the road, and figures stepping out from behind it.",
 		"how": "They roll their mood first: wary, they'll take a toll. Otherwise fight, defend the wagon, or run."},
 	"bloom_seep": {"name": "Bloom Seep", "suit": "Hazard", "rank": 5, "biome": "Road", "tile": "seep", "forest_tile": "seep_forest",
@@ -81,23 +85,50 @@ const DATA := {
 		"text": "On the horizon the sky splits, and something else's weather pours through, heading your way.",
 		"how": "Take shelter and lose eight hours, race it (Mobility), or chase it for what it leaves behind."},
 	"house_patrol": {"name": "House Patrol", "suit": "Wayfarer", "rank": 4, "biome": "Road", "tile": "patrol", "forest_tile": "patrol_forest",
+		"mountain_tile": "patrol_mountain",
 		"text": "Riders in House colours, wanting to see your papers.",
 		"how": "Their mood decides: waved through, a toll or a search, or an arrest. Fighting them makes that House an enemy."},
 	"toll_bridge": {"name": "Toll Bridge", "suit": "Wayfarer", "rank": 2, "biome": "Road", "tile": "bridge", "forest_tile": "bridge_forest",
 		"text": "The only bridge for miles, and a man in a chair in the middle of it.",
 		"how": "Pay 10 coin for the wagon, or ford the river below (Mobility) and risk the Camp Supplies."},
+	# --- The Goathorns: the Mountain road ---
+	"loose_scree": {"name": "Loose Scree", "suit": "Hazard", "rank": 5, "biome": "Mountain", "tile": "scree",
+		"text": "Above the road, a whole slope of broken red rock, shifting and ticking in the sun.",
+		"how": "Creep under it one at a time (Stuck), or rush past (Mobility). If it comes down, everyone dodges or is crushed."},
+	"narrow_pass": {"name": "The Narrow Pass", "suit": "Hazard", "rank": 4, "biome": "Mountain", "tile": "ledge",
+		"text": "The road shrinks to a shelf of rock hardly wider than the wagon, and a long drop beside it.",
+		"how": "Go the long way round (Stuck), or take the ledge (Mobility, with advantage for Climbing Gear) and risk cargo and a horse."},
+	"razorhail": {"name": "Razorhail", "suit": "Hazard", "rank": 6, "biome": "Mountain", "tile": "razorhail",
+		"text": "Bruise-coloured cloud sits in the next pass, and what falls out of it cuts.",
+		"how": "Wait for it to move on (Stuck), or cross (Mobility). Caught in it, everyone is cut and bleeds."},
+	"ogre_raiders": {"name": "Ogre Raiders", "suit": "Threat", "rank": 4, "biome": "Mountain", "tile": "ogre_camp",
+		"text": "Goat bones by the road, cracked for the marrow. Something big has been eating well.",
+		"how": "An ogre (a troll, if the Profile is high). It may take Camp Supplies and go. Otherwise fight, defend the wagon, or run."},
+	"giants_toll": {"name": "Giant's Toll", "suit": "Wayfarer", "rank": 6, "biome": "Mountain", "tile": "giants_toll",
+		"text": "A boulder across the pass, and someone the size of a house sitting on it.",
+		"how": "The giant owns the pass: pay its toll in coin or a Luxury, or try its mood. Angry, it throws rocks."},
+	"wyvern_ledge": {"name": "Wyvern's Ledge", "suit": "Threat", "rank": 6, "biome": "Mountain", "tile": "wyvern_ledge",
+		"text": "Bones on the rocks under a cliff, and a nest of them on a ledge high above.",
+		"how": "A wyvern. Fight it as it dives, defend the wagon, or run. At twilight it's out hunting: sneak past."},
+	"mountain_hermitage": {"name": "Mountain Hermitage", "suit": "Wonder", "rank": 2, "biome": "Mountain", "tile": "hermitage",
+		"text": "A monastery cut into the cliff, and a bell ringing somewhere inside it.",
+		"how": "The monks give you a night's rest and quiet the road: Profile -2. Rested, one of you can retrain a Talent with them."},
+	"pegasus_aerie": {"name": "Pegasus Aerie", "suit": "Wonder", "rank": 5, "biome": "Mountain", "tile": "aerie",
+		"text": "White wings on the peak above the road.",
+		"how": "One of you can climb up and try to win one over (INT (Animal Handling), at disadvantage). It takes eight hours, and a failure is a kick."},
 }
 
 ## A night's camp off the road. Not a card: it takes the place of one. Its tile is the road's own.
 const CAMP := {"name": "Abeyance", "tile": "camp",
 	"text": "Pull the wagon off the road, eat, rest, and hope nothing finds the fire."}
-const CAMP_TILE := {"fernhollow": "forest_camp"}
+const CAMP_TILE := {"fernhollow": "forest_camp", "climb": "mountain_camp", "workings": "mountain_camp"}
 ## What finds a camp in the night, by contract.
-const RAIDERS := {"fernhollow": ["wolf", "wolf", "wolf"]}
+const RAIDERS := {"fernhollow": ["wolf", "wolf", "wolf"], "climb": ["orc_raider", "orc_raider"], "workings": ["orc_raider", "orc_raider"]}
 
 ## Each contract's road: the biome it crosses and how many cards long it is. "between": the road between the towns.
-const BIOME := {"barrow": "Grasslands", "fernhollow": "Forest", "between": "Grasslands", "workings": "Grasslands"}
-const LENGTH := {"barrow": 3, "fernhollow": 4, "between": 3, "workings": 3}
+## "climb": a road between the towns that goes up to the Silver City, in the Goathorns.
+const BIOME := {"barrow": "Grasslands", "fernhollow": "Forest", "between": "Grasslands", "climb": "Mountain", "workings": "Mountain"}
+const LENGTH := {"barrow": 3, "fernhollow": 4, "between": 3, "climb": 4, "workings": 3}
 ## About a third of a deck is Road Cards, the rest the biome's (the wiki's two-thirds and one-third).
 const ROAD_SHARE := 1.0 / 3.0
 ## Market Town: what's for sale, and what a hand costs.
@@ -125,8 +156,24 @@ const PATROL_TOLL := 25
 const PATROL_FINE := 50          ## to have an arrest dropped
 const THING := ["werewolf", "wolf", "wolf"]
 const THING_CREW := 2            ## lost when it gets to the wagon
+const SCREE_DC := 15             ## each hero's DEX save when the scree comes down
+const SCREE_DIE := 10            ## 3d10 Crush to each who fails
+const SCREE_DICE := 3
+const LEDGE_CARGO := 2           ## over the edge with a horse, on a failed ledge
+const HAIL_DIE := 8              ## 2d8 Slash to each hero caught in the Razorhail, and Bleeding
+const HAIL_DICE := 2
+const HAIL_BLEED := 6.0          ## seconds of Bleeding
+const OGRE_BRIBE := 40           ## Camp Supplies a wary ogre goes away with; lost to it if it reaches the wagon
+const TROLL_AT := 8              ## Profile at which the raider is a troll
+const GIANT_TOLL := 100          ## coin, or a Luxury
+const GIANT_DIE := 8
+const GIANT_DAMAGE := 3          ## Armor lost when its rocks get through
+const KICK_DIE := 8              ## 2d8 Crush: a pegasus kick
+const KICK_DICE := 2
+const HERMITAGE_QUIET := 2       ## Profile lowered at the Hermitage
+const CLIMBING_GEAR := 25        ## coin, at an outfitter: advantage on the Narrow Pass
 ## Who holds each road (the wiki's Great Houses): their soldiers patrol it.
-const HOUSE := {"barrow": "Oakenhart", "between": "Oakenhart", "fernhollow": "Umber", "workings": "Carmesi"}
+const HOUSE := {"barrow": "Oakenhart", "between": "Oakenhart", "fernhollow": "Umber", "climb": "Carmesi", "workings": "Carmesi"}
 const HOUSE_COLOURS := {"Oakenhart": [Color("3a5a2a"), Color("d8c070")], "Umber": [Color("4a3424"), Color("9a2a22")],
 	"Carmesi": [Color("a8322c"), Color("e8c45a")]}
 ## Bloom-touched spoils a unicorn won't come near.
@@ -137,8 +184,9 @@ const BLOOM_AFFINITIES: Array[String] = ["Void", "Umbra"]
 static func deal(contract: String, rng: RandomNumberGenerator) -> Array[String]:
 	var length: int = LENGTH.get(contract, 3)
 	var roads := roundi(length * ROAD_SHARE)
-	var road_pool := biome("Road")
-	var land_pool := biome(BIOME.get(contract, "Grasslands"))
+	var land := String(BIOME.get(contract, "Grasslands"))
+	var road_pool := road_cards(land)
+	var land_pool := biome(land)
 	var out: Array[String] = []
 	for k in length:
 		var pool := road_pool if k < roads else land_pool
@@ -168,7 +216,17 @@ static func biome_of(id: String, contract := "") -> String:
 ## The card's place, in the look of the country it's in.
 static func tile_for(id: String, look: String) -> String:
 	var data: Dictionary = DATA[id]
+	if look == "mountain":
+		return String(data.get("mountain_tile", data.tile))
 	return String(data.get("forest_tile", data.tile)) if look == "forest" else String(data.tile)
+
+
+## The Road Cards that can turn up in a biome: up a mountain, only those with a place up there.
+static func road_cards(land: String) -> Array[String]:
+	var out := biome("Road")
+	if land == "Mountain":
+		out.assign(out.filter(func(id: String) -> bool: return DATA[id].has("mountain_tile")))
+	return out
 
 
 static func dc(id: String) -> int:

@@ -1050,13 +1050,25 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - **The fence** in the Undercity buys any Treasure at the Reduced Price, even what every hall refuses. It still waits for the client's claim to be settled.
 - A City takes ventures and loads up to 200.
 
+## Rulings (2026-12-26, the Mountain road, Quarters phase 2, batch b)
+
+- **The Mountain road.** The road out to the Deep Workings, and any road between the towns with the Silver City at one end ("the climb", 4 cards), cross the Goathorns: red rock, crags, boulders and the odd pine. House Carmesi holds them, so its colours are on a House Patrol up there. Only the Road Cards with a mountain place turn up (Fellow Travellers, Rutted Road, Bandit Ambush, House Patrol); the river and the shrine stay in the lowlands. Horses can't graze. Orcs raid a mountain camp.
+- **Loose Scree** (Hazard 5): creep under (Stuck), or rush past (Mobility). Failing: each hero DEX (Acrobatics) DC 15 or 3d10 Crush, the Caravan Damage 2 and a crewman. Road harm hurts but never kills (it leaves a hero at 1).
+- **The Narrow Pass** (Hazard 4): the long way (Stuck), or the ledge (Mobility, advantage with Climbing Gear). Failing: 2 pieces of the load and a horse (Mobility -1), and Stuck anyway. **Climbing Gear** is new: 25 coin at an outfitter, once a run, and every wagon after carries it.
+- **Razorhail** (Hazard 6): wait (Stuck), or cross (Mobility). Failing: each hero 2d8 Slash and Bleeding (6 seconds of it, on the road), the Caravan Damage 1.
+- **Ogre Raiders** (Threat 4): its mood first (d6 + Profile): friendly it lets you by, wary it takes 40 Camp Supplies to go. Then fight, defend (failing: 40 Camp Supplies gone, no crew), or run. At Profile 8 or more it's a troll. Ogres and giants throw rocks at anyone further off than 7 m and club anyone nearer.
+- **Giant's Toll** (Wayfarer 6): 100 coin or a Luxury, or its mood (d8 + Profile). Only hostile throws rocks: fight, or defend (failing: Damage 3). No running past a giant on its own pass.
+- **Wyvern's Ledge** (Threat 6): a wyvern that circles and dives like the griffon. Defend failing: a crewman carried off. At twilight it's out hunting: one hero leads the wagon past with DEX (Stealth); failing, it's back and you fight.
+- **Mountain Hermitage** (Wonder 2): the night's camp, free (no Camp Supplies), safe, and the Profile 2 lower, past the Caravan's floor. In the morning anyone can retrain a Talent with the monks, even one who swapped that night.
+- **Pegasus Aerie** (Wonder 5): one hero tries INT (Animal Handling) at disadvantage against 15, Stuck either way. Won, the pegasus is their mount in place of any horse (it's white, faster, never panics; no stable sells one). Failing: a kick, 2d8 Crush, and the herd is gone.
+
 ## Not in yet
 
 - Elite sections that need a monster not in the game yet.
 - Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class) and Hybrid Class (with levels past 5). Elite weapons (none written yet). Enchanted ammunition.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. A fourth White or Red cantrip. Diseases other than Rat Fever.
 - Alchemy: Crafting and Enchantments with materials, the Alchemy lifestyle, Cultivate Ingredients, the Herbalist crew post, blade poisons.
-- Mounts: saddles and other gear, mounted foes, flying mounts, Equine Shifter or centaur riders, and horses in dungeons (left out on purpose).
+- Mounts: saddles and other gear, mounted foes, flying on a pegasus (it's a fast horse for now), Equine Shifter or centaur riders, and horses in dungeons (left out on purpose).
 - Rituals: Disenchant Magic Item (no magic items yet), finding ritual books as treasure, and copying rituals into books or onto scrolls. The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose). The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
 - Town: Quarters between Terms, Promotions at Work, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Standing lost for working against a Faction other than its own job, a named faith for the Temple, Crafting on a favour, and owning a wagon (Holdings). The Quarters roadmap: a city in the Goathorns with its Districts (phase 2), Holdings (3), the Estate (4), Legacy (5). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling.

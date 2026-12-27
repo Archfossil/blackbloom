@@ -239,6 +239,45 @@ const DATA := {
 		"light": {"damage": 20.0, "windup": 0.85, "recover": 0.8, "stamina": 10.0},
 		"heavy": {"damage": 34.0, "windup": 1.3, "recover": 1.05, "stamina": 18.0},
 	},
+	# --- The Goathorns ---
+	# An ogre's or a giant's club, and the rocks it hurls at anyone out of reach (EnemyBrain._hurl).
+	"ogre_club": {
+		"name": "Greatclub", "reach": 3.0, "side_space": 1.6, "low": "sweep", "block_cost": 0.8, "type": "Crush",
+		"light": {"damage": 22.0, "windup": 0.8, "recover": 0.75, "stamina": 15.0},
+		"heavy": {"damage": 46.0, "windup": 1.25, "recover": 1.0, "stamina": 30.0},
+		"ranged": {
+			"label": "Hurl Rock", "range": 22.0, "speed": 18.0, "noise": 6.0, "blockable": true,
+			"light": {"damage": 16.0, "windup": 1.1, "recover": 0.8, "stamina": 12.0},
+			"heavy": {"damage": 30.0, "windup": 1.5, "recover": 1.0, "stamina": 22.0},
+			"dirs": {
+				Dir.TOP: {"name": "Hurled rock", "type": "Crush", "color": Color("8a4a34"), "stagger": 0.5},
+				Dir.RIGHT: {"name": "Hurled rock", "type": "Crush", "color": Color("8a4a34")},
+				Dir.LOW: {"name": "Rolled rock", "type": "Crush", "color": Color("8a4a34"), "effects": {"slowed": 2.5}},
+				Dir.LEFT: {"name": "Hurled rock", "type": "Crush", "color": Color("8a4a34")},
+			},
+		},
+	},
+	"giant_club": {
+		"name": "Giant's Club", "reach": 3.8, "side_space": 2.0, "low": "sweep", "block_cost": 0.6, "type": "Crush",
+		"light": {"damage": 24.0, "windup": 0.95, "recover": 0.85, "stamina": 15.0},
+		"heavy": {"damage": 50.0, "windup": 1.4, "recover": 1.1, "stamina": 30.0},
+		"ranged": {
+			"label": "Hurl Boulder", "range": 28.0, "speed": 16.0, "noise": 8.0, "blockable": true,
+			"light": {"damage": 18.0, "windup": 1.3, "recover": 0.9, "stamina": 12.0},
+			"heavy": {"damage": 34.0, "windup": 1.8, "recover": 1.1, "stamina": 22.0},
+			"dirs": {
+				Dir.TOP: {"name": "Hurled boulder", "type": "Crush", "color": Color("8a3e2a"), "stagger": 0.6},
+				Dir.RIGHT: {"name": "Hurled boulder", "type": "Crush", "color": Color("8a3e2a")},
+				Dir.LOW: {"name": "Rolled boulder", "type": "Crush", "color": Color("8a3e2a"), "effects": {"slowed": 3.0}},
+				Dir.LEFT: {"name": "Hurled boulder", "type": "Crush", "color": Color("8a3e2a")},
+			},
+		},
+	},
+	"wyvern_sting": {
+		"name": "Stinger", "reach": 2.8, "side_space": 0.8, "low": "thrust", "block_cost": 1.2, "type": "Pierce",
+		"light": {"damage": 16.0, "windup": 0.5, "recover": 0.5, "stamina": 9.0},
+		"heavy": {"damage": 28.0, "windup": 0.85, "recover": 0.75, "stamina": 16.0},
+	},
 	"ghoul_claws": {
 		"name": "Claws", "reach": 1.9, "side_space": 0.5, "low": "thrust", "block_cost": 1.2,
 		"light": {"damage": 14.0, "windup": 0.46, "recover": 0.45, "stamina": 9.0},

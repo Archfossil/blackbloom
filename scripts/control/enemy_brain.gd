@@ -18,6 +18,7 @@ const CHARGE_RANGE := Vector2(3.5, 9.0)
 const KEEP_AWAY := 2.5
 const BACK_OFF_MOST := 1.5        ## ...for this many seconds, then draws its knife until there's room again
 const ROOM_AGAIN := 4.0
+const HURL_FROM := 7.0     ## a hurler throws at anyone further off than this, and clubs anyone nearer
 
 var pack: Pack
 var mood := Mood.IDLE
@@ -406,6 +407,8 @@ func _combat(delta: float) -> void:
 		if fighter.data.get("keeps_distance", false) and fighter.can_shoot():
 			_keep_distance(foe, delta)
 			return
+		if fighter.data.get("hurls", false) and fighter.can_shoot() and _hurl(foe, delta):
+			return
 		fight(foe, delta)
 		_charge(foe, delta)
 		return
@@ -449,6 +452,16 @@ func _finish_the_fallen(delta: float) -> bool:
 
 
 ## Keeps Its Distance: shoot from afar, step back from anyone who closes, and draw the knife if they stay close.
+## An ogre or a giant: rocks at anyone out of reach, the club for anyone close. True if it threw.
+func _hurl(foe: Fighter, delta: float) -> bool:
+	if fighter.state == Fighter.State.FREE:
+		fighter.ranged_mode = fighter.flat_distance(foe) > HURL_FROM
+	if not fighter.ranged_mode:
+		return false
+	fight_at_range(foe, delta)
+	return true
+
+
 func _keep_distance(foe: Fighter, delta: float) -> void:
 	var gap := fighter.flat_distance(foe)
 	if fighter.state == Fighter.State.FREE:

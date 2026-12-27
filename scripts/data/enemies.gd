@@ -17,6 +17,9 @@ class_name Enemies
 ## cost = how much of a pack's threat budget it uses. band = how many bodies that buys.
 ## upgrade = the wiki's Elite section for any of its kind, met while Tension is at least `at` (the tabletop's Tension N+
 ## at N x 10): `hp` more tabletop health and `adds` to the entry. See data(). Not the `elite` of a pack's leader.
+## hurls = rocks at anyone out of reach (EnemyBrain._hurl), the club close up.
+## blunted = a share of its tabletop damage: a level 5 or 6 monster on the road would take a hero from full in one
+## heavy, and a heavy is a single blow here, not a round's worth (balance).
 ## reassembles, corrodes, keeps_distance, volley = see NodeLevel._reassemble, MonsterMoves.corrode, EnemyBrain._keep_distance,
 ## Pack._volley. raises_only = a leader's +1 ATK goes only to these.
 
@@ -181,6 +184,38 @@ const DATA := {
 		"dirs": [1.0, 1.0, 1.0, 1.0], "courage": 1.0,
 		"look": {"form": "horse", "model": "unicorn", "body": Color("eeeae2"), "skin": Color("c8c8d8"), "scale": 1.0, "eyes": Color("4a5a8a")},
 	},
+	# --- The Goathorns ---
+	"ogre": {
+		"monster": "Ogre", "attack": "Greatclub", "race": "ogre", "stamina": 150.0, "speed": 0.9, "weapon": "ogre_club",
+		"block": 0.15, "parry": 0.0, "react": 0.32, "heavy": 0.5, "rest": [1.0, 2.0], "cost": 4, "noise": 1.2,
+		"dirs": [1.4, 1.0, 0.8, 1.0], "courage": 1.0, "heavy_stagger": 1.0, "hurls": true,
+		"look": {"body": Color("5a4630"), "trim": Color("7a5a3e"), "skin": Color("8a7a62"), "scale": 1.7, "bulk": 1.8, "helm": false, "eyes": Color("e0a040")},
+	},
+	"troll": {
+		"monster": "Troll", "attack": "Claws", "race": "troll", "stamina": 170.0, "speed": 1.0, "weapon": "ghoul_claws",
+		"block": 0.0, "parry": 0.0, "react": 0.28, "heavy": 0.45, "rest": [0.8, 1.6], "cost": 5, "noise": 1.0,
+		"dirs": [1.2, 1.2, 1.0, 1.2], "courage": 1.0, "heavy_stagger": 0.8, "blunted": 0.6,
+		"look": {"body": Color("3a4a38"), "trim": Color("4a3a2a"), "skin": Color("5a7058"), "scale": 1.8, "bulk": 1.35, "helm": false, "eyes": Color("d8e040")},
+	},
+	"giant": {
+		"name": "Giant", "monster": "Giant", "attack": "Greatclub", "race": "giant", "stamina": 220.0, "speed": 0.85, "weapon": "giant_club",
+		"block": 0.25, "parry": 0.05, "react": 0.3, "heavy": 0.5, "rest": [1.1, 2.0], "cost": 6, "noise": 1.5,
+		"dirs": [1.4, 1.0, 1.0, 1.0], "courage": 1.0, "heavy_stagger": 1.4, "hurls": true, "blunted": 0.52,
+		"look": {"body": Color("6a4a32"), "trim": Color("a8322c"), "skin": Color("b0805e"), "scale": 2.3, "bulk": 1.5, "helm": false, "eyes": Color("2a1e18")},
+	},
+	"wyvern": {
+		"monster": "Wyvern", "attack": "Stinger", "race": "wyvern", "stamina": 180.0, "speed": 1.1, "weapon": "wyvern_sting",
+		"block": 0.0, "parry": 0.0, "react": 0.24, "heavy": 0.5, "rest": [0.8, 1.6], "cost": 5, "noise": 0.9,
+		"dirs": [1.3, 1.0, 1.0, 1.0], "courage": 1.0, "flies": true, "blunted": 0.8,
+		"look": {"form": "beast", "model": "wyvern", "body": Color("5a4a3a"), "skin": Color("8a3a2a"), "scale": 1.0, "eyes": Color("e8c040")},
+	},
+	# A Pegasus: met wild at the Aerie, and won over there, a hero's mount (Mounts). Never a foe.
+	"pegasus": {
+		"name": "Pegasus", "monster": "Pegasus", "attack": "Hooves", "race": "horse", "stamina": 240.0, "speed": 1.15, "weapon": "horse_hooves",
+		"block": 0.0, "parry": 0.0, "react": 0.25, "heavy": 0.3, "rest": [0.8, 1.6], "cost": 2, "noise": 0.4,
+		"dirs": [1.0, 1.0, 1.0, 1.0], "courage": 0.5,
+		"look": {"form": "horse", "model": "pegasus", "body": Color("eeeae4"), "skin": Color("c8c4bc"), "scale": 1.0, "eyes": Color("2a3a5a")},
+	},
 	"giant_spider": {
 		"monster": "Giant Spider", "attack": "Bite", "race": "spider", "stamina": 100.0, "speed": 1.0, "weapon": "spider_fangs",
 		"block": 0.0, "parry": 0.0, "react": 0.3, "heavy": 0.4, "rest": [0.9, 1.8], "cost": 2, "noise": 0.3,
@@ -255,11 +290,12 @@ const LEADER := {"goblin": "goblin_boss", "bandit": "bandit_captain", "orc": "or
 const PEOPLE := {"goblin": "goblins", "bandit": "bandits", "orc": "orcs",
 	"rat": "rats", "undead": "dead", "ooze": "Bloom ooze", "wight": "barrow-king", "nemesis": "Nemesis",
 	"wolf": "wolves", "hound": "hounds", "horse": "horses", "spider": "giant spiders", "keeper": "seed-keeper's household", "watch": "the watch",
-	"house": "House soldiers", "lion": "lions", "centaur": "centaurs", "griffon": "griffon", "werewolf": "wolves of the Wolfswood", "unicorn": "unicorn"}
+	"house": "House soldiers", "lion": "lions", "centaur": "centaurs", "griffon": "griffon", "werewolf": "wolves of the Wolfswood", "unicorn": "unicorn",
+	"ogre": "ogre", "troll": "troll", "giant": "giant", "wyvern": "wyvern"}
 ## The Bloom made these orcs. They can't speak, so they can't be talked to. (Free orcs are a playable people.)
 ## Nor can beasts, slime or most of the dead. A wight keeps his wits.
 ## The watch speaks, but not to bargain: you pay, serve or fight, at the moment they come for you.
-const SPEECHLESS := ["orc", "rat", "undead", "ooze", "nemesis", "wolf", "spider", "watch", "house", "lion", "griffon", "werewolf", "unicorn"]
+const SPEECHLESS := ["orc", "rat", "undead", "ooze", "nemesis", "wolf", "spider", "watch", "house", "lion", "griffon", "werewolf", "unicorn", "ogre", "troll", "wyvern"]
 
 static var _built := {}
 
@@ -310,7 +346,8 @@ static func _build(entry: Dictionary) -> Dictionary:
 	out["name"] = entry.get("name", entry.monster)
 	out["hp"] = float(stats.hp) * HP_SCALE * Grit.health_mult(entry, str(stats.role))
 	out["armor"] = (float(stats.def) - 10.0) * ARMOUR_PER_DEF
-	out["damage"] = float(stats.damage) * HP_SCALE * float(stats.atk) / 20.0 / float(Weapons.DATA[entry.weapon].heavy.damage) * Grit.damage_mult(entry, str(stats.role))
+	out["damage"] = float(stats.damage) * HP_SCALE * float(stats.atk) / 20.0 / float(Weapons.DATA[entry.weapon].heavy.damage) * Grit.damage_mult(entry, str(stats.role)) \
+		* float(entry.get("blunted", 1.0))
 	out["minion"] = stats.role == "Minion"
 	if entry.get("elite", false):
 		out.look.crest = true  # a leader stands out at a glance

@@ -10,7 +10,11 @@ const KINDS := {
 		"text": "A saddled horse that will carry you on the road. It panics the first time it's hurt in a fight."},
 	"warhorse": {"name": "Warhorse", "price": 200, "trample": true,
 		"text": "War-trained: more health, it doesn't panic, and galloping through a foe knocks it down."},
+	"pegasus": {"name": "Pegasus", "price": 0, "wild": true,
+		"text": "Won over at an aerie in the Goathorns, never bought: faster than any horse, and it doesn't panic."},
 }
+## Pegasi only: names for the ones won at an aerie.
+const WINGED_NAMES: Array[String] = ["Cloudmane", "Skylark", "Whitewind", "Gale", "Feather", "Snowcrest", "Zephyr", "Starling"]
 const NAMES: Array[String] = ["Bramble", "Ashfoot", "Moss", "Tallow", "Rook", "Clover", "Ember", "Sorrel", "Hazel", "Nettle",
 	"Barley", "Thistle", "Cinder", "Wren", "Juniper", "Flint"]
 
@@ -47,7 +51,17 @@ static func data_for(mount: Dictionary) -> Dictionary:
 	out.name = String(mount.get("name", out.name))
 	out.kind = kind
 	out.look = out.look.duplicate()
-	out.look.body = COATS[absi(hash(out.name)) % COATS.size()]
+	if not KINDS.get(kind, {}).get("wild", false):  # a pegasus is always white
+		out.look.body = COATS[absi(hash(out.name)) % COATS.size()]
+	return out
+
+
+## The kinds a stable sells.
+static func for_sale() -> Array[String]:
+	var out: Array[String] = []
+	for kind: String in KINDS:
+		if not KINDS[kind].get("wild", false):
+			out.append(kind)
 	return out
 
 
@@ -55,13 +69,14 @@ static func price(kind: String) -> int:
 	return int(KINDS[kind].price)
 
 
-static func name_for(seed_text: String, taken: Array) -> String:
-	var at := absi(hash(seed_text)) % NAMES.size()
-	for i in NAMES.size():
-		var name := NAMES[(at + i) % NAMES.size()]
+static func name_for(seed_text: String, taken: Array, winged := false) -> String:
+	var names := WINGED_NAMES if winged else NAMES
+	var at := absi(hash(seed_text)) % names.size()
+	for i in names.size():
+		var name := names[(at + i) % names.size()]
 		if not name in taken:
 			return name
-	return NAMES[at]
+	return names[at]
 
 
 # --- Riding ---

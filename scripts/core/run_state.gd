@@ -119,6 +119,8 @@ var from_town := false
 ## Bought in town for the wagon: Camp Supplies on top of the terms', and crew on top of the three lent.
 var extra_supplies := 0
 var extra_crew := 0
+## Climbing Gear, bought once at an outfitter: every wagon after has it (advantage on the Narrow Pass).
+var climbing_gear := false
 ## Rumours heard in town, as indexes into Rumours.DATA[contract].
 var rumours: Array[int] = []
 var hunt_in := PATROL_EVERY      ## seconds to its next chance to find you
@@ -201,6 +203,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 		terms.append("supplies")
 	extra_supplies = 0
 	extra_crew = 0
+	climbing_gear = false
 	rumours.clear()
 	wagon.clear()
 	commissions.clear()
@@ -633,7 +636,7 @@ func net_snapshot() -> Dictionary:
 		d.case = (m.case as Backpack).to_net()
 		return d)
 	return {"contract": contract, "seed": seed_value, "depth": depth, "coins": coins, "lead": lead, "light": light,
-		"light_left": light_left, "bearer": bearer, "boons": boons, "omen": omen, "reckoning": reckoning, "standing": standing, "secrets": secrets, "nemesis": nemesis,
+		"light_left": light_left, "bearer": bearer, "boons": boons, "omen": omen, "reckoning": reckoning, "standing": standing, "secrets": secrets, "climbing_gear": climbing_gear, "nemesis": nemesis,
 		"approach": approach, "rumours": rumours, "job": job, "terms": terms, "party": members, "crew": crew.to_dict()}
 
 
@@ -651,6 +654,7 @@ func load_net_snapshot(d: Dictionary) -> void:
 	reckoning = bool(d.get("reckoning", false))
 	standing = d.standing
 	secrets.assign(d.get("secrets", []))
+	climbing_gear = bool(d.get("climbing_gear", false))
 	nemesis = d.nemesis
 	approach = d.approach
 	rumours.assign(d.rumours)

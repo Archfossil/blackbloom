@@ -44,6 +44,8 @@ var armor := 5
 var mobility := 5
 var crew := 3
 var supplies := 0
+## Climbing Gear on the wagon: advantage on the Narrow Pass.
+var climbing := false
 ## post: party index. guide, warden, wainwright, quartermaster: each filled by a hero, working at level_of().
 var posts := {}
 ## The next card's tests have advantage: friendly travellers sharing the road.
@@ -147,6 +149,7 @@ static func out_to(p_contract: String, seed_value: int) -> Journey:
 	j.now_day = Run.day()
 	j.start = str(Run.CONTRACTS[p_contract].get("town", "Town"))
 	j.goal = str(Run.CONTRACTS[p_contract].name)
+	j.climbing = Run.climbing_gear
 	j.supplies = Run.extra_supplies + (SUPPLIES_PER_HERO * Run.party.size() if "supplies" in Run.terms else 0)
 	j.crew += Run.extra_crew + Run.crew.people()  # Soldiers and Followers ride with the wagon too
 	j.low = j.caravan_profile()
@@ -164,10 +167,11 @@ func add_collectors() -> void:
 ## The road from one town to another: the party's own supplies, and no job at the end of it.
 static func between(from_contract: String, to_contract: String, seed_value: int) -> Journey:
 	var j := Journey.new()
-	j.contract = "between"
+	j.contract = "climb" if "workings" in [from_contract, to_contract] else "between"  # up into the Goathorns
 	j.to = to_contract
 	j.rng.seed = hash([seed_value, "between", Run.watch])
-	j.deck.assign(JourneyCards.deal("between", j.rng))
+	j.deck.assign(JourneyCards.deal(j.contract, j.rng))
+	j.climbing = Run.climbing_gear
 	j.start = str(Run.CONTRACTS[from_contract].get("town", "Town"))
 	j.goal = str(Run.CONTRACTS[to_contract].get("town", "Town"))
 	j.time = Run.hour()

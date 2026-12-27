@@ -203,7 +203,7 @@ func _card_views(id: String) -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await wait(0.5)
-	main.take_contract("fernhollow" if JourneyCards.DATA[id].get("biome", "") == "Forest" else "barrow")
+	main.take_contract({"Forest": "fernhollow", "Mountain": "workings"}.get(JourneyCards.DATA[id].get("biome", ""), "barrow"))
 	main.begin_with(HeroKits.companions()[1], 7, false)
 	await wait(0.3)
 	var night: bool = id == "thing_in_the_wolfswood"
@@ -229,6 +229,8 @@ func _card_views(id: String) -> void:
 	var foes: Array[Fighter] = []
 	if level.unicorn:
 		foes.assign(level.unicorn.members)
+	elif level.pegasus:
+		foes.assign(level.pegasus.members)
 	elif id in JourneyLevel.BLOCKING:
 		main._fight_threat(false)
 		await wait(0.5)
@@ -249,7 +251,7 @@ func _card_views(id: String) -> void:
 		lamp.global_position = foe.global_position + side * 0.5 + Vector3.UP * 3.0
 		await wait(0.4)
 		await shot("%s_3_%s_%d" % [id, foe.id, i + 1])
-	if id == "griffon_hunt" and not foes.is_empty():
+	if id in ["griffon_hunt", "wyvern_ledge"] and not foes.is_empty():
 		# Let it fly against the party for a while: aloft, diving, landed.
 		var g := foes[0]
 		g.pacified = false
@@ -261,7 +263,7 @@ func _card_views(id: String) -> void:
 			await _look(hero, cam, hero.global_position, g.global_position)
 			cam.pitch = 0.15 if Wings.aloft(g) else -0.15
 			await wait(0.1)
-			await shot("griffon_hunt_4_flight_%d_%s" % [k + 1, "aloft" if Wings.aloft(g) else "down"])
+			await shot("%s_4_flight_%d_%s" % [id, k + 1, "aloft" if Wings.aloft(g) else "down"])
 	main.queue_free()
 	await wait(0.3)
 
