@@ -136,6 +136,7 @@ var last_type := ""              ## damage type of the last thing that hurt them
 var exhaustion := 0.0            ## conditions, 0-10. Camping ends exhaustion.
 var dread := 0.0                 ## only leaving the dungeon ends this
 var dread_meter := 0.0           ## 0-1. Fills in the dark, empties in the light; full, it adds a point of dread.
+var blessing := 0                ## Devotion: Dread that still passes this hero by, in this dungeon
 var holds_torch := false:        ## the torch is in this hero's off hand
 	set(value):
 		holds_torch = value
@@ -575,6 +576,10 @@ func add_dread_meter(amount: float) -> void:
 	dread_meter += amount
 	while dread_meter >= 1.0:
 		dread_meter -= 1.0
+		if blessing > 0:
+			blessing -= 1
+			Events.say("The Temple's blessing holds: the dark passes %s by%s" % [display_name, "" if blessing > 0 else ", and the blessing is spent"], Color("e8d9a0"))
+			continue
 		dread = minf(dread + 1.0, MAX_STRAIN)
 		Events.say("The dark gets to %s. Dread %d" % [display_name, int(dread)], Color("b98ad9"))
 

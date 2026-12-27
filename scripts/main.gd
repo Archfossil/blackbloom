@@ -994,7 +994,7 @@ func _show_cut(before: Array[String], chosen: Array) -> void:
 	var entries: Array = []
 	for i in all.size():
 		var find: Dictionary = all[i]
-		var offer := Factions.best_offer(find, Run.buyers)
+		var offer := Factions.best_offer(find, Run.buyers, Run.standings())
 		entries.append(["%s%s (%s %s, %d; sells for %d)" % ["[his] " if i in chosen else "", find.name, find.quality, find.type,
 			Treasure.base_price(find.quality), offer[1]], func() -> void:
 				var next := chosen.duplicate()
@@ -1024,19 +1024,19 @@ func _show_sale(heading: String, before: Array[String], choice := [], focus := 0
 	_clear()
 	_mouse(false)
 	if choice.is_empty():
-		choice = Run.finds.map(func(f: Dictionary) -> String: return Factions.best_offer(f, Run.buyers)[0])
+		choice = Run.finds.map(func(f: Dictionary) -> String: return Factions.best_offer(f, Run.buyers, Run.standings())[0])
 	var total := 0
 	var entries: Array = []
 	var all := Run.finds
 	for i in all.size():
 		var find: Dictionary = all[i]
-		var price := Factions.price(choice[i], find)
+		var price := Run.price(choice[i], find)
 		total += price
-		var offers := Factions.offers(find, Run.buyers)
+		var offers := Factions.offers(find, Run.buyers, Run.standings())
 		entries.append(["%s (%s %s): %d from %s%s" % [find.name, find.quality, find.type, price, Factions.display_name(choice[i]),
 			"" if offers.size() > 1 else ", nobody else will take it"], _choose_buyer.bind(heading, before, choice, i),
 			"[color=#d8b65a]%s[/color]  (%s %s)\n%s\n\nPress to choose who buys it." % [find.name, find.quality, find.type, "\n".join(offers.map(func(o: String) -> String:
-				return "  %s: %d%s" % [Factions.display_name(o), Factions.price(o, find), "  (chosen)" if o == choice[i] else ""]))]])
+				return "  %s: %d%s" % [Factions.display_name(o), Run.price(o, find), "  (chosen)" if o == choice[i] else ""]))]])
 	entries.push_front(["Sell it all for %d" % total, func() -> void:
 		var lines: Array[String] = before.duplicate()
 		var sold := Run.sell_to(choice)
@@ -1054,12 +1054,12 @@ func _show_sale(heading: String, before: Array[String], choice := [], focus := 0
 func _choose_buyer(heading: String, before: Array[String], choice: Array, i: int) -> void:
 	var find: Dictionary = Run.finds[i]
 	var entries: Array = []
-	for o: String in Factions.offers(find, Run.buyers):
+	for o: String in Factions.offers(find, Run.buyers, Run.standings()):
 		var why := "The market pays Base Price for anything."
 		if Factions.DATA.has(o):
 			var f: Dictionary = Factions.DATA[o]
 			why = "Pays double for %s and half for %s; won't touch %s." % [f.favours, f.reduced, f.rejects]
-		entries.append(["%s: %d%s" % [Factions.display_name(o), Factions.price(o, find), "  (chosen)" if o == choice[i] else ""], func() -> void:
+		entries.append(["%s: %d%s" % [Factions.display_name(o), Run.price(o, find), "  (chosen)" if o == choice[i] else ""], func() -> void:
 			var next := choice.duplicate()
 			next[i] = o
 			_show_sale.call_deferred(heading, before, next, i + 1), "[color=#d8b65a]%s[/color]\n%s" % [Factions.display_name(o), why]])
@@ -3943,6 +3943,7 @@ var _dice := Journey.new()
 var _offer: Array[String] = []
 var _picks := 0
 var _haggled := false
+var _favoured := false   ## a favour called in for one more term
 var _haggle_note := ""
 var _asked_around := false
 
@@ -3955,11 +3956,18 @@ func _start_in_town() -> void:
 	_offer.assign(["supplies"])  # the client's opening term
 	_picks = 0
 	_haggled = false
+	_favoured = false
 	_haggle_note = ""
 	_asked_around = false
 	_den_streak = 0
 	_den_caught = 0
 	_den_shut_day = -1
+	_audiences.clear()
+	Run.backed.clear()
+	if Run.trusted_client():
+		_picks = 1  # a Trusted Faction's contracts open with two terms
+	for word: Array in Run.word_travels():
+		Events.say.call_deferred("Word of the Voidkissed got here first: %s is an Associate of %s" % [word[0], Factions.display_name(word[1])], Color("d8b65a"))
 	enter_town()
 
 
@@ -4278,8 +4286,11 @@ func _steward() -> void:
 		"":
 			_negotiate()
 		"taken":
-			_tell(_client(), ["\"%s is %s. Come back when it's done.\"" % [_cap(_job("place")), _job("way")], _deadline_line(),
-				"Your terms: %s." % ", ".join(Run.terms.map(func(t: String) -> String: return Run.TERMS[t].get_slice(":", 0))), _standing_line()] as Array[String])
+			var entries: Array = []
+			_town_backs(entries, _steward)
+			entries.append(["Go on", func() -> void: pass])
+			_ask(_client(), ["\"%s is %s. Come back when it's done.\"" % [_cap(_job("place")), _job("way")], _deadline_line(),
+				"Your terms: %s." % ", ".join(Run.terms.map(func(t: String) -> String: return Run.TERMS[t].get_slice(":", 0))), _standing_line()] as Array[String], entries)
 		"banished":
 			if Run.late():
 				_too_late("\"Quiet now, is it? It's %s. You were paid to be done by the end of day %d.\" There's no pay." % [Calendar.long_date(Run.day()), Run.deadline])
@@ -4294,6 +4305,7 @@ func _steward() -> void:
 			var lines: Array[String] = [_job("done_line"), "%s counts out %d%s." % [_client(), pay,
 				", the rest of it after the Advance" if "advance" in Run.terms else ""]]
 			lines.append("The wagon goes back to %s.%s" % [_client(), " Mending it comes out of the pay: %d." % repair if repair > 0 else ""])
+			lines.append_array(_client_standing(1))
 			if lent > 0:
 				lines.append("So does what the carter who answered your signal fire is owed: %d of that." % lent)
 			if Run.cut_owed() > 0:
@@ -4326,6 +4338,7 @@ func _too_late(first: String) -> void:
 	var back := Run.fail_job()
 	Run.shame(Towns.FAILED_JOB)
 	var lines: Array[String] = [first, "Word gets round that you let %s down. Each of you loses %d Influence here." % [_client(), Towns.FAILED_JOB]]
+	lines.append_array(_client_standing(-1))
 	if back > 0:
 		lines.append("%s wants the Advance back. You hand over %d." % [_cap(_job("he")), back])
 	_debt_lines(lines)
@@ -4387,6 +4400,13 @@ func _negotiate() -> void:
 				_negotiate.call_deferred()])
 	else:
 		entries.append(["Take the job", _take_job])
+		_town_backs(entries, _negotiate)
+		if not _favoured and not left.is_empty() and Run.influence() >= Towns.EXTRA_TERM:
+			entries.append(["Call in a favour: one more term in your favour (%d Influence)" % Towns.EXTRA_TERM, func() -> void:
+				if Run.spend_influence(Towns.EXTRA_TERM):
+					_favoured = true
+					_picks += 1
+				_negotiate.call_deferred()])
 		if not _haggled:
 			lines.append("One of you can haggle: CHA (Oration) against DC %d. Every 5 over wins another term; failing by 5 ends the talk." % dc)
 			for i in Run.party.size():
@@ -4486,8 +4506,11 @@ func _trade(buyer: String, note := "") -> void:
 	else:
 		var f: Dictionary = Factions.DATA[buyer]
 		lines.append("They pay double for %s and half for %s, and won't touch %s." % [f.favours, f.reduced, f.rejects])
+		lines.append_array(_hall_standing(buyer))
 	lines.append("You have %d coin." % Run.coins)
 	var entries: Array = []
+	if Factions.DATA.has(buyer):
+		_hall_favours(buyer, entries)
 	for find: Dictionary in Run.finds:
 		var price := Run.price(buyer, find)
 		if price < 0:
@@ -4523,6 +4546,91 @@ func _trade(buyer: String, note := "") -> void:
 			func(n: String) -> void: _trade(Factions.MARKET, n))])
 	entries.append(["That's all", func() -> void: pass])
 	_ask(where, lines, entries)
+
+
+# --- Faction Standing ---
+
+## The client's Faction, after its job: Standing up for a job done, down for one failed. Lines saying so.
+func _client_standing(amount: int) -> Array[String]:
+	var lines: Array[String] = []
+	var faction: String = Run.CONTRACTS[Run.contract].client
+	for change: Array in Run.client_standing(amount):
+		lines.append("%s is %s of %s now." % [change[0], ("an " if Factions.rank(change[1])[0] in "AEIOU" else "a ") + Factions.rank(change[1]), Factions.display_name(faction)])
+	return lines
+
+## Who the hall knows, and what the best of you gets from it.
+func _hall_standing(faction: String) -> Array[String]:
+	var known: Array[String] = []
+	for i in _life_heroes():
+		known.append("%s %s" % [Run.party[i].data.name, Factions.rank(Run.standing_of(i, faction))])
+	var best := Run.faction_standing(faction)
+	var lines: Array[String] = ["Standing: %s." % ", ".join(known)]
+	lines.append("Dealing with you, they go by the best of you: %s. %s" % [Factions.rank(best), Factions.GIVES[best]])
+	if best < Factions.TOP:
+		lines.append("Standing rises with Promotions in its Faction Work (a Term) and with its contracts done; it falls with its contracts failed.")
+	return lines
+
+
+## What the hall's master will do for you: an audience, or an Officer's backing.
+func _hall_favours(faction: String, entries: Array) -> void:
+	var name := Factions.display_name(faction)
+	if Run.faction_standing(faction) >= Factions.OFFICER and not faction in Run.backed:
+		entries.append(["%s backs you, as an Officer's due: %d Soldiers and %d Camp Supplies for the road" % [name, Towns.BACKING_SOLDIERS, Towns.BACKING_SUPPLIES],
+			func() -> void:
+				Run.backed.append(faction)
+				_trade.call_deferred(faction, _backing(name))])
+	if not faction in _audiences and Run.influence() >= Towns.AUDIENCE:
+		entries.append(["Ask for an audience with the hall's master (%d Influence): a Promotion roll, %+d" % [Towns.AUDIENCE, Factions.AUDIENCE_BONUS],
+			_audience.bind(faction), "Choose who goes in. The master hears them out as if after a Term of its work, and a good word helps."])
+
+
+## Factions whose master has heard you this visit.
+var _audiences: Array[String] = []
+
+
+func _audience(faction: String) -> void:
+	var entries: Array = []
+	for i in _life_heroes():
+		var standing := Run.standing_of(i, faction)
+		if standing >= Factions.TOP:
+			continue
+		var dc := Factions.promotion_dc(int(Run.party[i].data.sheet.get("promotions", {}).get(faction, 0)))
+		entries.append(["%s (%s; 1d4%+d against %d)" % [Run.party[i].data.name, Factions.rank(standing), _audience_bonus(i, faction), dc], func() -> void:
+			if not Run.spend_influence(Towns.AUDIENCE):
+				_trade.call_deferred(faction, "Nobody here is owed that much.")
+				return
+			_audiences.append(faction)
+			_trade.call_deferred(faction, "%s's master sees %s. %s" % [Factions.display_name(faction), Run.party[i].data.name,
+				_promotion(i, faction, _audience_bonus(i, faction))])])
+	entries.append(["Back", _trade.bind(faction, "")])
+	_ask("An audience", ["Who goes in to see the master of %s?" % Factions.display_name(faction)] as Array[String], entries)
+
+
+func _audience_bonus(i: int, faction: String) -> int:
+	return Factions.AUDIENCE_BONUS + int(_shares_colour(i, faction))
+
+
+## The town backs you, for 5 Influence: whoever speaks for it here sends Soldiers and supplies. then: the menu to go back to.
+func _town_backs(entries: Array, then: Callable) -> void:
+	if Run.influence() < Towns.BACKING:
+		return
+	entries.append(["Call in a favour: %s backs you (%d Influence): %d Soldiers and %d Camp Supplies" % [_job("town"), Towns.BACKING,
+		Towns.BACKING_SOLDIERS, Towns.BACKING_SUPPLIES], func() -> void:
+			if not Run.spend_influence(Towns.BACKING):
+				return
+			var line := _backing(_job("town"))
+			Events.say.call_deferred(line, Color("d8b65a"))
+			then.call_deferred()])
+
+
+## Backed, by the town or a Faction: Soldiers and supplies for the road. A line saying so.
+func _backing(by: String) -> String:
+	Run.crew.soldiers += Towns.BACKING_SOLDIERS
+	if Run.journey:
+		Run.journey.supplies += Towns.BACKING_SUPPLIES
+	else:
+		Run.extra_supplies += Towns.BACKING_SUPPLIES
+	return "%s backs you: %d Soldiers join the wagon, and %d Camp Supplies are loaded on it." % [_cap(by), Towns.BACKING_SOLDIERS, Towns.BACKING_SUPPLIES]
 
 
 # --- Beasts ---
@@ -5149,24 +5257,31 @@ func _crew_at_the_tavern(lines: Array[String], entries: Array) -> void:
 			crew.soldiers += 1
 			_tavern.call_deferred("A Soldier signs on. You have %d." % crew.soldiers)])
 		entries.append(["Recruit a Follower (%d coin)" % Followers.RECRUIT, _recruit, "Followers hold the Officer posts at your Checkpoints. You can lead %d of their levels, +1 each; you lead %d now." % [crew.capacity(), crew.used()]])
+		if Run.influence() >= Towns.FOLLOWER_FAVOUR:
+			entries.append(["Call in a favour: a Follower comes to you (%d Influence)" % Towns.FOLLOWER_FAVOUR, _recruit.bind(true),
+				"Someone who's heard of you asks to sign on, and the recruiting costs nothing."])
 	if not crew.followers.is_empty():
 		entries.append(["Your Followers (%d)" % crew.followers.size(), _followers_menu.bind(""), "Posts, levels, bonuses, and letting them go. Wages come due at the end of every Term: %d coin now." % crew.wages()])
 
 
-func _recruit() -> void:
+func _recruit(favour := false) -> void:
 	var crew := Run.crew
 	var entries: Array = []
 	for id: String in Followers.TEMPLATES:
 		var t: Dictionary = Followers.TEMPLATES[id]
 		var suits: String = ", ".join(t.suits) if not t.suits.is_empty() else "none of the Adventure posts"
 		entries.append([t.name, func() -> void:
-			if Run.coins < Followers.RECRUIT:
+			if not favour and Run.coins < Followers.RECRUIT:
 				_tavern.call_deferred("You can't pay the recruiting.")
 				return
 			if crew.used() + 1 > crew.capacity():
 				_tavern.call_deferred("You can't lead anyone else (%d of %d)." % [crew.used(), crew.capacity()])
 				return
-			Run.coins -= Followers.RECRUIT
+			if favour and not Run.spend_influence(Towns.FOLLOWER_FAVOUR):
+				_tavern.call_deferred("Nobody here owes you that much.")
+				return
+			if not favour:
+				Run.coins -= Followers.RECRUIT
 			var f := crew.recruit(id)
 			var kind: Dictionary = Followers.ARCHETYPES[f.archetype]
 			_followers_menu.call_deferred("%s the %s signs on: a %s. They like %s, and hate %s." % [f.name, t.name, kind.name, kind.likes, kind.hates]),
@@ -5277,7 +5392,8 @@ func _life_of(i: int) -> Dictionary:
 	var town: String = _job("town")
 	var choice: Dictionary = _life.get(i, {"id": "work"})
 	var sheet := _sheet_of(i)
-	if not Lifestyles.open_in(choice.id, town) or choice.id == "recovery" and sheet.injuries <= 0 \
+	if not Lifestyles.open_in(choice.id, town) and not choice.get("favour", false) or choice.id == "recovery" and sheet.injuries <= 0 \
+			or choice.id == "faction_work" and not str(choice.get("faction", "")) in Run.buyers \
 			or choice.id == "crafting" and (Lifestyles.craft_tier(sheet) <= 0 or sheet.crafting.is_empty() and not choice.has("piece")) \
 			or choice.id == "trade" and not int(choice.get("stake", 0)) in Lifestyles.stakes(town) \
 			or choice.id == "inquisitor" and (not Lifestyles.inquisitor(sheet) or choice.way == "serve" and sheet.shut_out):
@@ -5297,6 +5413,8 @@ func _life_heroes() -> Array[int]:
 func _life_cost(i: int) -> int:
 	var choice := _life_of(i)
 	var cost := Lifestyles.cost(choice.id, _job("town"))
+	if choice.id == "rest" and (_trusted_here(i) or choice.get("favour", false)):
+		cost = 0  # a Faction's hall, or a friend's spare room
 	if choice.id == "trade":
 		cost += int(choice.stake)
 	if choice.id == "crafting" and _sheet_of(i).crafting.is_empty():
@@ -5323,8 +5441,48 @@ func _life_label(i: int) -> String:
 			var skill := Lifestyles.better_of(Run.party[i].data, skills)
 			return "Inquisitor, %s the network for %s (%s, %s)" % ["serving" if choice.way == "serve" else "robbing", Lifestyles.DROPS[choice.drop],
 				skill, Journey.bonus_text(Run.party[i].data, skill)]
-	var cost := Lifestyles.cost(choice.id, town)
-	return "%s%s" % [Lifestyles.DATA[choice.id].name, " (%d coin)" % cost if cost > 0 else ""]
+		"faction_work":
+			var skill := Lifestyles.better_of(Run.party[i].data, _work_skills(choice.faction))
+			return "Faction Work for %s, at %s (%s)" % [Factions.display_name(choice.faction), skill, Journey.bonus_text(Run.party[i].data, skill)]
+		"devotion":
+			return "Devotion (%d coin; %s)%s" % [Lifestyles.DONATION, Journey.bonus_text(Run.party[i].data, Lifestyles.DEVOTION_SKILL), _favour_note(choice)]
+	var cost := _life_cost(i)
+	return "%s%s%s" % [Lifestyles.DATA[choice.id].name, " (%d coin)" % cost if cost > 0 else "", _favour_note(choice)]
+
+
+## The Influence the whole Term calls in.
+func _term_favours() -> int:
+	var owed := 0
+	for i in _life_heroes():
+		owed += _favour_cost(_life_of(i))
+	return owed
+
+
+func _shares_colour(i: int, faction: String) -> bool:
+	var sheet: Dictionary = Run.party[i].data.sheet
+	return Factions.DATA[faction].colour in [sheet.get("primary", ""), sheet.get("secondary", "")]
+
+
+func _favour_note(choice: Dictionary) -> String:
+	return ", on a favour (%d Influence)" % _favour_cost(choice) if choice.get("favour", false) else ""
+
+
+## The Influence a hero's Term calls in: a free Peaceful Rest, or a District the town hasn't got.
+func _favour_cost(choice: Dictionary) -> int:
+	if not choice.get("favour", false):
+		return 0
+	return Lifestyles.FAVOUR_REST if choice.id == "rest" else Lifestyles.FAVOUR_DISTRICT
+
+
+## Trusted by a Faction with a hall here: its halls give Peaceful Rest for nothing.
+func _trusted_here(i: int) -> bool:
+	return Run.buyers.any(func(b: String) -> bool: return Run.standing_of(i, b) >= Factions.TRUSTED)
+
+
+func _work_skills(faction: String) -> Array[String]:
+	var out: Array[String] = []
+	out.assign(Factions.DATA[faction].work)
+	return out
 
 
 func _terms(note := "") -> void:
@@ -5350,9 +5508,14 @@ func _terms(note := "") -> void:
 		if _sheet_of(i).beast.is_empty():
 			lines.append("%s has no beast: this Term raises a new hound." % _sheet_of(i).name)
 	lines.append("You have %d coin." % Run.coins)
+	var owed := _term_favours()
+	if owed > 0:
+		lines.append("Favours called in this Term: %d Influence, from whoever is best known (%d)." % [owed, Run.influence()])
 	var entries: Array = []
 	if heroes.is_empty():
 		lines.append("Nobody here can spend a Term.")
+	elif owed > Run.influence():
+		lines.append("That's more favours than anyone here is owed.")
 	elif total <= Run.coins:
 		entries.append(["Spend the Term (%d coin)" % total, _spend_term])
 	else:
@@ -5373,10 +5536,46 @@ func _pick_life(i: int) -> void:
 	var lines: Array[String] = ["How does %s spend the Term?" % sheet.name]
 	var entries: Array = []
 	for id: String in Lifestyles.ORDER:
-		if not Lifestyles.open_in(id, town):
-			continue
 		var text: String = Lifestyles.DATA[id].text
+		if id == "devotion":
+			text = text % [Lifestyles.BLESS_AT, Lifestyles.BLESS, Lifestyles.BLESS_HIGH, Lifestyles.BLESS_HIGH_AT, Lifestyles.LIFT_AT]
+		if not Lifestyles.open_in(id, town):
+			# Someone owes you: a Lifestyle this town has no District for.
+			if id in ["carousing", "trade", "devotion"] and Run.influence() >= Lifestyles.FAVOUR_DISTRICT:
+				var cost := Lifestyles.cost(id, town)
+				var label := "%s, on a favour (%d Influence%s): no %s here, but someone owes you. %s" % [Lifestyles.DATA[id].name,
+					Lifestyles.FAVOUR_DISTRICT, ", %d coin" % cost if cost > 0 else "", Lifestyles.DATA[id].district, text]
+				if id == "trade":
+					for stake in Lifestyles.stakes(town):
+						entries.append(["Trade: a venture of %d coin, on a favour (%d Influence). %s" % [stake, Lifestyles.FAVOUR_DISTRICT, text],
+							set_to.bind({"id": id, "stake": stake, "favour": true})])
+				else:
+					entries.append([label, set_to.bind({"id": id, "favour": true})])
+			continue
 		match id:
+			"rest":
+				if _trusted_here(i):
+					entries.append(["Peaceful Rest, free: a hall that trusts %s puts them up. %s" % [sheet.name, text], set_to.bind({"id": id})])
+					continue
+				entries.append(["Peaceful Rest (%d coin). %s" % [Lifestyles.cost(id, town), text], set_to.bind({"id": id})])
+				if Run.influence() >= Lifestyles.FAVOUR_REST:
+					entries.append(["Peaceful Rest, on a favour (%d Influence): a friend's spare room." % Lifestyles.FAVOUR_REST, set_to.bind({"id": id, "favour": true})])
+			"faction_work":
+				for buyer: String in Run.buyers:
+					if Run.blacklisted(buyer) or Run.influence() <= Towns.SHUNNED:
+						continue
+					var skill := Lifestyles.better_of(data, _work_skills(buyer))
+					var standing := Run.standing_of(i, buyer)
+					var promoted := int(sheet.promotions.get(buyer, 0))
+					entries.append(["Faction Work for %s, at %s (%s). %s: %s" % [Factions.display_name(buyer), skill, Journey.bonus_text(data, skill),
+						sheet.name, Factions.rank(standing)], set_to.bind({"id": id, "faction": buyer}),
+						"[color=#d8b65a]Faction Work[/color]\n%s\n\n%s is %s %s: %s\nPromotion: 1d4 against %d, +1 for every %d the result beats %d%s. Each Promotion raises Standing by 1." % [
+							text, sheet.name, "an" if Factions.rank(standing)[0] in "AEIOU" else "a", Factions.rank(standing), Factions.GIVES[standing],
+							Factions.promotion_dc(promoted), Factions.YIELD_PER, Factions.YIELD_FROM,
+							", +1 for sharing its colour" if _shares_colour(i, buyer) else "" ] if standing < Factions.TOP else "%s is already an Officer." % sheet.name])
+			"devotion":
+				entries.append(["Devotion (a donation of %d coin; %s). %s" % [Lifestyles.DONATION, Journey.bonus_text(data, Lifestyles.DEVOTION_SKILL), text],
+					set_to.bind({"id": id})])
 			"work":
 				var skill := Lifestyles.best_skill(data)
 				entries.append(["Work: %s (%s). %s" % [skill, Journey.bonus_text(data, skill), text % Lifestyles.WORK_STEP], set_to.bind({"id": id})])
@@ -5441,6 +5640,9 @@ func _spend_term() -> void:
 	if total > Run.coins:
 		_terms.call_deferred("You can't pay for that.")
 		return
+	if not Run.spend_influence(_term_favours()):
+		_terms.call_deferred("Nobody here owes you that much.")
+		return
 	Run.coins -= total
 	Run.watch += Run.WATCHES_A_DAY * Lifestyles.DAYS
 	Run.rests += 1  # five days and nights
@@ -5486,10 +5688,19 @@ func _live(i: int, choice: Dictionary) -> Array[String]:
 			lines.append("%s rests. Wounds and ordinary Exhaustion are gone." % name)
 		"recovery":
 			_rested(i)
-			var healed := mini(_dice.roll_dice("%s: Recovery" % name, 4), _sheet_of(i).injuries)
+			var dice := 1
+			if Towns.has_district(town, "Temple"):  # the Temple's free Caretaker
+				var care := _dice.roll_dice("%s: the priest's INT (Medicine)" % name, 20, 1, Lifestyles.CARE_SKILL)
+				dice += Lifestyles.care_dice(care)
+				lines.append("A priest of the Temple tends %s (%d): %d more d4." % [name, care, Lifestyles.care_dice(care)])
+			var healed := mini(_dice.roll_dice("%s: Recovery" % name, 4, dice), _sheet_of(i).injuries)
 			_injure(i, -healed)
 			var left := _sheet_of(i).injuries
 			lines.append("%s recovers %d Injur%s%s." % [name, healed, "y" if healed == 1 else "ies", ", and is whole again" if left == 0 else "; %d still to mend" % left])
+		"faction_work":
+			lines.append_array(_faction_work(i, String(choice.faction)))
+		"devotion":
+			lines.append_array(_devotion(i))
 		"carousing":
 			var roll := _dice.hero_test(i, Lifestyles.CAROUSE_SKILL, Lifestyles.CAROUSE_ONE)
 			var gained := Lifestyles.carouse_influence(int(roll[1]))
@@ -5509,6 +5720,60 @@ func _live(i: int, choice: Dictionary) -> Array[String]:
 			lines.append(_craft(i, choice))
 		"inquisitor":
 			lines.append_array(_inquisitor(i, choice))
+	return lines
+
+
+## A Term of a Faction's work: half the better skill's result in coin, the roll again for each Promotion won in it
+## (keeping the best), then a Promotion roll.
+func _faction_work(i: int, faction: String) -> Array[String]:
+	var name: String = Run.party[i].data.name
+	var skill := Lifestyles.better_of(Run.party[i].data, _work_skills(faction))
+	var promoted := int(Run.party[i].data.sheet.get("promotions", {}).get(faction, 0))
+	var best := -INF
+	for n in 1 + promoted:  # a Bonus Yield for each Promotion
+		best = maxf(best, float(_dice.hero_test(i, skill, Factions.YIELD_FROM)[1]))
+	var result := int(best)
+	var pay := floori(maxi(result, 0) * Factions.WORK_SHARE)
+	Run.coins += pay
+	var lines: Array[String] = ["%s works for %s (%s, %d): %d coin." % [name, Factions.display_name(faction), skill, result, pay]]
+	lines.append(_promotion(i, faction, Factions.promotion_bonus(result, _shares_colour(i, faction))))
+	return lines
+
+
+## A Promotion roll in a Faction's work: 1d4 + bonus against its DC. Won, Standing rises. A line saying how it went.
+func _promotion(i: int, faction: String, bonus: int) -> String:
+	var name: String = Run.party[i].data.name
+	if Run.standing_of(i, faction) >= Factions.TOP:
+		return "%s is already one of its Officers." % name
+	var sheet: Dictionary = Run.party[i].data.sheet
+	var held: Dictionary = sheet.get("promotions", {}).duplicate()
+	var dc := Factions.promotion_dc(int(held.get(faction, 0)))
+	var roll := _dice.roll_dice("%s: Promotion (DC %d)" % [name, dc], Factions.PROMOTE_DIE, 1, bonus)
+	if roll < dc:
+		return "No Promotion this time (%d against %d)." % [roll, dc]
+	held[faction] = int(held.get(faction, 0)) + 1
+	sheet.promotions = held
+	var now := Run.add_standing(i, faction, 1)
+	return "%s is promoted (%d against %d): %s of %s now. %s" % [name, roll, dc, Factions.rank(now), Factions.display_name(faction), Factions.GIVES[now]]
+
+
+## Devotion: blessed for the next dungeon, and at a high enough result a curse lifted.
+func _devotion(i: int) -> Array[String]:
+	var member: Dictionary = Run.party[i]
+	var name: String = member.data.name
+	var roll := _dice.hero_test(i, Lifestyles.DEVOTION_SKILL, Lifestyles.BLESS_AT)
+	var result := int(roll[1])
+	var lines: Array[String] = []
+	var blessing := Lifestyles.blessing(result)
+	if blessing > 0:
+		member.blessed = maxi(int(member.get("blessed", 0)), blessing)
+		lines.append("%s prays and serves (%d), and goes into the next dungeon blessed: the first %d Dread there passes them by." % [name, result, blessing])
+	else:
+		lines.append("%s prays and serves (%d), and feels no answer." % [name, result])
+	var ill := String(member.get("disease", ""))
+	if result >= Lifestyles.LIFT_AT and ill and Disease.is_curse(ill):
+		member.disease = ""
+		lines.append("The priests lift %s from %s." % [Disease.name_of(ill), name])
 	return lines
 
 
@@ -7135,6 +7400,20 @@ func _healer(note := "") -> void:
 				member["disease"] = ""
 				Sfx.play("coin")
 				_healer.call_deferred("%s is well again." % member.data.name)])
+	var temple := Towns.has_district(_job("town"), "Temple")
+	if temple:
+		var draught := _cost(Towns.TEMPLE_DRAUGHT)
+		lines.append("The temple's hospice. A priest will bless anyone who spends a Term here in Devotion, and tends those in Recovery for nothing.")
+		entries.append(["Buy a healing draught (%d coin)" % draught, func() -> void:
+			if Run.coins < draught:
+				_healer.call_deferred("You can't pay for that.")
+				return
+			if _spread(Alchemy.potion("minor_healing")) < 0:
+				_healer.call_deferred("Nobody has room for it.")
+				return
+			Run.coins -= draught
+			Sfx.play("coin")
+			_healer.call_deferred("A Minor Healing Potion, stoppered with wax.")])
 	if dead == 0 and ill == 0:
 		lines.append("\"Nobody for me today. Good.\"")
 	elif dead == 0:
@@ -7142,7 +7421,7 @@ func _healer(note := "") -> void:
 	else:
 		lines.append("Every time a hero dies, raising them costs %d more and brings them back with a point more Exhaustion. At %d, they stay dead. You have %d coin." % [Run.RAISE_STEP, Run.RAISE_LIMIT, Run.coins])
 	entries.append(["Leave", func() -> void: pass])
-	_ask("The healer", lines, entries)
+	_ask("The temple" if temple else "The healer", lines, entries)
 
 
 func _raise(who: int) -> void:
@@ -7187,6 +7466,7 @@ func _give_up() -> void:
 	var back := Run.fail_job()
 	Run.shame(Towns.FAILED_JOB)
 	var lines: Array[String] = ["You give up the job. Each of you loses %d Influence here." % Towns.FAILED_JOB]
+	lines.append_array(_client_standing(-1))
 	if back > 0:
 		lines.append("You hand back %d of the Advance." % back)
 	_debt_lines(lines)

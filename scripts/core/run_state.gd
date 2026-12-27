@@ -385,7 +385,11 @@ func answer_call() -> float:
 	if dread > 0.0:
 		for member in party:
 			if member.alive and not member.lost:
-				member.dread = minf(float(member.dread) + dread, Fighter.MAX_STRAIN)
+				var turned := mini(int(member.get("blessed", 0)), int(dread))  # Devotion's blessing takes the first of it
+				if turned > 0:
+					member.blessed = int(member.blessed) - turned
+					member.blessing_begun = true
+				member.dread = minf(float(member.dread) + dread - turned, Fighter.MAX_STRAIN)
 	return dread
 
 
@@ -409,6 +413,90 @@ func influence(where := "") -> int:
 		if _here(party[i]) and (best < 0 or influence_of(i, where) > influence_of(best, where)):
 			best = i
 	return influence_of(best, where) if best >= 0 else 0
+
+
+# --- Faction Standing: each hero's own ---
+
+## A hero's Standing with a Faction. Without any recorded, they're an Associate of the one they worked for.
+func standing_of(who: int, faction: String) -> int:
+	var sheet: Dictionary = party[who].data.get("sheet", {})
+	var held: Dictionary = sheet.get("standing", {})
+	if held.is_empty():
+		return Factions.STARTING if Factions.id_of(str(sheet.get("faction", ""))) == faction else 0
+	return int(held.get(faction, 0))
+
+
+## Standing changed, kept between 0 and Officer. Hands back the new Standing.
+func add_standing(who: int, faction: String, amount: int) -> int:
+	var sheet: Dictionary = party[who].data.sheet
+	var held: Dictionary = sheet.get("standing", {}).duplicate()
+	if held.is_empty():
+		var first := Factions.id_of(str(sheet.get("faction", "")))
+		if first:
+			held[first] = Factions.STARTING
+	held[faction] = clampi(int(held.get(faction, 0)) + amount, 0, Factions.TOP)
+	sheet.standing = held
+	return int(held[faction])
+
+
+## The best Standing with a Faction among the heroes here: who speaks for you all at its hall.
+func faction_standing(faction: String) -> int:
+	var best := 0
+	for i in party.size():
+		if _here(party[i]):
+			best = maxi(best, standing_of(i, faction))
+	return best
+
+
+## {buyer: Standing} for the town's buyers.
+func standings() -> Dictionary:
+	var out := {}
+	for buyer in buyers:
+		out[buyer] = faction_standing(buyer)
+	return out
+
+
+## Word of the Voidkissed travels ahead: a hero with no Standing of 1 or better with any Faction here gains
+## Associate with one, the one sharing their colours if there is one. [[name, Faction]] for each.
+func word_travels() -> Array:
+	var out: Array = []
+	for i in party.size():
+		if not _here(party[i]) or buyers.is_empty() or buyers.any(func(b: String) -> bool: return standing_of(i, b) >= Factions.STARTING):
+			continue
+		var sheet: Dictionary = party[i].data.sheet
+		var pick: String = buyers[0]
+		for b in buyers:
+			if Factions.DATA[b].colour in [sheet.get("primary", ""), sheet.get("secondary", "")]:
+				pick = b
+				break
+		add_standing(i, pick, Factions.STARTING)
+		out.append([str(party[i].data.name), pick])
+	return out
+
+
+## The client's Faction, after its job went well (+1) or badly (-1), for each hero here. [[name, new Standing]].
+func client_standing(amount: int) -> Array:
+	var client: String = CONTRACTS[contract].client if contract else ""
+	var out: Array = []
+	if client.is_empty():
+		return out
+	for i in party.size():
+		if _here(party[i]):
+			var before := standing_of(i, client)
+			var after := add_standing(i, client, amount)
+			if after != before:
+				out.append([str(party[i].data.name), after])
+	return out
+
+
+## The client is a Faction, and one of you is Trusted by it: its contracts open with two terms.
+func trusted_client() -> bool:
+	var client: String = CONTRACTS[contract].client if contract else ""
+	return not client.is_empty() and faction_standing(client) >= Factions.TRUSTED
+
+
+## A Faction backs you as a town would for 5 Influence, once a visit: an Officer's due. Factions already asked.
+var backed: Array[String] = []
 
 
 ## Who's best known here, or -1.
@@ -966,14 +1054,14 @@ func _two_buyers() -> Array:
 ## What buyer pays for find. The client under First Refusal pays the Favoured Price for any type it takes.
 func price(buyer: String, find: Dictionary) -> int:
 	if buyer != CLIENT:
-		return Factions.price(buyer, find)
+		return Factions.price(buyer, find, faction_standing(buyer) if Factions.DATA.has(buyer) else 0)
 	var client: String = CONTRACTS[contract].client
-	return -1 if client and Factions.price(client, find) < 0 else int(Treasure.PRICES[find.quality][2])
+	return -1 if client and Factions.price(client, find, faction_standing(client)) < 0 else int(Treasure.PRICES[find.quality][2])
 
 
 ## Who'll buy it here: the market, the town's Factions, and the client if you have First Refusal.
 func offers(find: Dictionary) -> Array[String]:
-	var out := Factions.offers(find, buyers)
+	var out := Factions.offers(find, buyers, standings())
 	if "first_refusal" in terms and price(CLIENT, find) >= 0:
 		out.append(CLIENT)
 	return out

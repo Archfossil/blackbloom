@@ -1225,6 +1225,8 @@ func _pack_up() -> void:
 		member.exhaustion = hero.exhaustion
 		member.dread = hero.dread
 		member.dread_meter = hero.dread_meter
+		if not self is JourneyLevel:
+			member.blessed = hero.blessing
 		member.stood = hero.stood
 		for key: String in Heritage.MEMBER_MARKS:
 			if member.spent.has(key) and not hero.spent.has(key):
@@ -1958,6 +1960,12 @@ func _spawn_heroes() -> void:
 		hero.exhaustion = member.exhaustion
 		hero.dread = member.dread
 		hero.dread_meter = member.dread_meter
+		if not self is JourneyLevel:  # Devotion's blessing: for the dungeon it's carried into
+			hero.blessing = int(member.get("blessed", 0))
+			member.blessing_begun = hero.blessing > 0
+		elif member.get("blessing_begun", false):  # out of that dungeon: what's left of it is gone
+			member.erase("blessed")
+			member.erase("blessing_begun")
 		hero.stood = member.stood
 		hero.spent = member.spent.duplicate()
 		hero.luck_box = member  # Luck: the same in a fight and a check

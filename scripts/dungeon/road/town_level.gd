@@ -2,7 +2,7 @@ class_name TownLevel
 extends JourneyLevel
 ## A town to walk about in: Harrow's Ford, so far. Every place is a RoadMark that asks main.gd
 ## through landmark_requested, as on the road: "steward" at the inn, "outfitter", "healer",
-## "market", "hall:<faction>", "tavern", "terms" (a Term of Lifestyles) and "train" at the inn, and "leave" at the road out.
+## "market", "hall:<faction>", "tavern", "healer" (the temple, where there is one), "terms" (a Term of Lifestyles) and "train" at the inn, and "leave" at the road out.
 ## The dead aren't here: they lie in the healer's back room until they're raised.
 
 const TOWN_TILES := "res://scenes/tiles/town/"
@@ -48,7 +48,7 @@ func _spawn_props() -> void:
 	_mark("Inn", "train", "Hold to train in the inn's back yard", false, Vector3(2.4, 0, 0.6))
 	_mark("Inn", "terms", "Hold to spend a Term in %s (%d days)" % [town, Lifestyles.DAYS], false, Vector3(-2.4, 0, 0.6))
 	_mark("Outfitter", "outfitter", "Hold to buy light, supplies and gear")
-	_mark("Healer", "healer", "Hold to see the healer")
+	_mark("Healer", "healer", "Hold to go into the temple" if Towns.has_district(town, "Temple") else "Hold to see the healer")
 	_mark("Market", "market", "Hold to sell at the market stall")
 	for id: String in HALLS:
 		_mark(id, "hall:" + HALLS[id], "Hold to visit %s" % Factions.display_name(HALLS[id]))

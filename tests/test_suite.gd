@@ -33,6 +33,7 @@ const PARTS := {
 	"encounters": ["_test_encounter_odds", "_test_encounters"],
 	"cards": ["_test_deal", "_test_grassland_cards", "_test_road_cards"],
 	"cards2": ["_test_beast_cards", "_test_wood_cards"],
+	"quarters": ["_test_standing", "_test_temple_and_favours"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -7442,7 +7443,7 @@ func _test_repute() -> void:
 	check(main._pause_menu.lines.any(func(l: String) -> bool: return l.begins_with("Your name in Harrow's Ford: Influence 8 of 10")), "the market says what your name is worth")
 	main._tavern()
 	await ticks(1)
-	var favour: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Call in a favour"))
+	var favour: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Call in a favour: someone tells you"))
 	check(favour.size() == 1, "a favour buys a rumour")
 	var heard := Run.rumours.size()
 	favour[0][1].call()
@@ -12186,6 +12187,209 @@ func _test_lifestyles() -> void:
 		if c is DiceTray:
 			c.free()
 	main.free()
+
+
+func _quarters_main(contract: String) -> Node:
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.start_party(HeroKits.fill_party(HeroKits.companions()[1]), 41, contract, true)
+	main._start_in_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	return main
+
+
+func _quarters_done(main: Node) -> void:
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	main.free()
+
+
+func _test_standing() -> void:
+	section("quarters: Faction Standing and Faction Work")
+	var flora := {"name": "x", "type": "Flora", "quality": "Good"}
+	var vestige := {"name": "x", "type": "Vestiges", "quality": "Good"}
+	var prices: Array = Treasure.PRICES["Good"]
+	check(Factions.price("saltway_company", flora) == prices[0] and Factions.price("saltway_company", flora, Factions.AGENT) == prices[1], "an Agent sells its reduced type at the Base Price")
+	check(Factions.price("hearthroot_granges", vestige, Factions.TRUSTED) == -1 and Factions.price("hearthroot_granges", vestige, Factions.OFFICER) == prices[0], "an Officer sells even what it rejects, at the Reduced Price")
+	check(Factions.rank(0) == "Stranger" and Factions.rank(4) == "Officer" and Factions.RANKS.size() == Factions.GIVES.size(), "five ranks, each with what it gives")
+	check(Factions.DATA.values().all(func(f: Dictionary) -> bool: return f.work.size() == 2 and f.work.all(func(s: String) -> bool: return s in Rulebook.skills())), "every Faction's work wants two real skills")
+	check(Factions.promotion_bonus(9, false) == 0 and Factions.promotion_bonus(20, true) == 3 and Factions.promotion_dc(0) == 5 and Factions.promotion_dc(2) == 15, "Promotion: +1 per 5 over 10 and for its colour; DC 5, +5 a Promotion")
+	var main: Node = await _quarters_main("barrow")
+	var first := Factions.id_of(str(Run.party[0].data.sheet.faction))
+	check(first != "" and Run.standing_of(0, first) == Factions.STARTING, "a hero starts as an Associate of the Faction they worked for")
+	check(Run.party.all(func(m: Dictionary) -> bool: return Run.buyers.any(func(b: String) -> bool: return Run.standing_of(Run.party.find(m), b) >= 1)), "in town, everyone has Standing with a Faction there")
+	# Word travels ahead.
+	Run.party[1].data.sheet.faction = "The Red Vigil"
+	Run.party[1].data.sheet.standing = {}
+	check(Run.buyers.all(func(b: String) -> bool: return Run.standing_of(1, b) == 0), "a hero who worked elsewhere is a stranger here")
+	var word: Array = Run.word_travels()
+	check(word.size() == 1 and word[0][1] in Run.buyers and Run.standing_of(1, word[0][1]) == 1 and Run.standing_of(1, "red_vigil") == 1, "word travels ahead: an Associate here too, and still of their own")
+	# The best of you counts; Standing changes prices.
+	for i in Run.party.size():
+		Run.party[i].data.sheet.standing = {"red_vigil": 1}
+	Run.add_standing(2, "saltway_company", 2)
+	check(Run.faction_standing("saltway_company") == 2 and Run.standings()["hearthroot_granges"] == 0, "the hall deals with the best of you")
+	check(Run.price("saltway_company", flora) == prices[1], "so an Agent's party sells Flora there at Base Price")
+	check(Run.add_standing(2, "saltway_company", 9) == Factions.TOP and Run.add_standing(2, "saltway_company", -9) == 0, "Standing stays between Stranger and Officer")
+	# Contracts.
+	var changed: Array = Run.client_standing(1)
+	check(changed.size() == Run.party.size() and Run.standing_of(0, "hearthroot_granges") == 1, "a Faction's job done: Standing up for everyone there")
+	Run.client_standing(-1)
+	check(Run.standing_of(0, "hearthroot_granges") == 0, "and down for one failed")
+	Run.add_standing(0, "hearthroot_granges", Factions.TRUSTED)
+	check(Run.trusted_client(), "Trusted by the client")
+	main._start_in_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	check(main._picks == 1, "its contract opens with two terms")
+	main._life[0] = {"id": "rest"}
+	check(main._life_cost(0) == 0, "a Trusted hero rests free in its halls")
+	# Promotion.
+	var before := Run.standing_of(1, "saltway_company")
+	var won: String = main._promotion(1, "saltway_company", 50)
+	check(won.contains("promoted") and Run.standing_of(1, "saltway_company") == before + 1 and int(Run.party[1].data.sheet.promotions.saltway_company) == 1, "a Promotion raises Standing")
+	var lost: String = main._promotion(1, "saltway_company", -10)
+	check(lost.begins_with("No Promotion") and Run.standing_of(1, "saltway_company") == before + 1, "a poor roll doesn't")
+	check(CharacterSheet.from_dict(Run.party[1].data.sheet).promotions.get("saltway_company", 0) == 1, "kept on the sheet")
+	# Faction Work.
+	main._life[1] = {"id": "faction_work", "faction": "hearthroot_granges"}
+	check(main._life_of(1).id == "faction_work" and main._life_cost(1) == 0 and main._life_label(1).contains("Hearthroot"), "Faction Work costs nothing")
+	main._life[1] = {"id": "faction_work", "faction": "red_vigil"}
+	check(main._life_of(1).id == "work", "only for a Faction with a hall here")
+	main._pick_life(1)
+	await ticks(1)
+	check(main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Faction Work for")).size() == Run.buyers.size(), "one for each hall in town")
+	main.resume()
+	Run.coins = 0
+	var lines: Array[String] = main._faction_work(1, "hearthroot_granges")
+	check(lines.size() == 2 and lines[0].contains("works for") and Run.coins >= 0, "half the result in coin, then the Promotion roll")
+	# The hall.
+	main._trade("hearthroot_granges")
+	await ticks(1)
+	check(main._pause_menu.lines.any(func(l: String) -> bool: return l.begins_with("Standing:")), "the hall says who it knows")
+	check(not main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Ask for an audience")), "no audience without the Influence")
+	main.resume()
+	Run.add_influence(0, Towns.AUDIENCE)
+	Run.add_standing(0, "hearthroot_granges", Factions.TOP)
+	main._trade("hearthroot_granges")
+	await ticks(1)
+	var backing: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).contains("Officer's due"))
+	check(backing.size() == 1 and main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Ask for an audience")), "an Officer's backing, and an audience")
+	var soldiers: int = Run.crew.soldiers
+	backing[0][1].call()
+	await ticks(2)
+	check(Run.crew.soldiers == soldiers + Towns.BACKING_SOLDIERS and Run.extra_supplies == Towns.BACKING_SUPPLIES, "backed: Soldiers and supplies")
+	check(not main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).contains("Officer's due")), "once a visit")
+	main._audience("hearthroot_granges")
+	await ticks(1)
+	check(main._pause_menu.buttons.size() == Run.party.size(), "anyone not yet an Officer can go in")
+	main._pause_menu.buttons[0][1].call()
+	await ticks(2)
+	check(Run.influence_of(0) == 0 and "hearthroot_granges" in main._audiences, "an audience costs 3 Influence, once a visit")
+	main.resume()
+	_quarters_done(main)
+
+
+func _test_temple_and_favours() -> void:
+	section("quarters: the Temple, Devotion and favours")
+	check(Towns.has_district("Harrow's Ford", "Temple") and not Towns.has_district("Thornwick", "Temple"), "Harrow's Ford has a Temple")
+	check(Lifestyles.blessing(9) == 0 and Lifestyles.blessing(10) == Lifestyles.BLESS and Lifestyles.blessing(20) == Lifestyles.BLESS_HIGH, "Devotion: blessed at 10, more at 20")
+	check(Lifestyles.care_dice(4) == 0 and Lifestyles.care_dice(14) == 2, "a Caretaker: a d4 for every 5")
+	var main: Node = await _quarters_main("barrow")
+	check(main._level.marks.healer.words.contains("temple"), "the healer's door is the temple's")
+	main._pick_life(0)
+	await ticks(1)
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Devotion")), "Devotion, at the Temple")
+	main.resume()
+	main._life[0] = {"id": "devotion"}
+	check(main._life_cost(0) == Lifestyles.DONATION, "a donation up front")
+	var member: Dictionary = Run.party[0]
+	member.disease = "lycanthropy"
+	var lifted := false
+	var blessed := false
+	for n in 80:
+		main._devotion(0)
+		blessed = blessed or int(member.get("blessed", 0)) > 0
+		if member.disease == "":
+			lifted = true
+			break
+	check(blessed and lifted, "blessed for the next dungeon, and a curse lifted")
+	# The blessing.
+	member.blessed = 2
+	Run.called = 3.0
+	var dread := float(member.dread)
+	Run.answer_call()
+	check(is_equal_approx(float(member.dread), dread + 1.0) and int(member.blessed) == 0, "it turns aside the Bloom's call")
+	var hero := Fighter.spawn("warrior", Characters.DATA.warrior, Fighter.Faction.PARTY)
+	add_child(hero)
+	hero.blessing = 2
+	hero.add_dread_meter(3.0)
+	check(is_equal_approx(hero.dread, 1.0) and hero.blessing == 0, "and the first Dread in the dungeon")
+	hero.free()
+	# Recovery's free Caretaker.
+	main._injure(1, 3)
+	var lines: Array[String] = main._live(1, {"id": "recovery"})
+	check(lines[0].contains("priest"), "Recovery at the Temple: a priest tends you")
+	# The hospice.
+	Run.coins = 100
+	main._healer()
+	await ticks(1)
+	check(main._pause_menu.heading == "The temple", "the healer's is the temple")
+	var draught: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Buy a healing draught"))
+	check(draught.size() == 1, "it sells healing draughts")
+	draught[0][1].call()
+	await ticks(2)
+	check(Run.coins == 100 - main._cost(Towns.TEMPLE_DRAUGHT), "for 10 coin")
+	main.resume()
+	# Favours.
+	for i in Run.party.size():
+		Run.add_influence(i, -Run.influence_of(i))
+	main._life.clear()
+	main._life[1] = {"id": "rest", "favour": true}
+	check(main._life_of(1).get("favour", false) and main._term_favours() == Lifestyles.FAVOUR_REST, "a free Peaceful Rest on a favour")
+	main._terms()
+	await ticks(1)
+	check(not main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Spend the Term")), "not without the Influence")
+	main.resume()
+	Run.add_influence(0, 1)
+	main._spend_term()
+	await ticks(1)
+	check(Run.influence() == 0, "called in when the Term is spent")
+	main.resume()
+	# One more term, the town's backing, and a Follower who comes to you.
+	Run.add_influence(0, 10)
+	main._negotiate()
+	await ticks(1)
+	var extra: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).contains("one more term"))
+	check(extra.size() == 1 and main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).contains("backs you")), "favours at the steward's table")
+	extra[0][1].call()
+	await ticks(2)
+	check(main._picks == 1 and main._favoured and Run.influence() == 8, "2 Influence: a term more to choose")
+	main.resume()
+	main._tavern()
+	await ticks(1)
+	var follower: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).contains("a Follower comes to you"))
+	check(follower.size() == 1, "a Follower who comes to you, for 3 Influence")
+	main.resume()
+	_quarters_done(main)
+	# Thornwick: no Temple, but someone owes you.
+	main = await _quarters_main("fernhollow")
+	Run.add_influence(0, 5)
+	main._pick_life(0)
+	await ticks(1)
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Devotion, on a favour")), "Devotion on a favour where there's no Temple")
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Carousing, on a favour")), "and Carousing where there's no Tavern")
+	main.resume()
+	main._life[0] = {"id": "devotion", "favour": true}
+	check(main._life_of(0).id == "devotion" and main._term_favours() == Lifestyles.FAVOUR_DISTRICT, "2 Influence for a District the town hasn't got")
+	main._life[0] = {"id": "devotion"}
+	check(main._life_of(0).id == "work", "and none without it")
+	var lines2: Array[String] = main._live(1, {"id": "recovery"})
+	check(not lines2[0].contains("priest"), "no priest to tend you here")
+	_quarters_done(main)
 
 
 func _test_debts() -> void:

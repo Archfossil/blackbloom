@@ -6,7 +6,7 @@ class_name Towns
 ## size: Small, Medium, Large or City. districts: beyond the Common, which every town has. A Tavern
 ## district has dice in the back room. shady: higher stakes, and a watch that's cheaper to square.
 const DATA := {
-	"Harrow's Ford": {"size": "Medium", "districts": ["Market", "Tavern"], "shady": false},
+	"Harrow's Ford": {"size": "Medium", "districts": ["Market", "Tavern", "Temple"], "shady": false},
 	"Thornwick": {"size": "Medium", "districts": ["Market", "Workshops"], "shady": false},
 }
 ## limit: the most Influence a hero can hold there. drain: Limelight lost each time you leave.
@@ -27,6 +27,13 @@ const TENSION_PER := 20.0
 const LIMELIGHT_PER_INFLUENCE := 2
 const FAILED_JOB := 2              ## Influence each hero loses for a job failed or given up
 const ADVANCED_FAVOUR := 2         ## Influence that gets Advanced gear where there's no Market
+const EXTRA_TERM := 2              ## Influence for one more term on a contract
+const AUDIENCE := 3                ## Influence for an audience with a Faction's master here: a Promotion roll
+const FOLLOWER_FAVOUR := 3         ## Influence for a Follower who comes to you, unpaid
+const BACKING := 5                 ## Influence for the town to back you: Soldiers and supplies for the road
+const BACKING_SOLDIERS := 2
+const BACKING_SUPPLIES := 50
+const TEMPLE_DRAUGHT := 10         ## a Temple sells a Minor Healing Potion's worth for this
 
 
 static func size_of(town: String) -> Dictionary:

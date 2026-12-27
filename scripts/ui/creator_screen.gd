@@ -805,7 +805,7 @@ func _about_colour(colour: String) -> String:
 func _about_faction_of(faction: String) -> String:
 	for f: Dictionary in Rulebook.factions():
 		if f.faction == faction:
-			return "[color=%s]%s[/color] (%s)\nPays double for %s, half for %s. Won't touch %s." % [GOLD, f.faction, f.colour, f.favours, f.reduced, f.rejects]
+			return "[color=%s]%s[/color] (%s)\nPays double for %s, half for %s. Won't touch %s.\nYou start as its Associate (Standing 1): it offers you contracts, and its Faction Work can raise you further." % [GOLD, f.faction, f.colour, f.favours, f.reduced, f.rejects]
 	return ""
 
 

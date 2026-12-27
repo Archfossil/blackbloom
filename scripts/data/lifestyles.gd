@@ -12,8 +12,10 @@ const DATA := {
 	"trade": {"name": "Trade", "district": "Market", "text": "Put coin into a venture, and CHA (Oration) says what comes back."},
 	"crafting": {"name": "Crafting", "district": "Workshops", "text": "Make a piece from your own catalogues, a little each Term."},
 	"inquisitor": {"name": "Inquisitor", "district": "", "text": "Dead Drops: tap the Amber Inquisition's hidden network of supplies and contacts, serving it or robbing it."},
+	"faction_work": {"name": "Faction Work", "district": "", "text": "Errands, books, guard duty or broken heads for a Faction with a hall here: half the result in coin, and a chance at Promotion, which raises your Standing."},
+	"devotion": {"name": "Devotion", "district": "Temple", "text": "Prayer and service: at %d you go into the next dungeon blessed, and the first %d Dread there passes you by (%d at %d). At %d the priests lift a curse."},
 }
-const ORDER: Array[String] = ["work", "rest", "recovery", "carousing", "trade", "crafting", "inquisitor"]
+const ORDER: Array[String] = ["work", "rest", "recovery", "faction_work", "devotion", "carousing", "trade", "crafting", "inquisitor"]
 
 const WORK_STEP := 5                ## Work's coin for each size step past Small
 const REST_PER_STEP := 5            ## Peaceful Rest and Recovery: 10 coin in a Medium town
@@ -43,6 +45,21 @@ const DROPS := {
 	"light": "a bundle of torches and 2 flasks of oil",
 	"potions": "2 Minor Healing Potions",
 }
+## Faction Work needs a Guildhall; a town's Faction halls stand in for one. See Factions for its pay and Promotion.
+## Devotion, at a Temple: a donation, then ATT (Divinity).
+const DEVOTION_SKILL := "ATT (Divinity)"
+const DONATION := 10
+const BLESS_AT := 10
+const BLESS := 2                    ## Dread a blessing turns aside...
+const BLESS_HIGH_AT := 20
+const BLESS_HIGH := 4               ## ...or this many, on a great result
+const LIFT_AT := 15                 ## and the priests lift a curse
+## Recovery at a Temple has a free Caretaker: a priest's INT (Medicine) of d20 + CARE_SKILL, and a d4 more for each CARE_PER of it.
+const CARE_SKILL := 4
+const CARE_PER := 5
+## Influence, called in for a Term: a free Peaceful Rest, or a Lifestyle whose District the town hasn't got.
+const FAVOUR_REST := 1
+const FAVOUR_DISTRICT := 2
 const CALLS_AFTER := 6              ## Terms in town before the Bloom starts calling
 const CALL_DREAD := 1.0             ## Dread each hero carries into the next dungeon, for each day past that
 
@@ -64,7 +81,19 @@ static func cost(id: String, town: String) -> int:
 			return REST_PER_STEP * step(town)
 		"carousing":
 			return CAROUSE_PER_STEP * step(town)
+		"devotion":
+			return DONATION
 	return 0
+
+
+## The Dread a Devotion result turns aside in the next dungeon.
+static func blessing(result: int) -> int:
+	return BLESS_HIGH if result >= BLESS_HIGH_AT else (BLESS if result >= BLESS_AT else 0)
+
+
+## The d4s a Caretaker's INT (Medicine) total adds to Recovery.
+static func care_dice(total: int) -> int:
+	return maxi(total, 0) / CARE_PER
 
 
 static func stakes(town: String) -> Array[int]:

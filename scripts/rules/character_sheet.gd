@@ -85,6 +85,10 @@ var improved: Array[String] = []
 var layout := {}
 ## {town: Influence there}: what that settlement owes this hero. Towns.LEAST to the town's limit.
 var influence := {}
+## {Faction id: Standing 0 to 4} (Factions.RANKS), counting wherever it has a hall. Empty: Associate of `faction` only.
+var standing := {}
+## {Faction id: Promotions won in its work}: each makes the next harder.
+var promotions := {}
 ## Fame from the last job, fading by the town's drain whenever the party leaves.
 var limelight := 0
 ## {town: the fine owed}: the watch there is looking for this hero until it's paid.
@@ -936,7 +940,7 @@ func defense_bonus(worn: Variant = null) -> float:
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
-		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout, "shopped": shopped, "bought": bought, "waiting": waiting, "debts": debts, "injuries": injuries, "shut_out": shut_out, "crafting": crafting, "beast": beast, "kennel": kennel,
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "standing": standing, "promotions": promotions, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout, "shopped": shopped, "bought": bought, "waiting": waiting, "debts": debts, "injuries": injuries, "shut_out": shut_out, "crafting": crafting, "beast": beast, "kennel": kennel,
 		"mutation": mutation, "mutation_rolled": mutation_rolled, "mutation_owed": mutation_owed, "forms": forms, "breath": breath, "ambition": ambition, "hybrid": hybrid,
 		"mask": mask, "essence": essence, "sworn": sworn, "charms": charms, "luck": luck, "rituals": rituals, "mastered": mastered, "studying": studying, "ritual_book": ritual_book, "grove": grove, "mount": mount}
 
@@ -960,6 +964,10 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	sheet.kit = str(from.get("kit", ""))
 	for town: String in from.get("influence", {}):
 		sheet.influence[town] = int(from.influence[town])
+	for id: String in from.get("standing", {}):
+		sheet.standing[id] = int(from.standing[id])
+	for id: String in from.get("promotions", {}):
+		sheet.promotions[id] = int(from.promotions[id])
 	sheet.limelight = int(from.get("limelight", 0))
 	for town: String in from.get("wanted", {}):
 		sheet.wanted[town] = int(from.wanted[town])
