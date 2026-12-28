@@ -20,6 +20,7 @@ const FEATURE_COLOR := {"stream": Color("5f8fc0"), "trees": Color("4f7a3a"), "ou
 const MOVES := {"case_left": Vector2i.LEFT, "case_right": Vector2i.RIGHT, "case_up": Vector2i.UP, "case_down": Vector2i.DOWN}
 const REPEAT_FIRST := 0.3
 const REPEAT := 0.1
+const LETTER := 8.5                 ## about how wide a letter of a block's label is, at 16 px
 const LAND := "land"
 const CLEAR := "clear"
 const MOVE := "move"
@@ -239,11 +240,13 @@ func _draw() -> void:
 	for c in EstateLand.owned(land):
 		draw_rect(Rect2(at.call(c), Vector2.ONE * side), Color(CHALK, 0.06))
 		draw_rect(Rect2(at.call(c), Vector2.ONE * side), FAINT, false, 1.0)
+	var worked: Array = e.get("works", []).map(func(w: Dictionary) -> Vector2i: return EstateLand.cell(w.at))
 	for f: Dictionary in land.get("features", []):
 		for a: Array in f.cells:
 			var r := Rect2(at.call(EstateLand.cell(a)) + Vector2.ONE * 4, Vector2.ONE * (side - 8))
 			draw_rect(r, Color(FEATURE_COLOR[f.kind], 0.55))
-			Ui.text(self, r.get_center() + Vector2(0, 6), String(f.kind).capitalize(), 15, CHALK, Ui.CENTER)
+			if not EstateLand.cell(a) in worked:  # the work's own name says what it's on
+				Ui.text(self, r.get_center() + Vector2(0, 6), String(f.kind).capitalize(), 15, CHALK, Ui.CENTER)
 	# The house, the buildings and the works.
 	_block(at.call(EstateLand.HOUSE_AT), Vector2(EstateLand.HOUSE) * side, Estate.size(e).name, CHALK, false)
 	for b: Dictionary in e.buildings:
@@ -285,7 +288,17 @@ func _block(pos: Vector2, extent: Vector2, label: String, color: Color, dashed: 
 	else:
 		draw_rect(r, Color(color, 0.12))
 		draw_rect(r, color, false, 2.0)
-	Ui.text(self, r.get_center() + Vector2(0, 6), label, 16, color, Ui.CENTER)
+	# Too wide for its block: a word a line, and smaller if a word still won't fit.
+	var words: PackedStringArray = [label]
+	if label.length() * LETTER > r.size.x:
+		words = label.split(" ")
+	var longest := 0
+	for word in words:
+		longest = maxi(longest, word.length())
+	var size_px := clampi(int(16.0 * r.size.x / maxf(longest * LETTER, 1.0)), 11, 16)
+	var top := r.get_center().y + 6.0 - (words.size() - 1) * size_px * 0.6
+	for i in words.size():
+		Ui.text(self, Vector2(r.get_center().x, top + i * size_px * 1.2), words[i], size_px, color, Ui.CENTER)
 
 
 func _draw_side() -> void:

@@ -47,6 +47,10 @@ func _ready() -> void:
 		await _deep()
 		get_tree().quit()
 		return
+	if "grid" in OS.get_cmdline_user_args():
+		await _grid()
+		get_tree().quit()
+		return
 	main.take_contract("barrow")
 	main.begin_with(HeroKits.companions()[1], 7)
 	await ready_level()
@@ -275,6 +279,167 @@ func _estate() -> void:
 		await wait(1.2)
 		await shot("%02d_duel_%d" % [n, k])
 		n += 1
+
+
+## The Estate on its grid, with magic items: a Manor with works on its features, a stake, a lot bought and
+## walls part-way round; the land from its corners; the blueprint table (a building, moving one, buying land);
+## the haunted building's door and the delve under it; a Raid on the land with a Flaming sword and a Cloak
+## of Shadows; then the backpack and the enchanter's bench.
+func _grid() -> void:
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[1], 7)
+	await ready_level()
+	var n := 1
+	Run.add_influence(0, Estate.GRANT_INFLUENCE + 2, "Thornwick")
+	Run.add_holdings(Estate.FOUND_HOLDINGS + 6, "shots")
+	Run.found_estate(10)
+	var e := Run.estate
+	e.tier = 1
+	Run.crew.assign(Run.crew.recruit("sellsword"), "Steward")
+	for id: String in ["granary", "vault", "herb_garden", "watchtower", "training_yard"]:
+		e.buildings.append({"id": id, "upgrades": 0})
+	Run.estate_land()
+	EstateLand.wall_round(e)
+	Run.coins = 2000
+	var lots := EstateLand.lots(e.land)
+	if not lots.is_empty():
+		Run.buy_lot(lots[0])
+	for f: Dictionary in e.land.features:
+		for w: String in EstateLand.W_ORDER:
+			if String(EstateLand.WORKS[w].on) == String(f.kind) and EstateLand.cant_work(e, w, EstateLand.cell(f.cells[0])).is_empty():
+				e.works.append({"id": w, "at": f.cells[0], "ready": 0})
+				break
+	for c in EstateLand.owned(e.land):
+		if EstateLand.plan(e, "barracks", c, 0).is_empty():
+			break
+	if EstateLand.ruins(e).is_empty():
+		for c in EstateLand.owned(e.land):
+			if not c in EstateLand.used(e) and EstateLand.feature_at(e.land, c).is_empty() and EstateLand.cant_place(e, "barracks", c, 0) != "":
+				e.land.features.append({"kind": "ruin", "cells": [EstateLand.key(c)], "left": 0})
+				break
+	e.haunted = "granary"
+	e.retainers = 12
+	# Magic: a Flaming blade in the leader's hand and a Cloak of Shadows on their shoulders.
+	var pack: Backpack = Run.party[0].case
+	var blade: Dictionary = pack.worn.get("main", {})
+	if not blade.is_empty():
+		blade["enchant"] = "flaming"
+	pack.wear(Enchants.worn_item("Cloak of Shadows"), "shoulders")
+	pack.stow(Enchants.make("Chain Shirt", "warded"))
+	main.enter_estate()
+	await ready_level()
+	await shot("%02d_land_arrival" % n)
+	n += 1
+	var level: EstateLevel = main._level
+	var owned := EstateLand.owned(e.land)
+	var low := Vector2i(1000, 1000)
+	var high := Vector2i(-1000, -1000)
+	for c in owned:
+		low = Vector2i(mini(low.x, c.x), mini(low.y, c.y))
+		high = Vector2i(maxi(high.x, c.x), maxi(high.y, c.y))
+	var middle := (level.square(low) + level.square(high)) / 2.0
+	for corner: Vector2i in [low, Vector2i(high.x, low.y), high, Vector2i(low.x, high.y)]:
+		if not corner in owned:
+			continue
+		await look_over(level.square(corner), middle)
+		await shot("%02d_land_from_%d_%d" % [n, corner.x, corner.y])
+		n += 1
+	level.player.camera.pitch = -0.2
+	# The blueprint table.
+	main._blueprint()
+	await wait(0.4)
+	await shot("%02d_blueprint" % n)
+	n += 1
+	var table: BlueprintScreen = main._table
+	table.pen = "bank"
+	table.cursor = owned[owned.size() / 2]
+	await wait(0.3)
+	await shot("%02d_blueprint_placing" % n)
+	n += 1
+	table.pen = BlueprintScreen.MOVE
+	table.cursor = EstateLand.cell(e.buildings[0].at)
+	table.press()
+	table.cursor += Vector2i(1, 1)
+	await wait(0.3)
+	await shot("%02d_blueprint_moving" % n)
+	n += 1
+	table.cycle(-1)
+	table.pen = BlueprintScreen.LAND
+	if not EstateLand.lots(e.land).is_empty():
+		table.cursor = EstateLand.lots(e.land)[0]
+	await wait(0.3)
+	await shot("%02d_blueprint_land" % n)
+	n += 1
+	table.closed.emit()
+	await wait(0.5)
+	main.resume()
+	await ready_level()
+	level = main._level
+	for what: String in ["estate_haunt", "estate_ruin"]:
+		if level.marks.has(what):
+			var mark: Node3D = level.marks[what]
+			var out_front := mark.global_transform.basis.z.normalized() * 5.0  # a door's mark stands out from its door
+			await look_over(mark.global_position + out_front, mark.global_position, -0.25)
+			await shot("%02d_mark_%s" % [n, what.trim_prefix("estate_")])
+			n += 1
+	# A Raid on the land.
+	e["raid"] = {"side": EstateLand.open_side(e), "count": Estate.RAID_BAND + 1, "month": int(e.month)}
+	main.enter_estate()
+	await ready_level()
+	level = main._level
+	for hero in level.squad.members():
+		hero.brain.process_mode = Node.PROCESS_MODE_INHERIT
+	await wait(1.5)
+	for k in 4:
+		if level.raiders_here and not level.raiders_here.active_members().is_empty():
+			var foe: Fighter = level.raiders_here.active_members()[0]
+			var hero: Fighter = level.player.fighter
+			var to := foe.global_position - hero.global_position
+			level.player.camera.yaw = atan2(-to.x, -to.z)
+		await wait(1.6)
+		await shot("%02d_raid_%d" % [n, k])
+		n += 1
+	for raider in level.raiders_here.members if level.raiders_here else []:
+		raider.take_pure(raider.max_hp * 10.0)
+	await wait(1.5)
+	main.resume()
+	await wait(0.5)
+	# Down under the haunted granary.
+	main._estate_delve("estate_haunt")
+	await ready_level()
+	await shot("%02d_delve_under" % n)
+	n += 1
+	main._level.finished.emit(true)
+	await wait(0.5)
+	await ready_level()
+	main.resume()
+	# The backpack, and the enchanter.
+	main.open_case()
+	await wait(0.5)
+	await shot("%02d_pack_magic" % n)
+	n += 1
+	main._case.close()
+	await wait(0.3)
+	main._enchanter()
+	await wait(0.3)
+	await shot("%02d_enchanter" % n)
+	n += 1
+	main._enchant_piece(0, pack.items().filter(func(i: Dictionary) -> bool: return i.kind == "gear" and not Enchants.of(i) and not i.has("worn"))[0] if pack.items().any(func(i: Dictionary) -> bool: return i.kind == "gear" and not Enchants.of(i) and not i.has("worn")) else blade)
+	await wait(0.3)
+	await shot("%02d_enchant_piece" % n)
+	n += 1
+	main.resume()
+
+
+## The lead standing at a spot, looking down over another.
+func look_over(from: Vector3, at: Vector3, pitch := -0.55) -> void:
+	var level: NodeLevel = main._level
+	var hero: Fighter = level.player.fighter
+	hero.global_position = from + Vector3.UP * 0.05
+	var to := at - from
+	level.player.camera.yaw = atan2(-to.x, -to.z)
+	level.player.camera.pitch = pitch
+	await wait(1.0)
 
 
 func _legacy() -> void:
