@@ -6015,9 +6015,10 @@ func _estate_hall(note := "") -> void:
 	if Estate.has(e, "bank"):
 		lines.append("The Bank's clock: %d of %d." % [e.bank, Estate.BANK_SEGMENTS])
 	lines.append("Treasury: %d coin. Unspent Holdings: %d." % [e.treasury, Run.holdings])
-	var grow := Estate.cant_grow(e, Run.holdings, Run.influence())
 	if int(e.tier) < Estate.SIZES.size() - 1:
-		lines.append("To grow: %s" % (grow if grow else "you could, with a Term of Estate Management."))
+		var next: Dictionary = Estate.SIZES[int(e.tier) + 1]
+		lines.append("To grow: land. A %s needs %d squares%s. The next lot of 2 x 2 is %d coin, at the blueprint table." % [next.name, EstateLand.TIER_AT[int(e.tier) + 1],
+			" and %d Influence with the House" % next.influence if next.has("influence") else "", EstateLand.lot_price(e.land)])
 	for p: Dictionary in e.get("projects", []):
 		lines.append("Under way: %s%s, %d of %d." % [String(Estate.PROJECTS[p.id].name).to_lower(), " (%s)" % (Run.CONTRACTS[p.arg].name if p.id == "map" else p.arg) if p.arg else "",
 			p.filled, Estate.project_segments(p.id)])
@@ -6025,8 +6026,9 @@ func _estate_hall(note := "") -> void:
 		lines.append("The House keeps %d more of the rent, for the tax that went unpaid." % e.tax_owed)
 	if String(e.get("haunted", "")) != "":
 		lines.append("Nobody will work in the %s: restless spirits. A Term of Estate Management lays them to rest." % Estate.BUILDINGS[e.haunted].name)
-	lines.append("Building, growing, upgrading, projects and Officers each take a hero's Term of Estate Management: spend a Term at the house door.")
+	lines.append("Stake out buildings and buy land at the blueprint table. Building, upgrading, projects and Officers each take a hero's Term of Estate Management: spend a Term at the house door.")
 	var entries: Array = []
+	entries.append(["The blueprint table", func() -> void: _blueprint.call_deferred(), "The land drawn out from above: stake out where buildings go, and buy more ground."])
 	_estate_matters(lines, entries)
 	if int(e.treasury) > 0:
 		entries.append(["Take the Treasury (%d coin)" % e.treasury, func() -> void:
@@ -6039,6 +6041,30 @@ func _estate_hall(note := "") -> void:
 	entries.append(["Your Line", func() -> void: _your_line.call_deferred(), "Legacy, Scions, and retiring at home."])
 	entries.append(["Leave", func() -> void: pass])
 	_ask("The Steward", lines, entries)
+
+
+## The blueprint table, at the Steward: the land from above, to stake out buildings and buy ground. The
+## host's, online: a guest's hands wait.
+var _table: BlueprintScreen
+
+
+func _blueprint() -> void:
+	if _table or Run.estate.is_empty():
+		return
+	Run.estate_land()
+	var seat: Seat = _level.player.seat if _level and _level.player else null
+	get_tree().paused = true
+	_mouse(false)
+	_table = BlueprintScreen.create(seat)
+	_table.closed.connect(func() -> void:
+		_table.queue_free()
+		_table = null
+		get_tree().paused = false
+		_mouse(_level != null and _level.player != null and _level.player.enabled)
+		if _level is EstateLevel:
+			(_level as EstateLevel).redraw_land()
+		_estate_hall.call_deferred(""))
+	_ui.add_child(_table)
 
 
 ## The Vault: Treasure kept here waits for a better buyer.
@@ -6111,15 +6137,15 @@ func _estate_acts() -> Array:
 	var out: Array = []
 	if e.is_empty():
 		return out
-	if Estate.cant_grow(e, Run.holdings, Run.influence()).is_empty():
-		var next: Dictionary = Estate.SIZES[int(e.tier) + 1]
-		out.append(["Estate Management: grow it to a %s (%d Holdings)" % [next.name, next.holdings], {"id": "estate", "act": "grow",
-			"label": "growing it to a %s" % next.name}, "%d building plots and room for %d Retainers." % [next.slots, next.retainers]])
-	for id: String in Estate.ORDER:
+	for p: Dictionary in e.get("plans", []):  # what's staked out on the blueprint
+		var id := String(p.id)
 		if Estate.cant_build(e, id, Run.holdings).is_empty():
-			var b: Dictionary = Estate.BUILDINGS[id]
-			out.append(["Estate Management: build a %s (%d Holding%s, %d Retainers to staff it)" % [b.name, b.cost, "" if int(b.cost) == 1 else "s", b.staff],
-				{"id": "estate", "act": "build", "what": id, "label": "building a %s" % b.name}, "[color=#d8b65a]%s[/color]\n%s" % [b.name, b.text]])
+			var b: Dictionary = EstateLand.WORKS[id] if EstateLand.WORKS.has(id) else Estate.BUILDINGS[id]
+			var cost := EstateLand.cost(id)
+			var stock := EstateLand.stock_pays(e, cost)
+			out.append(["Estate Management: build the %s you staked out (%d Holding%s%s, %d Retainers to staff it)" % [b.name, cost - stock, "" if cost - stock == 1 else "s",
+				", with %d paid in timber, stone and brick" % stock if stock > 0 else "", b.staff],
+				{"id": "estate", "act": "build", "what": id, "label": "building the %s" % b.name}, "[color=#d8b65a]%s[/color]\n%s" % [b.name, b.text]])
 	for post: String in Estate.OFFICERS:
 		for f: Dictionary in Run.crew.followers:
 			if f.post != post:
@@ -6231,13 +6257,12 @@ func _manage(i: int, choice: Dictionary) -> Array[String]:
 		"build":
 			var id := String(choice.what)
 			var why := Estate.cant_build(e, id, Run.holdings)
-			if why:
-				lines.append("%s can't build the %s: %s" % [name, Estate.BUILDINGS[id].name, why])
+			if why or not Run.raise_planned(id):
+				lines.append("%s can't build the %s: %s" % [name, EstateLand.name_of(id), why if why else "it isn't staked out any more."])
 			else:
-				Run.spend_holdings(int(Estate.BUILDINGS[id].cost))
-				e.buildings.append({"id": id, "upgrades": 0})
-				lines.append("%s sees the %s built.%s" % [name, Estate.BUILDINGS[id].name,
-					"" if Estate.has(e, id) else " It needs %d Retainers to work, and there aren't enough free." % Estate.BUILDINGS[id].staff])
+				var staff := int(EstateLand.WORKS[id].staff) if EstateLand.WORKS.has(id) else int(Estate.BUILDINGS[id].staff)
+				lines.append("%s sees the %s go up where it was staked out. It works from next Term%s." % [name, EstateLand.name_of(id),
+					"" if Estate.free_hands(e) >= staff else ", if %d Retainers are free to staff it" % staff])
 		"appoint":
 			var f := _follower_named(String(choice.who))
 			if f.is_empty():

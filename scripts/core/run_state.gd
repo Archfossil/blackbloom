@@ -1831,6 +1831,78 @@ func found_estate(first: int) -> bool:
 	spend_influence(Estate.GRANT_INFLUENCE)
 	spend_holdings(Estate.FOUND_HOLDINGS)
 	estate = Estate.found(town(), first, term_now(), month_now())
+	estate["land"] = EstateLand.grant(hash([seed_value, town(), "land"]), EstateLand.region_of(town()))
+	estate["works"] = []
+	estate["plans"] = []
+	estate["stock"] = 0
+	return true
+
+
+## Ground for an Estate from before the grid.
+func estate_land() -> void:
+	if not estate.is_empty() and not estate.has("land"):
+		EstateLand.carry_over(estate, hash([seed_value, String(estate.town), "land"]), EstateLand.region_of(String(estate.town)))
+		estate["plans"] = []
+		estate["stock"] = 0
+
+
+## Why this lot can't be bought, or "".
+func cant_buy_lot() -> String:
+	var land: Dictionary = estate.get("land", {})
+	if int(estate.tier) >= EstateLand.TIER_AT.size() - 1 and (land.cells as Array).size() >= EstateLand.TIER_AT[-1] + 24:
+		return "The neighbours won't sell any more."
+	if coins < EstateLand.lot_price(land):
+		return "The next lot is %d coin." % EstateLand.lot_price(land)
+	return ""
+
+
+## Another 2 x 2 lot of land. Past a Hall it buys out a neighbour: 1 Influence in the town, or without it,
+## a sore neighbour (the Rival comes easier). The Estate grows with the land. Lines to tell.
+func buy_lot(lot: Vector2i) -> Array[String]:
+	var land: Dictionary = estate.land
+	var lines: Array[String] = []
+	coins -= EstateLand.lot_price(land)
+	if EstateLand.buys_out(land):
+		if spend_influence(EstateLand.NEIGHBOUR_INFLUENCE, String(estate.town)):
+			lines.append("Buying out the neighbour costs %d Influence in %s too." % [EstateLand.NEIGHBOUR_INFLUENCE, estate.town])
+		else:
+			estate.sore = int(estate.get("sore", 0)) + 1
+			lines.append("The neighbour sells, and won't forget it: a rival's claim comes easier now.")
+	var before := (land.features as Array).size()
+	EstateLand.buy_lot(land, lot, hash([seed_value, String(estate.town), "land"]), EstateLand.region_of(String(estate.town)))
+	if (land.features as Array).size() > before:
+		lines.append("The new ground holds %s." % EstateLand.FEATURES[land.features[-1].kind].name)
+	var tier := EstateLand.tier_for(land)
+	if tier == Estate.SIZES.size() - 1 and influence() < int(Estate.SIZES[tier].get("influence", 0)):
+		tier -= 1  # a Demesne wants the House's Influence too
+	if tier > int(estate.tier):
+		estate.tier = tier
+		lines.append("With that much land it's a %s now: room for %d Retainers." % [Estate.size(estate).name, Estate.most_retainers(estate)])
+		var said := earn_lp(0, Legacy.ESTATE, "growing the Estate")
+		if said:
+			lines.append(said)
+	return lines
+
+
+## A planned building or work goes up: paid for (the stockpile first), working from the next Term.
+func raise_planned(id: String) -> bool:
+	var at: Array = []
+	var turn := 0
+	for p: Dictionary in estate.get("plans", []):
+		if String(p.id) == id:
+			at = p.at
+			turn = int(p.get("turn", 0))
+	if at.is_empty() or not Estate.cant_build(estate, id, holdings).is_empty():
+		return false
+	var cost := EstateLand.cost(id)
+	var paid := EstateLand.stock_pays(estate, cost)
+	estate.stock = int(estate.get("stock", 0)) - paid * EstateLand.LOADS_PER_HOLDING
+	spend_holdings(cost - paid)
+	EstateLand.unplan(estate, id)
+	if EstateLand.WORKS.has(id):
+		estate.works.append({"id": id, "at": at, "ready": int(estate.term) + 1})
+	else:
+		estate.buildings.append({"id": id, "upgrades": 0, "at": at, "turn": turn, "ready": int(estate.term) + 1})
 	return true
 
 
@@ -1855,6 +1927,7 @@ func add_retainers(count: int) -> int:
 func run_estate() -> void:
 	if estate.is_empty():
 		return
+	estate_land()
 	# In the calendar's order, a month's turn before the Term that starts on the same day.
 	while int(estate.term) < term_now() or int(estate.month) < month_now():
 		var term_day := (int(estate.term) + 1) * Lifestyles.DAYS
@@ -1893,6 +1966,10 @@ func _estate_term(term: int) -> void:
 		_estate_news("Term %d: the fields are blighted, and there's no rent." % (term + 1))
 	if Estate.has(estate, "herb_garden"):
 		estate.herbs = int(estate.get("herbs", 0)) + 1 + Estate.ups(estate, "herb_garden")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, "estate works", term])
+	for line in EstateLand.work_term(estate, rng, Estate.works_running(estate)):
+		_estate_news("Term %d: %s" % [term + 1, line])
 	clocks_turn(1)
 
 
@@ -2002,6 +2079,10 @@ func _estate_month(month: int) -> void:
 		var put := Estate.GRANARY_SUPPLIES + Estate.GRANARY_MORE * Estate.ups(estate, "granary")
 		estate.stores = int(estate.stores) + put
 		_estate_news("%s: the Granary puts by %d Camp Supplies." % [month_name, put])
+	var caught := Estate.works_running(estate).filter(func(id: String) -> bool: return id in ["weir", "lodge"]).size()
+	if caught > 0:
+		estate.stores = int(estate.stores) + EstateLand.SUPPLIES * caught
+		_estate_news("%s: the weir and the lodge put by %d Camp Supplies." % [month_name, EstateLand.SUPPLIES * caught])
 	for id: String in ["granary", "abbey"]:
 		if Estate.has(estate, id) and season in (Estate.GRANARY_SEASONS if id == "granary" else Estate.ABBEY_SEASONS) \
 				and not (id == "granary" and month == int(estate.get("blight", -1))):
@@ -2046,7 +2127,10 @@ func _settle_matters(month_name: String) -> void:
 func _season_event(month: int, month_name: String, rng: RandomNumberGenerator, kind := 0) -> void:
 	var sage := officer_level("Sage")
 	var spy := officer_level("Spy")
-	match kind if kind > 0 else rng.randi_range(1, 8):
+	var event := kind if kind > 0 else rng.randi_range(1, 8)
+	if kind == 0 and event == 8 and int(estate.get("sore", 0)) > 0:
+		event = 6  # a neighbour bought out remembers: a quiet month becomes a rival's claim
+	match event:
 		1:
 			var roll := rng.randi_range(1, 20)
 			var total := roll + Estate.defense(estate)

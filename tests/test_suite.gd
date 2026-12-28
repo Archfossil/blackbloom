@@ -39,6 +39,7 @@ const PARTS := {
 	"mine": ["_test_mine_chart", "_test_mine_level", "_test_breach"],
 	"holdings": ["_test_holdings", "_test_wagon_upgrades"],
 	"estate": ["_test_estate", "_test_estate_b"],
+	"land": ["_test_estate_land", "_test_blueprint"],
 	"legacy": ["_test_legacy", "_test_legacy_b"],
 	"ready": ["_test_playtest_ready"],
 	"asked": ["_test_dice_asked"],
@@ -12741,6 +12742,109 @@ func _test_wagon_upgrades() -> void:
 	Run.own_wagon = {}
 
 
+func _test_estate_land() -> void:
+	section("The Estate's land: a blueprint grid")
+	var land := EstateLand.grant(7, "wildwood")
+	check((land.cells as Array).size() == 16 and EstateLand.tier_for(land) == 0, "the grant: 4 x 4, a Homestead")
+	var features := EstateLand.feature_cells(land)
+	check((land.features as Array).size() >= 2 and features.all(func(c: Vector2i) -> bool: return c.y < 3 and not Rect2i(EstateLand.HOUSE_AT, EstateLand.HOUSE).has_point(c)),
+		"two or three features, off the house and the south row")
+	check(EstateLand.grant(7, "wildwood") == land and EstateLand.grant(8, "wildwood") != land, "the same seed, the same land")
+	var e := {"tier": 0, "retainers": 10, "buildings": [], "works": [], "plans": [], "land": land, "term": 0, "stock": 0, "vault": [], "herbs": 0}
+	land.features.clear()
+	land.features.append({"kind": "stream", "cells": [[0, 0], [0, 1]], "left": 0})
+	land.features.append({"kind": "outcrop", "cells": [[3, 0]], "left": 2})
+	check(EstateLand.cant_place(e, "barracks", Vector2i(2, 2), 0) == "", "a Barracks fits on 2 x 2 of open ground")
+	check(EstateLand.cant_place(e, "barracks", Vector2i(3, 2), 0) != "", "not off the edge")
+	check(EstateLand.cant_place(e, "barracks", Vector2i(1, 1), 0) != "", "not on the house")
+	check(EstateLand.cant_place(e, "granary", Vector2i(0, 1), 0) != "" and EstateLand.cant_place(e, "granary", Vector2i(0, 2), 0) == "", "not on a stream")
+	check(EstateLand.cant_place(e, "granary", Vector2i(3, 2), 0) != "" and EstateLand.cant_place(e, "granary", Vector2i(3, 2), 1) == "",
+		"turned a quarter, a 2 x 1 stands 1 x 2")
+	check(EstateLand.cant_work(e, "waterwheel", Vector2i(0, 0)) == "" and EstateLand.cant_work(e, "quarry", Vector2i(0, 0)) != ""
+		and EstateLand.cant_work(e, "quarry", Vector2i(3, 0)) == "", "works go on their own feature")
+	# A building and a waterwheel beside it.
+	e.buildings.append({"id": "granary", "upgrades": 0, "at": [0, 2], "turn": 0, "ready": 0})
+	e.works.append({"id": "waterwheel", "at": [0, 1], "ready": 0})
+	check(Estate.ups(e, "granary") == 1 and EstateLand.wheel_turns(e) == (["granary"] as Array[String]), "the waterwheel turns for the Granary: one upgrade higher")
+	# The quarry wears the outcrop away.
+	e.works.append({"id": "quarry", "at": [3, 0], "ready": 0})
+	check(EstateLand.cant_work(e, "quarry", Vector2i(3, 0)) != "", "one work a feature")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var running := Estate.works_running(e)
+	check("quarry" in running and "waterwheel" in running, "staffed after the buildings")
+	EstateLand.work_term(e, rng, running)
+	check(int(e.stock) == 1 and int(EstateLand.feature_at(land, Vector2i(3, 0)).left) == 1, "a Term: a load of stone, the outcrop a Term smaller")
+	var said := EstateLand.work_term(e, rng, running)
+	check(int(e.stock) == 2 and EstateLand.feature_at(land, Vector2i(3, 0)).is_empty() and not e.works.any(func(w: Dictionary) -> bool: return w.id == "quarry") and said.size() == 1,
+		"quarried flat: the ground's clear and the quarry's done")
+	check(EstateLand.cant_place(e, "watchtower", Vector2i(3, 0), 0) == "", "and can be built on")
+	e.stock = 3
+	check(EstateLand.stock_pays(e, 2) == 1 and Estate.cant_build(e, "bank", 1) == "", "three loads pay a Holding of a building")
+	# Lots and sizes.
+	var lots := EstateLand.lots(land)
+	check(not lots.is_empty() and lots.all(func(l: Vector2i) -> bool: return l.x % 2 == 0 and l.y % 2 == 0), "lots of 2 x 2 touching the land")
+	check(EstateLand.lot_price(land) == EstateLand.LOT_PRICE, "the first lot: 100 coin")
+	EstateLand.buy_lot(land, lots[0], 7)
+	check((land.cells as Array).size() == 20 and EstateLand.lot_price(land) == EstateLand.LOT_PRICE + EstateLand.LOT_RISE, "bought: 4 more squares, and the next costs 50 more")
+	while (land.cells as Array).size() < EstateLand.TIER_AT[2]:
+		EstateLand.buy_lot(land, EstateLand.lots(land)[0], 7)
+	check(EstateLand.tier_for(land) == 2 and EstateLand.buys_out(land), "44 squares: a Hall, and the neighbours next")
+	# An Estate from before the grid.
+	var old := {"town": "Thornwick", "tier": 1, "retainers": 8, "buildings": [{"id": "granary", "upgrades": 1}, {"id": "barracks", "upgrades": 0}, {"id": "abbey", "upgrades": 0}], "term": 0}
+	EstateLand.carry_over(old, 11)
+	check((old.land.cells as Array).size() >= EstateLand.TIER_AT[1] and (old.land.features as Array).is_empty(), "an old Manor gets a Manor's land, already cleared")
+	check(old.buildings.all(func(b: Dictionary) -> bool: return b.has("at")) and EstateLand.used(old).size() == 4 + 2 + 4 + 6, "and its buildings stand on it, none on another")
+	check(Array(Estate.working(old)) == ["granary", "barracks", "abbey"] and Estate.ups(old, "granary") == 1, "working as before")
+	# Planning.
+	var fresh := {"tier": 0, "retainers": 4, "buildings": [], "works": [], "plans": [], "land": EstateLand.grant(5), "term": 0, "stock": 0}
+	fresh.land.features.clear()
+	check(EstateLand.plan(fresh, "forge", Vector2i(0, 2), 0) == "" and EstateLand.plan(fresh, "vault", Vector2i(1, 2), 0) != "", "staked: a second can't share its ground")
+	check(EstateLand.plan(fresh, "forge", Vector2i(2, 2), 0) != "", "nor be staked twice")
+	EstateLand.unplan(fresh, "forge")
+	check((fresh.plans as Array).is_empty(), "the stakes come up")
+
+
+func _test_blueprint() -> void:
+	section("The blueprint table")
+	Run.estate = Estate.found("Thornwick", 4, 0, 0)
+	Run.estate["land"] = EstateLand.grant(5)
+	Run.estate.land.features.clear()
+	Run.estate["works"] = []
+	Run.estate["plans"] = []
+	Run.estate["stock"] = 0
+	Run.coins = 500
+	Run.holdings = 0
+	var table := BlueprintScreen.create()
+	add_child(table)
+	await ticks(1)
+	check(table.pens()[0] == "granary" and BlueprintScreen.LAND in table.pens(), "buildings to stake out, and land to buy")
+	table.pen = "barracks"
+	table.cursor = Vector2i(0, 2)
+	table.press()
+	check(Run.estate.plans.size() == 1 and not "barracks" in table.pens(), "staked out where the cursor is")
+	table.pen = "vault"
+	table.cursor = Vector2i(1, 3)
+	table.press()
+	check(Run.estate.plans.size() == 1 and table.note != "", "not on top of it")
+	table.pen = BlueprintScreen.LAND
+	table.cursor = Vector2i(4, 0)
+	table.press()
+	check((Run.estate.land.cells as Array).size() == 20 and Run.coins == 400, "a lot bought from the table")
+	table.pen = BlueprintScreen.CLEAR
+	table.cursor = Vector2i(1, 3)
+	table.press()
+	check(Run.estate.plans.is_empty(), "and the stakes lifted")
+	Run.estate.buildings.append({"id": "vault", "upgrades": 0, "at": [3, 3], "turn": 0, "ready": 0})
+	table.cursor = Vector2i(3, 3)
+	table.press()
+	check(Run.estate.buildings.size() == 1, "pulling down asks twice")
+	table.press()
+	check(Run.estate.buildings.is_empty() and Run.holdings == 0, "down, and half of 1 Holding back is nothing")
+	table.queue_free()
+	Run.estate = {}
+
+
 func _test_estate() -> void:
 	section("The Estate: founding, buildings, Officers, the rent, a Term at home")
 	var main: Node = load("res://scenes/main.tscn").instantiate()
@@ -12757,13 +12861,13 @@ func _test_estate() -> void:
 	Run.add_holdings(Estate.FOUND_HOLDINGS, "test")
 	check(Run.found_estate(3) and Run.estate_here() and Run.holdings == 0 and Run.influence() == 0, "a grant for 3 Influence and 2 Holdings")
 	var e: Dictionary = Run.estate
-	check(int(e.tier) == 0 and int(e.retainers) == 3 and Estate.slots(e) == 2, "a Homestead: 2 plots, and the Retainers who came with the land")
+	check(int(e.tier) == 0 and int(e.retainers) == 3 and (e.land.cells as Array).size() == 16 and not (e.land.features as Array).is_empty(), "a Homestead: 4 x 4 squares with something on them, and the Retainers who came with the land")
 	check(not Run.found_estate(2), "one Estate a party")
 	# Buildings and their staff.
 	e.buildings.append({"id": "granary", "upgrades": 0})
 	e.buildings.append({"id": "herb_garden", "upgrades": 0})
 	check(Array(Estate.working(e)) == ["granary", "herb_garden"], "3 Retainers staff a Granary (2) and a Herb Garden (1)")
-	check(Estate.cant_build(e, "vault", 5) != "", "every plot taken")
+	check(Estate.cant_build(e, "vault", 5) == "" and Estate.cant_build(e, "granary", 5) != "", "no plots to run out of: only one of each")
 	e.retainers = 2
 	check(Array(Estate.working(e)) == ["granary"], "too few hands: the last one built stops")
 	e.retainers = 3
@@ -12798,16 +12902,22 @@ func _test_estate() -> void:
 	check(main._life_open("estate") and main._life_open("rest") and not main._life_open("work") and not main._life_open("crafting"), "at home: Estate Management and rest, not Work")
 	main._life.clear()
 	check(main._life_of(0).id == "rest" and main._life_cost(0) == 0, "Peaceful Rest at home is free")
-	Run.add_holdings(Estate.SIZES[1].holdings, "test")
-	var acts: Array = main._estate_acts()
-	var grow: Array = acts.filter(func(a: Array) -> bool: return a[1].act == "grow")
-	check(not grow.is_empty(), "with 3 Holdings, a Term could grow it to a Manor")
-	main._life[0] = grow[0][1]
-	main._live(0, main._life_of(0))
-	check(int(e.tier) == 1 and Estate.slots(e) == 4 and Run.holdings == 0, "Estate Management grows it: a Manor, 4 plots")
+	check(main._estate_acts().all(func(a: Array) -> bool: return a[1].get("act", "") != "grow"), "no growing with Holdings: land grows it")
+	Run.coins = 2000
+	while int(e.tier) < 1:
+		Run.buy_lot(EstateLand.lots(e.land)[0])
+	check((e.land.cells as Array).size() >= EstateLand.TIER_AT[1] and Run.coins < 2000, "bought land makes it a Manor")
 	Run.add_holdings(1, "test")
+	var spot := EstateLand.first_fit(e, "vault")
+	check(EstateLand.plan(e, "vault", Vector2i(spot.x, spot.y), spot.z) == "", "a Vault staked out at the blueprint table")
+	check(main._estate_acts().any(func(a: Array) -> bool: return a[1].get("what", "") == "vault"), "and a Term could build it")
 	main._live(0, {"id": "estate", "act": "build", "what": "vault", "label": ""})
-	check("vault" in Estate.working(e), "and builds: a Vault needs no staff")
+	check("vault" in Estate.built(e) and not "vault" in Estate.working(e) and (e.plans as Array).is_empty(), "it goes up over the Term")
+	var term_was := int(e.term)
+	while int(e.term) == term_was:
+		Run.watch += Run.WATCHES_A_DAY
+		Run.run_estate()
+	check("vault" in Estate.working(e), "and works from the next: a Vault needs no staff")
 	var g := Run.crew.recruit("rune_scribe")
 	main._live(0, {"id": "estate", "act": "appoint", "what": "Cartographer", "who": g.name, "label": ""})
 	check(g.post == "Cartographer", "and appoints Officers")

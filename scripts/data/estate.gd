@@ -105,7 +105,8 @@ const PROJECTS := {
 	"spy": {"name": "Send a Spy Abroad", "segments": 6, "officer": "Spy", "text": "A great secret about a House or Faction: something it would go to war over."},
 	"walls": {"name": "Raise the Walls", "segments": 10, "holdings": 2, "text": "Estate Defense +4."},
 }
-const P_ORDER: Array[String] = ["clear_land", "map", "shrine", "feast", "tournament", "orchard", "spy", "walls"]
+## Clear New Land is gone with the grid: working the land's features clears it (kept for Estates mid-way).
+const P_ORDER: Array[String] = ["map", "shrine", "feast", "tournament", "orchard", "spy", "walls"]
 const FEAST_INFLUENCE := 2
 const TOURNEY_LIMELIGHT := 2
 const WALLS := 4
@@ -135,11 +136,11 @@ static func found(town: String, retainers: int, term: int, month: int) -> Dictio
 		"shrine": "", "maps": []}
 
 
-## A building's upgrades (0 to 2), 0 if it isn't built.
+## A building's upgrades (0 to 2), 0 if it isn't built. A waterwheel beside it counts one more.
 static func ups(e: Dictionary, id: String) -> int:
 	for b: Dictionary in e.get("buildings", []):
 		if b.id == id:
-			return int(b.get("upgrades", 0))
+			return int(b.get("upgrades", 0)) + (1 if id in EstateLand.wheel_turns(e) else 0)
 	return 0
 
 
@@ -181,12 +182,28 @@ static func cant_start(e: Dictionary, id: String, holdings: int, coin: int, offi
 	return ""
 
 
-## Retainers not staffing a building or busy on the Orchard.
+## Retainers not staffing a building or a work, or busy on the Orchard.
 static func free_hands(e: Dictionary) -> int:
 	var hands := int(e.retainers) - int(e.get("tied", 0))
 	for id in working(e):
 		hands -= int(BUILDINGS[id].staff)
+	for id in works_running(e):
+		hands -= int(EstateLand.WORKS[id].staff)
 	return maxi(hands, 0)
+
+
+## The works on the land with hands enough, after the buildings, in the order they went up.
+static func works_running(e: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var hands := int(e.get("retainers", 0)) - int(e.get("tied", 0))
+	for id in working(e):
+		hands -= int(BUILDINGS[id].staff)
+	for id in EstateLand.working_works(e):
+		var need := int(EstateLand.WORKS[id].staff)
+		if hands >= need:
+			hands -= need
+			out.append(id)
+	return out
 
 
 static func size(e: Dictionary) -> Dictionary:
@@ -218,9 +235,10 @@ static func working(e: Dictionary) -> Array[String]:
 	if e.is_empty():
 		return out
 	var hands := int(e.retainers) - int(e.get("tied", 0))
-	for id in built(e):
-		if id == String(e.get("haunted", "")):
-			continue  # the spirits have it
+	for b: Dictionary in e.buildings:
+		var id := String(b.id)
+		if id == String(e.get("haunted", "")) or int(b.get("ready", 0)) > int(e.get("term", 0)):
+			continue  # the spirits have it, or it's still going up
 		var need := int(BUILDINGS[id].staff)
 		if hands >= need:
 			hands -= need
@@ -264,6 +282,13 @@ static func home_life(e: Dictionary) -> Array[String]:
 	return out
 
 
+static func _going_up(e: Dictionary, id: String) -> bool:
+	for b: Dictionary in e.buildings:
+		if String(b.id) == id:
+			return int(b.get("ready", 0)) > int(e.get("term", 0))
+	return false
+
+
 static func season(month: int) -> String:
 	return SEASONS[(month / 3) % SEASONS.size()]
 
@@ -280,14 +305,13 @@ static func cant_grow(e: Dictionary, holdings: int, influence: int) -> String:
 	return ""
 
 
-## Why it can't be built, or "".
+## Why it can't be built, or "". Timber, stone and bricks in the stockpile pay part of it.
 static func cant_build(e: Dictionary, id: String, holdings: int) -> String:
-	if id in built(e):
+	if not EstateLand.WORKS.has(id) and id in built(e):
 		return "There's one already."
-	if e.buildings.size() >= slots(e):
-		return "Every plot is taken. A bigger Estate has more."
-	if holdings < int(BUILDINGS[id].cost):
-		return "It takes %d Holding%s." % [BUILDINGS[id].cost, "" if int(BUILDINGS[id].cost) == 1 else "s"]
+	var need := EstateLand.cost(id) - EstateLand.stock_pays(e, EstateLand.cost(id))
+	if holdings < need:
+		return "It takes %d Holding%s." % [need, "" if need == 1 else "s"]
 	return ""
 
 
@@ -296,12 +320,25 @@ static func describe(e: Dictionary) -> Array[String]:
 	var lines: Array[String] = []
 	var work := working(e)
 	var named := title(e)
-	lines.append("%s: Retainers %d of %d, %d of %d plots built, Estate Defense %d." % [named.left(1).to_upper() + named.substr(1), e.retainers, most_retainers(e),
-		e.buildings.size(), slots(e), defense(e)])
+	lines.append("%s: Retainers %d of %d, %d squares of land, Estate Defense %d." % [named.left(1).to_upper() + named.substr(1), e.retainers, most_retainers(e),
+		(e.get("land", {}).get("cells", []) as Array).size(), defense(e)])
 	if not e.buildings.is_empty():
 		var names: Array[String] = []
 		for id in built(e):
 			var label := String(BUILDINGS[id].name) + (" +%d" % ups(e, id) if ups(e, id) > 0 else "")
-			names.append(label + ("" if id in work else " (the spirits have it)" if id == String(e.get("haunted", "")) else " (too few hands: needs %d)" % BUILDINGS[id].staff))
+			names.append(label + ("" if id in work else " (the spirits have it)" if id == String(e.get("haunted", "")) else " (going up)" if _going_up(e, id) else " (too few hands: needs %d)" % BUILDINGS[id].staff))
 		lines.append("Buildings: %s." % ", ".join(names))
+	if not e.get("works", []).is_empty():
+		var running := works_running(e)
+		var named_works: Array[String] = []
+		for w: Dictionary in e.works:
+			named_works.append(String(EstateLand.WORKS[w.id].name) + ("" if String(w.id) in running else " (going up)" if int(w.get("ready", 0)) > int(e.get("term", 0)) else " (too few hands)"))
+		lines.append("On the land: %s." % ", ".join(named_works))
+	var features: Array[String] = []
+	for f: Dictionary in e.get("land", {}).get("features", []):
+		features.append(String(EstateLand.FEATURES[f.kind].name))
+	if not features.is_empty():
+		lines.append("The ground holds %s." % ", ".join(features))
+	if int(e.get("stock", 0)) > 0:
+		lines.append("Stockpiled for building: %d load%s of timber, stone and brick (%d pay a Holding)." % [e.stock, "" if int(e.stock) == 1 else "s", EstateLand.LOADS_PER_HOLDING])
 	return lines

@@ -115,6 +115,11 @@ func _building(at: Transform3D, width: float, depth: float, height: float, walls
 	holder.add_child(sign)
 
 
+## The blueprint changed: what stands on the land is put up again (the 3D land comes with the grid's next step).
+func redraw_land() -> void:
+	pass
+
+
 func _plain(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
