@@ -147,6 +147,7 @@ func _ready() -> void:
 	Sfx.ambience(air())
 	_build_environment()
 	Graphics.dress(_environment, outdoors())
+	_deeper()
 	_grade()
 	tiles = _lay_out()
 	_plan_crawlways()
@@ -293,6 +294,7 @@ func _physics_process(delta: float) -> void:
 			Graphics.bloom_air(_environment, Tension.value)
 		return
 	clock += delta
+	_lost_below()
 	Terrain.wade(waters)
 	Terrain.crawl(crawl_zones)
 	if burns_light():
@@ -1721,7 +1723,7 @@ func _send_hunters() -> void:
 
 func _hunters() -> Array:
 	if info.has("look") and Enemies.BY_RACE.has(info.race):
-		var pool: Array = Enemies.BY_RACE[info.race]
+		var pool: Array = Enemies.pool(info.race, int(info.get("die", 12)))
 		var count := 3 if Tension.tier() == Tension.Tier.IN_BLOOM else 2
 		var ids: Array = []
 		for i in count:
@@ -1751,6 +1753,34 @@ func _build_environment() -> void:
 	var world := WorldEnvironment.new()
 	world.environment = _environment
 	add_child(world)
+
+
+const OUT_OF_THE_WORLD := -30.0
+
+
+## A denizen that fell through somewhere it shouldn't (down a shaft past its floor) is dead, not
+## lurking forever where nobody can reach it to secure the place.
+func _lost_below() -> void:
+	if Engine.get_physics_frames() % 30 != 0:
+		return
+	for pack in packs:
+		for foe in pack.members:
+			if foe.state != Fighter.State.DEAD and foe.global_position.y < OUT_OF_THE_WORLD and foe.is_inside_tree():
+				foe._die()
+
+
+## Below a board job's stair: the same stone, older and colder, and less light to see it by.
+func _deeper() -> void:
+	if not info.get("lower", false):
+		return
+	_environment.ambient_light_color = LOWER_AMBIENT
+	_environment.ambient_light_energy *= LOWER_LIGHT
+	_environment.adjustment_brightness *= 0.9
+	_environment.adjustment_saturation *= 0.75
+
+
+const LOWER_AMBIENT := Color("3a4660")
+const LOWER_LIGHT := 0.6
 
 
 ## The graphics setting changed: relight the air and the fires without rebuilding anything.
@@ -1784,6 +1814,7 @@ func _build_environment_again() -> void:
 	_environment = Environment.new()
 	_build_environment()
 	Graphics.dress(_environment, outdoors())
+	_deeper()
 	if not outdoors():
 		Graphics.bloom_air(_environment, Tension.value)
 
@@ -2336,7 +2367,7 @@ func _job_spot(which: int) -> Transform3D:
 ## The quarry: a named one of its kind, worse for the job's die, with a few of the place's own about it.
 func _spawn_quarry(room: Stitcher.Placed) -> void:
 	var quarry: Dictionary = Run.board_job.quarry
-	var pool: Array = Enemies.BY_RACE.get(info.race, ["goblin_cutter"])
+	var pool: Array = Enemies.pool(info.race, int(Run.board_job.die)) if Enemies.BY_RACE.has(info.race) else ["goblin_cutter"]
 	var ids: Array[String] = [String(quarry.id)]
 	for i in 1 + int(Board.step(int(Run.board_job.die)) >= 3):
 		ids.append(String(pool[_rng.randi_range(0, pool.size() - 1)]))
@@ -2461,7 +2492,7 @@ func _spawn_packs() -> void:
 		var spots: Array[Vector3] = []
 		for marker in room.node.markers(TileMarker.Kind.ENEMY):
 			spots.append(marker.global_position)
-		var pack := _make_pack(race, Grit.thin(Enemies.compose(race, spend, boss, _rng)), spots)
+		var pack := _make_pack(race, Grit.thin(Enemies.compose(race, spend, boss, _rng, int(info.get("die", 12)))), spots)
 		_face_the_way_in(pack, room)
 
 
@@ -2517,10 +2548,11 @@ func _make_pack(race: String, ids: Array[String], spots: Array) -> Pack:
 
 func _add_foe(pack: Pack, id: String, at: Vector3) -> Fighter:
 	var foe := Fighter.spawn(id, Enemies.data_now(id), Fighter.Faction.DENIZEN)  # an Elite of its kind at high Tension
-	foe.max_hp *= Tension.enemy_health_mult()
+	var die := int(Run.board_job.get("die", 0)) if info.has("look") else 0  # a board job's place
+	foe.max_hp *= Tension.enemy_health_mult() * float(Board.FOE_HP.get(die, 1.0))
 	foe.hp = foe.max_hp
 	Grit.ready(foe)
-	foe.damage_mult *= Tension.enemy_damage_mult()
+	foe.damage_mult *= Tension.enemy_damage_mult() * float(Board.FOE_DAMAGE.get(die, 1.0))
 	add_child(foe)
 	foe.global_position = at + Vector3.UP * 0.05
 	foe.rotation.y = _rng.randf() * TAU

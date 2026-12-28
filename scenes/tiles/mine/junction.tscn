@@ -192,7 +192,7 @@ size = Vector3(0.29999995, 3.6, 0.29999995)
 material = ExtResource("4_s8p1c")
 
 [node name="Buffers" type="CSGBox3D" parent="Geometry" unique_id=655939212]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 5.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 2.75)
 size = Vector3(1.6, 0.6, 0.3000002)
 material = ExtResource("4_s8p1c")
 
@@ -375,7 +375,7 @@ script = ExtResource("7_fvcxe")
 kind = 5
 
 [node name="CartEnd" type="Marker3D" parent="." unique_id=1513026614]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.8)
 script = ExtResource("7_fvcxe")
 kind = 5
 

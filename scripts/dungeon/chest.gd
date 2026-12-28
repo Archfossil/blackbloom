@@ -29,7 +29,7 @@ func use(hero: Fighter) -> void:
 	Sfx.play("coin", self)
 	Events.noise.emit(global_position, 4.0, null)
 	var found := "%d coin" % amount
-	Events.item_found.emit(Items.treasure(Treasure.roll(rng, Tension.value)), hero, global_position)
+	Events.item_found.emit(Items.treasure(Treasure.roll(rng, Tension.value, "", Run.loot_step())), hero, global_position)
 	if rng.randf() < LIGHT_CHANCE:
 		var torch := rng.randf() < 0.65
 		Events.item_found.emit({"kind": "torch" if torch else "oil"}, hero, global_position)

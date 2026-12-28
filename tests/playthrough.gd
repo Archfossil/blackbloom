@@ -4,7 +4,8 @@ extends Node
 ##   bash tools/test.sh playthrough -- 20      (20 runs)
 ##   bash tools/test.sh playthrough -- 12 four hound   (with the Hound Below hunting them; or king, warden, saint, eater)
 ##   add "fighter" to any of these and Tamsin is a Fighter instead of a Paladin
-##   add "level2" to "level5" and the party starts at that level, with what it would have chosen
+##   add "level2" to "level5" and the party starts at that level, with what it would have chosen (5 is the most)
+##   bash tools/test.sh playthrough -- 6 four board hunt d8 level3   (a board job at the party's rank)
 ##   bash tools/test.sh playthrough -- 12 four barrow [duel] [late]   (the Harrow Barrow instead)
 ##   bash tools/test.sh playthrough -- 12 four cellar [late]   (Fernhollow's cellar instead)
 ##   bash tools/test.sh playthrough -- 6 four board hunt [d8]   (a board job: hunt, retrieve, survey or banish; d4 unless named)
@@ -18,6 +19,8 @@ const BARROW_LIMIT := 1500.0
 var _duel := false               ## in the barrow, the leader fights the king alone
 var _crawlways := 0              ## dug in the places played
 var _back_ways := 0              ## places come into by one
+var _lift: LiftCage = null       ## the cage or ladder the party is making for
+var _unreachable: Array = []     ## foes no path reaches, checked now and then
 
 
 func _ready() -> void:
@@ -143,6 +146,10 @@ func _board_jobs(first: int, runs: int) -> void:
 			log_line += "  %s %s %.0fs T%d hp%s" % [Run.map.nodes[id].kind, outcome[0], outcome[1], roundi(Tension.value), _hp(outcome)]
 			if outcome[0] != "secured" and outcome[0] != "bypassed":
 				break
+			if outcome[0] == "bypassed" and Run.map.nodes[id].kind == "gate":
+				break  # the stair is still held: no way down
+			if outcome[0] == "secured":
+				DungeonMap.secure(Run.map.nodes[id])
 			Run.current_id = id
 			Run.rest()
 		var ready: bool = Run.job_ready() or (kind == "banish" and not outcome.is_empty() and outcome[0] == "secured")
@@ -283,7 +290,10 @@ func _play(info: Dictionary) -> Array:
 	level.retreated.connect(func(_secured: bool) -> void: result.append("RETREATED"))
 	var lure := 0
 	var lead: Fighter = null
+	var frames := 0
+	var ride := false                # the goal is down a shaft: take the cage
 	while result.is_empty() and level.clock < limit:
+		frames += 1
 		for hero in level.heroes:
 			hero.brain.active = true
 			if hero.brain.order != Squad.Order.FOLLOW:
@@ -317,6 +327,10 @@ func _play(info: Dictionary) -> Array:
 		# Nobody to fight: go and find someone, then the job's own things, then the door.
 		var goal: Vector3
 		var foes := AbilityRunner.foes_within(lead, 400.0)
+		if frames % 30 == 0:
+			_unreachable = foes.filter(func(f: Fighter) -> bool:
+				return absf(f.global_position.y - lead.global_position.y) > 1.5 and _out_of_reach(level, lead.global_position, f.global_position))
+		foes = foes.filter(func(f: Fighter) -> bool: return not f in _unreachable)  # wedged in a shaft: leave it
 		var job_thing := _job_thing(lead)
 		if foes.is_empty() and job_thing:
 			goal = job_thing.global_position
@@ -334,6 +348,18 @@ func _play(info: Dictionary) -> Array:
 			if lead.flat_distance(foes[0]) < 2.4 and lead.can_see(foes[0].chest()):
 				foes[0].brain.pack.turn_hostile(lead)
 				lure += 1
+		# The Deep Workings: what's wanted is down a shaft, or back up out of its sump. Cage or ladder.
+		if frames % 30 == 0:
+			var climb := goal.y - lead.global_position.y
+			ride = absf(climb) > 3.0 and _out_of_reach(level, lead.global_position, goal)
+			_lift = _cage(level, climb > 0.0) if ride else null
+		if ride and _lift:
+			goal = _lift.global_position
+			if Vector2(lead.global_position.x - goal.x, lead.global_position.z - goal.z).length() < 1.2 and not Tension.fighting:
+				for hero in level.party_fighters():
+					hero.global_position = goal + (hero.global_position - goal).limit_length(2.0)  # gathered in
+				_lift.use(lead)
+				ride = false
 		lead.brain.steer_to(goal, 1.0)
 	if result.is_empty():
 		result.append("STUCK")
@@ -346,6 +372,13 @@ func _play(info: Dictionary) -> Array:
 		var exit := level.exit_point()
 		var path := NavigationServer3D.map_get_path(level.get_world_3d().navigation_map, level.heroes[0].global_position, exit, true)
 		print("   exit ", exit, " path ends ", path[-1] if not path.is_empty() else null, " via ", path)
+		var near := AbilityRunner.foes_within(level.heroes[0], 400.0)
+		if not near.is_empty():
+			near.sort_custom(func(a: Fighter, b: Fighter) -> bool: return level.heroes[0].flat_distance(a) < level.heroes[0].flat_distance(b))
+			var to_foe := NavigationServer3D.map_get_path(level.get_world_3d().navigation_map, level.heroes[0].global_position, near[0].global_position, true)
+			print("   to the nearest foe ", near[0].global_position, " path ends ", to_foe[-1] if not to_foe.is_empty() else null, " (", to_foe.size(), " points)")
+		print("   stitching: ", level.tiles.map(func(p: Stitcher.Placed) -> String: return "%s entry %d exit %d used %s branch %s" % [p.path.get_file(), p.entry, p.exit, p.used, p.branch]))
+		print("   crawlways: ", level.crawlways.size(), "  props: ", level._props.map(func(p: Interactable) -> String: return "%s %s" % [p.get_script().get_global_name(), p.global_position]))
 		print("   heroes: ", level.heroes.map(func(h: Fighter) -> String: return "%s %s %d" % [h.name, h.global_position, h.state]))
 		print("   followers: ", level.followers.map(func(h: Fighter) -> String: return "%s %s %d stable %s carried %s escaped %s" % [h.display_name, h.global_position, h.state, h.stable, h.carried_by != null, h.escaped]))
 		if lead:
@@ -358,6 +391,19 @@ func _play(info: Dictionary) -> Array:
 	var fell := "/".join(level.heroes.map(func(h: Fighter) -> String: return str(roundi(h.hp)) if h.is_up() else "down"))
 	level.free()
 	return [result[0], took, fell]
+
+
+## A lift cage that hasn't gone down yet, or the ladder up out of its sump.
+func _cage(level: NodeLevel, up: bool) -> LiftCage:
+	for thing in level._props:
+		if thing is LiftCage and thing.down != up and thing.enabled:
+			return thing
+	return null
+
+
+func _out_of_reach(level: NodeLevel, from: Vector3, to: Vector3) -> bool:
+	var path := NavigationServer3D.map_get_path(level.get_world_3d().navigation_map, from, to, true)
+	return path.is_empty() or Vector2(path[-1].x - to.x, path[-1].z - to.z).length() > 2.5 or absf(path[-1].y - to.y) > 2.0
 
 
 ## A board job's thing still to do here: a trophy or relic to take, someone to cut loose, a mark to set.

@@ -99,6 +99,10 @@ func _confirm() -> void:
 	if at_the_gate() and _selected == Run.map.last_id():
 		descend.emit()
 	elif _selected in Run.current().links:
+		if Run.map.held(Run.current_id, _selected):
+			Events.say("The stair down is still held. Clear %s first." % Run.current().name, Ui.BLOOD.lightened(0.3))
+			Sfx.play("tick")
+			return
 		travel.emit(_selected)
 
 
@@ -158,10 +162,11 @@ func _draw() -> void:
 		var p := Vector2(size.x * (1.0 - fmod(i * 0.0371, 0.5) * (0.3 + Tension.value * 0.012)), size.y * fmod(i * 0.618, 1.0))
 		draw_circle(p, 30.0 + fmod(i * 37.0, 60.0) + sin(_t * 0.6 + i) * 6.0, Color(0.33, 0.12, 0.45, 0.035 + Tension.value * 0.0006))
 	Ui.text(self, Vector2(60, 80), Run.job_info().name if Run.contract else "The Black Bloom", 44, Ui.BONE)
+	var hard := "   %s. %s" % [Board.difficulty(int(Run.board_job.die)), Board.tension_line(int(Run.board_job.die))] if not Run.board_job.is_empty() else ""
 	if not Run.contract or Run.job_kind() == "banish":
-		Ui.text(self, Vector2(60, 112), "Banish the Bloom. Pay: %d" % Run.job_info().pay if Run.contract else "Depth %d   Seed %d" % [Run.depth, Run.seed_value], 18, Color(Ui.BONE, 0.5))
+		Ui.text(self, Vector2(60, 112), "Banish the Bloom. Pay: %d%s" % [Run.job_info().pay, hard] if Run.contract else "Depth %d   Seed %d" % [Run.depth, Run.seed_value], 18, Color(Ui.BONE, 0.5))
 	else:
-		Ui.text(self, Vector2(60, 112), "%s. Pay: %d" % [_cap(String(Run.job_info().job_text)), Run.job_info().pay], 18, Color(Ui.BONE, 0.5))
+		Ui.text(self, Vector2(60, 112), "%s. Pay: %d%s" % [_cap(String(Run.job_info().job_text)), Run.job_info().pay, hard], 18, Color(Ui.BONE, 0.5))
 		Ui.text(self, Vector2(60, 138), Run.job_progress_line() + " The heart can wait, or not.", 18, Color("d8b65a"))
 	_draw_status()
 	_draw_crew()
@@ -176,7 +181,8 @@ func _draw() -> void:
 
 
 func _draw_status() -> void:
-	Ui.text(self, Vector2(60, size.y - 150), "Tension %d   %s" % [roundi(Tension.value), Tension.tier_name()], 22, Tension.color())
+	var most := " of %d" % roundi(Tension.ceiling()) if Tension.ceiling() < 100.0 else ""
+	Ui.text(self, Vector2(60, size.y - 150), "Tension %d%s   %s" % [roundi(Tension.value), most, Tension.tier_name()], 22, Tension.color())
 	Ui.bar(self, Rect2(60, size.y - 138, 380, 10), Tension.value / 100.0, Tension.color())
 	var bargain := ""
 	if not Run.boons.is_empty():
@@ -253,7 +259,7 @@ func _offers_shrine(n: Dictionary) -> bool:
 func _draw_node(n: Dictionary) -> void:
 	var at := _at(n.id)
 	var here: bool = n.id == Run.current_id
-	var reachable: bool = n.id in Run.current().links
+	var reachable: bool = n.id in Run.current().links and not Run.map.held(Run.current_id, n.id)
 	var fill := Color("1a181d")
 	if n.status == DungeonMap.Status.SECURED:
 		fill = Color("2c3a2a")
@@ -303,6 +309,12 @@ func _draw_panel() -> void:
 		if n.get("deep", false):
 			Ui.text(self, Vector2(x, y), "Something older than the Bloom woke down here.", 18, Color("c8b090"))
 			y += 25
+		if Run.map.held(Run.current_id, n.id):
+			Ui.text(self, Vector2(x, y), "The stair is still held. Clear it to go down.", 18, Ui.BLOOD.lightened(0.3))
+			y += 25
+		elif n.get("lower", false):
+			Ui.text(self, Vector2(x, y), "Below the stair: older, darker, longer.", 18, Color("8a9ab0"))
+			y += 25
 		if int(n.get("trapped", 0)) > int(n.get("freed", 0)):
 			Ui.text(self, Vector2(x, y), "Tapping, from behind a fall of rock.", 18, Color("9fc0d8"))
 			y += 25
@@ -334,7 +346,8 @@ func _draw_panel() -> void:
 	if Run.contract.is_empty():
 		actions.insert(1, ["special_1", "Change approach"])
 	if can_rest():
-		actions.append(["special_2", ("Make a Checkpoint and camp (Tension +%d)" if Run.crew.any() and Run.current_id != 0 else "Camp here (Tension +%d)") % int(Tension.REST)])
+		var settle := "%s%d" % ["+" if Run.rest_tension() > 0.0 else "", int(Run.rest_tension())]
+		actions.append(["special_2", ("Make a Checkpoint and camp (Tension %s)" if Run.crew.any() and Run.current_id != 0 else "Camp here (Tension %s)") % settle])
 	if can_extract():
 		actions.append(["back", "Leave the dungeon"])
 	for a: Array in actions:

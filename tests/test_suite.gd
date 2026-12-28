@@ -44,6 +44,7 @@ const PARTS := {
 	"asked": ["_test_dice_asked"],
 	"board": ["_test_board", "_test_board_levels"],
 	"jobs": ["_test_board_kinds", "_test_hunt", "_test_retrieve", "_test_survey"],
+	"depths": ["_test_tension_die", "_test_deep_jobs", "_test_deep_levels"],
 	"town": ["_test_town_rules", "_test_town_walk"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
@@ -12837,7 +12838,8 @@ func _test_board() -> void:
 			check(false, "a client is a Faction only if it's a Faction's job, and opens with a term (%s)" % str(one))
 			break
 	check(kinds.size() == 3, "clients: the town's Factions, the town, and its Great House (%s)" % str(kinds.keys()))
-	check(Board.label(offers[1]).begins_with("d6 %s: " % Board.KIND_NAME[offers[1].kind]) and Board.label(offers[1]).ends_with("coin") and Board.label(offers[1]).length() <= 44, "how the board shows one: %s" % Board.label(offers[1]))
+	check(Board.label(offers[1]).begins_with("Challenging %s, " % Board.KIND_NAME[offers[1].kind]) and Board.label(offers[1]).ends_with("coin") and Board.label(offers[1]).length() <= 32, "how the board shows one: %s" % Board.label(offers[1]))
+	check(Board.tension_line(4) == "Most Tension 45 (Stirring)" and Board.tension_line(12) == "Most Tension 100 (In Bloom)" and Board.difficulty(10) == "Dangerous", "each difficulty says how far its Tension can climb")
 	check(offers[0].intro[1] != offers[1].intro[1] and offers[1].intro[1] != offers[2].intro[1] and offers[0].intro[1] != offers[2].intro[1]
 		and offers[0].name != offers[1].name, "no two notices alike")
 	var faction_job := {"client": "x"}
@@ -12848,8 +12850,9 @@ func _test_board() -> void:
 		var map := DungeonMap.job(die * 7, die, "crypt")
 		var places := map.nodes.filter(func(n: Dictionary) -> bool: return n.kind != "surface")
 		var hearts := map.nodes.filter(func(n: Dictionary) -> bool: return n.kind == "heart")
-		check(places.size() == die and hearts.size() == 1 and map.nodes[-1].kind == "heart" and map.nodes[0].kind == "surface",
-			"a d%d job is %d places, the heart last" % [die, die])
+		var stair := 1 if Board.step(die) >= DungeonMap.LOWER_FROM else 0
+		check(places.size() == die + stair and hearts.size() == 1 and map.nodes[-1].kind == "heart" and map.nodes[0].kind == "surface",
+			"a d%d job is %d places, the heart last%s" % [die, die, " (and the stair between its levels)" if stair else ""])
 		check(map.nodes.all(func(n: Dictionary) -> bool: return n.look == "crypt" and n.race == "crypt"), "every place in the region's look and people")
 	var d12 := DungeonMap.job(3, 12, "wildwood")
 	check(d12.nodes.filter(func(n: Dictionary) -> bool: return n.kind == "camp").size() == 2, "a camp for every four places or so")
@@ -12899,7 +12902,7 @@ func _test_board() -> void:
 	while main._level is TownLevel and not (main._level as TownLevel).ready_to_play:
 		await get_tree().physics_frame
 	check(main._level is TownLevel and (main._level as TownLevel).marks.has("board"), "every town has its board (%s)" % str(main._level.marks.keys() if main._level is TownLevel else main._level))
-	check(_texts(main._ui).any(func(t: String) -> bool: return t.begins_with("d") and t.ends_with(" coin")), "and the run opens on it")
+	check(_texts(main._ui).any(func(t: String) -> bool: return Board.DIFFICULTY.values().any(func(w: String) -> bool: return t.begins_with(w)) and t.ends_with(" coin")), "and the run opens on it")
 	var up: Dictionary = Run.board_here()[1]
 	main._take_board(1)
 	await ticks(2)
@@ -12988,6 +12991,159 @@ func _board_job(kind: String, town: String, die: int, captive := false) -> Dicti
 	var agreed: Array[String] = ["supplies"]
 	Run.take_job(agreed)
 	return job
+
+
+func _test_tension_die() -> void:
+	section("the Tension Die: a job's cap, a quiet hour, the Followers' camp, Serenity")
+	Run.start_party(HeroKits.companions(), 81, "barrow", true)
+	check(Tension.ceiling() == 100.0, "the town's own contract has the whole scale")
+	_board_job("banish", "barrow", 4)
+	Tension.held = false
+	Tension.reset(80.0)
+	check(Tension.value == 45.0 and Tension.ceiling() == 45.0, "a d4 starts no higher than its cap: %d" % roundi(Tension.value))
+	Tension.add(30.0, "noise")
+	check(Tension.value == 45.0 and Tension.tier() == Tension.Tier.STIRRING, "and never gets past Stirring")
+	for die: int in Board.RANKS:
+		check(Board.CAP[die] >= Board.TENSION[die], "a d%d starts under its cap" % die)
+	check(Board.CAP[12] == 100.0, "a d12 can go all the way")
+	# A quiet hour
+	Tension.reset(30.0)
+	Tension.fighting = false
+	Tension.tick(Tension.SETTLE)
+	var settled := Tension.value
+	check(settled > 30.0, "for a minute after the noise the Bloom still stirs")
+	Tension.tick(60.0)
+	check(is_equal_approx(Tension.value, settled), "then the passive climb stops while it's quiet")
+	Tension.tick(Tension.QUIET_AFTER - Tension.SETTLE - 59.0)
+	check(is_equal_approx(Tension.value, settled - Tension.QUIET_STEP), "three quiet minutes lower it a step: %.1f" % Tension.value)
+	Tension.tick(100.0)
+	Tension.add(Tension.KILL, "Blood spilled")
+	check(Tension.quiet == 0.0, "anything that raises it breaks the quiet")
+	Tension.fighting = true
+	Tension.quiet = 100.0
+	Tension.tick(1.0)
+	check(Tension.quiet == 0.0, "and so does a fight")
+	Tension.fighting = false
+	# The Followers' camp
+	check(Run.rest_tension() == Tension.REST, "camping alone, hours pass and the Bloom stirs")
+	var f := Run.crew.recruit("sellsword")
+	Run.crew.assign(f, Followers.SIDE)
+	check(Run.rest_tension() == -Tension.QUIET_STEP, "with Followers keeping the camp it settles a step")
+	Tension.reset(30.0)
+	Run.rest()
+	check(is_equal_approx(Tension.value, 30.0 - Tension.QUIET_STEP), "and a rest lowers it")
+	# Serenity between visits
+	Run.job = "unfinished"
+	Run.come_home(40.0)
+	check(Run.serenity_left() == 40.0, "back the same day, the crypt is as awake as you left it")
+	Run.watch += Run.WATCHES_A_DAY
+	check(Run.serenity_left() == 0.0, "a night away, and the mindless dead have forgotten you")
+	_board_job("banish", "fernhollow", 4)
+	Run.job = "unfinished"
+	Run.come_home(40.0)
+	Run.watch += Run.WATCHES_A_DAY * 2
+	check(Run.serenity_left() == 40.0 - Tension.QUIET_STEP * 2, "the cunning calm a step a day: %.0f" % Run.serenity_left())
+	# The deadline leaves room for a trip home and back
+	for die: int in Board.RANKS:
+		check(Board.deadline(die) >= Board.TRAVEL[die] * 4 + 2, "a d%d's %d days leave room to go home and back" % [die, Board.deadline(die)])
+	Tension.reset()
+
+
+func _test_deep_jobs() -> void:
+	section("deep jobs: two levels, who's down there, a Nemesis, finer treasure, the warning")
+	for die: int in Board.RANKS:
+		for region: String in ["crypt", "wildwood", "deep"]:
+			for kind: String in Board.KINDS:
+				var map := DungeonMap.job(die * 31 + region.length(), die, region, kind)
+				var gates := map.nodes.filter(func(n: Dictionary) -> bool: return n.kind == "gate")
+				if Board.step(die) < DungeonMap.LOWER_FROM:
+					check(gates.is_empty() and not map.nodes.any(func(n: Dictionary) -> bool: return n.lower), "a d%d %s is one level" % [die, region])
+					continue
+				check(gates.size() == 1 and int(gates[0].lanes) == 1, "a d%d %s %s has one stair down" % [die, region, kind])
+				var gate: Dictionary = gates[0]
+				var below := map.nodes.filter(func(n: Dictionary) -> bool: return n.lower)
+				check(below.all(func(n: Dictionary) -> bool: return int(n.layer) > int(gate.layer)) and map.nodes[-1].lower, "everything past it is the lower level, the heart too")
+				var camps := map.nodes.filter(func(n: Dictionary) -> bool: return n.kind == "camp")
+				check(camps.any(func(n: Dictionary) -> bool: return n.lower) and camps.any(func(n: Dictionary) -> bool: return not n.lower), "a camp on each level")
+				check(not gate.has("job") and below.all(func(n: Dictionary) -> bool: return n.kind == "heart" or int(n.chain) == 5 + mini(Board.step(die) - 1, 2)), "the job isn't on the stair; the places below are longer")
+				var next: int = gate.links.filter(func(id: int) -> bool: return map.nodes[id].lower)[0]
+				check(map.held(gate.id, next), "the stair is held until it's cleared")
+				DungeonMap.secure(gate)
+				check(not map.held(gate.id, next), "then the way down is open")
+	check(not DungeonMap.generate(5, 3).held(0, 1), "the endless dungeon's gate holds nothing back")
+	# Who turns up at each die
+	check(not "ghoul" in Enemies.pool("crypt", 4) and "ghoul" in Enemies.pool("crypt", 6), "ghouls from a d6")
+	check(not "giant_spider" in Enemies.pool("wildwood", 4) and not "bloom_ooze" in Enemies.pool("wildwood", 4), "spiders and oozes from a d6")
+	check(Enemies.pool("workings", 4) == ["taken_miner", "taken_miner"], "only the taken at a d4 in the Workings")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var all: Array[String] = []
+	for i in 40:
+		all.append_array(Enemies.compose("crypt", 4, false, rng, 4))
+	check(not "ghoul" in all, "a d4 crypt sends rats, skeletons and zombies")
+	# A Nemesis at the top
+	var at10 := 0
+	for s in 60:
+		var job := {"die": 10, "seed": s, "region": "crypt"}
+		at10 += int(not Run.job_nemesis(job).is_empty())
+		if s < 3:
+			check(Run.job_nemesis({"die": 8, "seed": s, "region": "crypt"}).is_empty(), "never at a d8")
+	check(at10 > 10 and at10 < 30, "one d10 in three has a Nemesis in it: %d of 60" % at10)
+	var hunter := Run.job_nemesis({"die": 12, "seed": 1, "region": "crypt"})
+	check(hunter.shape == "king" and hunter.charge == Board.NEMESIS_CHARGE[12], "a d12 always: the Hollow King in a crypt")
+	check(Run.job_nemesis({"die": 12, "seed": 1, "region": "wildwood"}).shape == "hound" and Run.job_nemesis({"die": 12, "seed": 1, "region": "deep"}).shape == "eater", "the Hound in the wood, the Eater in the deep")
+	for shape: String in Board.NEMESIS_SHAPE.values():
+		check(Nemeses.SHAPES.has(shape), "%s is a Nemesis" % shape)
+	_board_job("banish", "barrow", 12)
+	check(not Run.nemesis.is_empty() and Run.nemesis.shape == "king", "taking a d12 job, its Nemesis is waiting")
+	check(Run.loot_step() == 2 and Treasure.better("Low", Run.loot_step()) == "High" and Treasure.better("Amazing", 1) == "Amazing", "a d12's chests are two steps finer")
+	var piece := Treasure.roll(rng, 0.0, "", Run.loot_step())
+	check(Treasure.QUALITIES.find(piece[2]) >= 2, "no Junk in a d12's chests: %s" % piece[2])
+	Run.drop_board()
+	check(Run.nemesis.is_empty() and Run.loot_step() == 0, "walking away from it, nothing follows")
+	_board_job("banish", "barrow", 8)
+	check(Run.loot_step() == 1, "a d8's a step finer")
+	# The warning
+	check(Board.beyond({"die": 6}, 1.0) and not Board.beyond({"die": 4}, 2.0) and not Board.beyond({"die": 8}, 5.0), "a job above the party's rank is beyond them")
+	check(Board.level_for(4) == 1 and Board.level_for(8) == 5 and Board.level_for(12) == 9, "the level each die wants")
+
+
+func _test_deep_levels() -> void:
+	section("deep jobs in play: the stair, the lower level's look, the chart")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	_board_job("banish", "barrow", 10)
+	var gate: Dictionary = Run.map.nodes.filter(func(n: Dictionary) -> bool: return n.kind == "gate")[0]
+	var lower: Dictionary = Run.map.nodes.filter(func(n: Dictionary) -> bool: return n.lower and n.kind != "heart")[0]
+	var level := await _enter(gate)
+	check(level._guarded(), "the stair's place has a leader in its last room")
+	level.free()
+	level = await _enter(lower)
+	check(level._environment.ambient_light_color == NodeLevel.LOWER_AMBIENT, "below the stair the air is colder and darker")
+	level.free()
+	level = await _enter(Run.map.nodes[1])
+	check(level._environment.ambient_light_color != NodeLevel.LOWER_AMBIENT, "above it, as ever")
+	var faller: Fighter = level.packs[0].members[0]
+	faller.global_position.y = NodeLevel.OUT_OF_THE_WORLD - 20.0
+	await ticks(32)
+	check(faller.state == Fighter.State.DEAD, "a foe that falls out of the world is dead, not lurking where nobody can reach")
+	level.free()
+	Run.current_id = gate.id
+	main.show_map()
+	await ticks(2)
+	var chart: Node = main.find_children("*", "MapScreen", true, false)[0]
+	var down: int = gate.links.filter(func(id: int) -> bool: return Run.map.nodes[id].lower)[0]
+	chart._selected = down
+	var went := []
+	chart.travel.connect(func(id: int) -> void: went.append(id))
+	chart._confirm()
+	check(went.is_empty(), "the chart won't take you down a held stair")
+	DungeonMap.secure(gate)
+	chart._confirm()
+	check(went == [down], "once it's cleared, down you go")
+	main.queue_free()
+	await ticks(1)
 
 
 func _test_hunt() -> void:

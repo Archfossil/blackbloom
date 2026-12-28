@@ -1200,6 +1200,39 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 12. Every kind earns the contract Legacy Points; the Banish ones only with a heart cut.
 - **Builds:** for the d4 and d6 jobs to be survivable, board jobs start calmer (Tension 25 at d4, up to 55 at d12, from 40 to 60), each place has one less threat, the guarded deepest layer and the region's leader over the flower come only from d8, and the crypt and wildwood peoples have more of their small fry. Balance at each die is still batch c's.
 
+## Rulings (2026-12-27, deep jobs and balance by the die, Phase 2, batch c)
+
+1. A board job's die caps its Tension (the wiki's Tension Die): a d4 never gets past Stirring (45), a d6 tops out at 55, a d8 at 70, a d10 at 85, a d12 at 100. The town contracts and the endless dungeon keep the whole scale.
+2. A quiet hour, adapted: three real minutes with nothing raising Tension lower it a step (8). The passive climb runs only for a minute after the last noise. This holds everywhere, not only on the board.
+3. Camping with Followers at the party's side, or posted at a Checkpoint, lowers Tension a step instead of raising it by 8.
+4. Going home from an unfinished job keeps its chart and progress. Coming back, Tension starts at the road's Profile Die or what's still awake, whichever is higher: the wiki's Serenity, where a crypt's mindless dead forget you overnight and the wood's and the deep's cunning things calm a step a day.
+5. A d10 or d12 goes down two levels: a guarded stair halfway (the only way on, and it must be cleared), then older, darker places, a step longer, with a camp on each level.
+6. Ghouls, oozes, giant spiders and deep ghouls turn up only from a d6; a region's leaders from a d8, as before.
+7. A Nemesis already hunts a d10 one time in three, and a d12 always: the Hollow King in a crypt, the Hound in the wood, the Eater in the deep, at Charge 4 (d10) or 6 (d12).
+8. Chests, ore and the heart's hoard are a step finer from a d8, two at a d12.
+9. A job above the party's rank says "(beyond you)" on the board, and the level it wants.
+10. The deadlines stand: every die's leaves room to go home and back once (a d12's 22 days against about 12 on the road).
+11. Balance is measured with the four companions at the die's own level. Heroes stop at level 5 for now, so d10 and d12 are measured at level 5.
+12. See "Balance by the die" below for where each die ended up: each a little easier than aimed at, in the right order, and left there for playtests.
+13. The board and the chart name each die's difficulty instead of the die: Easy (d4), Challenging (d6), Difficult (d8), Dangerous (d10), Extreme (d12). Each job shows its most Tension and that tier's name, the chart shows Tension against that cap, and the board ends with a short explainer: higher Tension is more hostile, and pays in better treasure.
+- **Builds:** the stuck runs in the Workings weren't the lift cage after all: the junction tile's buffer stop stood in front of its south door, too close for anyone to find a way past, so whatever lay beyond that door couldn't be reached. The buffer and the cart's stopping place moved in toward the middle. Wolves cost 2 of a place's budget, not 1, so a wood's dens hold fewer of them. The playthrough's AI also rides a lift cage, or climbs its ladder, when what it wants is down a shaft or back up.
+
+### Balance by the die
+
+Measured with `playthrough -- 6 four board <kind> d<die> level<n>`, six runs of each of the four job kinds (24 a die), the four companions at the die's level (5 for d10 and d12). Foes' health and damage are scaled by the die in `Board.FOE_HP` and `FOE_DAMAGE` (×1.4 and ×1.3 at d8, ×1.15 and ×1.1 at d10, ×1.1 and ×1.05 at d12; none below d8).
+
+| Difficulty | Aimed at | Jobs done | Lost | Stuck |
+|---|---|---|---|---|
+| Easy (d4) | nearly all | 24 of 24 | 0 | 0 |
+| Difficult (d8) | about 75% | 22 of 24 (92%) | 1 | 0 |
+| Dangerous (d10) | about 65% | 20 of 24 (83%) | 2 | 1 |
+| Extreme (d12) | about 55% | 18 of 24 (75%) | 6 | 0 |
+
+- Every die is a little easier than aimed at, but they're in the right order, and the losses climb with the die. Banishing is the hardest job at a d12 (3 of 6), a Survey the easiest (6 of 6 at every die).
+- Left as it is for playtests: the d10 and d12 are measured at level 5, the cap for now, and real players won't fight as steadily as the AI. An earlier, stronger boost (×1.2 to 1.5 at d10 and d12) brought them down to 13 and 8 of 24, too far the other way.
+- The one stuck run (a d10 Retrieve in the Workings) was the test AI freezing beside a lift shaft with a way on open; it didn't repeat in 48 runs.
+- Challenging (d6) was checked earlier in the batch and came through without trouble; its numbers weren't kept, so it isn't in the table.
+
 ## Not in yet
 
 - Elite sections that need a monster not in the game yet.

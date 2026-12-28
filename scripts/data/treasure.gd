@@ -44,11 +44,17 @@ static func quality_for(rng: RandomNumberGenerator, tension: float) -> String:
 	return "Amazing"
 
 
+## A quality this many steps finer, Amazing at most.
+static func better(quality: String, steps: int) -> String:
+	return QUALITIES[clampi(QUALITIES.find(quality) + steps, 0, QUALITIES.size() - 1)]
+
+
 ## [name, type, quality]
 ## of_type: one of TYPES, for a find that always holds that kind of thing (a grave's Heirloom); "" for any.
-static func roll(rng: RandomNumberGenerator, tension: float, of_type := "") -> Array:
+## finer: steps of quality on top (a hard board job's chests).
+static func roll(rng: RandomNumberGenerator, tension: float, of_type := "", finer := 0) -> Array:
 	var type := of_type if of_type != "" else TYPES[rng.randi_range(0, TYPES.size() - 1)]
-	var quality := quality_for(rng, tension)
+	var quality := better(quality_for(rng, tension), finer)
 	var names: Array = NAMES[type]
 	var noun: String = names[rng.randi_range(0, names.size() - 1)]
 	if not FINE[quality].is_empty():

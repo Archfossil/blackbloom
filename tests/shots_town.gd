@@ -43,6 +43,10 @@ func _ready() -> void:
 		await _jobs()
 		get_tree().quit()
 		return
+	if "deep" in OS.get_cmdline_user_args():
+		await _deep()
+		get_tree().quit()
+		return
 	main.take_contract("barrow")
 	main.begin_with(HeroKits.companions()[1], 7)
 	await ready_level()
@@ -465,6 +469,65 @@ func _job_run(kind: String, town: String, mark: String, n: int) -> void:
 		(thing as Interactable).use(level.player.fighter)
 		await wait(1.5)
 		await shot("%02d_%s_done" % [n + 3, kind])
+
+
+## Batch c: a board with a job beyond a new party, then a d10 or d12 job in each region: its chart, the
+## stair held, the stair's place, and a place above and below it to compare their air.
+func _deep() -> void:
+	main.take_contract("barrow", true)
+	main.begin_with(HeroKits.companions()[1], 9)
+	await ready_level()
+	main.resume()
+	main._board()
+	await wait(0.4)
+	await shot("01_board_beyond")
+	main.resume()
+	var n := 2
+	for row: Array in [["barrow", 12], ["fernhollow", 10], ["workings", 10]]:
+		main.show_title()
+		await wait(0.2)
+		main.take_contract(row[0])
+		main.begin_with(HeroKits.companions()[1], 21 + n)
+		await ready_level()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = n
+		Run.boards[Run.contract] = [Board.job(row[0], row[1], rng, "banish")]
+		Run.take_board(0)
+		var agreed: Array[String] = ["supplies"]
+		Run.take_job(agreed)
+		var gate: Dictionary = Run.map.nodes.filter(func(x: Dictionary) -> bool: return x.kind == "gate")[0]
+		var below: Dictionary = Run.map.nodes.filter(func(x: Dictionary) -> bool: return x.lower and not x.kind in ["heart", "camp"])[0]
+		var above: Dictionary = Run.map.nodes.filter(func(x: Dictionary) -> bool: return not x.lower and int(x.layer) >= 1 and not x.kind in ["gate", "camp"])[0]
+		main.show_map()
+		await wait(0.4)
+		_chart_select(int(gate.id))
+		await wait(0.3)
+		await shot("%02d_%s_d%d_chart" % [n, row[0], row[1]])
+		Run.current_id = int(gate.id)
+		main.show_map()
+		await wait(0.4)
+		_chart_select(int(below.id) if int(below.id) in gate.links else int(gate.links.filter(func(id: int) -> bool: return Run.map.nodes[id].lower)[0]))
+		await wait(0.3)
+		await shot("%02d_%s_stair_held" % [n + 1, row[0]])
+		for pair: Array in [[gate, "stair"], [above, "above"], [below, "below"]]:
+			main.show_map()
+			await wait(0.3)
+			main.enter_node(int(pair[0].id))
+			await ready_level()
+			for pack in main._level.packs:
+				for foe in pack.members:
+					foe.pacified = true
+			await wait(0.6)
+			await shot("%02d_%s_%s" % [n + 2, row[0], pair[1]])
+			n += 1
+		n += 3
+
+
+func _chart_select(id: int) -> void:
+	for child in main._ui.get_children():
+		if child is MapScreen:
+			child._selected = id
+			child.queue_redraw()
 
 
 ## The lead a few metres from a spot, facing it, coming from the way in.

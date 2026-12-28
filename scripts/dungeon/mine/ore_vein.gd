@@ -32,7 +32,7 @@ func prompt_for(_hero: Fighter) -> String:
 
 func use(hero: Fighter) -> void:
 	restore_used()
-	var quality := Treasure.quality_for(rng, Tension.value)
+	var quality := Treasure.better(Treasure.quality_for(rng, Tension.value), Run.loot_step())
 	if quality == "Junk":
 		quality = "Low"
 	Events.item_found.emit(Items.treasure(["Silver ore from the Workings", "Stones", quality]), hero, global_position)

@@ -30,6 +30,9 @@ const JOB_NAMES := {
 		"The Kibble Landing", "The Long Crosscut", "The Powder Store", "The Low Seam", "The Sump Level", "Widow's Drift"],
 }
 const JOB_HEART := {"crypt": "The Heart of the Crypt", "wildwood": "The Heart of the Ruin", "deep": "The Heart of the Delve"}
+const JOB_STAIR := {"crypt": "The Bone Stair", "wildwood": "The Sunken Stair", "deep": "The Old Shaft"}
+## From this step of the die (d10) a job's place goes down two levels.
+const LOWER_FROM := 4
 const JOB_WAY_IN := {"crypt": "The Tomb Door", "wildwood": "The Ruin Gate", "deep": "The Adit Mouth"}
 ## The Deep Workings' places, by the names the miners gave them.
 const MINE_NAMES := ["Number Three Shaft", "The Silver Drift", "The Long Level", "Hob's Stope", "The Wet Gallery",
@@ -171,6 +174,11 @@ static func job(map_seed: int, die: int, region: String, wanted := "banish", cap
 		layers.append(wide)
 		left -= wide
 	layers.append(1)
+	# A d10 or d12 goes down two levels: a guarded stair halfway, and older, darker places below it.
+	var gate_layer := -1
+	if step >= LOWER_FROM:
+		gate_layer = 1 + (layers.size() - 2) / 2
+		layers.insert(gate_layer, 1)
 	var names: Array = JOB_NAMES.get(region, JOB_NAMES.crypt).duplicate()
 	for i in range(names.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
@@ -184,10 +192,15 @@ static func job(map_seed: int, die: int, region: String, wanted := "banish", cap
 		for lane in layers[layer]:
 			row.append(map.nodes.size())
 			var kind: String = ["den", "crossing", "cache"][rng.randi_range(0, 2)]
+			var lower := gate_layer > 0 and layer > gate_layer
 			var node := {"id": map.nodes.size(), "layer": layer, "lane": lane, "lanes": layers[layer], "kind": kind,
-				"seed": rng.randi(), "status": Status.UNKNOWN, "links": [], "chain": 3 + (1 if layer > 1 else 0) + mini(step - 1, 2),
-				"threat": layer + (step - 1) * 2, "race": race, "shrine": false, "look": region,
+				"seed": rng.randi(), "status": Status.UNKNOWN, "links": [], "chain": 3 + (1 if layer > 1 else 0) + mini(step - 1, 2) + (1 if lower else 0),
+				"threat": layer + (step - 1) * 2, "race": race, "shrine": false, "look": region, "lower": lower, "die": die,
 				"mine": region == "deep", "trapped": 0, "deep": layer == layers.size() - 2 and layer > 1 and step >= 3}  # guarded from d8
+			if layer == gate_layer:
+				node.merge({"kind": "gate", "name": JOB_STAIR.get(region, "The Stair Down"), "deep": false, "shrine": false}, true)
+				map.nodes.append(node)
+				continue
 			if layer == 0:
 				node.merge({"kind": "surface", "name": JOB_WAY_IN.get(region, "The Way In"), "status": Status.SECURED, "chain": 1, "mine": false}, true)
 			elif layer == layers.size() - 1:
@@ -211,6 +224,8 @@ static func job(map_seed: int, die: int, region: String, wanted := "banish", cap
 	match wanted:
 		"hunt", "retrieve":
 			var at_layer := clampi(roundi(last_layer * 2.0 / 3.0), 1, last_layer - 1)
+			if at_layer == gate_layer:
+				at_layer += 1  # below the stair, never on it
 			var row: Array = by_layer[at_layer]
 			var node: Dictionary = map.nodes[row[rng.randi_range(0, row.size() - 1)]]
 			node.job = "lair" if wanted == "hunt" else "hold"
@@ -226,14 +241,31 @@ static func job(map_seed: int, die: int, region: String, wanted := "banish", cap
 			if not n.kind in ["surface", "heart"]:
 				n.survey_mark = true
 	# A camp for every four places, never in the first layer or the guarded last one, nor the job's own.
-	var middle: Array = map.nodes.filter(func(n: Dictionary) -> bool: return n.layer > 1 and n.kind != "heart" and not n.deep and not n.has("job"))
+	# With two levels, one on each.
+	var middle: Array = map.nodes.filter(func(n: Dictionary) -> bool: return n.layer > 1 and not n.kind in ["heart", "gate"] and not n.deep and not n.has("job"))
 	if middle.is_empty():
-		middle = map.nodes.filter(func(n: Dictionary) -> bool: return n.layer >= 1 and n.kind != "heart" and not n.has("job"))
-	for i in maxi((die - 1) / 4, 1):
+		middle = map.nodes.filter(func(n: Dictionary) -> bool: return n.layer >= 1 and not n.kind in ["heart", "gate"] and not n.has("job"))
+	var camps := maxi((die - 1) / 4, 1)
+	if gate_layer > 0:
+		for below in [false, true]:
+			var level := middle.filter(func(n: Dictionary) -> bool: return bool(n.lower) == below)
+			if level.is_empty():
+				continue
+			var pick: Dictionary = level[rng.randi_range(0, level.size() - 1)]
+			pick.kind = "camp"
+			middle.erase(pick)
+			camps -= 1
+	for i in maxi(camps, 0):
 		if middle.is_empty():
 			break
 		middle.pop_at(rng.randi_range(0, middle.size() - 1)).kind = "camp"
 	return map
+
+
+## A board job's stair gate not yet cleared: nobody goes down past it.
+func held(from: int, to: int) -> bool:
+	return nodes[from].kind == "gate" and nodes[from].has("look") and nodes[from].status != Status.SECURED \
+		and int(nodes[to].layer) > int(nodes[from].layer)
 
 
 ## How many miners are still trapped down here, all told.

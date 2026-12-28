@@ -136,9 +136,9 @@ func _junction() -> void:
 	_decor("CapNS", Vector3(3.45, H - 0.3, -3.75), Vector3(3.75, H, 3.75), "timber")
 	_rails(Vector3(0, 0, -5.5), Vector3(0, 0, 5.5))
 	_rails(Vector3(-5.5, 0, 0), Vector3(5.5, 0, 0))
-	_box("Buffers", Vector3(-0.8, 0, 5.0), Vector3(0.8, 0.6, 5.3), "timber")
+	_box("Buffers", Vector3(-0.8, 0, 2.6), Vector3(0.8, 0.6, 2.9), "timber")  # clear of the south door
 	_spot("Cart", SPOT, Vector3(0, 0, -4.2), PI)
-	_spot("CartEnd", SPOT, Vector3(0, 0, 4.2))
+	_spot("CartEnd", SPOT, Vector3(0, 0, 1.8))
 	_spot("Rubble", SPOT, Vector3(-4.6, 0, -4.8), PI / 4)
 	_spot("Enemy1", ENEMY, Vector3(-1.6, 0, 1.6))
 	_spot("Enemy2", ENEMY, Vector3(1.8, 0, 2.2))

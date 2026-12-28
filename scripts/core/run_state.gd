@@ -348,6 +348,38 @@ func board_here() -> Array:
 	return boards[contract]
 
 
+## The most Tension can reach: a board job's die caps it, anywhere else it's the whole scale.
+func tension_cap() -> float:
+	if board_job.is_empty():
+		return 100.0
+	return float(Board.CAP.get(int(board_job.get("die", 12)), 100.0))
+
+
+## Steps of Treasure quality on top in a hard board job's place: one from d8, two at d12.
+func loot_step() -> int:
+	return int(Board.LOOT_STEP.get(int(board_job.get("die", 4)), 0)) if not board_job.is_empty() else 0
+
+
+## What a rest does to Tension: hours pass and the Bloom stirs, unless Followers keep the camp
+## (the wiki's Long Rest at the Followers' camp).
+func rest_tension() -> float:
+	if crew.coming().is_empty() and crew.on_post().is_empty():
+		return Tension.REST
+	return -Tension.QUIET_STEP
+
+
+## Back at a board job's place after going home: what's left of the Tension you left it at, after
+## the Serenity of the days away. 0 on a first visit.
+func serenity_left() -> float:
+	var left: Dictionary = job_progress.get("left", {})
+	if left.is_empty() or board_job.is_empty():
+		return 0.0
+	var away := day() - int(left.day)
+	if Board.SERENITY.get(String(board_job.region), "cunning") == "mindless":
+		return 0.0 if away >= 1 else float(left.tension)
+	return maxf(float(left.tension) - Tension.QUIET_STEP * away, 0.0)
+
+
 ## The living heroes' average level (1 for anyone without a sheet).
 func party_level() -> float:
 	var total := 0
@@ -382,6 +414,18 @@ func take_board(index: int) -> void:
 	deadline = 0
 	Tension.reset(float(board_job.tension))
 	_new_map()
+	nemesis = job_nemesis(board_job)
+
+
+## A d10 or d12 place may have a Nemesis in it already, woken by whatever the client is paying to end.
+static func job_nemesis(job_data: Dictionary) -> Dictionary:
+	var die := int(job_data.get("die", 4))
+	var roll := RandomNumberGenerator.new()
+	roll.seed = hash([int(job_data.get("seed", 0)), "nemesis"])
+	if roll.randf() >= float(Board.NEMESIS_CHANCE.get(die, 0.0)):
+		return {}
+	return {"shape": Board.NEMESIS_SHAPE.get(String(job_data.region), "hound"), "charge": Board.NEMESIS_CHARGE[die],
+		"downs": 0, "checks": 0, "health": 1.0, "sworn": -1}
 
 
 ## Walked away before shaking on it: the town's own job as it was.
@@ -394,6 +438,7 @@ func drop_board() -> void:
 	board_job = {}
 	board_stash = []
 	job_progress = {}
+	nemesis = {}
 	Tension.reset(CONTRACTS[contract].tension)
 	_new_map()
 
@@ -1168,6 +1213,8 @@ func ban(where := "") -> void:
 ## Home from the job: fame if there's proof, Treasure or the job done. Rolled in town.
 func come_home(tension: float) -> void:
 	crew.new_delve()
+	if not board_job.is_empty() and job == "unfinished":
+		job_progress.left = {"tension": tension, "day": day()}  # for the Serenity when you're back
 	limelight_due = Towns.limelight(tension) + (job_limelight() if job == "banished" else 0) if job == "banished" or not finds.is_empty() else 0
 	if limelight_due > 0 and job_progress.get("heart", false):
 		limelight_due += 1  # the heart cut too, on a job that didn't ask for it
@@ -1621,6 +1668,7 @@ func rest() -> void:
 			Luck.rested(member)
 			member.drained = 0.0
 			member.erase("beast_hp")  # a Master of Hounds' beast rests too
+	var settle := rest_tension()
 	for f in crew.followers:
 		f.erase("health")  # and so do the Followers
 		f.erase("mended")
@@ -1630,7 +1678,7 @@ func rest() -> void:
 		Events.say(line, Ammo.GREY)
 	for line in Heritage.rested([]):  # a Wasteland Goblin's mutation
 		Events.say(line, Color("9fc08a"))
-	Tension.add(Tension.REST, "Hours pass")
+	Tension.add(settle, "Hours pass" if settle > 0.0 else "Your Followers keep the camp; the Bloom settles")
 
 
 func anyone_alive() -> bool:

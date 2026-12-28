@@ -30,7 +30,8 @@ func can_use(_hero: Fighter) -> bool:
 func prompt_for(_hero: Fighter) -> String:
 	if not level.camp_problem().is_empty():
 		return level.camp_problem()
-	return "Hold to camp (ends wounds and exhaustion, Tension +%d)" % int(Tension.REST)
+	var settle := Run.rest_tension()
+	return "Hold to camp (ends wounds and exhaustion, Tension %s%d)" % ["+" if settle > 0.0 else "", int(settle)]
 
 
 func use(_hero: Fighter) -> void:
@@ -69,6 +70,7 @@ func use(_hero: Fighter) -> void:
 	for line in Rituals.study(Run.party):  # a Ritualist's book, mastered
 		Events.say(line, Rituals.COLOR)
 	Run.rests += 1
-	Tension.add(Tension.REST, "Hours pass")
+	var settle := Run.rest_tension()
+	Tension.add(settle, "Hours pass" if settle > 0.0 else "Your Followers keep the camp; the Bloom settles")
 	Events.say("The party rests a while", Color("e0913a"))
 	level.camped.emit()

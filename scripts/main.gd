@@ -131,7 +131,7 @@ func show_title() -> void:
 		["The Harrow Barrow", take_contract.bind("barrow")],
 		["Fernhollow", take_contract.bind("fernhollow")],
 		["The Silver City", take_contract.bind("workings")],
-		["Work from the board", _board_towns, "Start in a town of your choosing and pick from its contract board: Banish jobs of every rank, made fresh each run."],
+		["Work from the board", _board_towns, "Start in a town of your choosing and pick from its contract board: jobs from Easy to Extreme, made fresh each run."],
 		["The endless dungeon", take_contract.bind("")],
 		["How to play", func() -> void:
 			_clear()
@@ -345,7 +345,7 @@ func _board_towns() -> void:
 		if Run.has_town(key):
 			entries.append(["%s (%s)" % [Run.CONTRACTS[key].town, Board.REGION_NAME[Board.REGION.get(key, "crypt")]], take_contract.bind(key, true)])
 	entries.append(["Back", show_title])
-	_ui.add_child(MenuScreen.create("Work from the board", ["Every town has a contract board by its inn. The jobs on it are made fresh each run, ranked d4 to d12 by how deep they go."] as Array[String], entries, show_title))
+	_ui.add_child(MenuScreen.create("Work from the board", ["Every town has a contract board by its inn. The jobs on it are made fresh each run, from Easy to Extreme by how deep they go."] as Array[String], entries, show_title))
 
 
 ## Who takes a seat, and on what. Two or more share the screen.
@@ -4153,10 +4153,12 @@ func _arrive() -> void:
 		Run.travel_to(j.to)
 		_start_in_town()
 		return
-	Tension.reset(Journey.tension_for(j.profile))
+	Tension.reset(maxf(Journey.tension_for(j.profile), Run.serenity_left()))  # the Profile Die, or what's still awake
 	var dread := Run.answer_call()
 	if dread > 0.0:
 		Events.say.call_deferred("You stayed too long in town. The Bloom has been calling: Dread %d each" % int(dread), Lexicon.COLOR.watch)
+	if not Run.board_job.is_empty() and not Run.nemesis.is_empty():
+		Events.say.call_deferred("Something with a name hunts %s: %s" % [_job("place"), Nemeses.SHAPES[Run.nemesis.shape].name], Lexicon.COLOR.nemesis)
 	show_map()
 
 
@@ -5053,12 +5055,15 @@ func _board() -> void:
 	var up: Array = Run.board_here()
 	for i in up.size():
 		var job: Dictionary = up[i]
-		lines.append("d%d: %s %s" % [job.die, job.intro[0], job.intro[1]])
+		var beyond := Board.beyond(job, Run.party_level())
+		lines.append("%s: %s %s" % [Board.difficulty(int(job.die)), job.intro[0], job.intro[1]])
 		if shut == "":
-			entries.append([Board.label(job), _take_board.bind(i), "%s. %s %d days to do it. The client opens with %s." % [
-				_cap(String(job.job_text)), job.intro[2], job.days, Run.TERMS[job.opening].get_slice(":", 0)]])
+			entries.append([Board.label(job) + (" (beyond you)" if beyond else ""), _take_board.bind(i), "%s%s. %s. %s %d days to do it. The client opens with %s." % [
+				"Beyond you: %s work wants heroes of level %d. " % [Board.difficulty(int(job.die)).to_lower(), Board.level_for(int(job.die))] if beyond else "",
+				_cap(String(job.job_text)), Board.tension_line(int(job.die)), job.intro[2], job.days, Run.TERMS[job.opening].get_slice(":", 0)]])
 	if shut == "":
-		lines.append("New work goes up with every job done, and each Term in town. The rank die is how deep it goes: the higher, the deeper and the better paid.")
+		lines.append("New work goes up with every job done, and each Term in town. The harder the job, the deeper it goes and the better it pays.")
+		lines.append(Board.TENSION_TEXT)
 	entries.append(["Go on", func() -> void: pass])
 	_ask("The contract board", lines, entries)
 
@@ -8487,7 +8492,8 @@ func _checkpoint_lines(held: Dictionary, place: String) -> Array[String]:
 func _rest_at_checkpoint(lines: Array[String]) -> void:
 	Run.rest()
 	Sfx.play("learn")
-	lines.append("You rest behind the Soldiers. Hours pass (Tension +%d)." % int(Tension.REST))
+	var settle := Run.rest_tension()
+	lines.append("You rest behind the Soldiers. Hours pass (Tension %s%d)." % ["+" if settle > 0.0 else "", int(settle)])
 	lines.append_array(Run.crew.rested())
 	_sent_out = 0
 	_rest_lines = lines

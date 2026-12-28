@@ -16,6 +16,43 @@ const TRAVEL := {4: 1, 6: 1, 8: 2, 10: 2, 12: 3}
 const CARDS_A_DAY := 2
 ## How awake the place is before the road has its say.
 const TENSION := {4: 25.0, 6: 35.0, 8: 45.0, 10: 50.0, 12: 55.0}
+## The wiki's Tension Die: the most a job's place can wake. A d4 never gets past Stirring.
+const CAP := {4: 45.0, 6: 55.0, 8: 70.0, 10: 85.0, 12: 100.0}
+## The wiki's Serenity, while the party is away: the mindless dead forget them overnight; the cunning
+## calm a step a day.
+const SERENITY := {"crypt": "mindless", "wildwood": "cunning", "deep": "cunning"}
+## How the board names each die, so nobody needs to know the dice to read it.
+const DIFFICULTY := {4: "Easy", 6: "Challenging", 8: "Difficult", 10: "Dangerous", 12: "Extreme"}
+## Said once at the foot of the board.
+const TENSION_TEXT := "At higher Tension, monsters gain new abilities, are harder to negotiate with and more difficult to fight, and new traps and deadly events may spring up around you. A place with a higher most Tension can grow more hostile than one with a lower cap. There is a trade-off: higher Tension also brings more lucrative treasure. How much risk is worth the reward?"
+
+
+static func difficulty(die: int) -> String:
+	return DIFFICULTY.get(die, "Easy")
+
+
+## "Most Tension 45 (Stirring)": how hostile the place can grow.
+static func tension_line(die: int) -> String:
+	var cap: float = CAP.get(die, 100.0)
+	var tier := 0
+	for i in Tension.TIER_FLOOR.size():
+		if cap >= Tension.TIER_FLOOR[i]:
+			tier = i
+	return "Most Tension %d (%s)" % [roundi(cap), Tension.TIER_NAME[tier]]
+
+
+## A Nemesis already hunting the place when you arrive: the chance at each die, its Charge, and the
+## shape that suits the region.
+const NEMESIS_CHANCE := {10: 1.0 / 3.0, 12: 1.0}
+const NEMESIS_CHARGE := {10: 4, 12: 6}
+const NEMESIS_SHAPE := {"crypt": "king", "wildwood": "hound", "deep": "eater"}
+## The place's own are tougher and hit harder from Difficult up: heroes stop at level 5, so Difficult
+## leans on its foes. Dangerous and Extreme lean on their depth (two levels, a Nemesis, Tension up
+## to In Bloom), so their foes get less on top. Tuned with level 5 playthroughs.
+const FOE_HP := {4: 1.0, 6: 1.0, 8: 1.4, 10: 1.15, 12: 1.1}
+const FOE_DAMAGE := {4: 1.0, 6: 1.0, 8: 1.3, 10: 1.1, 12: 1.05}
+## Hoard and chest quality: a step better from d8, and another at d12.
+const LOOT_STEP := {4: 0, 6: 0, 8: 1, 10: 1, 12: 2}
 ## Jobs on the board at once.
 const OFFERS := 3
 ## Influence term: 2 Influence here for each hero, and this much less pay.
@@ -98,6 +135,16 @@ const TITLE := {"faction": ["Factor", "Agent", "Warden", "Steward"], "town": ["R
 ## The rank die for a party of this average level: d4 at 1-2, d6 at 3-4, up to d12 at 9 and over.
 static func rank_for(level: float) -> int:
 	return RANKS[clampi(int(ceilf(level / 2.0)) - 1, 0, RANKS.size() - 1)]
+
+
+## Above the party's rank: the board says so.
+static func beyond(job_data: Dictionary, level: float) -> bool:
+	return int(job_data.die) > rank_for(level)
+
+
+## The least level a die's job is meant for: d4 1, d6 3, d8 5, d10 7, d12 9.
+static func level_for(die: int) -> int:
+	return step(die) * 2 - 1
 
 
 ## d4 is step 1, d12 step 5.
@@ -237,9 +284,9 @@ static func _cap(text: String) -> String:
 	return text.left(1).to_upper() + text.substr(1)
 
 
-## How the board shows a job: "d6 Hunt: Sallow Crypt, 200 coin". Its days go in the detail beside it.
+## How the board shows a job: "Challenging Hunt, 200 coin". Its place and days go in the detail beside it.
 static func label(job_data: Dictionary) -> String:
-	return "d%d %s: %s, %d coin" % [job_data.die, KIND_NAME[job_data.get("kind", "banish")], String(job_data.name).trim_prefix("The "), job_data.pay]
+	return "%s %s, %d coin" % [difficulty(int(job_data.die)), KIND_NAME[job_data.get("kind", "banish")], job_data.pay]
 
 
 ## The terms this client will hear of. Standing is a Faction's to give, Good Word a town's or a House's.

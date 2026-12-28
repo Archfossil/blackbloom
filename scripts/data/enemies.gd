@@ -124,7 +124,7 @@ const DATA := {
 	# --- The Wolfswood ---
 	"wolf": {
 		"monster": "Wolf", "attack": "Bite", "race": "wolf", "stamina": 75.0, "speed": 1.25, "weapon": "wolf_teeth",
-		"block": 0.0, "parry": 0.0, "react": 0.28, "heavy": 0.3, "rest": [0.7, 1.5], "cost": 1, "noise": 0.5,
+		"block": 0.0, "parry": 0.0, "react": 0.28, "heavy": 0.3, "rest": [0.7, 1.5], "cost": 2, "noise": 0.5,
 		"dirs": [1.0, 1.3, 1.3, 1.3], "courage": 0.5, "swarm": true, "pack_hunter": true,
 		"omen_move": {"text": "A howl, and more wolves answer it", "brings": ["wolf"], "roll": 4, "delay": 6.0},
 		"look": {"form": "wolf", "body": Color("5a5650"), "skin": Color("3a3632"), "scale": 0.85, "eyes": Color("e8c040")},
@@ -325,6 +325,18 @@ const BY_RACE := {"goblin": ["goblin_cutter", "goblin_spear", "hobgoblin"], "ban
 	"wildwood": ["wolf", "wolf", "giant_spider", "goblin_cutter", "goblin_cutter", "bloom_ooze"]}
 const LEADER := {"goblin": "goblin_boss", "bandit": "bandit_captain", "orc": "orc_captain", "workings": "earth_elemental",
 	"crypt": "ghoul", "wildwood": "werewolf"}
+## The least board-job die each of a region's people turns up at (the wiki: the worst only when it's
+## dangerous enough). Anyone not here comes from a d4. The leaders stand from d8.
+const LEAST_DIE := {"ghoul": 6, "bloom_ooze": 6, "giant_spider": 6, "deep_ghoul": 6}
+
+
+## Who of this people turns up at a job of this die (12 anywhere else).
+static func pool(race: String, die := 12) -> Array:
+	var all: Array = BY_RACE[race]
+	var fit := all.filter(func(id: String) -> bool: return int(LEAST_DIE.get(id, 4)) <= die)
+	return fit if not fit.is_empty() else all
+
+
 ## The peoples who wander into anyone's ground: a crossing's second people comes from these.
 const WANDERERS: Array[String] = ["goblin", "bandit", "orc"]
 ## What a group of them is called.
@@ -409,12 +421,12 @@ static func _build(entry: Dictionary) -> Dictionary:
 
 
 ## Spend a threat budget on one race. Returns enemy ids, leader first.
-static func compose(race: String, budget: int, leader: bool, rng: RandomNumberGenerator) -> Array[String]:
+static func compose(race: String, budget: int, leader: bool, rng: RandomNumberGenerator, die := 12) -> Array[String]:
 	var out: Array[String] = []
 	if leader:
 		out.append(LEADER[race])
 		budget -= DATA[LEADER[race]].cost
-	var pool: Array = BY_RACE[race]
+	var pool: Array = pool(race, die)
 	while budget > 0:
 		var id: String = pool[rng.randi_range(0, pool.size() - 1)]
 		if DATA[id].cost > budget:

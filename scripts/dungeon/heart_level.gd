@@ -107,6 +107,8 @@ func _spawn_props() -> void:
 	var hoard: Array = (HOARD[region()] as Array).duplicate(true)
 	if die >= 8:
 		hoard.append(["A Bloom-touched gem", "Stones", "High"])
+	for piece: Array in hoard:
+		piece[2] = Treasure.better(String(piece[2]), Run.loot_step())  # finer hoards at d8 and d12
 	_masterwork_in(_goods(Room.HEART, "Hoard", "Hold to take what the Bloom hoarded", hoard))
 	_ritual_shrine(Room.PASSAGE, cache, Vector3(-1.8, 0, 0))
 	_place_heart()
@@ -117,8 +119,8 @@ func _spawn_props() -> void:
 ## Always in this order: a retreat remembers packs by their place in the list.
 func _spawn_packs() -> void:
 	var race := _race()
-	var pool: Array = Enemies.BY_RACE[race]
 	var die := int(Run.job_info().get("die", 4))
+	var pool: Array = Enemies.pool(race, die)
 	var bigger := 1 if die >= 8 else 0
 	var shift: Array = []
 	for i in 2 + int(Run.party.size() > 2) + bigger:
@@ -129,6 +131,8 @@ func _spawn_packs() -> void:
 	var hands := clampi(Run.party.size() - 1, 1, 3) if bigger else clampi(Run.party.size() - 2, 1, 2)
 	# The region's leader stands over the flower from d8. Below that, the biggest of the place's own.
 	var heavies: Array = pool.filter(func(id: String) -> bool: return int(Enemies.DATA[id].cost) >= 2)
+	if heavies.is_empty():
+		heavies = pool
 	var guard: Array = [Enemies.LEADER[race] if bigger else heavies[_rng.randi_range(0, heavies.size() - 1)]]
 	for i in mini(hands + bigger, 3):
 		guard.append(pool[_rng.randi_range(0, pool.size() - 1)])
@@ -140,5 +144,5 @@ func _spawn_packs() -> void:
 
 func _hunters() -> Array:
 	var race := _race()
-	var pool: Array = Enemies.BY_RACE[race]
+	var pool: Array = Enemies.pool(race, int(Run.job_info().get("die", 12)))
 	return [race, [pool[_rng.randi_range(0, pool.size() - 1)], pool[_rng.randi_range(0, pool.size() - 1)]]]
