@@ -52,17 +52,17 @@ func _spawn_props() -> void:
 	_mark("Wagon", "leave", "Hold to set out, %s" % Run.job_info().way if Run.job in ["", "taken", "banished", "unfinished"]
 		else "Hold to take the road on")
 	_mark("Inn", "steward", "Hold to see %s at the inn" % Run.job_info().client_name)
-	_mark("Inn", "train", "Hold to train in the inn's back yard", false, Vector3(2.4, 0, 0.6))
-	_mark("Inn", "terms", "Hold to spend a Term in %s (%d days)" % [town, Lifestyles.DAYS], false, Vector3(-2.4, 0, 0.6))
-	_board(spot.call("Inn") * Transform3D(Basis.IDENTITY, BOARD_AT))
-	_mark("Inn", "board", "Hold to read the contract board", false, BOARD_AT)
+	_mark("Train", "train", "Hold to train in the inn's yard")
+	_mark("Terms", "terms", "Hold to spend a Term in %s (%d days)" % [town, Lifestyles.DAYS])
+	_board(spot.call("Board"))
+	_mark("Board", "board", "Hold to read the contract board")
 	_mark("Outfitter", "outfitter", "Hold to buy light, supplies and gear")
+	_mark("Wagons", "wagons", "Hold to look over the wagon yard")
 	_mark("Healer", "healer", "Hold to go into the temple" if Towns.has_district(town, "Temple") else "Hold to see the healer")
 	_mark("Market", "market", "Hold to sell at the market stall")
 	if Towns.has_district(town, "Market"):
-		_mark("Market", "moneychanger", "Hold to see the moneychanger (Holdings)", false, Vector3(2.4, 0, 0.6))
-	_mark("Outfitter", "wagons", "Hold to look over the wagon yard", false, Vector3(-2.4, 0, 0.6))
-	_mark("Wagon", "estate", "Hold to ride out to your Estate" if Run.estate_here() else "Hold to ask about land near %s" % town, false, Vector3(-3.0, 0, 1.5))
+		_mark("Moneychanger", "moneychanger", "Hold to see the moneychanger (Holdings)")
+	_mark("Estate", "estate", "Hold to ride out to your Estate" if Run.estate_here() else "Hold to ask about land near %s" % town)
 	for buyer: String in Run.buyers:
 		var at := hall_spot(buyer)
 		if at:
@@ -74,19 +74,21 @@ func _spawn_props() -> void:
 		_folk(spot.call("Arena") * Transform3D(Basis.IDENTITY, Vector3(2.4, 0, 0.6)), [Color("a8322c"), Color("5a4a3a")])
 	_mark("Tavern", "tavern", "Hold to go into the tavern")
 	if Towns.has_district(town, "Tavern"):
-		_mark("Tavern", "den", "Hold to go down to the dice in the back room", false, Vector3(-2.4, 0, 0.6))
+		_mark("Den", "den", "Hold to go down to the dice in the back room")
 	if tiles[0].node.has_node("Workshops"):
 		_mark("Workshops", "workshops", "Hold to look in at the Workshops")
-		_mark("Workshops", "wainwright", "Hold to see the wainwright", false, Vector3(2.4, 0, 0.6))
-	_folk(spot.call("Folk"), [Color("7a5a3a"), Color("5a6a4a"), Color("8a7a9a")])
+		_mark("Wainwright", "wainwright", "Hold to see the wainwright")
+	var coats := [[Color("7a5a3a"), Color("5a6a4a"), Color("8a7a9a")], [Color("6a4a5a"), Color("4a5a6a")], [Color("8a6a4a"), Color("5a5a3a"), Color("9a8a6a")]]
+	var n := 0
+	for child: Node in tiles[0].node.get_children():
+		if child is TileMarker and child.name.begins_with("Folk"):
+			_folk((child as Node3D).global_transform, coats[n % coats.size()])
+			n += 1
 	_folk(spot.call("Market") * Transform3D(Basis.IDENTITY, Vector3(0, 0, -1.6)), [Color("a06a3a")])
 	_folk(spot.call("Inn") * Transform3D(Basis.IDENTITY, Vector3(0, 0, 1.0)), [Color("3a4a6a")])
 
 
-## The contract board, against the inn's front wall beside the door, from the Inn spot (whose +z is the door).
-const BOARD_AT := Vector3(4.4, 0, 0.5)
-
-
+## The contract board stands on its own posts at the tile's "Board" spot, its notices to the spot's -z.
 ## Two posts, a roof plank, and the notices pinned up.
 func _board(at: Transform3D) -> void:
 	var board := Node3D.new()

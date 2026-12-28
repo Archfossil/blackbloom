@@ -9,7 +9,8 @@ const T := 0.8
 const GATE := 2.0              ## half the gate's width: the road is 3.6 wide
 const YAW := {"N": 0.0, "E": -PI / 2, "S": PI, "W": PI / 2}
 const SPOT := TileMarker.Kind.SPOT
-## The six Faction halls down the east side, north to south. TownLevel finds them as "Hall_<faction>".
+## The six Faction halls on Guild Row: the first three down its west side, the rest down its east, north
+## to south. TownLevel finds them as "Hall_<faction>".
 const HALLS: Array[String] = ["quarrymasters", "red_vigil", "vendetta", "scarlet_salon", "counting_house", "honest_scriveners"]
 const HALL_COLOURS := {"quarrymasters": "silver", "red_vigil": "crimson", "vendetta": "crimson", "scarlet_salon": "crimson",
 	"counting_house": "black", "honest_scriveners": "gold"}
@@ -49,78 +50,124 @@ func _init() -> void:
 	quit()
 
 
-## The Silver City, House Carmesi's seat in the Goathorns. The Common down the west side (the inn,
-## the outfitter, the healer), the six Faction halls down the east, the Library and Carmesi's manor
-## (the Noble Quarter) along the north wall, the Arena, Tavern Row and the stair down to the Undercity
-## in the south. The road comes in through both gates; the wagon waits at the north one, for the mine.
+## The Silver City, House Carmesi's seat in the Goathorns. The Common down the west side (the inn and
+## its training yard, the wagon yard, the outfitter, the healer), Guild Row east of the plaza with the six
+## Faction halls facing each other across it, the Library and Carmesi's manor (the Noble Quarter) along
+## the north wall behind their forecourts, the Arena in the south-east, Tavern Row and the stair down to
+## the Undercity in the south-west with a lane between. The road comes in through both gates; the wagon
+## waits at the north one, for the mine. At least 5 m between buildings, no two prompts closer than 3 m.
 func _silver_city() -> void:
-	_walled("silver_city", 22.0, 26.0)
-	_decor("Plaza", Vector3(-10.0, 0.008, -9.0), Vector3(10.0, 0.022, 9.0), "flags")
+	_walled("silver_city", 36.0, 45.0)
+	_decor("Plaza", Vector3(-12.0, 0.008, -12.0), Vector3(12.0, 0.022, 12.0), "flags")
 	# The silver statue the city's named for: Edric Carmesi, last king, on a plinth.
-	_box("Plinth", Vector3(-6.4, 0, -3.4), Vector3(-3.6, 1.2, -0.6), "marble")
-	_box("Statue", Vector3(-5.5, 1.2, -2.5), Vector3(-4.5, 4.0, -1.5), "silver")
-	_decor("StatueArms", Vector3(-6.0, 3.0, -2.2), Vector3(-4.0, 3.3, -1.8), "silver")
+	_box("Plinth", Vector3(-7.4, 0, -6.4), Vector3(-4.6, 1.2, -3.6), "marble")
+	_box("Statue", Vector3(-6.5, 1.2, -5.5), Vector3(-5.5, 4.0, -4.5), "silver")
+	_decor("StatueArms", Vector3(-7.0, 3.0, -5.2), Vector3(-5.0, 3.3, -4.8), "silver")
 	# The Common
-	_house("Inn", Vector3(-21.2, 0, -13.0), Vector3(-14.0, 5.0, -5.5), "E", "tile", "gold", "plaster")
-	_spot("Inn", SPOT, Vector3(-13.0, 0, -9.25), -PI / 2)
-	_house("Outfitter", Vector3(-21.2, 0, -3.5), Vector3(-15.0, 4.0, 2.5), "E", "tile", "wood", "plaster")
-	_spot("Outfitter", SPOT, Vector3(-14.0, 0, -0.5), -PI / 2)
-	_house("Healer", Vector3(-21.2, 0, 4.5), Vector3(-15.0, 4.2, 10.5), "E", "slate", "marble", "plaster")
-	_spot("Healer", SPOT, Vector3(-14.0, 0, 7.5), -PI / 2)
-	# The Library: tall, columned, its door on the plaza side.
-	_house("Library", Vector3(-21.2, 0, -25.2), Vector3(-6.0, 7.5, -19.0), "S", "slate", "silver", "marble")
-	for x: float in [-18.0, -15.5, -11.5, -9.0]:
-		_box("Column", Vector3(x - 0.35, 0, -18.9), Vector3(x + 0.35, 6.5, -18.2), "marble")
-	_spot("Library", SPOT, Vector3(-13.5, 0, -17.6), PI)
-	# The Noble Quarter: Carmesi's manor behind a low wall, banners over the door.
-	_house("Noble", Vector3(5.0, 0, -25.2), Vector3(21.2, 8.0, -20.0), "S", "tile", "crimson", "redstone")
-	_box("NobleTower", Vector3(17.0, 8.0, -24.5), Vector3(20.5, 11.5, -21.0), "redstone")
-	for x: float in [8.0, 18.0]:
-		_banner("NobleBanner", Vector3(x, 5.6, -19.9), 0.0, 2.4)
-	_spot("Noble", SPOT, Vector3(13.0, 0, -18.6), PI)
-	# The Faction halls, each with its colour over the door.
+	_house("Inn", Vector3(-22.0, 0, -28.0), Vector3(-14.0, 5.0, -18.0), "E", "tile", "gold", "plaster")
+	_spot("Inn", SPOT, Vector3(-13.0, 0, -23.0), -PI / 2)
+	_spot("Terms", SPOT, Vector3(-13.0, 0, -19.5), -PI / 2)
+	_yard("TrainingYard", -22.0, -14.5, -15.0, -8.0)
+	_box("Dummy", Vector3(-18.6, 0, -11.6), Vector3(-18.4, 1.8, -11.4), "wood")
+	_decor("DummyArms", Vector3(-18.58, 1.25, -12.2), Vector3(-18.42, 1.4, -10.8), "wood")
+	_decor("DummyHead", Vector3(-18.72, 1.8, -11.72), Vector3(-18.28, 2.2, -11.28), "canvas")
+	_spot("Train", SPOT, Vector3(-13.0, 0, -11.5), -PI / 2)
+	_yard("WagonYard", -22.0, -14.5, -6.5, -2.0)
+	_box("YardCart", Vector3(-19.5, 0.4, -5.8), Vector3(-16.5, 1.0, -2.8), "wood")
+	_spot("Wagons", SPOT, Vector3(-13.0, 0, -4.25), -PI / 2)
+	_house("Outfitter", Vector3(-22.0, 0, 3.0), Vector3(-14.0, 4.2, 12.0), "E", "tile", "wood", "plaster")
+	_spot("Outfitter", SPOT, Vector3(-13.0, 0, 7.5), -PI / 2)
+	_house("Healer", Vector3(-22.0, 0, 16.0), Vector3(-14.0, 4.4, 25.0), "E", "slate", "marble", "plaster")
+	_spot("Healer", SPOT, Vector3(-13.0, 0, 20.5), -PI / 2)
+	# The Library: tall, columned, its door on the plaza side, a paved forecourt before it.
+	_decor("LibraryCourt", Vector3(-30.0, 0.008, -36.0), Vector3(-8.0, 0.022, -30.0), "flags")
+	_house("Library", Vector3(-30.0, 0, -44.2), Vector3(-8.0, 8.0, -36.0), "S", "slate", "silver", "marble")
+	for x: float in [-26.0, -22.0, -16.0, -12.0]:
+		_box("Column", Vector3(x - 0.35, 0, -35.9), Vector3(x + 0.35, 7.0, -35.2), "marble")
+	_spot("Library", SPOT, Vector3(-19.0, 0, -34.4), PI)
+	# The Noble Quarter: Carmesi's manor behind a low wall round its forecourt, banners over the door.
+	_decor("NobleCourt", Vector3(8.0, 0.008, -37.0), Vector3(34.2, 0.022, -31.0), "flags")
+	_house("Noble", Vector3(8.0, 0, -44.2), Vector3(34.2, 8.0, -37.0), "S", "tile", "crimson", "redstone")
+	_box("NobleTower", Vector3(29.0, 8.0, -43.5), Vector3(33.0, 12.0, -39.5), "redstone")
+	for x: float in [12.0, 30.0]:
+		_banner("NobleBanner", Vector3(x, 5.6, -36.9), 0.0, 2.4)
+	_box("NobleWall", Vector3(8.0, 0, -31.25), Vector3(18.5, 1.1, -30.75), "redstone")
+	_box("NobleWall", Vector3(23.5, 0, -31.25), Vector3(34.2, 1.1, -30.75), "redstone")
+	_box("NobleWall", Vector3(8.0, 0, -37.0), Vector3(8.5, 1.1, -31.25), "redstone")
+	_spot("Noble", SPOT, Vector3(21.0, 0, -34.5), PI)
+	# Guild Row: the Faction halls facing each other across their own street, each with its colour over the door.
+	_decor("GuildRow", Vector3(20.0, 0.008, -30.0), Vector3(28.5, 0.022, 14.0), "flags")
 	for k in HALLS.size():
-		var z0 := -14.5 + 5.6 * k
+		var z0: float = [-28.0, -13.0, 3.0][k % 3]
 		var id := "Hall_" + HALLS[k]
-		_house(id, Vector3(15.0, 0, z0), Vector3(21.2, 4.6, z0 + 4.6), "W", "tile", HALL_COLOURS[HALLS[k]], "redstone" if k % 2 == 0 else "plaster")
-		_spot(id, SPOT, Vector3(14.0, 0, z0 + 2.3), PI / 2)
-	# The market stall, in the plaza.
-	_box("Stall", Vector3(5.0, 0, -4.4), Vector3(8.4, 1.0, -3.0), "wood")
-	_decor("StallCanvas", Vector3(4.8, 2.1, -4.6), Vector3(8.6, 2.2, -2.8), "canvas")
-	for x: float in [4.9, 8.4]:
-		_box("StallPost", Vector3(x, 1.0, -4.5), Vector3(x + 0.1, 2.1, -4.4), "wood")
-	_spot("Market", SPOT, Vector3(6.6, 0, -2.2), PI)
-	# The Arena: a ring of red stone with a gap to the north, sand inside, stands behind.
-	var ring := Vector3(-9.0, 0, 18.0)
-	for k in 16:
-		var angle := TAU * (k + 0.5) / 16.0
+		var walls := "redstone" if k % 2 == 0 else "plaster"
+		if k < 3:
+			_house(id, Vector3(13.0, 0, z0), Vector3(20.0, 5.0, z0 + 10.0), "E", "tile", HALL_COLOURS[HALLS[k]], walls)
+			_spot(id, SPOT, Vector3(21.0, 0, z0 + 5.0), -PI / 2)
+		else:
+			_house(id, Vector3(28.5, 0, z0), Vector3(35.2, 5.0, z0 + 10.0), "W", "tile", HALL_COLOURS[HALLS[k]], walls)
+			_spot(id, SPOT, Vector3(27.5, 0, z0 + 5.0), PI / 2)
+	# The market stall and the moneychanger's booth, in the plaza.
+	_box("Stall", Vector3(4.0, 0, -8.0), Vector3(7.4, 1.0, -6.6), "wood")
+	_decor("StallCanvas", Vector3(3.8, 2.1, -8.2), Vector3(7.6, 2.2, -6.4), "canvas")
+	for x: float in [3.9, 7.4]:
+		_box("StallPost", Vector3(x, 1.0, -8.1), Vector3(x + 0.1, 2.1, -8.0), "wood")
+	_spot("Market", SPOT, Vector3(5.7, 0, -5.6), PI)
+	_box("Booth", Vector3(6.6, 0, 4.0), Vector3(8.6, 2.4, 6.0), "wall")
+	_decor("BoothRoof", Vector3(6.3, 2.4, 3.8), Vector3(8.8, 2.6, 6.2), "slate")
+	_box("BoothCounter", Vector3(6.0, 0, 4.3), Vector3(6.6, 1.0, 5.7), "black")
+	_spot("Moneychanger", SPOT, Vector3(4.8, 0, 5.0), PI / 2)
+	# The contract board, on its own posts at the plaza's west side.
+	_spot("Board", SPOT, Vector3(-8.0, 0, 4.0), -PI / 2)
+	# The Arena: a ring of red stone with a gap to the north, sand inside, a walkway, then the stands.
+	var ring := Vector3(20.0, 0, 31.0)
+	for k in 20:
+		var angle := TAU * (k + 0.5) / 20.0
 		if absf(angle - 3.0 * PI / 2.0) < 0.5:
-			continue  # the way in, from the plaza
-		var at := ring + Vector3(cos(angle), 0, sin(angle)) * 6.0
-		var seg := _box("Ring", at + Vector3(-1.25, 0, -0.4), at + Vector3(1.25, 1.4, 0.4), "redstone")
+			continue  # the way in, from Guild Row
+		var at := ring + Vector3(cos(angle), 0, sin(angle)) * 8.0
+		var seg := _box("Ring", at + Vector3(-1.35, 0, -0.4), at + Vector3(1.35, 1.4, 0.4), "redstone")
 		seg.rotation.y = -angle + PI / 2.0
-		var back := ring + Vector3(cos(angle), 0, sin(angle)) * 7.4
-		var stand := _box("Stand", back + Vector3(-1.5, 0, -0.6), back + Vector3(1.5, 2.6, 0.6), "redwall")
+		var back := ring + Vector3(cos(angle), 0, sin(angle)) * 10.4
+		var stand := _box("Stand", back + Vector3(-1.7, 0, -0.6), back + Vector3(1.7, 2.8, 0.6), "redwall")
 		stand.rotation.y = -angle + PI / 2.0
-	_decor("Sand", ring + Vector3(-5.6, 0.012, -5.6), ring + Vector3(5.6, 0.03, 5.6), "sand")
-	_banner("ArenaBanner", ring + Vector3(0, 3.4, 8.2), PI, 2.0)
-	_spot("Arena", SPOT, ring + Vector3(0, 0, -7.0), 0.0)
-	_spot("Ring", SPOT, ring + Vector3(0, 0, -1.5), PI)
-	_spot("Corner", SPOT, ring + Vector3(0, 0, 3.0), 0.0)
-	# Tavern Row, along the south wall east of the gate.
-	_house("Tavern", Vector3(3.5, 0, 19.0), Vector3(12.5, 4.4, 25.2), "N", "tile", "wood", "plaster")
-	_spot("Tavern", SPOT, Vector3(8.0, 0, 18.0), 0.0)
-	# The Undercity: a dark stair down behind a grate, in the south-east corner.
-	_house("Undercity", Vector3(15.0, 0, 19.5), Vector3(21.2, 2.8, 25.2), "W", "slate", "dark", "redwall")
-	_decor("Stair", Vector3(14.2, 0.01, 21.0), Vector3(15.0, 0.04, 23.6), "dark")
-	_spot("Undercity", SPOT, Vector3(13.8, 0, 22.3), PI / 2)
+	_decor("Sand", ring + Vector3(-7.6, 0.012, -7.6), ring + Vector3(7.6, 0.03, 7.6), "sand")
+	_banner("ArenaBanner", ring + Vector3(0, 3.6, 11.2), PI, 2.4)
+	_spot("Arena", SPOT, ring + Vector3(0, 0, -12.5), 0.0)
+	_spot("Ring", SPOT, ring + Vector3(0, 0, -4.0), PI)
+	_spot("Corner", SPOT, ring + Vector3(0, 0, 4.0), 0.0)
+	# Tavern Row, along the south wall west of the gate.
+	_house("Tavern", Vector3(-20.0, 0, 37.0), Vector3(-3.5, 4.6, 44.2), "N", "tile", "wood", "plaster")
+	_spot("Tavern", SPOT, Vector3(-11.75, 0, 36.0), 0.0)
+	_spot("Den", SPOT, Vector3(-7.5, 0, 36.0), 0.0)
+	# The Undercity: a dark stair down behind a grate, in the south-west corner, a lane from Tavern Row.
+	_house("Undercity", Vector3(-35.2, 0, 33.0), Vector3(-28.0, 2.8, 44.2), "E", "slate", "dark", "redwall")
+	_decor("Stair", Vector3(-28.0, 0.01, 36.5), Vector3(-27.2, 0.04, 39.5), "dark")
+	_spot("Undercity", SPOT, Vector3(-26.6, 0, 38.0), -PI / 2)
 	# Carmesi's banners at both gates.
-	for z: float in [-25.3, 25.3]:
+	for z: float in [-44.3, 44.3]:
 		for x: float in [-4.6, 4.6]:
 			_banner("GateBanner", Vector3(x, 4.2, z - signf(z) * 0.95), 0.0 if z < 0 else PI, 2.2)
-	_spot("Wagon", SPOT, Vector3(3.6, 0, -21.0))
-	_spot("Folk", SPOT, Vector3(-2.5, 0, 4.0))
+	_spot("Wagon", SPOT, Vector3(3.6, 0, -39.0))
+	_box("Signpost", Vector3(-3.68, 0, -39.88), Vector3(-3.52, 2.4, -39.72), "wood")
+	_decor("SignArm", Vector3(-4.5, 1.9, -39.86), Vector3(-3.5, 2.2, -39.74), "wood")
+	_spot("Estate", SPOT, Vector3(-3.6, 0, -39.0))
+	_spot("Folk", SPOT, Vector3(-3.0, 0, 8.0))
+	_spot("Folk2", SPOT, Vector3(24.0, 0, -8.0), -PI / 2)
+	_spot("Folk3", SPOT, ring + Vector3(-9.2, 0, 0), PI / 2)
+	_spot("Folk4", SPOT, ring + Vector3(9.2, 0, 0), -PI / 2)
+	_spot("Folk5", SPOT, Vector3(-24.0, 0, 33.0))
 	_save()
+
+
+## A yard open to the street: a board fence down the back and both sides. `front` is the street side's x.
+func _yard(id: String, back: float, front: float, z0: float, z1: float) -> void:
+	var lo := minf(back, front)
+	var hi := maxf(back, front)
+	_box(id + "Back", Vector3(back, 0, z0), Vector3(back + 0.16, 1.1, z1), "wood")
+	for z: float in [z0, z1]:
+		_box(id + "Side", Vector3(lo, 0, z - 0.08), Vector3(hi, 1.1, z + 0.08), "wood")
+	_decor(id + "Ground", Vector3(lo, 0.006, z0), Vector3(hi, 0.018, z1), "dust")
 
 
 ## A house: walls, a roof that overhangs, a door and a band of colour over it on the `face` side (N, S, E or W).

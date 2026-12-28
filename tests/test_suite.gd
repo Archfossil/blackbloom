@@ -46,7 +46,7 @@ const PARTS := {
 	"board": ["_test_board", "_test_board_levels"],
 	"jobs": ["_test_board_kinds", "_test_hunt", "_test_retrieve", "_test_survey"],
 	"depths": ["_test_tension_die", "_test_deep_jobs", "_test_deep_levels"],
-	"town": ["_test_town_rules", "_test_town_walk"],
+	"town": ["_test_town_rules", "_test_town_walk", "_test_town_spacing"],
 	"nemesis": ["_test_nemesis_rules", "_test_nemesis_hunt", "_test_nemesis_shrine", "_test_nemesis_shapes"],
 	"omen": ["_test_omen_moves", "_test_monster_traits", "_test_resists_mundane"],
 	"elites": ["_test_elite_rules", "_test_elites_in_play"],
@@ -4813,6 +4813,55 @@ func _test_town_rules() -> void:
 	check(not Run.from_town and Run.job == "taken" and Run.terms == (["supplies"] as Array[String]) and Run.light == Run.Light.LANTERN, "skipping the town, you're outfitted and on the opening term")
 	Run.start("warrior", 5)
 	Tension.reset()
+
+
+## Room in every town: no two prompts crowding each other, none inside a wall, every one walkable from the wagon.
+const MARK_GAP := 2.5
+
+
+func _test_town_spacing() -> void:
+	section("roomy towns")
+	var was: Array[String] = Run.buyers.duplicate()
+	var was_contract := Run.contract
+	Run.contract = "barrow"
+	Run.buyers.assign(["hearthroot_granges", "saltway_company", "quarrymasters", "red_vigil", "vendetta", "scarlet_salon",
+		"counting_house", "honest_scriveners"])
+	for town: String in TownLevel.TILE:
+		var level := TownLevel.open_town(town)
+		add_child(level)
+		var waited := 0
+		while not level.ready_to_play and waited < 1800:
+			await get_tree().physics_frame
+			waited += 1
+		var up := level.ready_to_play
+		check(up, "%s is up" % town)
+		if not up:
+			level.queue_free()
+			continue
+		var crowded: Array[String] = []
+		var ids: Array = level.marks.keys()
+		for i in ids.size():
+			for j in range(i + 1, ids.size()):
+				var a: Vector3 = level.marks[ids[i]].global_position
+				var b: Vector3 = level.marks[ids[j]].global_position
+				if Vector2(a.x - b.x, a.z - b.z).length() < MARK_GAP:
+					crowded.append("%s/%s" % [ids[i], ids[j]])
+		check(crowded.is_empty(), "%s: no two prompts closer than %.1f m %s" % [town, MARK_GAP, crowded])
+		var map := level.get_world_3d().navigation_map
+		var start: Vector3 = NavigationServer3D.map_get_closest_point(map, level.marks["leave"].global_position)
+		var cut_off: Array[String] = []
+		for id: String in ids:
+			var at: Vector3 = level.marks[id].global_position
+			var near := NavigationServer3D.map_get_closest_point(map, at)
+			var path := NavigationServer3D.map_get_path(map, start, near, true)
+			if Vector2(near.x - at.x, near.z - at.z).length() > 1.0 or path.is_empty() or path[-1].distance_to(near) > 0.5:
+				cut_off.append(id)
+		check(cut_off.is_empty(), "%s: every prompt in the open and walkable from the wagon %s" % [town, cut_off])
+		check(level.marks.size() >= 12, "%s: %d places to go" % [town, level.marks.size()])
+		level.queue_free()
+		await ticks(2)
+	Run.buyers.assign(was)
+	Run.contract = was_contract
 
 
 func _test_town_walk() -> void:

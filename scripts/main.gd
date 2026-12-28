@@ -5050,7 +5050,7 @@ func _fresh_offer(opening: Array) -> void:
 
 # --- The contract board ---
 
-## The board beside the inn: Banish jobs posted by the town's Factions, the town and its Great House.
+## The board in the square: Banish jobs posted by the town's Factions, the town and its Great House.
 ## Rank dice by the party's level; one job at a time, and the town's own waits while it's in hand.
 func _board() -> void:
 	_board_tidy()
@@ -9264,7 +9264,7 @@ func _do_training(chosen: Array) -> void:
 	Run.town_days(TRAINING_DAYS)
 	_level_steps.clear()
 	Run.rests += 1  # days in the yard
-	_trained_lines = ["%d days pass in the inn's back yard. It's %s." % [TRAINING_DAYS, Calendar.long_date(Run.day())]]
+	_trained_lines = ["%d days pass in the inn's yard. It's %s." % [TRAINING_DAYS, Calendar.long_date(Run.day())]]
 	for i: int in chosen:
 		var sheet := _sheet_of(i)
 		var target := sheet.ready_level()

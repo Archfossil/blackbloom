@@ -61,7 +61,11 @@ func _ready() -> void:
 	main._case.close()
 	await wait(0.3)
 	var n := 3
-	for place: String in ["Inn", "Outfitter", "Healer", "Market", "Hearthroot", "Saltway", "Tavern", "Wagon"]:
+	for view: Array in [[Vector3(0, 0, -24), Vector3(0, 0, 10)], [Vector3(0, 0, 22), Vector3(0, 0, -10)]]:
+		await look_over(view[0], view[1], -0.35)
+		await shot("%02d_street" % n)
+		n += 1
+	for place: String in ["Inn", "Terms", "Train", "Board", "Outfitter", "Wagons", "Healer", "Market", "Moneychanger", "Hearthroot", "Saltway", "Tavern", "Den", "Estate", "Wagon"]:
 		await stand_at(place)
 		await shot("%02d_at_%s" % [n, place.to_lower()])
 		n += 1
@@ -121,7 +125,12 @@ func _city() -> void:
 	await shot("01_arrival")
 	var level: TownLevel = main._level
 	var n := 2
-	var places: Array[String] = ["Inn", "Outfitter", "Healer", "Library", "Noble", "Market", "Arena", "Tavern", "Undercity", "Wagon"]
+	for view: Array in [[Vector3(0, 0, -36), Vector3(0, 0, 10)], [Vector3(24, 0, -29), Vector3(24, 0, 14)], [Vector3(-12, 0, 12), Vector3(20, 0, 31)],
+			[Vector3(-6, 0, 30), Vector3(-30, 0, 40)]]:
+		await look_over(view[0], view[1], -0.35)
+		await shot("%02d_view" % n)
+		n += 1
+	var places: Array[String] = ["Inn", "Train", "Wagons", "Board", "Outfitter", "Healer", "Library", "Noble", "Market", "Moneychanger", "Arena", "Tavern", "Den", "Undercity", "Estate", "Wagon"]
 	for b: String in Run.buyers:
 		places.append(level.hall_spot(b))
 	for place: String in places:
@@ -145,7 +154,7 @@ func _city() -> void:
 	level.start_bout(level.heroes[1])
 	var ring: Transform3D = level.tiles[0].node.spot("Ring")
 	var lead: Fighter = level.player.fighter
-	lead.global_position = ring.origin + Vector3(0, 0, -7.5) + Vector3.UP * 0.05
+	lead.global_position = ring.origin + Vector3(0, 0, -12.5) + Vector3.UP * 0.05
 	level.player.camera.yaw = PI
 	for k in 4:
 		await wait(1.2)
@@ -160,9 +169,13 @@ func _holdings() -> void:
 	Run.coins = 2000
 	Run.add_holdings(6, "shots")
 	var n := 1
-	for mark: Array in [["Market", Vector3(2.4, 0, 0.6)], ["Outfitter", Vector3(-2.4, 0, 0.6)], ["Workshops", Vector3(2.4, 0, 0.6)]]:
-		await stand_at(mark[0], mark[1])
-		await shot("%02d_mark_%s" % [n, String(mark[0]).to_lower()])
+	for view: Array in [[Vector3(0, 0, -28), Vector3(0, 0, 10)], [Vector3(0, 0, 26), Vector3(0, 0, -10)]]:
+		await look_over(view[0], view[1], -0.35)
+		await shot("%02d_street" % n)
+		n += 1
+	for place: String in ["Board", "Train", "Moneychanger", "Wagons", "Wainwright"]:
+		await stand_at(place)
+		await shot("%02d_mark_%s" % [n, place.to_lower()])
 		n += 1
 	main._moneychanger()
 	await wait(0.3)
@@ -551,7 +564,7 @@ func _board() -> void:
 		main.begin_with(HeroKits.companions()[1], 7)
 		await ready_level()
 		main.resume()
-		await stand_at("Inn", TownLevel.BOARD_AT)
+		await stand_at("Board")
 		await shot("%02d_%s_board" % [n, key])
 		n += 1
 		main._board()

@@ -326,9 +326,10 @@ func _play(info: Dictionary, made: NodeLevel = null) -> Array:
 	level.finished.connect(func(secured: bool) -> void: result.append("secured" if secured else "bypassed"))
 	level.party_lost.connect(func() -> void: result.append("LOST"))
 	level.retreated.connect(func(_secured: bool) -> void: result.append("RETREATED"))
-	level.landmark_requested.connect(func(what: String, _hero: Fighter) -> void:
-		if what in ["estate_raid_won", "estate_raid_lost"]:
-			result.append("secured" if what == "estate_raid_won" else "LOST"))
+	if level.has_signal("landmark_requested"):  # only the road's levels ask; the Estate's Raid ends that way
+		level.connect("landmark_requested", func(what: String, _hero: Fighter) -> void:
+			if what in ["estate_raid_won", "estate_raid_lost"]:
+				result.append("secured" if what == "estate_raid_won" else "LOST"))
 	var lure := 0
 	var lead: Fighter = null
 	var frames := 0
