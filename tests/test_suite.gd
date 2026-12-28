@@ -14019,7 +14019,10 @@ func _test_estate_b() -> void:
 	e.rival = true
 	main._rival_duel()
 	await ticks(2)
-	check(main._level.bout != null, "or a duel with their champion, in the lane")
+	check(main._level.bout != null, "or a duel with their champion, on the land")
+	var ring := EstateLand.ring(e)
+	check(EstateLand.owns(e.land, ring) and not ring in EstateLand.used(e) and EstateLand.feature_at(e.land, ring).is_empty(), "on an open square of it")
+	check(main._level.player.fighter.global_position.distance_to(main._level.square(ring)) < 4.0, "and the hero's sent there")
 	main._duel_over(main._level.player.fighter, true)
 	check(not e.rival, "won, and the claim is dropped")
 	main.resume()
@@ -14027,8 +14030,7 @@ func _test_estate_b() -> void:
 	Run._season_event(int(e.month), "Test", rng, 4)
 	var shut := String(e.haunted)
 	check(shut != "" and not shut in Estate.working(e), "restless spirits shut a building")
-	main._live(0, {"id": "estate", "act": "spirits", "label": ""})
-	check(e.haunted == "" and shut in Estate.working(e), "and a Term of Estate Management lays them to rest")
+	e.haunted = ""
 	Run._season_event(int(e.month) + 1, "Test", rng, 2)
 	var t1 := int(e.treasury)
 	var blighted := int(e.blight)

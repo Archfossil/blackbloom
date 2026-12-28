@@ -6283,12 +6283,6 @@ func _manage(i: int, choice: Dictionary) -> Array[String]:
 					if b.id == id:
 						b.upgrades = int(b.get("upgrades", 0)) + 1
 				lines.append("%s sees the %s improved: %s." % [name, Estate.BUILDINGS[id].name, Estate.UPGRADE[id]])
-		"spirits":
-			if String(e.get("haunted", "")) == "":
-				lines.append("%s finds the spirits already quiet." % name)
-			else:
-				lines.append("%s spends nights in the %s with candles, salt and old words, and the spirits settle. Work starts again." % [name, Estate.BUILDINGS[e.haunted].name])
-				e.haunted = ""
 		"project":
 			var id := String(choice.what)
 			var p: Dictionary = Estate.PROJECTS[id]
@@ -6389,11 +6383,11 @@ func _estate_matters(lines: Array[String], entries: Array) -> void:
 				Run.estate.rival = false
 				_estate_hall.call_deferred("A letter goes to the neighbour's house. The claim is dropped by the next post.")])
 			break
-	entries.append(["Meet their champion in the lane (a duel)", _rival_duel,
+	entries.append(["Meet their champion on your land (a duel)", _rival_duel,
 		"The lord's champion fights the hero you lead, and yields at half their health. Win, and the claim is dropped."])
 
 
-## A rival's champion, in the lane below the house.
+## A rival's champion, on an open square of the land: by the Training Yard, if one stands.
 func _rival_duel() -> void:
 	var level := _level as EstateLevel
 	if level == null or level.player == null or level.player.fighter == null or not level.player.fighter.is_up():

@@ -407,6 +407,25 @@ static func edge_squares(e: Dictionary, way: String) -> Array[Vector2i]:
 	return out
 
 
+## Where a duel's fought on the land: the open square nearest the Training Yard if one stands, or else
+## nearest the house's door.
+static func ring(e: Dictionary) -> Vector2i:
+	var land: Dictionary = e.get("land", {})
+	var toward := Vector2(HOUSE_AT) + Vector2(HOUSE.x / 2.0, HOUSE.y + 0.5)
+	for b: Dictionary in e.get("buildings", []):
+		if String(b.id) == "training_yard" and b.has("at"):
+			var s := turned(footprint("training_yard"), int(b.get("turn", 0)))
+			toward = Vector2(cell(b.at)) + Vector2(s) / 2.0
+	var taken := used(e)
+	var best := Vector2i(-1000, -1000)
+	for c in owned(land):
+		if c in taken or not feature_at(land, c).is_empty():
+			continue
+		if best.x == -1000 or (Vector2(c) + Vector2.ONE * 0.5).distance_to(toward) < (Vector2(best) + Vector2.ONE * 0.5).distance_to(toward):
+			best = c
+	return best if best.x != -1000 else HOUSE_AT + Vector2i(0, HOUSE.y)
+
+
 ## The old ruins on the land, by square.
 static func ruins(e: Dictionary) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
