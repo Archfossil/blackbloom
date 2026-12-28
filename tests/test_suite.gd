@@ -12941,6 +12941,24 @@ func _test_blueprint() -> void:
 	table.cursor = Vector2i(1, 3)
 	table.press()
 	check(Run.estate.plans.is_empty(), "and the stakes lifted")
+	# Moving a building: picked up, set down, and a Term carries it over for half its Holdings.
+	var granary := {"id": "granary", "upgrades": 2, "at": [0, 2], "turn": 0, "ready": 0}
+	Run.estate.buildings.append(granary)
+	Run.estate.stock = 0
+	table.pen = BlueprintScreen.MOVE
+	table.cursor = Vector2i(0, 2)
+	table.press()
+	table.cursor = Vector2i(0, 3)
+	table.press()
+	check(EstateLand.moving(Run.estate, "granary") and granary.at == [0, 2], "a building staked to move stands where it is till then")
+	check(Estate.cant_build(Run.estate, "granary", 100).is_empty(), "and the move can be done though there's one already")
+	Run.holdings = 10
+	check(Run.raise_planned("granary"), "a Term moves it")
+	check(granary.at == [0, 3] and int(granary.upgrades) == 2 and int(granary.ready) == int(Run.estate.term) + 1, "to the new spot, improvements and all, idle the Term it moves")
+	check(Run.holdings == 10 - EstateLand.cost("granary") / 2 and Run.estate.buildings.size() == 1, "for half its Holdings, and still only one")
+	Run.estate.buildings.erase(granary)
+	table.pen = BlueprintScreen.CLEAR
+	Run.holdings = 0
 	Run.estate.buildings.append({"id": "vault", "upgrades": 0, "at": [3, 3], "turn": 0, "ready": 0})
 	table.cursor = Vector2i(3, 3)
 	table.press()

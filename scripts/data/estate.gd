@@ -310,9 +310,10 @@ static func cant_grow(e: Dictionary, holdings: int, influence: int) -> String:
 
 ## Why it can't be built, or "". Timber, stone and bricks in the stockpile pay part of it.
 static func cant_build(e: Dictionary, id: String, holdings: int) -> String:
-	if not EstateLand.WORKS.has(id) and id in built(e):
+	if not EstateLand.WORKS.has(id) and id in built(e) and not EstateLand.moving(e, id):
 		return "There's one already."
-	var need := EstateLand.cost(id) - EstateLand.stock_pays(e, EstateLand.cost(id))
+	var cost := EstateLand.plan_cost(e, id)
+	var need := cost - EstateLand.stock_pays(e, cost)
 	if holdings < need:
 		return "It takes %d Holding%s." % [need, "" if need == 1 else "s"]
 	return ""

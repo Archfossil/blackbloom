@@ -423,7 +423,10 @@ static func region_of(town: String) -> String:
 
 ## Stake out a building or a work on the blueprint: it goes up with the next Term of Estate Management.
 ## Placing is free. Why not, or "".
-static func plan(e: Dictionary, id: String, at: Vector2i, turn: int) -> String:
+## moving: a building that stands already, staked out where it's to go (see moving()).
+static func plan(e: Dictionary, id: String, at: Vector2i, turn: int, moving := false) -> String:
+	if moving and (WORKS.has(id) or not Estate.built(e).has(id)):
+		return "Only a building that stands can be moved."
 	var why := cant_work(e, id, at) if WORKS.has(id) else cant_place(e, id, at, turn)
 	if why:
 		return why
@@ -432,12 +435,28 @@ static func plan(e: Dictionary, id: String, at: Vector2i, turn: int) -> String:
 			return "It's staked out already."
 		if at in covers(cell(p.at), footprint(String(p.id)) if not WORKS.has(String(p.id)) else Vector2i.ONE, int(p.get("turn", 0))):
 			return "Something else is staked out there."
-	if not WORKS.has(id) and Estate.built(e).has(id):
+	if not moving and not WORKS.has(id) and Estate.built(e).has(id):
 		return "There's one already."
 	if not e.has("plans"):
 		e["plans"] = []
-	e.plans.append({"id": id, "at": key(at), "turn": turn})
+	var p := {"id": id, "at": key(at), "turn": turn}
+	if moving:
+		p["move"] = true
+	e.plans.append(p)
 	return ""
+
+
+## A standing building staked out somewhere new, to be carried there.
+static func moving(e: Dictionary, id: String) -> bool:
+	for p: Dictionary in e.get("plans", []):
+		if String(p.id) == id:
+			return bool(p.get("move", false))
+	return false
+
+
+## What a plan costs in Holdings before the stockpile: a move, half the building's.
+static func plan_cost(e: Dictionary, id: String) -> int:
+	return cost(id) / 2 if moving(e, id) else cost(id)
 
 
 static func unplan(e: Dictionary, id: String) -> void:
@@ -456,6 +475,7 @@ static func name_of(id: String) -> String:
 
 ## Pulled down: half its Holdings back, rounded down. Returns them.
 static func pull_down(e: Dictionary, id: String) -> int:
+	unplan(e, id)  # a move staked for it, too
 	for b: Dictionary in e.get("buildings", []).duplicate():
 		if String(b.id) == id:
 			e.buildings.erase(b)

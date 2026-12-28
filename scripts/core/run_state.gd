@@ -1905,12 +1905,19 @@ func raise_planned(id: String) -> bool:
 			turn = int(p.get("turn", 0))
 	if at.is_empty() or not Estate.cant_build(estate, id, holdings).is_empty():
 		return false
-	var cost := EstateLand.cost(id)
+	var cost := EstateLand.plan_cost(estate, id)
 	var paid := EstateLand.stock_pays(estate, cost)
 	estate.stock = int(estate.get("stock", 0)) - paid * EstateLand.LOADS_PER_HOLDING
 	spend_holdings(cost - paid)
+	var moved := EstateLand.moving(estate, id)
 	EstateLand.unplan(estate, id)
-	if EstateLand.WORKS.has(id):
+	if moved:  # carried over: it keeps its improvements and stands idle the Term it moves
+		for b: Dictionary in estate.buildings:
+			if String(b.id) == id:
+				b.at = at
+				b.turn = turn
+				b.ready = int(estate.term) + 1
+	elif EstateLand.WORKS.has(id):
 		estate.works.append({"id": id, "at": at, "ready": int(estate.term) + 1})
 	else:
 		estate.buildings.append({"id": id, "upgrades": 0, "at": at, "turn": turn, "ready": int(estate.term) + 1})

@@ -6197,10 +6197,14 @@ func _estate_acts() -> Array:
 		var id := String(p.id)
 		if Estate.cant_build(e, id, Run.holdings).is_empty():
 			var b: Dictionary = EstateLand.WORKS[id] if EstateLand.WORKS.has(id) else Estate.BUILDINGS[id]
-			var cost := EstateLand.cost(id)
+			var cost := EstateLand.plan_cost(e, id)
 			var stock := EstateLand.stock_pays(e, cost)
-			out.append(["Estate Management: build the %s you staked out (%d Holding%s%s, %d Retainers to staff it)" % [b.name, cost - stock, "" if cost - stock == 1 else "s",
-				", with %d paid in timber, stone and brick" % stock if stock > 0 else "", b.staff],
+			var paying := "%d Holding%s%s" % [cost - stock, "" if cost - stock == 1 else "s", ", with %d paid in timber, stone and brick" % stock if stock > 0 else ""]
+			if EstateLand.moving(e, id):
+				out.append(["Estate Management: move the %s to where you staked it (%s; it stands idle the Term it moves)" % [b.name, paying],
+					{"id": "estate", "act": "build", "what": id, "label": "moving the %s" % b.name}, "[color=#d8b65a]%s[/color]\nTaken down and put up again where you staked it, improvements and all." % b.name])
+				continue
+			out.append(["Estate Management: build the %s you staked out (%s, %d Retainers to staff it)" % [b.name, paying, b.staff],
 				{"id": "estate", "act": "build", "what": id, "label": "building the %s" % b.name}, "[color=#d8b65a]%s[/color]\n%s" % [b.name, b.text]])
 	for post: String in Estate.OFFICERS:
 		for f: Dictionary in Run.crew.followers:
@@ -6309,7 +6313,10 @@ func _manage(i: int, choice: Dictionary) -> Array[String]:
 		"build":
 			var id := String(choice.what)
 			var why := Estate.cant_build(e, id, Run.holdings)
-			if why or not Run.raise_planned(id):
+			var moving := EstateLand.moving(e, id)
+			if moving and why.is_empty() and Run.raise_planned(id):
+				lines.append("%s sees the %s taken down and put up again where it was staked. It works again from next Term." % [name, EstateLand.name_of(id)])
+			elif why or not Run.raise_planned(id):
 				lines.append("%s can't build the %s: %s" % [name, EstateLand.name_of(id), why if why else "it isn't staked out any more."])
 			else:
 				var staff := int(EstateLand.WORKS[id].staff) if EstateLand.WORKS.has(id) else int(Estate.BUILDINGS[id].staff)
