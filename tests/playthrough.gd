@@ -9,6 +9,7 @@ extends Node
 ##   bash tools/test.sh playthrough -- 12 four barrow [duel] [late]   (the Harrow Barrow instead)
 ##   bash tools/test.sh playthrough -- 12 four cellar [late]   (Fernhollow's cellar instead)
 ##   bash tools/test.sh playthrough -- 6 four board hunt [d8]   (a board job: hunt, retrieve, survey or banish; d4 unless named)
+##   bash tools/test.sh playthrough -- 6 four estate [tier2] [walls]   (a Raid on the party's Estate while they're home)
 ##   add "back" and they come in the back way wherever a place has a crawlway
 ##   add "followers" and a level 1 Sellsword and Hedge Druid walk at the party's side
 
@@ -43,6 +44,9 @@ func _ready() -> void:
 		return
 	if "board" in args:
 		await _board_jobs(first, runs)
+		return
+	if "estate" in args:
+		await _raids(first, runs)
 		return
 	var wins := 0
 	var stuck := 0
@@ -110,6 +114,39 @@ func _barrows(first: int, runs: int) -> void:
 		lost += int(outcome[0] == "LOST")
 		stuck += int(outcome[0] == "STUCK")
 	print("%d/%d barrows banished, %d lost, %d stuck" % [wins, runs, lost, stuck])
+	get_tree().quit(stuck)
+
+
+## A Raid on the party's own land, once per run: an Estate at a tier ("tier0" to "tier4"), walled all
+## round with "walls", and the raiders over the hedge on its most open side, with the Retainers who'll fight.
+func _raids(first: int, runs: int) -> void:
+	var args := OS.get_cmdline_user_args()
+	var tier := 0
+	for arg: String in args:
+		if arg.begins_with("tier"):
+			tier = clampi(int(arg.trim_prefix("tier")), 0, Estate.SIZES.size() - 1)
+	var won := 0
+	var lost := 0
+	var stuck := 0
+	for i in range(first, first + runs):
+		Run.start_party(_party(), 3000 + i, "fernhollow")
+		_bring_followers()
+		Run.estate = {}
+		Run.add_influence(0, Estate.GRANT_INFLUENCE, Run.town())
+		Run.add_holdings(Estate.FOUND_HOLDINGS, "playthrough")
+		Run.found_estate(6 + 3 * tier)
+		var e := Run.estate
+		e.tier = tier
+		e.retainers = 6 + 3 * tier
+		if "walls" in args:
+			EstateLand.wall_round(e)
+		e["raid"] = {"side": EstateLand.open_side(e), "count": Estate.RAID_BAND + tier, "month": int(e.month)}
+		var outcome: Array = await _play({}, EstateLevel.open_estate())
+		print("raid %d tier %d (%d raiders, %d Retainers): %s %.0fs hp%s" % [i, tier, Estate.RAID_BAND + tier, int(e.retainers), outcome[0], outcome[1], outcome[2]])
+		won += int(outcome[0] == "secured")
+		lost += int(outcome[0] == "LOST")
+		stuck += int(outcome[0] == "STUCK")
+	print("%d/%d raids beaten off, %d lost, %d stuck" % [won, runs, lost, stuck])
 	get_tree().quit(stuck)
 
 
@@ -272,8 +309,9 @@ func _barrow_goal(level: BarrowLevel, lead: Fighter) -> Vector3:
 	return foe.global_position
 
 
-func _play(info: Dictionary) -> Array:
-	var level := NodeLevel.open(info)
+## info: the place to open, or {} with the level made already.
+func _play(info: Dictionary, made: NodeLevel = null) -> Array:
+	var level := made if made else NodeLevel.open(info)
 	var limit := BARROW_LIMIT if level is FixedLevel else NODE_LIMIT
 	add_child(level)
 	while not level.ready_to_play:
@@ -288,6 +326,9 @@ func _play(info: Dictionary) -> Array:
 	level.finished.connect(func(secured: bool) -> void: result.append("secured" if secured else "bypassed"))
 	level.party_lost.connect(func() -> void: result.append("LOST"))
 	level.retreated.connect(func(_secured: bool) -> void: result.append("RETREATED"))
+	level.landmark_requested.connect(func(what: String, _hero: Fighter) -> void:
+		if what in ["estate_raid_won", "estate_raid_lost"]:
+			result.append("secured" if what == "estate_raid_won" else "LOST"))
 	var lure := 0
 	var lead: Fighter = null
 	var frames := 0

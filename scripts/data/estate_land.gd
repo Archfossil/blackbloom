@@ -398,13 +398,21 @@ static func open_side(e: Dictionary) -> String:
 	return best
 
 
-## The squares on that side's edge, for raiders to come in by.
+## The open squares on that side's edge, for raiders to come in by: never the house's or a building's.
+## With that side all built over, any open square on the land's edge.
 static func edge_squares(e: Dictionary, way: String) -> Array[Vector2i]:
+	var taken := used(e)
 	var out: Array[Vector2i] = []
+	var anywhere: Array[Vector2i] = []
 	for edge: Array in edges(e.get("land", {})):
-		if edge[1] == way:
-			out.append(edge[0])
-	return out
+		var c: Vector2i = edge[0]
+		if c in taken:
+			continue
+		if edge[1] == way and not c in out:
+			out.append(c)
+		if not c in anywhere:
+			anywhere.append(c)
+	return out if not out.is_empty() else anywhere
 
 
 ## Where a duel's fought on the land: the open square nearest the Training Yard if one stands, or else
