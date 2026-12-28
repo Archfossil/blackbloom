@@ -410,6 +410,10 @@ func share_screen(screen: Control) -> void:
 			"labels": menu.buttons.map(func(b: Array) -> String: return str(b[0])),
 			"details": menu.buttons.map(func(b: Array) -> String: return str(b[2]) if b.size() > 2 else ""),
 			"headings": range(menu.buttons.size()).filter(func(i: int) -> bool: return MenuScreen.is_heading(menu.buttons[i]))}
+	elif screen is BlueprintScreen:  # the host lays out the land; guests wait on word of it
+		view = {"kind": "menu", "heading": "The blueprint table", "dim": 1.0, "focus": -1, "labels": [], "details": [], "headings": [],
+			"lines": ["The host is at the blueprint table, laying out %s: what goes up, and where." % Estate.title(Run.estate),
+				"What they stake out is built by a Term of Estate Management, and the land is redrawn when they're done."]}
 	elif screen is MapScreen:
 		view = {"kind": "map", "run": Run.net_snapshot(), "nodes": Run.map.nodes, "depth": Run.map.depth,
 			"current": Run.current_id, "tension": Tension.value}
@@ -440,7 +444,7 @@ func _process(_delta: float) -> void:
 			else:
 				_unshare.rpc()
 		return
-	var at := (_shown as MenuScreen).focused() if _shown is MenuScreen else (_shown as MapScreen).selected()
+	var at := (_shown as MenuScreen).focused() if _shown is MenuScreen else (_shown as MapScreen).selected() if _shown is MapScreen else -1
 	if at != _shown_focus and Engine.get_process_frames() % 6 == 0:
 		_shown_focus = at
 		if not guests.is_empty():
