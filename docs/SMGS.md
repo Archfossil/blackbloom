@@ -1013,10 +1013,10 @@ The wiki has no rules for breaking rank, scattering or a wagon being overrun: ev
    - Raise the Walls (10, 2 Holdings): Estate Defense +4.
 4. **Building upgrades.** Up to twice a building, a Holding and an Estate Management Term each, and one fixed upgrade each (Adapted: not the holder's choice): the Granary 1 more Retainer and 50 more Camp Supplies, the Abbey 1 more Retainer, the Bank's clock 2 Terms shorter, the Market Hall 10 more rent (Adapted: +50 would swamp the rent), the Herb Garden 1 more a Term, the Watchtower and the Barracks Defense +1. The rest have none.
 5. **Season Events.** A d8 at each month's turn (Adapted, as before: a season every month). The Estate catches up in calendar order, so a month's event lands on that month's rent.
-   - 1, Raid: d20 + Estate Defense against 15. On a failure, 1d4 Retainers and half the Treasury, unless there's a Vault. (A Raid fought in the yard can come later.)
+   - 1, Raid: d20 + Estate Defense against 15. On a failure, 1d4 Retainers and half the Treasury, unless there's a Vault. (A Raid while you're home is fought on the land: see the Estate grid.)
    - 2, Blight: no rent that month, and nothing from the Granary, unless the Sage turns it aside.
    - 3, the Tax Collector: 50 coin x the tier, or 2 Influence, waiting at the Steward. Unpaid at the next month's turn, the House takes it from the Treasury and keeps what's still owed out of the rent. (Adapted: not a debt like an Advance, which would set Collectors on the roads.)
-   - 4, Restless Spirits: one working building shuts until someone lays them to rest with a Term of Estate Management, unless the Sage turns it aside.
+   - 4, Restless Spirits: one working building shuts until someone goes down after them (see the Estate grid), unless the Sage turns it aside.
    - 5, Refugees: 1d6, taken in or turned away at the Steward; with nobody home by the next month's turn, the Steward takes in as many as the land holds.
    - 6, a Rival: unless the Spy finds leverage, the rent is halved until it's settled: 3 Influence, a great secret, or a duel with the lord's champion in the lane below the house (who yields at half their health, as in the Arena). (Adapted: the wiki gives no cost for leaving it.)
    - 7, Good Harvest: double rent that month.
@@ -1233,15 +1233,82 @@ Measured with `playthrough -- 6 four board <kind> d<die> level<n>`, six runs of 
 - The one stuck run (a d10 Retrieve in the Workings) was the test AI freezing beside a lift shaft with a way on open; it didn't repeat in 48 runs.
 - Challenging (d6) was checked earlier in the batch and came through without trouble; its numbers weren't kept, so it isn't in the table.
 
+## Rulings (2026-12-27, magic items, Phase 3, batch a)
+
+1. Enchantments from the wiki's tables: the 14 weapon and 7 armour enchantments, and four of the seven for a focus (Potent, Far-Reaching, Blessed, Mana-Bound). Elemental, Resonant and Realm-Touched wait: the game has no spell damage types to change, no Cooldown and no higher spell levels to reach.
+2. One enchantment a piece. A masterwork piece can carry one too.
+3. An enchantment works only for a hero who has reached both its tier and the piece's tier in that catalogue. Otherwise the piece works as the plain one, as masterwork does.
+4. Adapted to real time:
+   - +1 to ATK is a little more on every blow (or shot).
+   - +1 to Defense is armour.
+   - A Critical is a heavy blow that lands.
+   - "Once per turn" is once in a few seconds.
+   - A Short Rest is a place made safe; a Long Rest is a camp.
+5. Weapon riders:
+   - Flaming, Frostbitten and Storm-Struck deal 1d4 of their type on every hit. A heavy blow that lands sets the foe alight, slows it, or leaves it unable to parry.
+   - Thundering shoves.
+   - Wounding bleeds.
+   - Venomous poisons, as a Power.
+   - Sunlit sheds real light, which a crouch hoods.
+   - Spirit-Cutting's blows count as magic.
+   - Quick swings faster with a Light weapon.
+   - Vampiric gives back level + CON HP for a kill in melee, plus half the blow on a heavy kill.
+6. Armour riders:
+   - Warded makes harmful conditions wear off a quarter sooner, rather than +1 to one save.
+   - Shadow-Woven makes the wearer harder to spot in dim light.
+   - Resistant names its type.
+7. Focuses: the catalogue has no focus types, so they're read off the names. Only one focus works at a time: the first one worn, or else the first carried, since many foci have no place on the figure.
+8. Worn Items: all 23 from the wiki, each with its level and price, and no proficiency needed. Cloaks get a new Shoulders place on the pack's figure. Seven are words only for now, because what they touch isn't in the game: weather (the Traveller's Hat, Oilskin Cloak, Ring of Warmth), climbing, quick draw, carrying (the Gauntlets, the Belt of Many Pouches), and languages (Ring of Many Tongues). They show, and do nothing yet.
+9. Changed to fit:
+   - The Amulet of the Hearth gives HP back when a place is made safe.
+   - The Belt of Endurance lifts a step of Exhaustion then, as a Power.
+   - The Cloak of the Bat, as a Power, lets you glide unhurt and unseen through a fall in the floor, since nobody flies.
+   - The Shield-Bracer takes 1d6 off a heavy blow.
+   - The Ring of the Ram throws back whoever lands a heavy blow, with 2d6 Disruption.
+10. Item Powers follow the wiki:
+    - 2, 3 or 4 activations between camps, by level.
+    - Each activation from a different item.
+    - A Rally: once between camps, a place made safe gives one back. It can wake an item already used only if that item's power comes back on a Short Rest (Venomous, the Shield-Bracer, the Ring of the Ram).
+    - Every Power fires by itself when its moment comes: Bloodied, a blow that would drop you, a heavy blow, the last mana die.
+    - The HUD shows the activations left as violet marks above the Luck.
+11. Where they're found:
+    - A heart's hoard holds one always from Difficult jobs, half the time at Challenging, never at Easy. That is about a third worn items (of the party's level or under), the rest enchanted pieces their classes use. Elite enchantments appear from Dangerous.
+    - The Harrow Barrow and Fernhollow's cellar count as Difficult.
+    - Chests hold one now and then (1 in 25).
+12. The Workshops' enchanter:
+    - Lays Simple enchantments, and Advanced ones in a town that also has a Market. It's a commission, ready in three days, like masterwork.
+    - Moves an enchantment from one piece into another for half its price, while you wait. The old piece is left plain.
+13. Disenchant Magic Item, a level-2 Arcane or Wyrd ritual (no check):
+    - The piece goes plain; a worn item is used up.
+    - It gives Aether Crystals worth a fifth of the price.
+    - The crystals pay ritual components before coin, and last the run.
+14. Magic items sell for their full price, the piece plus the enchantment, at the usual share.
+15. An enchanted weapon shows a thread of its colour along the blade, with a little light.
+
+## Rulings (2026-12-27, the Estate grid, Phase 3)
+
+1. **The land is a grid.** (Adapted: the book's Estate has plots, not a map.) Squares are 8 m a side. The grant is 4 x 4 with the house on 2 x 2 of it, and the road comes in on the south. The Estate's size follows its ground: Homestead 16 squares, Manor 28, Hall 44, Keep 64, Demesne 88 (a Demesne still wants the House's Influence). Growing a size earns the Legacy Point that growing it always did.
+2. **Buying land.** More comes in 2 x 2 lots touching what's owned, never south of the gate: 100 coin, 50 more each lot. Past a Hall each lot buys out a neighbour: 1 Influence in the town, or without it a sore neighbour, and a quiet month (an 8 on the Season Event) becomes a Rival's claim (a 6). Clear New Land is gone; an Estate part-way through it keeps it.
+3. **The blueprint table** at the Steward is one of the menus that stays (see the diegetic plan): a chalk grid where buildings and works are staked out, turned, lifted, pulled down for half their Holdings, or moved. A stake is built by a hero's Term of Estate Management, which pays for it; it works from the next Term. Online, the host lays out the land and guests are told so.
+4. **Footprints.** Herb Garden, Watchtower and Vault 1 x 1; Granary, Stables and Training Yard 2 x 1; Barracks, Bank, Market Hall, Forge and Library 2 x 2; Abbey and Atlas Guild 3 x 2. Plots are gone: the land's room is the limit.
+5. **Features** are dealt onto the grant and each lot by the town's region: a stream, a stand of trees, a rocky outcrop, a marshy spring, a clay pit or an old ruin. Nothing stands on a feature but a work.
+6. **Works** go on a feature's square for 1 Holding: a Waterwheel on a stream (the building beside it counts one upgrade higher), a Fish Weir (50 Camp Supplies a month), a Woodcutter's Hut on trees and a Quarry on an outcrop (a load of timber or stone each Term, felling or quarrying the feature flat in 4 Terms; the Quarry sometimes finds a Good Stone), a Hunting Lodge (50 Camp Supplies a month, the trees left standing), Herb Beds on a marsh (a Good Flora each Term), and a Brickworks on clay (a load of bricks each Term, 6 Terms to dig it out). Works are staffed after the buildings. Three loads pay a Holding of the next building.
+7. **Defence by where things stand.** A Watchtower sees the squares within 2 of it. Raise the Walls runs walls round the outline: Estate Defense +4 at the full round, less for land bought after until that's walled too. A Raid comes by the most open side: the one with the most edge unwatched and unwalled (a tie goes north).
+8. **A Raid while you're home** is fought on the land (the book's d20 roll is kept for a Raid while you're away). 3 raiders and the Estate's tier come over the hedge on open ground on the most open side, with a captain from a Hall up, and a Retainer in three takes up arms beside you (four at most). Beat them off and someone comes to work for you; fall, and they carry off what they came for as before.
+9. **Restless Spirits** are laid by going down after them: the haunted building's door leads to a short delve among the dead, sized by the Estate. Secured, the building works again. (Adapted: this replaces the Term of Estate Management.)
+10. **An old ruin** on the land can be delved once: what's found is kept at the house, a magic item maybe with it, and the ground is clear to build on.
+11. **The Rival's champion** is met on an open square of the land, by the Training Yard if one stands.
+12. **Moving a building** costs half its Holdings and a Term of Estate Management. It keeps its improvements and stands idle the Term it moves.
+
 ## Not in yet
 
 - Elite sections that need a monster not in the game yet.
 - Levelling past 5 (the wiki stops at 5 for now), new class features at each level. The subclasses past the first five a class. Talents still to come: the Psychic list (held for a possible Psychic class) and Hybrid Class (with levels past 5). Elite weapons (none written yet). Enchanted ammunition.
 - Playable classes: Cleric, Fighter, Paladin, Ranger, Rogue and Wizard. A fourth White or Red cantrip. Diseases other than Rat Fever.
-- Alchemy: Crafting and Enchantments with materials, the Alchemy lifestyle, Cultivate Ingredients, the Herbalist crew post, blade poisons.
+- Alchemy: Crafting, and Enchantments made with materials (the Workshops' enchanter lays them for coin), the Alchemy lifestyle, Cultivate Ingredients, the Herbalist crew post, blade poisons.
 - Mounts: saddles and other gear, mounted foes, flying on a pegasus (it's a fast horse for now), Equine Shifter or centaur riders, and horses in dungeons (left out on purpose).
-- Rituals: Disenchant Magic Item (no magic items yet), finding ritual books as treasure, and copying rituals into books or onto scrolls. The Stone Warden doesn't leave holes in the walls it comes through.
+- Rituals: finding ritual books as treasure, and copying rituals into books or onto scrolls. The Stone Warden doesn't leave holes in the walls it comes through.
 - Treasure: the Treasure Limit (150 a level per Term: left out on purpose). The pack is a grid of shapes rather than counted slots (STR still sets its size), and Bulky and Lightweight are in the shapes. Coin takes no room. Rummaging and pack order are left out.
-- Town: Quarters between Terms, Promotions at Work, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Standing lost for working against a Faction other than its own job, a named faith for the Temple, Crafting on a favour. The Quarters roadmap: a city in the Goathorns with its Districts (phase 2), Holdings (3, in), the Estate (4, in), Legacy (5, in; Leaving a Mark waits). Estate Raids fought in the yard wait. Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling. Holdings still to come: the Skiff Mod, Steam Engine, Herbalist and Scrying Tables, Food Barrels, Passenger Car and Weather Gear, the Workshop Wagon, convoys, and haggling over a Holding.
+- Town: Quarters between Terms, Promotions at Work, Injuries from anything but a brawl, the contract terms Fame, Standing, Influence and Good Word, Standing lost for working against a Faction other than its own job, a named faith for the Temple, Crafting on a favour. The Quarters roadmap: a city in the Goathorns with its Districts (phase 2), Holdings (3, in), the Estate (4, in), Legacy (5, in; Leaving a Mark waits). Rumours that teach nothing (the barrow's 2 to 6, Fernhollow's 2, 4, 5 and 6) are only words for now. Raising the dead has no wiki rule: the price is a ruling. Holdings still to come: the Skiff Mod, Steam Engine, Herbalist and Scrying Tables, Food Barrels, Passenger Car and Weather Gear, the Workshop Wagon, convoys, and haggling over a Holding.
 - The Journey (being rebuilt in phases, see its Rulings): the seven biomes no road crosses yet, House standing beyond the grudge, and things marked stolen for a patrol's search. Also the Profile 6+ and 8+ variants (a d4 never reaches them), the Dire Wolf and the Treant, a Gatestorm's monster from another Rive, a Negotiator recruiting travellers as crew, Officers who are Followers, upgrades and Convoys.
 - Balance (2026-12-21): an AI party of four wins 10 runs of the endless dungeon in 12. The barrow (2026-12-22, starting at Tension 40) is easier: 12 in 12, and 11 in 12 if they arrive late (Tension 60, a patrol due). Fernhollow's cellar too: 8 in 8, and 4 in 4 late. Every loss in the endless dungeon is in the last node. Small samples, the same seed can end differently, and an AI party isn't a player.
