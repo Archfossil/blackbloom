@@ -6,10 +6,10 @@ class_name EstateLand
 ## A work on a feature (a waterwheel, a quarry) is in Run.estate.works: [{id, at, ready}], and buildings
 ## and works still going up have ready: the Term they work from.
 ##
-## Squares are eight metres a side. The grant is 4 x 4 with the house on 2 x 2 of it; more ground comes
+## Squares are twelve metres a side. The grant is 4 x 4 with the house on 2 x 2 of it; more ground comes
 ## in 2 x 2 lots touching what's owned. The Estate's size (Homestead to Demesne) follows the ground.
 
-const CELL := 8.0                   ## metres a side: the grant fills the old yard
+const CELL := 12.0                  ## metres a side: room round every building, and to fight in
 const FIRST := Vector2i(4, 4)       ## the grant
 const HOUSE_AT := Vector2i(1, 0)    ## the house's top-left square, 2 x 2
 const HOUSE := Vector2i(2, 2)
