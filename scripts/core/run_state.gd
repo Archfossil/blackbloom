@@ -1840,10 +1840,18 @@ func found_estate(first: int) -> bool:
 
 ## Ground for an Estate from before the grid.
 func estate_land() -> void:
-	if not estate.is_empty() and not estate.has("land"):
+	if estate.is_empty():
+		return
+	if not estate.has("land"):
 		EstateLand.carry_over(estate, hash([seed_value, String(estate.town), "land"]), EstateLand.region_of(String(estate.town)))
 		estate["plans"] = []
 		estate["stock"] = 0
+	for b: Dictionary in estate.buildings:
+		if not b.has("at"):  # somewhere to stand, the first place it fits
+			var spot := EstateLand.first_fit(estate, String(b.id))
+			if spot.x >= 0:
+				b["at"] = EstateLand.key(Vector2i(spot.x, spot.y))
+				b["turn"] = spot.z
 
 
 ## Why this lot can't be bought, or "".

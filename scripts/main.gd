@@ -6055,15 +6055,18 @@ func _blueprint() -> void:
 	var seat: Seat = _level.player.seat if _level and _level.player else null
 	get_tree().paused = true
 	_mouse(false)
+	var before := var_to_str([Run.estate.land, Run.estate.buildings, Run.estate.get("works", []), Run.estate.get("plans", [])])
 	_table = BlueprintScreen.create(seat)
 	_table.closed.connect(func() -> void:
 		_table.queue_free()
 		_table = null
 		get_tree().paused = false
 		_mouse(_level != null and _level.player != null and _level.player.enabled)
-		if _level is EstateLevel:
-			(_level as EstateLevel).redraw_land()
-		_estate_hall.call_deferred(""))
+		var after := var_to_str([Run.estate.land, Run.estate.buildings, Run.estate.get("works", []), Run.estate.get("plans", [])])
+		if _level is EstateLevel and after != before:
+			enter_estate.call_deferred()  # the land as the blueprint has it now: stakes, new ground
+		else:
+			_estate_hall.call_deferred(""))
 	_ui.add_child(_table)
 
 

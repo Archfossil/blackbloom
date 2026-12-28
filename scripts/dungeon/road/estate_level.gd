@@ -9,7 +9,6 @@ extends TownLevel
 
 ## The house by size: [width, depth, height].
 const HOUSE := [[6.0, 4.0, 3.2], [8.0, 5.0, 4.2], [10.0, 5.5, 5.4], [11.0, 6.0, 7.0], [12.0, 6.0, 8.5]]
-const PLOTS := 10
 ## A building's [width (along the lane), depth, height, wall colour, roof colour].
 const LOOK := {
 	"granary": [3.4, 3.4, 3.6, Color("8a6a44"), Color("6a5030")],
@@ -59,27 +58,330 @@ func _spawn_props() -> void:
 	_mark("Gate", "estate_leave", "Hold to ride back into %s" % town)
 	var work := Estate.working(e)
 	var marked: Array[String] = []
-	var ids := Estate.built(e)
-	for i in mini(ids.size(), PLOTS):
-		var id := ids[i]
-		var look: Array = LOOK[id]
-		var plot := "Plot%d" % (i + 1)
-		var name: String = Estate.BUILDINGS[id].name + ("" if id in work else " (too few hands)")
-		_building(node.spot(plot), look[0], look[1], look[2], look[3], look[4], name)
+	for b: Dictionary in e.buildings:
+		var id := String(b.id)
+		if not b.has("at"):
+			continue
+		var going_up := int(b.get("ready", 0)) > int(e.get("term", 0))
+		var name: String = Estate.BUILDINGS[id].name + (" (going up)" if going_up else "" if id in work else " (too few hands)")
+		var door := _grid_building(EstateLand.cell(b.at), EstateLand.footprint(id), int(b.get("turn", 0)), LOOK[id], name, going_up, Estate.ups(e, id))
 		if not id in work:
 			continue
 		var shift := 0.0
-		for door: Array in DOORS.get(id, []):
-			if door[0] in marked:
+		for mark: Array in DOORS.get(id, []):
+			if mark[0] in marked:
 				continue  # one training mark is enough
-			marked.append(door[0])
-			_mark(plot, door[0], door[1], false, Vector3(shift, 0, 0))
+			marked.append(mark[0])
+			_mark_at(door * Transform3D(Basis.IDENTITY, Vector3(shift, 0, 0)), mark[0], mark[1])
 			shift += 2.4
+	for w: Dictionary in e.get("works", []):
+		_work(String(w.id), EstateLand.cell(w.at), int(w.get("ready", 0)) > int(e.get("term", 0)))
+	for p: Dictionary in e.get("plans", []):
+		var id := String(p.id)
+		_stakes(EstateLand.cell(p.at), Vector2i.ONE if EstateLand.WORKS.has(id) else EstateLand.turned(EstateLand.footprint(id), int(p.get("turn", 0))), EstateLand.name_of(id))
 	# Retainers about the yard: a figure for every few of them.
 	var coats: Array = []
 	for i in clampi(int(e.retainers) / 3 + 1, 1, 5):
 		coats.append([Color("7a5a3a"), Color("5a6a4a"), Color("8a7a9a"), Color("6a5a48"), Color("a06a3a")][i])
 	_folk(node.spot("Folk"), coats)
+
+
+# --- The land (EstateLand), laid before the navigation is baked ---
+
+## Square (0, 0)'s north-west corner in the tile, and the strip south of the land the road comes in by.
+const CORNER := Vector3(-16.0, 0, -18.0)
+const STRIP := 4.0
+const HEDGE := 2.4
+const LANE := 2.4
+
+
+## A square's centre, in the world.
+func square(c: Vector2i) -> Vector3:
+	return tiles[0].node.global_transform * (CORNER + Vector3((c.x + 0.5) * EstateLand.CELL, 0, (c.y + 0.5) * EstateLand.CELL))
+
+
+func _before_bake() -> void:
+	Run.estate_land()
+	var node: MapTile = tiles[0].node
+	# The yard's fixed plots, furrows, lone trees, lane and banks go: the land is drawn from the blueprint.
+	for child in node.get_children() + node.get_node("Geometry").get_children():
+		var named := String(child.name)
+		for word: String in ["Plot", "Furrow", "Crown", "Trunk", "Bank", "Lane"]:
+			if named.begins_with(word):
+				child.get_parent().remove_child(child)
+				child.free()
+				break
+	var land: Dictionary = Run.estate.land
+	var have := EstateLand.owned(land)
+	var tile := Rect2i(Vector2i.ZERO, EstateLand.FIRST)
+	for c in have:
+		if not tile.has_point(c):
+			_solid(square(c) + Vector3(0, -0.25, 0), Vector3(EstateLand.CELL, 0.5, EstateLand.CELL), "grass")
+	# Hedges round the land, and round the strip by the gate.
+	var half := EstateLand.CELL / 2.0
+	for c in have:
+		for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			if side == Vector2i.DOWN and c.y == EstateLand.FIRST.y - 1 and tile.has_point(c):
+				continue  # open onto the strip the road comes in by
+			if not c + side in have:
+				var mid := square(c) + Vector3(side.x, 0, side.y) * half
+				var long := Vector3(EstateLand.CELL + 0.4, HEDGE, 0.6) if side.y != 0 else Vector3(0.6, HEDGE, EstateLand.CELL + 0.4)
+				_solid(mid + Vector3(0, HEDGE / 2.0, 0), long, "hedge")
+	var t := tiles[0].node.global_transform
+	_solid(t * Vector3(-16.0, HEDGE / 2.0, 16.0), Vector3(0.6, HEDGE, STRIP), "hedge")
+	_solid(t * Vector3(16.0, HEDGE / 2.0, 16.0), Vector3(0.6, HEDGE, STRIP), "hedge")
+	_solid(t * Vector3(-9.0, HEDGE / 2.0, 17.8), Vector3(14.4, HEDGE, 0.6), "hedge")
+	_solid(t * Vector3(9.0, HEDGE / 2.0, 17.8), Vector3(14.4, HEDGE, 0.6), "hedge")
+	for f: Dictionary in land.get("features", []):
+		for a: Array in f.cells:
+			_feature(String(f.kind), EstateLand.cell(a))
+	_paths()
+
+
+## A solid box on the land: it turns feet and counts for the navigation.
+func _solid(centre: Vector3, extent: Vector3, material: String, rough := false) -> CSGBox3D:
+	var box := CSGBox3D.new()
+	box.size = extent
+	box.use_collision = true
+	box.collision_layer = 1
+	box.material = load("res://materials/%s.tres" % material)
+	_region.add_child(box)
+	box.global_position = centre
+	if rough:
+		box.rotation.y = _rng.randf_range(-0.4, 0.4)
+	return box
+
+
+## Flat ground with a look: walked over.
+func _patch(centre: Vector3, extent: Vector2, material: String, lift := 0.02) -> void:
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(extent.x, 0.02, extent.y)
+	mesh.mesh = box
+	mesh.material_override = load("res://materials/%s.tres" % material)
+	add_child(mesh)
+	mesh.global_position = centre + Vector3(0, lift, 0)
+
+
+func _feature(kind: String, c: Vector2i) -> void:
+	var at := square(c)
+	var cell := EstateLand.CELL
+	match kind:
+		"stream":
+			_patch(at, Vector2(2.6, cell), "water", 0.03)
+			_patch(at, Vector2(3.6, cell), "mud", 0.015)
+		"trees":
+			for k in 4:
+				var spot := at + Vector3(_rng.randf_range(-2.8, 2.8), 0, _rng.randf_range(-2.8, 2.8))
+				_solid(spot + Vector3(0, 1.4, 0), Vector3(0.5, 2.8, 0.5), "bark")
+				var crown := MeshInstance3D.new()
+				var ball := SphereMesh.new()
+				ball.radius = 1.6
+				ball.height = 2.8
+				crown.mesh = ball
+				crown.material_override = load("res://materials/leaf.tres")
+				add_child(crown)
+				crown.global_position = spot + Vector3(0, 3.6, 0)
+		"outcrop":
+			for k in 3:
+				var rock := Vector3(_rng.randf_range(1.6, 3.0), _rng.randf_range(1.0, 2.2), _rng.randf_range(1.6, 3.0))
+				_solid(at + Vector3(_rng.randf_range(-2.0, 2.0), rock.y / 2.0, _rng.randf_range(-2.0, 2.0)), rock, "scree", true)
+		"marsh":
+			_patch(at, Vector2(cell - 1.5, cell - 1.5), "moss", 0.015)
+			_patch(at, Vector2(2.4, 2.0), "spring_water", 0.03)
+		"ruin":
+			_patch(at, Vector2(cell - 2.0, cell - 2.0), "ruinfloor", 0.015)
+			for k in 3:
+				var wall := Vector3(_rng.randf_range(1.5, 4.0), _rng.randf_range(0.8, 2.4), 0.6)
+				var piece := _solid(at + Vector3(_rng.randf_range(-2.5, 2.5), wall.y / 2.0, _rng.randf_range(-2.5, 2.5)), wall, "ruinstone", true)
+				piece.rotation.y += PI / 2.0 * (k % 2)
+		"clay":
+			_patch(at, Vector2(cell - 2.0, cell - 2.0), "clay", 0.015)
+
+
+## Lanes from the gate to the house and to each building's door, over open squares (the house's own too).
+func _paths() -> void:
+	var e := Run.estate
+	var land: Dictionary = e.land
+	var blocked: Array[Vector2i] = []
+	for b: Dictionary in e.buildings:
+		if b.has("at"):
+			blocked.append_array(EstateLand.covers(EstateLand.cell(b.at), EstateLand.footprint(String(b.id)), int(b.get("turn", 0))))
+	for f: Dictionary in land.get("features", []):
+		if String(f.kind) in ["trees", "outcrop", "ruin"]:
+			for a: Array in f.cells:
+				blocked.append(EstateLand.cell(a))
+	var gate := Vector2i(1, EstateLand.FIRST.y - 1)
+	var goals: Array[Vector2i] = [Vector2i(1, 1)]
+	for b: Dictionary in e.buildings:
+		if b.has("at"):
+			goals.append(_door_square(EstateLand.cell(b.at), EstateLand.footprint(String(b.id)), int(b.get("turn", 0))))
+	var laid := {}
+	for goal in goals:
+		var route := _route(gate, goal, EstateLand.owned(land), blocked)
+		for i in range(route.size() - 1):
+			var key := [route[i], route[i + 1]]
+			if laid.has(key):
+				continue
+			laid[key] = true
+			var a := square(route[i])
+			var b2 := square(route[i + 1])
+			var mid := (a + b2) / 2.0
+			var along := absf(b2.x - a.x) > 0.1
+			_patch(mid, Vector2(EstateLand.CELL + LANE if along else LANE, LANE if along else EstateLand.CELL + LANE), "road", 0.025)
+	# From the land's south edge out through the gate.
+	var t := tiles[0].node.global_transform
+	_patch(t * Vector3(0, 0, 14.0 + STRIP / 2.0), Vector2(LANE + 1.0, STRIP), "road", 0.025)
+	_patch(square(gate) + Vector3(EstateLand.CELL / 2.0, 0, EstateLand.CELL / 4.0), Vector2(LANE + 1.0, EstateLand.CELL / 2.0), "road", 0.025)
+
+
+## The square in front of a building's door.
+func _door_square(at: Vector2i, size: Vector2i, turn: int) -> Vector2i:
+	var s := EstateLand.turned(size, turn)
+	match posmod(turn, 4):
+		0:
+			return at + Vector2i(s.x / 2, s.y)
+		1:
+			return at + Vector2i(-1, s.y / 2)
+		2:
+			return at + Vector2i(s.x / 2, -1)
+	return at + Vector2i(s.x, s.y / 2)
+
+
+## The shortest way over open squares, by steps north, south, east and west. Empty if there's none.
+func _route(from: Vector2i, to: Vector2i, open: Array[Vector2i], blocked: Array[Vector2i]) -> Array[Vector2i]:
+	var came := {from: from}
+	var queue: Array[Vector2i] = [from]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_front()
+		if c == to:
+			var out: Array[Vector2i] = [c]
+			while c != from:
+				c = came[c]
+				out.push_front(c)
+			return out
+		for step: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var n := c + step
+			if n in open and not came.has(n) and (not n in blocked or n == to):
+				came[n] = c
+				queue.append(n)
+	return []
+
+
+## A building on its squares, its door on the side it was turned to. Returns where its door is (facing out).
+func _grid_building(at: Vector2i, size: Vector2i, turn: int, look: Array, label: String, going_up: bool, ups: int) -> Transform3D:
+	var s := EstateLand.turned(size, turn)
+	var centre := (square(at) + square(at + s - Vector2i.ONE)) / 2.0
+	var facing: float = [0.0, -PI / 2.0, PI, PI / 2.0][posmod(turn, 4)]  # door to the south, west, north, east
+	var span := Vector2(size) * EstateLand.CELL - Vector2(2.4, 2.4)
+	var width := clampf(span.x, look[0], span.x)
+	var depth := clampf(span.y, look[1], span.y)
+	var height: float = look[2] * (0.45 if going_up else 1.0) + 0.6 * ups
+	var holder := Node3D.new()
+	add_child(holder)
+	holder.global_transform = Transform3D(Basis(Vector3.UP, facing), centre)
+	var body := CSGBox3D.new()
+	body.use_collision = look[2] > 1.5
+	body.size = Vector3(width, height, depth)
+	body.position = Vector3(0, height * 0.5, 0)
+	body.material = _plain(Color("b8a27a") if going_up else look[3])
+	holder.add_child(body)
+	if look[2] > 1.5 and not going_up:
+		var top := CSGBox3D.new()
+		top.size = Vector3(width + 0.5, 0.35, depth + 0.5)
+		top.position = Vector3(0, height + 0.17, 0)
+		top.material = _plain(look[4])
+		holder.add_child(top)
+		var door := CSGBox3D.new()
+		door.size = Vector3(1.2, 2.1, 0.08)
+		door.position = Vector3(0, 1.05, depth / 2.0 + 0.02)
+		door.material = _plain(Color("4a3226"))
+		holder.add_child(door)
+	if going_up:  # scaffolding
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+			var pole := CSGBox3D.new()
+			pole.size = Vector3(0.18, look[2], 0.18)
+			pole.position = Vector3(corner.x * (width / 2.0 + 0.3), look[2] / 2.0, corner.y * (depth / 2.0 + 0.3))
+			pole.material = load("res://materials/timber.tres")
+			holder.add_child(pole)
+	var sign := Label3D.new()
+	sign.text = label
+	sign.font_size = 56
+	sign.pixel_size = 0.004
+	sign.outline_size = 10
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign.position = Vector3(0, minf(height, 3.0) + 0.6, depth / 2.0 + 0.4)
+	holder.add_child(sign)
+	return holder.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0, depth / 2.0 + 1.6))
+
+
+## A work on its feature's square: a hut, and what it does.
+func _work(id: String, at: Vector2i, going_up: bool) -> void:
+	var centre := square(at)
+	_solid(centre + Vector3(-2.2, 1.2 if not going_up else 0.6, -2.2), Vector3(2.6, 2.4 if not going_up else 1.2, 2.6), "timber")
+	match id:
+		"waterwheel":
+			var wheel := CSGCylinder3D.new()
+			wheel.radius = 2.0
+			wheel.height = 0.5
+			wheel.material = load("res://materials/wood.tres")
+			add_child(wheel)
+			wheel.global_position = centre + Vector3(0, 2.0, 0)
+			wheel.rotation = Vector3(0, 0, PI / 2.0)
+		"weir":
+			for k in 5:
+				_solid(centre + Vector3(-1.6 + k * 0.8, 0.4, 0), Vector3(0.2, 0.8, 0.2), "timber")
+		"woodcutter":
+			for k in 3:
+				_solid(centre + Vector3(1.5, 0.3 + k * 0.55, 1.5), Vector3(2.4, 0.5, 0.5), "bark")
+		"quarry", "brickworks":
+			for k in 4:
+				_solid(centre + Vector3(1.2 + (k % 2) * 1.1, 0.4 + (k / 2) * 0.8, 1.6), Vector3(1.0, 0.8, 1.0), "stone" if id == "quarry" else "clay")
+		"herb_beds":
+			for k in 3:
+				_patch(centre + Vector3(1.6, 0, -1.6 + k * 1.6), Vector2(3.0, 1.0), "moss", 0.08)
+		"lodge":
+			_solid(centre + Vector3(1.6, 0.8, 1.6), Vector3(1.6, 1.6, 0.2), "hide")
+	var sign := Label3D.new()
+	sign.text = EstateLand.WORKS[id].name + (" (going up)" if going_up else "")
+	sign.font_size = 48
+	sign.pixel_size = 0.004
+	sign.outline_size = 10
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(sign)
+	sign.global_position = centre + Vector3(-2.2, 3.4, -2.2)
+
+
+## A building staked out on the blueprint: posts at its corners and a cord between.
+func _stakes(at: Vector2i, size: Vector2i, label: String) -> void:
+	var a := square(at) - Vector3(EstateLand.CELL, 0, EstateLand.CELL) / 2.0 + Vector3(0.8, 0, 0.8)
+	var b := square(at + size - Vector2i.ONE) + Vector3(EstateLand.CELL, 0, EstateLand.CELL) / 2.0 - Vector3(0.8, 0, 0.8)
+	for p: Vector3 in [a, Vector3(b.x, 0, a.z), b, Vector3(a.x, 0, b.z)]:
+		var post := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.12, 0.9, 0.12)
+		post.mesh = box
+		post.material_override = load("res://materials/timber.tres")
+		add_child(post)
+		post.global_position = Vector3(p.x, a.y + 0.45, p.z)
+	var sign := Label3D.new()
+	sign.text = "%s (staked out)" % label
+	sign.font_size = 44
+	sign.pixel_size = 0.004
+	sign.outline_size = 10
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(sign)
+	sign.global_position = (a + b) / 2.0 + Vector3(0, 1.4, 0)
+
+
+## A mark at a door, not at one of the tile's spots.
+func _mark_at(at: Transform3D, what: String, words: String) -> void:
+	var mark := RoadMark.new()
+	mark.words = words
+	mark.on_use = func(hero: Fighter) -> void: landmark_requested.emit(what, hero)
+	add_child(mark)
+	mark.global_transform = at
+	marks[what] = mark
 
 
 ## A plain building on a spot: it stands along the spot's +Z, its door at the spot. A flat one (the
@@ -113,11 +415,6 @@ func _building(at: Transform3D, width: float, depth: float, height: float, walls
 	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sign.position = Vector3(0, minf(height, 3.0) + 0.6, 0.7)
 	holder.add_child(sign)
-
-
-## The blueprint changed: what stands on the land is put up again (the 3D land comes with the grid's next step).
-func redraw_land() -> void:
-	pass
 
 
 func _plain(color: Color) -> StandardMaterial3D:

@@ -6,10 +6,10 @@ class_name EstateLand
 ## A work on a feature (a waterwheel, a quarry) is in Run.estate.works: [{id, at, ready}], and buildings
 ## and works still going up have ready: the Term they work from.
 ##
-## Squares are about ten metres a side. The grant is 4 x 4 with the house on 2 x 2 of it; more ground comes
+## Squares are eight metres a side. The grant is 4 x 4 with the house on 2 x 2 of it; more ground comes
 ## in 2 x 2 lots touching what's owned. The Estate's size (Homestead to Demesne) follows the ground.
 
-const CELL := 10.0                  ## metres a side
+const CELL := 8.0                   ## metres a side: the grant fills the old yard
 const FIRST := Vector2i(4, 4)       ## the grant
 const HOUSE_AT := Vector2i(1, 0)    ## the house's top-left square, 2 x 2
 const HOUSE := Vector2i(2, 2)
@@ -223,6 +223,8 @@ static func lots(land: Dictionary) -> Array[Vector2i]:
 			if seen.has(lot):
 				continue
 			seen[lot] = true
+			if lot.y >= FIRST.y:
+				continue  # the road comes in on the south side
 			if covers(lot, Vector2i(LOT, LOT), 0).all(func(s: Vector2i) -> bool: return not s in have):
 				out.append(lot)
 	out.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or a.y == b.y and a.x < b.x)

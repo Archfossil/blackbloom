@@ -157,6 +157,7 @@ func _ready() -> void:
 	_dig_crawlways()
 	_place_secrets()
 	_overgrow()
+	_before_bake()
 	for placed in tiles:
 		waters.append_array(Terrain.flood(placed.node, self))
 	# CSG meshes finish building on the next frame; the bake needs them.
@@ -1938,6 +1939,11 @@ func _seal_doors() -> void:
 			plug.material = load("res://materials/rubble.tres")
 			_region.add_child(plug)
 			plug.global_transform = at * Transform3D(Basis.IDENTITY, Vector3(0, 1.5, 0.25))
+
+
+## Ground a level lays itself, before the navigation is baked (the Estate's land).
+func _before_bake() -> void:
+	pass
 
 
 func _bake() -> void:
