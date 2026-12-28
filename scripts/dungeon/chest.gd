@@ -34,4 +34,8 @@ func use(hero: Fighter) -> void:
 		var torch := rng.randf() < 0.65
 		Events.item_found.emit({"kind": "torch" if torch else "oil"}, hero, global_position)
 		found += ", with a torch" if torch else ", with a flask of oil"
+	var magic := Enchants.chest_find(rng)
+	if not magic.is_empty():
+		Events.item_found.emit(magic, hero, global_position)
+		found += ", and %s" % Enchants.title(magic)
 	Events.say("Found %s" % found, Color("d8b65a"))

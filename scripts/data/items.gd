@@ -34,9 +34,9 @@ const TREASURE_COLOR := {
 }
 
 ## Where a hero wears things, laid out on the figure. "holster" and "ring" each have two places.
-const SLOTS: Array[String] = ["head", "neck", "body", "arms", "hands", "waist", "feet",
+const SLOTS: Array[String] = ["head", "neck", "shoulders", "body", "arms", "hands", "waist", "feet",
 	"ring_1", "ring_2", "main", "off", "holster_1", "holster_2"]
-const SLOT_NAME := {"head": "Head", "neck": "Neck", "body": "Body", "arms": "Arms", "hands": "Hands",
+const SLOT_NAME := {"head": "Head", "neck": "Neck", "shoulders": "Shoulders", "body": "Body", "arms": "Arms", "hands": "Hands",
 	"waist": "Waist", "feet": "Feet", "ring_1": "Ring", "ring_2": "Ring", "main": "Main hand",
 	"off": "Off hand", "holster_1": "Holster", "holster_2": "Holster"}
 
@@ -86,6 +86,8 @@ const GEAR_COLOR := {"body": Color("8a6a48"), "shield": Color("7a5a3a"), "": Col
 static func info(name: String) -> Dictionary:
 	if GEAR.has(name):
 		return GEAR[name]
+	if Enchants.is_worn_item(name):  # a Worn Item: its one place on the figure
+		return {"shape": SQUARE, "slots": [Enchants.WORN[name].slot], "armour": ""}
 	var e := Catalog.entry(name)
 	if e.is_empty():
 		return {"shape": SQUARE, "slots": [], "armour": ""}
@@ -172,7 +174,7 @@ static func name_of(item: Dictionary) -> String:
 		"gear":
 			if Ammo.is_case(item):
 				return "%s (%d)" % [Materials.title(item), Ammo.shots_in(item)]
-			return Materials.title(item)
+			return Enchants.title(item)
 	return item.name
 
 
@@ -182,6 +184,12 @@ static func describe(item: Dictionary) -> String:
 		"treasure":
 			return "%s %s, worth %d at Base Price" % [item.quality, item.type, Treasure.base_price(item.quality)]
 		"gear":
+			if Enchants.is_worn_item(String(item.name)):
+				var w: Dictionary = Enchants.WORN[item.name]
+				return "A worn magic item, from level %d. %s. Worth %d" % [int(w.level), w.text, int(w.price)]
+			if Enchants.of(item):
+				var tier: String = ["", "Simple", "Advanced", "Elite"][int(Enchants.data(Enchants.of(item)).tier)]
+				return "%s, enchanted (%s: needs that tier to work). %s. Worth %d" % [gear_line(item.name), tier, Enchants.text(item), Enchants.price(item)]
 			var material := Materials.material_of(item)
 			if material:
 				return "Masterwork (Elite: needs Expert to work). %s, +1. %s. %s" % [gear_line(item.name), Materials.DATA[material].text, "Worth %d" % Materials.price(item)]

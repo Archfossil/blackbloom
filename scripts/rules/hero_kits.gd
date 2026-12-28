@@ -803,6 +803,14 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 			style.damage += HP_SCALE * int(heirlooms[piece])
 		elif not Catalog.is_weapon(Catalog.entry(piece, sheet.job)):
 			defense += float(heirlooms[piece])
+	var magic := Enchants.working(hands.get("magic", []), sheet.proficiency(), sheet.level, String(hands.main))
+	var enchanted := Enchants.numbers(magic, main)  # enchantments and worn items
+	defense += float(enchanted.defense)
+	style.damage += float(enchanted.damage)
+	hand.windup = float(hand.windup) * float(enchanted.windup)
+	var shots: Variant = Thrown.shots(main) if sheet.job != "Wizard" else null
+	if shots is Dictionary and not (shots as Dictionary).is_empty() and magic.enchants.has("far_flying"):
+		shots.range = float(shots.range) * Enchants.FAR  # Far-Flying
 	var disciplined := sheet.talents.count("weapon_discipline:%s" % String(hands.main))
 	style.damage += Talents.DISCIPLINE * HeroKits.HP_SCALE * disciplined  # Weapon Discipline
 	var guard := Catalog.shield_guard(off)
@@ -817,7 +825,7 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 		"armor": clampf(defense * ARMOUR_PER_DEFENSE, 0.0, 0.4),
 		"hand": hand,
 		"shield": guard,
-		"ranged": Thrown.shots(main) if sheet.job != "Wizard" else null,
+		"ranged": shots,
 		"bash": Catalog.is_shield(off) and Catalog.has_quality(off, "Bash"),
 		"style_damage": style.damage,
 		"protects": style.protects,
@@ -829,7 +837,8 @@ static func worn_numbers(sheet: CharacterSheet, hands: Dictionary) -> Dictionary
 			"polearm": group in ["Polearm", "Spear"] or Catalog.has_quality(main, "Reach"), "dex": sheet.score("DEX"), "kensei": kensei,
 			"armour": weight, "heavy_weapon": Catalog.has_quality(main, "Heavy") or Catalog.bulky(main),
 			"main": String(hands.main), "light": Catalog.has_quality(main, "Light"), "materials": materials,
-			"dice": String(main.get("damage", ""))},
+			"dice": String(main.get("damage", "")), "enchants": magic.enchants, "resist": magic.resist,
+			"worn_items": magic.worn_items, "shot_bonus": float(enchanted.shot)},
 	}
 
 

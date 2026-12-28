@@ -224,7 +224,7 @@ func wear_anywhere(item: Dictionary) -> bool:
 
 ## Only gear from the wearer's own catalogues, at tiers they've reached.
 func trained_for(item: Dictionary) -> bool:
-	return item.kind != "gear" or Catalog.usable(item.name, proficiency)
+	return item.kind != "gear" or Catalog.usable(item.name, proficiency) and Enchants.wearable(item.name, int(proficiency.get("level", 99)))
 
 
 ## The names of everything on the figure.
@@ -237,12 +237,19 @@ func worn_names() -> Array:
 func hands() -> Dictionary:
 	var materials := {}
 	var heirlooms := {}  # Legacy: each worn Heirloom's step, by name
+	var magic: Array[Dictionary] = []  # enchanted pieces and worn items, by slot; a focus may be carried
+	for slot: String in worn:
+		if Enchants.of(worn[slot]) or Enchants.is_worn_item(String(worn[slot].get("name", ""))):
+			magic.append({"slot": slot, "item": worn[slot]})
+	for item: Dictionary in items():
+		if Enchants.FOCUS.has(Enchants.of(item)):
+			magic.append({"slot": "pack", "item": item})
 	for item: Dictionary in worn.values():
 		if Materials.material_of(item):
 			materials[item.name] = item.material
 		if int(item.get("step", 0)) > 0:
 			heirlooms[item.name] = int(item.step)
-	return {"main": in_slot("main"), "off": in_slot("off"), "worn": worn_names(), "materials": materials, "heirlooms": heirlooms}
+	return {"main": in_slot("main"), "off": in_slot("off"), "worn": worn_names(), "materials": materials, "heirlooms": heirlooms, "magic": magic}
 
 
 ## What's in a slot, by name, or "".

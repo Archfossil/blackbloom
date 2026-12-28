@@ -381,6 +381,7 @@ static func spend(f: Fighter, dice: int) -> int:
 			f.spent["mana_corrupt"] = corrupt(f) + 1
 		else:
 			f.mana_tapped += 1
+	Enchants.mana_spent(f)  # Mana-Bound
 	f.calm = 0.0
 	Events.feature_used.emit(f, f, "MANA %d%s" % [total, " (CORRUPT)" if soured else ""], Color("b98ad9") if soured else MANA)
 	_tell(f, _spell if not _spell.is_empty() else "Mana", rolls, total, soured, burns)
@@ -836,7 +837,7 @@ static func _cast(f: Fighter, id: String) -> String:
 
 ## What a healing spell adds: Disciple of Life, and the Stargazer's Chalice.
 static func heal_bonus(f: Fighter, id: String) -> float:
-	return Domains.disciple(f, id) + (f.feature("quarry") if f.feature("chalice") > 0.0 else 0.0)
+	return Domains.disciple(f, id) + (f.feature("quarry") if f.feature("chalice") > 0.0 else 0.0) + Enchants.blessed(f)  # Blessed
 
 
 ## Where a patch of ground goes: on the target, if it's in reach, else where the caster aims.
@@ -930,10 +931,10 @@ static func _bolt(f: Fighter, id: String, dice: float, type: String, color: Colo
 	var a := Attack.new()
 	a.ranged = true
 	a.dir = Dir.TOP
-	a.damage = (dice + roll) * HeroKits.HP_SCALE * f.vigour()
+	a.damage = (dice + roll) * HeroKits.HP_SCALE * f.vigour() + Enchants.potent(f)  # Potent
 	a.type = type
 	a.stagger = 0.4
-	a.reach = Talents.shot_reach(f, float(DIVINE[id].range))  # Spell Duelist, Spell Sniper
+	a.reach = Enchants.reach(f, Talents.shot_reach(f, float(DIVINE[id].range)))  # Spell Duelist, Spell Sniper; Far-Reaching
 	a.special_name = spell_name(id)
 	a.shot = {"speed": 24.0, "range": a.reach, "noise": 6.0, "color": color, "effects": effects, "magic": true, "spell": id}
 	a.shot.merge(extra)
@@ -1156,7 +1157,7 @@ const DISPELLED: Array[String] = ["burn", "bleed", "slowed", "root", "rooted", "
 ## A Red area spell's burst: everyone in it glows, and takes `dice` (and the Mana Roll in it) eight
 ## times over, half if they dodge. Friends too, unless the Evoker sculpts it. ahead: a cone in front.
 static func _burst(f: Fighter, id: String, centre: Vector3, radius: float, ahead: bool, dice: float, type: String, push: float) -> void:
-	var hurt := dice * HeroKits.HP_SCALE * f.vigour()
+	var hurt := dice * HeroKits.HP_SCALE * f.vigour() + Enchants.potent(f)  # Potent
 	for other in caught(f, centre, radius, ahead):
 		var part := FriendlyFire.share(f, other) if other.faction == f.faction else 1.0
 		glow(f, other, func(victim: Fighter) -> void:

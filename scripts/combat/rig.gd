@@ -570,11 +570,37 @@ func _build_lights() -> void:
 	_belt = _box(_body, Vector3(0.1, 0.14, 0.1), Vector3(-0.27, 0.86, -0.1), glass)
 	_torch.visible = false
 	_belt.visible = false
+	# An enchanted weapon: a thread of its colour along the blade, and a little light (Sunlit's is real light).
+	_rune_mat = _mat(Color.WHITE)
+	_rune_mat.emission_enabled = true
+	_rune_mat.emission_energy_multiplier = 2.2
+	_rune_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_rune = _box(_hand, Vector3(0.05, 0.03, 0.5), Vector3(0, 0, -0.32), _rune_mat)
+	_rune.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rune_light = OmniLight3D.new()
+	_rune_light.omni_range = 2.2
+	_rune_light.light_energy = 0.6
+	_rune_light.shadow_enabled = false
+	_rune.add_child(_rune_light)
+	_rune.visible = false
+
+
+var _rune: MeshInstance3D
+var _rune_mat: StandardMaterial3D
+var _rune_light: OmniLight3D
 
 
 func _update_lights(f: Fighter) -> void:
 	_torch.visible = f.holds_torch
 	_belt.visible = f.lit_lantern() and f.state != Fighter.State.DEAD
+	var glow := Enchants.weapon_glow(f) if f.is_up() and not f.ranged_mode else Color.TRANSPARENT
+	_rune.visible = glow.a > 0.0
+	if _rune.visible and _rune_mat.emission != glow:
+		_rune_mat.albedo_color = Color(glow, 0.45)
+		_rune_mat.emission = glow
+		_rune_light.light_color = glow
+		_rune_light.omni_range = Enchants.SUNLIT_REACH if Enchants.has(f, "sunlit") else 2.2
+		_rune_light.light_energy = 1.2 if Enchants.has(f, "sunlit") else 0.5
 	for part in _off_gear:
 		part.visible = not f.holds_torch
 

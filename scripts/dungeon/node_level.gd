@@ -1568,6 +1568,7 @@ func short_rest() -> void:
 		HitDice.short_rest(hero)  # wounds bound, after the traits that heal
 		Luck.short_rest(hero)  # Lucky Break
 	Materials.secured(heroes)  # Living Bark
+	Enchants.secured(heroes)  # the Item Powers' Rally, the Amulet of the Hearth, the Belt of Endurance
 
 
 func _on_pack_alerted(pack: Pack) -> void:

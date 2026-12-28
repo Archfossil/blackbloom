@@ -24,7 +24,7 @@ const BAG := Vector2(640, 300)       ## top-left square of the pack
 const GROUND_AT := Vector2(1480, 300)
 const SLOT_SIZE := 74.0
 const SLOT_AT := {
-	"head": Vector2(0, -260), "neck": Vector2(0, -175), "body": Vector2(0, -80),
+	"head": Vector2(0, -260), "neck": Vector2(0, -175), "body": Vector2(0, -80), "shoulders": Vector2(-95, -232),
 	"arms": Vector2(-160, -150), "hands": Vector2(160, -150),
 	"main": Vector2(-190, -20), "off": Vector2(190, -20), "waist": Vector2(0, 15),
 	"ring_1": Vector2(-120, 95), "ring_2": Vector2(120, 95), "feet": Vector2(0, 265),

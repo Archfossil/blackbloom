@@ -783,7 +783,7 @@ func gear_tier(catalog: String) -> int:
 
 ## What Catalog.usable() needs to know about this hero.
 func proficiency() -> Dictionary:
-	return {"job": job, "arsenal": gear_tier("arsenal"), "armory": gear_tier("armory"), "equipment": gear_tier("equipment"),
+	return {"job": job, "level": level, "arsenal": gear_tier("arsenal"), "armory": gear_tier("armory"), "equipment": gear_tier("equipment"),
 		"magpie": calling_choice == "Thief" and level >= 4,
 		"blade": blade if job == "Wizard" and calling_choice == "Bladesinger" and level >= ArcanePaths.SUBCLASS_AT else "",
 		"light_armour": job == "Wizard" and calling_choice == "Bladesinger" and level >= ArcanePaths.SUBCLASS_AT,

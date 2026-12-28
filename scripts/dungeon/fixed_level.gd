@@ -204,6 +204,9 @@ func _masterwork_in(goods: GraveGoods) -> void:
 	var piece := Materials.hoard_find(_rng, jobs)
 	if not piece.is_empty():
 		goods.gear.append(piece)
+	var magic := Enchants.hoard_find(_rng, jobs, int(Run.board_job.get("die", Enchants.CONTRACT_DIE)), roundi(Run.party_level()))
+	if not magic.is_empty():
+		goods.gear.append(magic)  # a magic item: always from Difficult jobs
 
 
 func _trap(room: int, id: String, kind: Trap.Kind) -> Trap:

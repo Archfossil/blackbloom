@@ -89,6 +89,7 @@ var depth := 1
 var map: DungeonMap
 var current_id := 0
 var coins := 0
+var aether := 0                    ## Aether Crystals' worth, from Disenchant Magic Item: they pay ritual components
 ## Treasure the porters hold outside. Only a contract has a wagon.
 var wagon: Array[Dictionary] = []
 ## Every piece of Treasure the party has, on the wagon and in the packs: Items of kind "treasure".
@@ -245,6 +246,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 	seed_value = forced_seed if forced_seed != 0 else randi_range(1, 999999999)
 	depth = 1
 	coins = 30 if purse < 0 else purse
+	aether = 0
 	terms.clear()
 	deadline = 0
 	watch = 0
@@ -585,10 +587,10 @@ func collect_commissions() -> Array[String]:
 		var who: int = job.who
 		var name: String = party[who].data.name
 		if party[who].alive and party[who].case.stow(job.item):
-			lines.append("The Workshops send word: %s's %s is ready, and in their pack" % [name, Materials.title(job.item)])
+			lines.append("The Workshops send word: %s's %s is ready, and in their pack" % [name, Enchants.title(job.item)])
 		else:
 			wagon.append(job.item)
-			lines.append("The Workshops send word: %s's %s is ready. It's in the wagon" % [name, Materials.title(job.item)])
+			lines.append("The Workshops send word: %s's %s is ready. It's in the wagon" % [name, Enchants.title(job.item)])
 	return lines
 
 
@@ -1245,7 +1247,7 @@ func net_snapshot() -> Dictionary:
 		var d := m.duplicate()
 		d.case = (m.case as Backpack).to_net()
 		return d)
-	return {"contract": contract, "seed": seed_value, "depth": depth, "coins": coins, "lead": lead, "light": light,
+	return {"contract": contract, "seed": seed_value, "depth": depth, "coins": coins, "aether": aether, "lead": lead, "light": light,
 		"light_left": light_left, "bearer": bearer, "boons": boons, "omen": omen, "reckoning": reckoning, "standing": standing, "secrets": secrets, "climbing_gear": climbing_gear, "rescued": rescued, "holdings": holdings, "holding_paid": holding_paid, "own_wagon": own_wagon, "debt_terms": debt_terms, "estate": estate, "nemesis": nemesis,
 		"approach": approach, "rumours": rumours, "job": job, "terms": terms, "board_job": board_job, "job_progress": job_progress, "party": members, "crew": crew.to_dict(), "bloodlines": bloodlines}
 
@@ -1255,6 +1257,7 @@ func load_net_snapshot(d: Dictionary) -> void:
 	seed_value = d.seed
 	depth = d.depth
 	coins = d.coins
+	aether = int(d.get("aether", 0))
 	lead = d.lead
 	light = d.light
 	light_left.assign(d.light_left)

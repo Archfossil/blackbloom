@@ -63,6 +63,7 @@ const PARTS := {
 	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp", "_test_reagents"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
+	"magic": ["_test_enchants", "_test_enchant_fight", "_test_enchanter"],
 	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade", "_test_buying_gear", "_test_masterwork", "_test_workshops"],
 	"campaign": ["_test_campaign_road", "_test_debts", "_test_lifestyles", "_test_inquisitor"],
 	"repute": ["_test_repute", "_test_law"],
@@ -9589,8 +9590,8 @@ func _menu_of(main: Node) -> MenuScreen:
 
 func _test_rituals_more() -> void:
 	section("Beast Messenger, Skyreading, Leyline Passage, and ritual books")
-	check(Rituals.DATA.has("beast_messenger") and Rituals.DATA.has("skyreading") and Rituals.DATA.has("leyline_passage") and not Rituals.DATA.has("disenchant_magic_item"),
-		"three more rituals; Disenchant waits for magic items")
+	check(Rituals.DATA.has("beast_messenger") and Rituals.DATA.has("skyreading") and Rituals.DATA.has("leyline_passage") and Rituals.DATA.has("disenchant_magic_item"),
+		"three more rituals, and Disenchant with the magic items")
 	var wiz1 := {"sheet": {"job": "Wizard", "level": 1, "rituals": [], "mastered": [], "ritual_book": []}}
 	var wiz5 := {"sheet": {"job": "Wizard", "level": 5, "rituals": [], "mastered": [], "ritual_book": []}}
 	check(Rituals.for_spellbook(wiz1).is_empty() and "leyline_passage" in Rituals.for_spellbook(wiz5) and not "skyreading" in Rituals.for_spellbook(wiz5),
@@ -9882,7 +9883,7 @@ func _test_rituals_sheet() -> void:
 	check(c5.rituals.size() == 3 and c5.rituals.all(func(id: String) -> bool: return not Rituals.is_nemesis(id)), "level 5: three, none of them a Nemesis ritual (%s)" % str(c5.rituals))
 	check("call_back_the_fallen" in Rituals.choosable("Cleric", 5) and not "call_back_the_fallen" in Rituals.choosable("Cleric", 4), "Call Back the Fallen opens with level 3 spells")
 	check(_wizard().rituals.is_empty() and _wizard(2).rituals.size() == 1, "a Wizard's come with Ritual Caster, at level 2")
-	check(_wizard(5).rituals.size() == Rituals.choosable("Wizard", 5).size(), "and never more than there are to know")
+	check(_wizard(5).rituals.size() == Rituals.known_count("Wizard", 5) and Rituals.known_count("Wizard", 5) <= Rituals.choosable("Wizard", 5).size(), "and never more than there are to know")
 	check(_paladin(5).rituals.is_empty(), "a Paladin has none of their own")
 	var data := HeroKits.fighter_data(c1)
 	var known := Rituals.known(data)
@@ -11952,6 +11953,179 @@ func _test_masterwork() -> void:
 			fits = fits and Materials.material_of(piece) in Materials.fitting(piece.name) and Catalog.tier(Catalog.entry(piece.name)) <= 2
 	check(finds > 5 and finds < 40 and fits, "now and then, a masterwork piece in the last hoard (%d in 100)" % finds)
 	arena.queue_free()
+
+
+func _test_enchants() -> void:
+	section("Magic items: enchantments and worn items")
+	check(Enchants.WEAPON.size() == 14 and Enchants.ARMOUR.size() == 7 and Enchants.FOCUS.size() == 4, "the wiki's weapon and armour enchantments, and four for a focus")
+	check(Enchants.WORN.size() == 23, "and its 23 worn items")
+	var spatha := Enchants.fitting("Spatha")
+	check("balanced" in spatha and "flaming" in spatha and "guarding" in spatha and "wounding" in spatha and not "returning" in spatha and not "far_flying" in spatha and not "thundering" in spatha, "a sword takes what fits a sword")
+	check(Enchants.fits("Javelin", "returning") and Enchants.fits("Javelin", "far_flying") and Enchants.fits("Javelin", "venomous"), "a javelin: thrown, and a Spear")
+	check(Enchants.fits("Gambeson", "featherlight") and Enchants.fits("Gambeson", "mending") and not Enchants.fits("Gambeson", "thorned") and not Enchants.fits("Gambeson", "flaming"), "Light armour takes Light armour's")
+	check(Enchants.fits("Yew Wand", "potent") and Enchants.fits("Yew Wand", "mana_bound") and not Enchants.fits("Yew Wand", "blessed") and Enchants.fits("Basic Holy Symbol", "blessed"), "a focus, by its type")
+	check(Enchants.fitting("Gambeson", 1).size() == 2, "Simple only, when that's all there is: Featherlight and Warded")
+	var flaming := Enchants.make("Spatha", "flaming")
+	check(Items.name_of(flaming) == "Flaming Spatha" and Items.describe(flaming).contains("Advanced") and Items.describe(flaming).contains("Heat"), "named and described")
+	check(Enchants.price(flaming) == int(Catalog.entry("Spatha").price) + 500 and Catalog.resale_item(flaming) == floori(Enchants.price(flaming) * 0.25), "worth the piece and the enchantment")
+	check(Enchants.title(Enchants.make("Gambeson", "resistant", "Cold")) == "Resistant Gambeson" and Enchants.text(Enchants.make("Gambeson", "resistant", "Cold")).contains("Cold"), "Resistant names its type")
+	var both := Materials.make("Gambeson", "Drakescale")
+	both["enchant"] = "warded"
+	check(Enchants.title(both) == "Warded Drakescale Gambeson", "masterwork and enchanted, both")
+	# Who gets it: the enchantment's tier and the piece's, in that catalogue.
+	var novice := _fighter(1)
+	var expert := _fighter(1, "Ironclad Protector")
+	expert.gear_steps.assign(["arsenal"])
+	check(Enchants.works_for(Enchants.make("Spatha", "balanced"), novice.proficiency()) and not Enchants.works_for(flaming, novice.proficiency()), "Simple works for anyone trained; Advanced needs Advanced")
+	var held := Backpack.new()
+	held.wear(Items.gear("Spatha"), "main")
+	var plain_numbers := HeroKits.worn_numbers(novice, held.hands())
+	held.worn.main = Enchants.make("Spatha", "balanced")
+	var balanced_numbers := HeroKits.worn_numbers(novice, held.hands())
+	check(is_equal_approx(balanced_numbers.style_damage - plain_numbers.style_damage, HeroKits.HP_SCALE) and balanced_numbers.tags.enchants.has("balanced"), "Balanced: a little more on every blow")
+	held.worn.main = Enchants.make("Spatha", "guarding")
+	check(HeroKits.worn_numbers(novice, held.hands()).armor > plain_numbers.armor, "Guarding: Defense")
+	held.worn.main = flaming
+	check(HeroKits.worn_numbers(novice, held.hands()).tags.enchants.is_empty(), "an Advanced one works as the plain piece for a Simple hand")
+	# Worn items: a level, no proficiency.
+	var ring := Enchants.worn_item("Ring of Protection")
+	check(Items.fits_slot(ring, "ring_2") and Items.fits_slot(Enchants.worn_item("Cloak of Shadows"), "shoulders") and "shoulders" in Items.SLOTS, "worn items have their places, cloaks on the shoulders")
+	var pack := Backpack.new()
+	pack.proficiency = novice.proficiency()
+	check(not pack.trained_for(ring) and pack.trained_for(Enchants.worn_item("Traveller's Hat")), "a level-1 hero can't use a level-3 ring")
+	held.worn.ring_1 = ring
+	var third := _fighter(3)
+	check(HeroKits.worn_numbers(third, held.hands()).armor > HeroKits.worn_numbers(third, {"main": "Spatha", "off": "", "worn": ["Spatha"]}).armor
+		and HeroKits.worn_numbers(novice, held.hands()).tags.worn_items.is_empty(), "at level 3 it works; under, it doesn't")
+	held.worn.ring_2 = Enchants.worn_item("Ring of Warmth")
+	check(not "Ring of Warmth" in HeroKits.worn_numbers(third, held.hands()).tags.worn_items, "the words-only ones don't pretend")
+	# Finding them.
+	var rng := RandomNumberGenerator.new()
+	var easy := 0
+	var challenging := 0
+	var difficult := 0
+	var sound := true
+	for seed_value in 60:
+		rng.seed = seed_value + 1
+		easy += 0 if Enchants.hoard_find(rng, ["Fighter", "Wizard"], 4, 3).is_empty() else 1
+		challenging += 0 if Enchants.hoard_find(rng, ["Fighter", "Wizard"], 6, 3).is_empty() else 1
+		var found := Enchants.hoard_find(rng, ["Fighter", "Wizard"], 8, 3)
+		difficult += 0 if found.is_empty() else 1
+		if not found.is_empty():
+			sound = sound and (Enchants.is_worn_item(String(found.name)) and int(Enchants.WORN[found.name].level) <= 3 or Enchants.fits(String(found.name), Enchants.of(found)))
+	check(easy == 0 and difficult == 60 and challenging > 15 and challenging < 45 and sound, "a heart's hoard: none Easy, half Challenging, always from Difficult (%d, %d)" % [challenging, difficult])
+	check(Enchants.aether(flaming) == 100 and Enchants.of(Enchants.plain(flaming)).is_empty(), "disenchanted: a fifth of the enchantment in Aether Crystals, and a plain piece")
+	check(Rituals.DATA.has("disenchant_magic_item") and int(Rituals.DATA.disenchant_magic_item.level) == 2, "Disenchant Magic Item, a level-2 ritual")
+
+
+func _test_enchant_fight() -> void:
+	section("Magic items in a fight, and Item Powers")
+	get_tree().paused = false
+	var arena := _arena()
+	var hero := Fighter.spawn("warrior", HeroKits.fighter_data(_fighter(1)), Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	var foe := _foe(arena, "goblin_cutter", Vector3(0, 0, 3))
+	await ticks(2)
+	foe.data.minion = false
+	foe.max_hp = 5000.0  # it has to live through all of this
+	foe.hp = foe.max_hp
+	var swing := Attack.new()
+	hero.put_on({"tags": {"enchants": {"flaming": "main"}}})
+	var before := foe.hp
+	Enchants.struck(hero, foe, swing)
+	check(foe.hp < before and not foe.has_effect("burn"), "Flaming: Heat on a hit")
+	swing.heavy = true
+	foe.hp = foe.max_hp
+	Enchants.struck(hero, foe, swing)
+	check(foe.has_effect("burn"), "and a heavy blow that lands sets it alight")
+	hero.put_on({"tags": {"enchants": {"wounding": "main"}}})
+	foe.hp = foe.max_hp
+	Enchants.struck(hero, foe, swing)
+	check(foe.has_effect("bleed"), "Wounding: it bleeds")
+	hero.put_on({"tags": {"enchants": {"thorned": "body", "bulwark": "body"}, "resist": ["Cold"]}})
+	foe.hp = foe.max_hp
+	before = foe.hp
+	Enchants.struck(foe, hero, Attack.new())
+	check(foe.hp < before, "Thorned: whoever hits you in melee pays")
+	var hurt := func(type: String) -> float:
+		hero.hp = hero.max_hp
+		hero.take_damage(40.0, null, type)
+		return hero.max_hp - hero.hp
+	var cold: float = hurt.call("Cold")
+	var crush: float = hurt.call("Crush")
+	hero.put_on({"tags": {}})
+	check(is_equal_approx(cold * 2.0, hurt.call("Cold")), "Resistant: its type halved")
+	check(absf(hurt.call("Crush") - crush - HeroKits.HP_SCALE) < 0.5, "Bulwark: DR 1")
+	hero.put_on({"tags": {"enchants": {"featherlight": "body", "warded": "body"}, "worn_items": ["Helm of the Watch", "Boots of Striding", "Boots of the Quiet Step"]}})
+	hero.add_effect("slowed", 4.0)
+	check(Enchants.falls(hero, 28.0) == 0.0 and is_equal_approx(hero.effects.slowed, 3.0), "Featherlight; Warded shortens what harms you")
+	check(Enchants.watchful(hero) and Enchants.speed(hero) > 1.0 and Enchants.noise(hero) < 1.0, "the Helm of the Watch, Boots of Striding and the Quiet Step")
+	# Item Powers: two at level 1, each from a different item; a Rally once a place is safe.
+	hero.spent = {}
+	hero.put_on({"tags": {"enchants": {"mending": "body"}, "worn_items": ["Torc of Vigour", "Amulet of the Last Breath"]}})
+	check(Enchants.activations(hero) == 2 and Enchants.has_powers(hero), "two activations at level 1")
+	hero.hp = hero.max_hp
+	hero.take_pure(hero.max_hp * 0.6)
+	check(hero.hp > hero.max_hp * 0.4 + HeroKits.HP_SCALE and hero.temp_hp > 0.0 and Enchants.left(hero) == 0, "Bloodied: Mending heals and the Torc steadies, two Powers spent")
+	hero.temp_hp = 0.0
+	check(not Enchants.ready(hero, "Amulet of the Last Breath"), "no third: the Last Breath can't wake")
+	hero.hp = hero.max_hp
+	Enchants.secured([hero])
+	check(Enchants.left(hero) == 1 and not Enchants.ready(hero, "mending"), "a Rally: one more, but not the same item's Long Rest power")
+	hero.use_up("rally", 1.0)  # the Fighter's own Last Stand, spent
+	hero.take_pure(hero.max_hp * 2.0)
+	check(hero.is_up() and is_equal_approx(hero.hp, 1.0), "the Last Breath: on 1 HP instead")
+	hero.spent = {}
+	hero.put_on({"tags": {"enchants": {"spirit_cutting": "main"}}})
+	check(foe._magical(hero), "Spirit-Cutting: magic blows")
+	arena.queue_free()
+
+
+func _test_enchanter() -> void:
+	section("the enchanter's bench")
+	var mates := HeroKits.companions()
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.start_party(HeroKits.fill_party(mates[1]), 33, "fernhollow", true)
+	Run.coins = 600
+	main.enter_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var who := 0
+	var pack: Backpack = Run.party[who].case
+	var name: String = Run.party[who].data.name
+	var piece := Items.gear("Spatha")
+	check(pack.stow(piece), "a sword in the pack")
+	main._workshops()
+	await ticks(1)
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]) == "The enchanter's bench"), "the Workshops have an enchanter")
+	main._enchanter()
+	await ticks(1)
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]) == "Enchant %s's Spatha" % name), "enchant what's in a pack")
+	main._enchant_piece(who, piece)
+	await ticks(1)
+	var shown: Array = main._pause_menu.buttons.map(func(b: Array) -> String: return str(b[0]))
+	check(shown.any(func(s: String) -> bool: return s.begins_with("Balanced (150 coin)")), "Simple ones at their price")
+	check(shown.any(func(s: String) -> bool: return s.begins_with("Flaming")) == Towns.has_district(Run.town(), "Market"), "Advanced ones only with a Market")
+	main._enchant(who, piece, "balanced", 150, "")
+	await ticks(1)
+	check(Run.coins == 450 and not pack.holds(piece) and Run.commissions.size() == 1, "paid for, and taken in")
+	Run.watch += Run.WATCHES_A_DAY * Materials.DAYS
+	Run.collect_commissions()
+	check(pack.items().any(func(i: Dictionary) -> bool: return Enchants.of(i) == "balanced"), "ready, and in the pack")
+	# Moved: half the price, and the old piece left plain.
+	var old := Enchants.make("Spatha", "flaming")
+	var other := Items.gear("Javelin")
+	check(pack.stow(old) and pack.stow(other), "a flaming sword and a plain javelin")
+	main._move_enchant(who, old, who, other, 250)
+	await ticks(1)
+	check(Enchants.of(other) == "flaming" and Enchants.of(old).is_empty() and Run.coins == 200, "the fire moves into the javelin")
+	check(main._magic_items().size() >= 2, "Disenchant sees the magic in the packs")
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	main.free()
 
 
 func _test_workshops() -> void:

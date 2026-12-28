@@ -6371,16 +6371,22 @@ func _workshops(note := "") -> void:
 	lines.append("An armourer's yard, with a forge at the back. \"Bring me a piece out of your pack and I'll rebuild it in something better. You pay for the stuff; it's ready in %d days.\"" % Materials.DAYS)
 	lines.append("Masterwork is Elite: only a hero Expert in its catalogue gets more out of it than the plain piece. You have %d coin." % Run.coins)
 	for job: Dictionary in Run.commissions:
-		lines.append("Being made: %s's %s, ready %s." % [Run.party[job.who].data.name, Materials.title(job.item), Calendar.long_date(int(job.ready))])
+		lines.append("Being made: %s's %s, ready %s." % [Run.party[job.who].data.name, Enchants.title(job.item), Calendar.long_date(int(job.ready))])
+	lines.append("Past the forge, an enchanter's bench: Simple enchantments laid into a weapon, armour or a focus%s, and an enchantment lifted from one piece into another for half its price." % (", Advanced ones too, with the Market's trade" if Towns.has_district(_job("town"), "Market") else ""))
 	var entries: Array = []
+	var enchantable := false
 	for i in Run.party.size():
 		if not Run.party[i].alive:
 			continue
 		for item: Dictionary in (Run.party[i].case as Backpack).items():
 			if item.kind == "gear" and Materials.material_of(item).is_empty() and not Materials.fitting(item.name).is_empty():
-				entries.append(["Rebuild %s's %s" % [Run.party[i].data.name, item.name], _commission_piece.bind(i, item)])
+				entries.append(["Rebuild %s's %s" % [Run.party[i].data.name, Enchants.title(item)], _commission_piece.bind(i, item)])
+			if item.kind == "gear" and Enchants.of(item).is_empty() and not Enchants.fitting(item.name, _enchant_tier()).is_empty():
+				enchantable = true
+	if enchantable:
+		entries.append(["The enchanter's bench", _enchanter.bind("")])
 	if entries.is_empty():
-		lines.append("Nobody has armour or a shield in their pack. Take it off first, from the pack screen.")
+		lines.append("Nobody has armour, a shield, a weapon or a focus in their pack to work on. Take it off first, from the pack screen.")
 	entries.append(["Leave", func() -> void: pass])
 	_ask("The Workshops", lines, entries)
 
@@ -6407,9 +6413,108 @@ func _commission(who: int, item: Dictionary, material: String, price: int) -> vo
 		_workshops.call_deferred("That's not in the pack any more.")
 		return
 	Run.coins -= price
-	Run.commissions.append({"who": who, "item": Materials.make(item.name, material), "ready": Run.day() + Materials.DAYS})
+	var made := item.duplicate()  # an enchantment stays in it
+	made["material"] = material
+	Run.commissions.append({"who": who, "item": made, "ready": Run.day() + Materials.DAYS})
 	Sfx.play("coin")
 	_workshops.call_deferred("The armourer takes the %s. \"%s. Come back %s.\"" % [item.name, material, Calendar.long_date(Run.day() + Materials.DAYS)])
+
+
+## The enchanter's bench at the Workshops: lay an enchantment (Simple, or Advanced with a Market), or
+## move one from one piece into another for half its price, no test (the wiki's hired rate).
+func _enchanter(note := "") -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("\"Bring it out of the pack. An enchantment works only for a hero who's reached its tier in that catalogue, and the piece's.\" You have %d coin." % Run.coins)
+	var entries: Array = []
+	for i in Run.party.size():
+		if not Run.party[i].alive:
+			continue
+		for item: Dictionary in (Run.party[i].case as Backpack).items():
+			if item.kind != "gear":
+				continue
+			if Enchants.of(item).is_empty() and not Enchants.fitting(item.name, _enchant_tier()).is_empty():
+				entries.append(["Enchant %s's %s" % [Run.party[i].data.name, Enchants.title(item)], _enchant_piece.bind(i, item)])
+			elif Enchants.of(item) and not Enchants.is_worn_item(String(item.name)):
+				entries.append(["Move the %s out of %s's %s" % [Enchants.data(Enchants.of(item)).name, Run.party[i].data.name, item.name], _move_from.bind(i, item)])
+	entries.append(["Back", _workshops.bind("")])
+	_ask("The enchanter's bench", lines, entries, func() -> void: _workshops(""))
+
+
+func _enchant_tier() -> int:
+	return 2 if Towns.has_district(_job("town"), "Market") else 1
+
+
+func _enchant_piece(who: int, item: Dictionary) -> void:
+	var lines: Array[String] = ["%s's %s. %s" % [Run.party[who].data.name, item.name, Items.gear_line(item.name)], "You have %d coin." % Run.coins]
+	var entries: Array = []
+	for id: String in Enchants.fitting(item.name, _enchant_tier()):
+		var e := Enchants.data(id)
+		var price := _cost(int(e.price))
+		var said := Enchants.text(Enchants.make(item.name, id))
+		if id == "resistant":
+			for type: String in Enchants.RESIST_TYPES:
+				entries.append(["Resistant to %s (%d coin)" % [type, price], _enchant.bind(who, item, id, price, type)])
+			continue
+		entries.append(["%s (%d coin): %s" % [e.name, price, said], _enchant.bind(who, item, id, price, "")])
+	entries.append(["Back", _enchanter.bind("")])
+	_ask("Enchant the %s" % item.name, lines, entries, func() -> void: _enchanter(""))
+
+
+func _enchant(who: int, item: Dictionary, id: String, price: int, resist: String) -> void:
+	if Run.coins < price:
+		_enchanter.call_deferred("You can't pay for that.")
+		return
+	if not (Run.party[who].case as Backpack).remove(item):
+		_enchanter.call_deferred("That's not in the pack any more.")
+		return
+	Run.coins -= price
+	var made := item.duplicate()
+	made["enchant"] = id
+	if id == "resistant":
+		made["resist"] = resist
+	Run.commissions.append({"who": who, "item": made, "ready": Run.day() + Materials.DAYS})
+	Sfx.play("coin")
+	_enchanter.call_deferred("The enchanter takes the %s. \"%s. Come back %s.\"" % [item.name, Enchants.data(id).name, Calendar.long_date(Run.day() + Materials.DAYS)])
+
+
+func _move_from(who: int, item: Dictionary) -> void:
+	var id := Enchants.of(item)
+	var price := _cost(int(Enchants.data(id).price) / 2)
+	var lines: Array[String] = ["The %s in %s's %s, lifted into another piece for %d coin. The %s is left plain." % [Enchants.data(id).name, Run.party[who].data.name, item.name, price, item.name]]
+	var entries: Array = []
+	for i in Run.party.size():
+		if not Run.party[i].alive:
+			continue
+		for other: Dictionary in (Run.party[i].case as Backpack).items():
+			if other != item and other.kind == "gear" and Enchants.of(other).is_empty() and Enchants.fits(String(other.name), id):
+				entries.append(["Into %s's %s" % [Run.party[i].data.name, Enchants.title(other)], _move_enchant.bind(who, item, i, other, price)])
+	if entries.size() == 0:
+		lines.append("Nobody has a plain piece it fits in their pack.")
+	entries.append(["Back", _enchanter.bind("")])
+	_ask("Move the %s" % Enchants.data(id).name, lines, entries, func() -> void: _enchanter(""))
+
+
+func _move_enchant(from: int, item: Dictionary, to: int, other: Dictionary, price: int) -> void:
+	if Run.coins < price:
+		_enchanter.call_deferred("You can't pay for that.")
+		return
+	var from_pack := Run.party[from].case as Backpack
+	var to_pack := Run.party[to].case as Backpack
+	if not item in from_pack.items() or not other in to_pack.items():
+		_enchanter.call_deferred("That's not in the pack any more.")
+		return
+	Run.coins -= price
+	var id := Enchants.of(item)
+	var resist := String(item.get("resist", ""))
+	item.erase("enchant")
+	item.erase("resist")
+	other["enchant"] = id
+	if resist:
+		other["resist"] = resist
+	Sfx.play("coin")
+	_enchanter.call_deferred("Done while you wait: %s's %s now." % [Run.party[to].data.name, Enchants.title(other)])
 
 
 ## Advanced gear: in a town with a Market, or anywhere today once a favour's been called in.
@@ -8597,7 +8702,8 @@ func _rituals(back: Callable, note: String) -> void:
 	var lines: Array[String] = []
 	if note:
 		lines.append(note)
-	lines.append("Rituals cost no mana: only time, and coin for the components. Anyone can read a scroll, once. You have %d coin." % Run.coins)
+	lines.append("Rituals cost no mana: only time, and coin for the components. Anyone can read a scroll, once. You have %d coin%s." % [Run.coins,
+		" and Aether Crystals worth %d, which pay components first" % Run.aether if Run.aether > 0 else ""])
 	var entries: Array = []
 	for option: Array in _ritual_options():
 		var who: int = option[0]
@@ -8679,7 +8785,7 @@ func _volatile(i: int) -> String:
 ## Why this can't be performed now, or "".
 func _ritual_blocked(who: int, id: String, scroll: Dictionary) -> String:
 	var r: Dictionary = Rituals.DATA[id]
-	if Run.coins < int(r.coin):
+	if Run.coins + Run.aether < int(r.coin):
 		return "not enough coin"
 	if _rites.has(id) and not id in ["tongues_of_ink"]:
 		return "done here already"
@@ -8704,6 +8810,9 @@ func _ritual_blocked(who: int, id: String, scroll: Dictionary) -> String:
 		"speak_with_the_departed":
 			if _untold().is_empty():
 				return "nothing left to ask about"
+		"disenchant_magic_item":
+			if _magic_items().is_empty():
+				return "no magic item in any pack"
 		"call_back_the_fallen":
 			if _fallen().is_empty():
 				return "nobody to call back"
@@ -8737,6 +8846,16 @@ func _begin_ritual(who: int, id: String, scroll: Dictionary, back: Callable) -> 
 	if id == "leyline_passage":
 		_leyline_menu(who, scroll, _rituals.bind(back, ""))
 		return
+	if id == "disenchant_magic_item":
+		var entries: Array = []
+		for pair: Array in _magic_items():
+			var item: Dictionary = pair[1]
+			entries.append(["%s's %s (Aether Crystals worth %d)" % [Run.party[pair[0]].data.name, Enchants.title(item), Enchants.aether(item)], func() -> void:
+				_disenchanting = item
+				_perform(who, id, scroll, back)])
+		entries.append(["Back", _rituals.bind(back, "")])
+		_ask(Rituals.ritual_name(id), ["Which piece loses its magic? It has to be in a pack, not worn."] as Array[String], entries, _rituals.bind(back, ""))
+		return
 	if id == "call_back_the_fallen":
 		var entries: Array = []
 		for dead in _fallen():
@@ -8759,7 +8878,9 @@ func _perform(who: int, id: String, scroll: Dictionary, back: Callable) -> void:
 	var name: String = Run.party[who].data.name
 	if not scroll.is_empty():
 		Run.remove_find(scroll)
-	Run.coins -= int(r.coin)
+	var from_aether := mini(Run.aether, int(r.coin))  # Aether Crystals pay first
+	Run.aether -= from_aether
+	Run.coins -= int(r.coin) - from_aether
 	_rites[id] = who
 	if _ritual_place() == "dungeon":
 		var minutes: float = float(r.minutes) + (Rituals.SPELLBOOK_EXTRA if scroll.is_empty() and Rituals.from_spellbook(Run.party[who].data, id) else 0.0)
@@ -8803,6 +8924,18 @@ func _perform(who: int, id: String, scroll: Dictionary, back: Callable) -> void:
 			for member: Dictionary in Run.party:
 				member["preserved"] = Run.day() + Rituals.PRESERVED_DAYS
 			said = "Oils and wrappings, ready for any of you. For %d days, nobody rises in the Hollow King's court." % Rituals.PRESERVED_DAYS
+		"disenchant_magic_item":
+			var item := _disenchanting
+			var worth := Enchants.aether(item)
+			var title := Enchants.title(item)
+			for i in Run.party.size():
+				var pack := Run.party[i].case as Backpack
+				if item in pack.items():
+					pack.remove(item)
+					if not Enchants.is_worn_item(String(item.name)):
+						pack.stow(Enchants.plain(item))  # it was just there: it fits again
+			Run.aether += worth
+			said = "The %s's magic bleeds out into Aether Crystals worth %d.%s" % [title, worth, "" if Enchants.is_worn_item(String(item.name)) else " The piece is ordinary now."]
 		"speak_with_the_departed":
 			var told: Array[String] = []
 			for node: Dictionary in _untold().slice(0, int(result[1]) / Rituals.DEPARTED_PER):
@@ -8812,6 +8945,22 @@ func _perform(who: int, id: String, scroll: Dictionary, back: Callable) -> void:
 				": %s. Their traps and hidden doors will show when you go in." % ", ".join(told) if not told.is_empty() else ", and say nothing of use."]
 	Events.say("%s performs %s." % [name, r.name], Rituals.COLOR)
 	_rituals.call_deferred(back, "%s%s performs %s. %s" % [name, " reads the scroll, and it crumbles:" if not scroll.is_empty() else "", r.name, said])
+
+
+## Disenchant Magic Item: the piece being unpicked.
+var _disenchanting := {}
+
+
+## Magic items in the packs (not worn): [who, item].
+func _magic_items() -> Array:
+	var out: Array = []
+	for i in Run.party.size():
+		if not Run.party[i].alive:
+			continue
+		for item: Dictionary in (Run.party[i].case as Backpack).items():
+			if item.kind == "gear" and (Enchants.of(item) or Enchants.is_worn_item(String(item.name))):
+				out.append([i, item])
+	return out
 
 
 ## Towns Leyline Passage could reach from here: ones the party has been in. With a job still to do, only its town.
@@ -9371,7 +9520,7 @@ func _leave_for_good(note := "") -> void:
 	if note:
 		lines.append(note)
 	for job: Dictionary in Run.commissions:
-		lines.append("The Workshops will send %s's %s on after them." % [Run.party[job.who].data.name, Materials.title(job.item)])
+		lines.append("The Workshops will send %s's %s on after them." % [Run.party[job.who].data.name, Enchants.title(job.item)])
 	for gain: Array in Run.invest_limelight():
 		lines.append("%s's name will be remembered in %s: Influence +%d." % [gain[0], _job("town"), gain[1]])
 	lines.append("You leave %s on %s, with %d coin." % [_job("town"), Calendar.long_date(Run.day()), Run.coins])

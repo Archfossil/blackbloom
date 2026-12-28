@@ -205,4 +205,4 @@ static func resale(name: String, total := 0, influence := 0) -> int:
 
 ## The same for a piece in hand: a masterwork one is worth its material too.
 static func resale_item(item: Dictionary, total := 0, influence := 0) -> int:
-	return floori(Materials.price(item) * resale_share(total, influence))
+	return floori(Enchants.price(item) * resale_share(total, influence))

@@ -522,6 +522,9 @@ func visibility() -> float:
 	var light := maxf(0.3, _other_light())
 	if lit_lantern() and not crouched:
 		light = maxf(light, 0.75)
+	if Enchants.glow(self) > 0.0:
+		light = maxf(light, 0.75)  # a Sunlit blade, unhooded
+	light *= Enchants.shade(self, light)  # Shadow-Woven, the Cloak of Shadows
 	if crouched:
 		light *= 0.5 * (feature("supreme_sneak") if feature("supreme_sneak") > 0.0 else 1.0)  # the Thief's Supreme Sneak
 	return clampf(light * hidden, 0.08, 1.0)
@@ -534,6 +537,7 @@ func brightness() -> float:
 	var own := 0.0
 	if lit_lantern():
 		own = (0.2 if crouched else 0.55) * Nemeses.light_share(self)  # the Lantern-Eater
+	own = maxf(own, Enchants.glow(self))  # a Sunlit blade
 	return maxf(own, _other_light())
 
 
@@ -549,6 +553,8 @@ func _other_light() -> float:
 			light = maxf(light, 1.0 - flat_distance(other) / (TORCH_REACH * Nemeses.light_share(other)))
 		if other.data.get("halo", false) and other.is_up():
 			light = maxf(light, 1.0 - flat_distance(other) / Nemeses.HALO_REACH)  # the Fallen Saint's Halo
+		if other != self and Enchants.glow(other) > 0.0:
+			light = maxf(light, 1.0 - flat_distance(other) / Enchants.SUNLIT_REACH)  # a friend's Sunlit blade
 		if other.has_effect("daylight") and other != self:
 			light = maxf(light, 1.0 - flat_distance(other) / Spells.DIVINE.searing_daylight.range * 0.6)
 	return light
@@ -626,7 +632,7 @@ func aim_direction() -> Vector3:
 
 
 func make_noise(radius: float) -> void:
-	Events.noise.emit(global_position, radius * (0.35 if has_effect("hushed") else 1.0) * Materials.noise(self), self)
+	Events.noise.emit(global_position, radius * (0.35 if has_effect("hushed") else 1.0) * Materials.noise(self) * Enchants.noise(self), self)
 
 
 func cooldown_left(ability: String) -> float:
@@ -877,6 +883,7 @@ func _start(next: Attack) -> void:
 		attack.recover *= Spells.QUICK
 	if attack.ranged:
 		attack.damage *= shot_mult  # the Ranger's Archery
+		attack.damage += float(gear_tags.get("shot_bonus", 0.0)) * vigour()  # Balanced, the Bracers of the Archer
 	else:
 		attack.damage *= float(hand.damage)
 		attack.windup *= float(hand.windup)
@@ -1042,7 +1049,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	if guard:
 		WarPaths.interpose(guard, source, swing)  # the Guardian steps in
 		return Result.BLOCKED
-	var caught_unaware := is_unaware()
+	var caught_unaware := is_unaware() and not Enchants.watchful(self)  # the Helm of the Watch
 	var blind := has_effect("blinded")  # Throw Grit: no parrying, no blocking
 	attacked_by.emit(source)
 	var part := FriendlyFire.share(source, self)
@@ -1106,6 +1113,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	if is_hostile_to(source):
 		damage *= Exploits.uncanny(self)
 	effects.erase("sleep")
+	damage = Enchants.bracer(self, swing, damage)  # the Shield-Bracer
 	var before := hp
 	_solid_blow = swing.heavy or caught_unaware
 	_in_swing = true
@@ -1114,6 +1122,9 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	_solid_blow = false
 	RangerPaths.was_hit(self, source)  # Hard to Pin
 	Materials.struck(self, source, swing)  # Stormglass
+	if before > 0.0 and not is_up():
+		Enchants.felled(source, self, swing, before)  # Vampiric
+	Enchants.struck(source, self, swing)  # Flaming and the rest; Thorned, the Ring of the Ram
 	Talents.landed(source, self, swing)  # Slasher, Bludgeoner
 	Heritage.landed(source, self, swing, before - hp)  # knockdowns, Venom, bites; Crystal Flash, Infernal Wrath
 	Alchemy.oiled(source, self, swing)  # a Weapon Oil
@@ -1311,7 +1322,10 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 		var soaked := minf(temp_hp, amount)
 		temp_hp -= soaked
 		amount -= soaked
+	var was_hp := hp
 	hp -= amount
+	if was_hp > max_hp * 0.5 and hp <= max_hp * 0.5 and hp > 0.0:
+		Enchants.bloodied(self)  # Mending, the Torc of Vigour
 	if faction == Faction.PARTY and source:
 		Oaths.rebuke(self, source, amount)
 	rig.flash()
@@ -1353,6 +1367,8 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 		Events.say("%s won't go down yet!" % display_name, Color("e0913a"))
 	elif Heritage.spared(self):
 		pass  # Hard to Kill, Winter Sleep, Last Vigil
+	elif Enchants.last_breath(self):
+		hp = 1.0  # the Amulet of the Last Breath
 	else:
 		_fall()
 
@@ -1380,6 +1396,7 @@ func _soaked(amount: float, source: Fighter, type: String) -> float:
 	type = Talents.savant(self, amount, type, source)  # Elemental Savant: a friend's mana makes it something you resist
 	amount *= _taken_from(type, source)
 	amount = Materials.soak(self, amount, type)  # Deep-Iron
+	amount = Enchants.soak(self, amount, type)  # Bulwark
 	amount = Domains.soak(self, amount, type)  # Soul of the Forge, Elemental Protection
 	if source and source.data.get("pack_leader", false) and state == State.STAGGER:
 		amount *= Nemeses.PACK_LEADER  # the Hound goes for whoever is off their feet
@@ -1445,7 +1462,7 @@ func take_magic(amount: float, source: Fighter = null, type := "") -> void:
 func _magical(source: Fighter) -> bool:
 	if _magic or has_effect("silvered"):
 		return true
-	return source != null and (source.has_effect("sacred_weapon") or source.has_effect("searing") or not source.oil.is_empty())
+	return source != null and (source.has_effect("sacred_weapon") or source.has_effect("searing") or not source.oil.is_empty() or Enchants.magical(source))
 
 
 ## How much of a blow of this type gets through: 0 immune, 0.5 resisted, 2 vulnerable. Says nothing.
@@ -1456,7 +1473,7 @@ func type_share(type: String, source: Fighter) -> float:
 		return 2.0
 	if Alchemy.warded(self, type):
 		return 0.5  # Spirit Ward
-	if (type in data.get("resists", []) or type in Materials.resists(self) or type in Heritage.resists(self)) and not has_effect("silvered") and not Talents.pierces(source, type) and not (source and source.singled_out == self and ClassFeatures.slays(source, self)):
+	if (type in data.get("resists", []) or type in Materials.resists(self) or type in Enchants.resists(self) or type in Heritage.resists(self)) and not has_effect("silvered") and not Talents.pierces(source, type) and not (source and source.singled_out == self and ClassFeatures.slays(source, self)):
 		return 0.5  # the Monster Slayer's mark ignores it
 	if type in data.get("resists_mundane", []) and not _magical(source) and not Talents.pierces(source, type) \
 			and not (source and source.singled_out == self and ClassFeatures.slays(source, self)):
@@ -1585,6 +1602,9 @@ func add_effect(effect: String, seconds: float) -> void:
 	if Heritage.immune(self, effect) or Alchemy.blocks(self, effect):
 		return  # Fey Ancestry's sleep, a mutation's; an Antidote
 	seconds *= Heritage.shorter(self, effect)  # advantage on saves against it
+	seconds *= Enchants.shorter(self, effect)  # Warded; the Circlet of Clear Thought
+	if seconds <= 0.0:
+		return
 	if effect != "grabbed":  # holds: MonsterMoves.hold
 		if not has_effect(effect) and Talents.shrugs(self, effect):
 			return  # Physical or Spiritual Fortitude
@@ -1769,7 +1789,7 @@ func _move(delta: float) -> void:
 					wish *= Feats.HOBBLED
 				if has_effect("quickened"):
 					wish *= Spells.QUICK_STEPS
-				wish *= Oaths.alacrity(self) * RoguePaths.speed(self) * ArcanePaths.speed(self) * Talents.speed(self) * Materials.speed(self) * Heritage.speed(self) * Grapple.speed(self)
+				wish *= Oaths.alacrity(self) * RoguePaths.speed(self) * ArcanePaths.speed(self) * Talents.speed(self) * Materials.speed(self) * Enchants.speed(self) * Heritage.speed(self) * Grapple.speed(self)
 			Talents.tick(self)  # Furious Charge
 			if has_effect("rooted") or has_effect("grabbed"):
 				wish = Vector3.ZERO

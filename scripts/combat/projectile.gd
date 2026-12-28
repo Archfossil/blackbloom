@@ -155,7 +155,11 @@ func _finish() -> void:
 			if not other in _struck and other.is_up() and FriendlyFire.can_hurt(source, other) \
 					and other.global_position.distance_to(global_position) < float(spec.blast) + 0.6:
 				_wound(other)
-	if spec.has("drops") and get_parent() is NodeLevel:
+	if spec.get("returns", false) and is_instance_valid(source) and source.is_up():
+		Thrown.take_back(source, spec.drops)  # Returning: back to the hand
+		if source.pack and source.pack.in_slot("main") == String(spec.drops.get("name", "")):
+			Events.feature_used.emit(source, source, "RETURNS", Enchants.COLOR)
+	elif spec.has("drops") and get_parent() is NodeLevel:
 		(get_parent() as NodeLevel).drop_pile([spec.drops], global_position)
 	Net.shot_done(self)
 	queue_free()

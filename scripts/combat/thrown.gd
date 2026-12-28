@@ -91,8 +91,8 @@ static func throw(f: Fighter) -> String:
 	f.thrown_items.append(item)
 	var feet := reach_of(e, "Thrown")
 	Projectile.launch(f, {"type": damage_type(e), "damage": thrown_average(e) * HeroKits.HP_SCALE * f.damage_mult, "stagger": 0.3,
-		"speed": THROW_SPEED, "range": clampf(feet[1] * PER_FOOT, THROW_RANGE.x, THROW_RANGE.y) if not feet.is_empty() else THROW_RANGE.x,
-		"color": Color("c8ccd0"), "thrown": true, "drops": item})
+		"speed": THROW_SPEED, "range": (clampf(feet[1] * PER_FOOT, THROW_RANGE.x, THROW_RANGE.y) if not feet.is_empty() else THROW_RANGE.x) * (Enchants.FAR if Enchants.has(f, "far_flying") else 1.0),
+		"color": Color("c8ccd0"), "thrown": true, "drops": item, "returns": Enchants.of(item) == "returning" and Enchants.has(f, "returning")})
 	if from_hand:
 		redress(f)
 		Events.say("%s throws their %s: bare-handed until it's picked up" % [f.display_name, named], Color("d8b65a"))
