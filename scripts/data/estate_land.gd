@@ -321,6 +321,92 @@ static func stock_pays(e: Dictionary, cost: int) -> int:
 	return mini(int(e.get("stock", 0)) / LOADS_PER_HOLDING, cost)
 
 
+# --- Defence by where things stand ---
+
+const TOWER_REACH := 2              ## a Watchtower sees the squares within 2 of it
+const SIDES := {"north": Vector2i.UP, "east": Vector2i.RIGHT, "west": Vector2i.LEFT, "south": Vector2i.DOWN}
+
+
+## The land's outline: [square, the way out] for each side of a square with no land beyond it. The south
+## edge of the grant's own row is the road's, and the gate's.
+static func edges(land: Dictionary) -> Array:
+	var have := owned(land)
+	var out: Array = []
+	for c in have:
+		for way: String in SIDES:
+			var step: Vector2i = SIDES[way]
+			if c + step in have:
+				continue
+			if way == "south" and c.y == FIRST.y - 1 and Rect2i(Vector2i.ZERO, FIRST).has_point(c):
+				continue
+			out.append([c, way])
+	return out
+
+
+static func edge_key(edge: Array) -> Array:
+	return [edge[0].x, edge[0].y, edge[1]]
+
+
+## Squares a working Watchtower sees.
+static func covered(e: Dictionary) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if not Estate.has(e, "watchtower"):
+		return out
+	for b: Dictionary in e.buildings:
+		if String(b.id) != "watchtower" or not b.has("at"):
+			continue
+		var at := cell(b.at)
+		for y in range(-TOWER_REACH, TOWER_REACH + 1):
+			for x in range(-TOWER_REACH, TOWER_REACH + 1):
+				if not at + Vector2i(x, y) in out:
+					out.append(at + Vector2i(x, y))
+	return out
+
+
+## How much of the outline the walls run along, 0 to 1.
+static func wall_share(e: Dictionary) -> float:
+	var all := edges(e.get("land", {}))
+	if all.is_empty() or not e.get("walls", false):
+		return 0.0
+	var walled: Array = e.get("walled", [])
+	return all.filter(func(edge: Array) -> bool: return edge_key(edge) in walled).size() / float(all.size())
+
+
+## The walls go up round all the land there is now; ground bought later is open until it's walled too.
+static func wall_round(e: Dictionary) -> void:
+	e.walls = true
+	var walled: Array = []
+	for edge: Array in edges(e.get("land", {})):
+		walled.append(edge_key(edge))
+	e["walled"] = walled
+
+
+## The side a Raid comes in from: the most open edge, neither walled nor watched. North on a tie.
+static func open_side(e: Dictionary) -> String:
+	var watched := covered(e)
+	var walled: Array = e.get("walled", []) if e.get("walls", false) else []
+	var open := {}
+	for way: String in SIDES:
+		open[way] = 0
+	for edge: Array in edges(e.get("land", {})):
+		if not edge[0] in watched and not edge_key(edge) in walled:
+			open[edge[1]] = int(open[edge[1]]) + 1
+	var best := "north"
+	for way: String in ["north", "east", "west", "south"]:
+		if int(open[way]) > int(open[best]):
+			best = way
+	return best
+
+
+## The squares on that side's edge, for raiders to come in by.
+static func edge_squares(e: Dictionary, way: String) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for edge: Array in edges(e.get("land", {})):
+		if edge[1] == way:
+			out.append(edge[0])
+	return out
+
+
 ## A town's region, for its land's look: Board's names, "" for the rest.
 static func region_of(town: String) -> String:
 	return String(Board.REGION.get(town, ""))

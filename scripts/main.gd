@@ -2398,6 +2398,7 @@ func _new_area(id: String) -> void:
 ## An open-air level and its HUD.
 func _play(level: JourneyLevel) -> void:
 	_level = level
+	Run.at_estate = level is EstateLevel
 	_add_hud(level)
 	_world.add_child(level)
 	if not level is TownLevel and not level is LostLevel and not FileAccess.file_exists(SEEN_ROAD) and not Net.is_guest():
@@ -4783,6 +4784,12 @@ func _on_town_place(what: String, _hero: Fighter) -> void:
 			return
 		"killed_watch":
 			_blood_on_the_street()
+			return
+		"estate_raid_won", "estate_raid_lost":
+			var said := Run.raid_over(what == "estate_raid_won")
+			if what == "estate_raid_lost":
+				enter_estate.call_deferred()  # the heroes come to, bruised, on their own land
+			_tell.call_deferred("The Raid", [said] as Array[String])
 			return
 		"bout_won", "bout_lost":
 			if _at_home():

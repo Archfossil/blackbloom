@@ -39,7 +39,7 @@ const PARTS := {
 	"mine": ["_test_mine_chart", "_test_mine_level", "_test_breach"],
 	"holdings": ["_test_holdings", "_test_wagon_upgrades"],
 	"estate": ["_test_estate", "_test_estate_b"],
-	"land": ["_test_estate_land", "_test_blueprint"],
+	"land": ["_test_estate_land", "_test_blueprint", "_test_estate_defence", "_test_estate_raid"],
 	"legacy": ["_test_legacy", "_test_legacy_b"],
 	"ready": ["_test_playtest_ready"],
 	"asked": ["_test_dice_asked"],
@@ -12803,6 +12803,61 @@ func _test_estate_land() -> void:
 	check(EstateLand.plan(fresh, "forge", Vector2i(2, 2), 0) != "", "nor be staked twice")
 	EstateLand.unplan(fresh, "forge")
 	check((fresh.plans as Array).is_empty(), "the stakes come up")
+
+
+func _test_estate_defence() -> void:
+	section("Defence by where things stand")
+	var e := {"tier": 0, "retainers": 10, "buildings": [], "works": [], "plans": [], "land": EstateLand.grant(5), "term": 0, "walls": false}
+	e.land.features.clear()
+	check(EstateLand.edges(e.land).size() == 12, "the grant's outline: 12 square sides, the gate's row left out")
+	check(EstateLand.open_side(e) == "north", "all open: north on a tie (4 a side)")
+	e.buildings.append({"id": "watchtower", "upgrades": 0, "at": [3, 1], "turn": 0, "ready": 0})
+	check(EstateLand.covered(e).has(Vector2i(1, 0)) and not EstateLand.covered(e).has(Vector2i(0, 0)), "a Watchtower sees 2 squares round")
+	check(EstateLand.open_side(e) == "west", "the tower watches north and east: they come from the west")
+	var base := Estate.defense(e)
+	EstateLand.wall_round(e)
+	check(EstateLand.wall_share(e) == 1.0 and Estate.defense(e) == base + Estate.WALLS, "walls all round: Defense +4")
+	EstateLand.buy_lot(e.land, Vector2i(-2, 0), 5)
+	check(EstateLand.wall_share(e) < 1.0 and Estate.defense(e) < base + Estate.WALLS and EstateLand.open_side(e) == "north"
+		and EstateLand.edge_squares(e, "north").has(Vector2i(-2, 0)), "new ground is open, and that's where they come (north, a tie with the west)")
+	check(Estate.cant_start(e, "walls", 2, 0, 0) == "", "the walls can be raised round it too")
+	EstateLand.wall_round(e)
+	check(EstateLand.wall_share(e) == 1.0, "and then it's all walled")
+
+
+func _test_estate_raid() -> void:
+	section("A Raid fought on the land")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 41, true)
+	while main._level == null or not main._level.ready_to_play:
+		await ticks(1)
+	Run.add_influence(0, Estate.GRANT_INFLUENCE, "Thornwick")
+	Run.add_holdings(Estate.FOUND_HOLDINGS, "test")
+	check(Run.found_estate(9), "an Estate with 9 Retainers")
+	main.enter_estate()
+	while not (main._level is EstateLevel) or not main._level.ready_to_play:
+		await ticks(1)
+	check(Run.at_estate, "the run knows the party's home")
+	var rng := RandomNumberGenerator.new()
+	Run._season_event(1, "Estrao", rng, 1)
+	check(Run.estate.has("raid") and String(Run.estate.raid.side) == EstateLand.open_side(Run.estate), "a Raid while you're home waits for you on the land")
+	var level: EstateLevel = main._level
+	await ticks(40)
+	check(level.raiders_here != null and level.raiders_here.members.size() == Estate.RAID_BAND, "raiders come over the hedge")
+	check(level.followers.size() == 3, "and three Retainers take up arms beside you")
+	for raider in level.raiders_here.members:
+		raider.take_pure(raider.max_hp * 10.0)
+	await ticks(60)
+	check(not Run.estate.has("raid"), "all down: the Raid is over")
+	main.resume()
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	main.free()
+	Run.estate = {}
 
 
 func _test_blueprint() -> void:

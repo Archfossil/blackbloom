@@ -92,6 +92,7 @@ func _spawn_props() -> void:
 const CORNER := Vector3(-16.0, 0, -18.0)
 const STRIP := 4.0
 const HEDGE := 2.4
+const WALL := 3.2
 const LANE := 2.4
 
 
@@ -117,16 +118,16 @@ func _before_bake() -> void:
 	for c in have:
 		if not tile.has_point(c):
 			_solid(square(c) + Vector3(0, -0.25, 0), Vector3(EstateLand.CELL, 0.5, EstateLand.CELL), "grass")
-	# Hedges round the land, and round the strip by the gate.
+	# Hedges round the land, stone where the walls run, and hedges round the strip by the gate.
 	var half := EstateLand.CELL / 2.0
-	for c in have:
-		for side: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-			if side == Vector2i.DOWN and c.y == EstateLand.FIRST.y - 1 and tile.has_point(c):
-				continue  # open onto the strip the road comes in by
-			if not c + side in have:
-				var mid := square(c) + Vector3(side.x, 0, side.y) * half
-				var long := Vector3(EstateLand.CELL + 0.4, HEDGE, 0.6) if side.y != 0 else Vector3(0.6, HEDGE, EstateLand.CELL + 0.4)
-				_solid(mid + Vector3(0, HEDGE / 2.0, 0), long, "hedge")
+	var walled: Array = Run.estate.get("walled", []) if Run.estate.get("walls", false) else []
+	for edge: Array in EstateLand.edges(land):
+		var side: Vector2i = EstateLand.SIDES[edge[1]]
+		var wall := EstateLand.edge_key(edge) in walled
+		var high := WALL if wall else HEDGE
+		var mid := square(edge[0]) + Vector3(side.x, 0, side.y) * half
+		var long := Vector3(EstateLand.CELL + 0.4, high, 0.8 if wall else 0.6) if side.y != 0 else Vector3(0.8 if wall else 0.6, high, EstateLand.CELL + 0.4)
+		_solid(mid + Vector3(0, high / 2.0, 0), long, "wall" if wall else "hedge")
 	var t := tiles[0].node.global_transform
 	_solid(t * Vector3(-16.0, HEDGE / 2.0, 16.0), Vector3(0.6, HEDGE, STRIP), "hedge")
 	_solid(t * Vector3(16.0, HEDGE / 2.0, 16.0), Vector3(0.6, HEDGE, STRIP), "hedge")
@@ -421,6 +422,63 @@ func _plain(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = color
 	return m
+
+
+# --- A Raid, fought on the land ---
+
+var raiders_here: Pack
+var _raid_done := false
+var _raid_check := 0.0
+const MILITIA_PER := 3              ## a Retainer takes up arms for every this many
+const MILITIA_MOST := 4
+
+
+func _physics_process(delta: float) -> void:
+	super(delta)
+	if not ready_to_play:
+		return
+	_raid_check -= delta
+	if _raid_check > 0.0:
+		return
+	_raid_check = 0.5
+	if Run.estate.has("raid") and raiders_here == null and not _raid_done:
+		raid_comes()
+	elif raiders_here and not _raid_done and raiders_here.active_members().is_empty():
+		_raid_done = true
+		Events.say("The raiders are dead or fled", Color("9fc08a"))
+		landmark_requested.emit("estate_raid_won", player.fighter if player else null)
+
+
+## Raiders over the hedge on the most open side, and Retainers coming from the house with what they can find.
+func raid_comes() -> void:
+	var raid: Dictionary = Run.estate.raid
+	var squares := EstateLand.edge_squares(Run.estate, String(raid.side))
+	if squares.is_empty():
+		squares = EstateLand.edge_squares(Run.estate, "north")
+	var way: Vector2i = EstateLand.SIDES[String(raid.side)]
+	var spots: Array = []
+	var ids: Array[String] = []
+	for i in int(raid.count):
+		ids.append("bandit_captain" if i == 0 and int(Run.estate.tier) >= 2 else "bandit")
+		var c := squares[i % squares.size()]
+		spots.append(_ground(square(c) + Vector3(way.x, 0, way.y) * (EstateLand.CELL / 2.0 - 1.4) + Vector3(_rng.randf_range(-2.0, 2.0), 0, _rng.randf_range(-2.0, 2.0))))
+	raiders_here = _make_pack("bandit", ids, spots)
+	raiders_here.turn_hostile(nearest_hero(spots[0]))
+	var militia := mini(int(Run.estate.retainers) / MILITIA_PER, MILITIA_MOST)
+	var hall := tiles[0].node.spot("Hall")
+	for i in militia:
+		var f := {"template": "sellsword", "name": "Retainer", "level": 1, "health": 1.0, "post": "", "loyalty": 0}
+		spawn_follower(f, _ground(hall.origin + Vector3(-2.0 + i * 1.4, 0, 2.5)), hall.basis.get_euler().y)
+	Events.say("Raiders over the hedge to the %s! %s" % [raid.side, "%d Retainers take up whatever's to hand." % militia if militia > 0 else ""], Color("c2452d"))
+
+
+## Everyone down in a Raid: they take what they came for, and the heroes come to on their own land.
+func give_in() -> void:
+	if raiders_here and not _raid_done and not anyone_up():
+		_raid_done = true
+		landmark_requested.emit("estate_raid_lost", null)
+		return
+	super()
 
 
 func _announce() -> void:

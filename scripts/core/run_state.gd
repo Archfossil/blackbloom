@@ -89,6 +89,7 @@ var depth := 1
 var map: DungeonMap
 var current_id := 0
 var coins := 0
+var at_estate := false             ## the party is on its own land: a Raid is fought there, not rolled
 var aether := 0                    ## Aether Crystals' worth, from Disenchant Magic Item: they pay ritual components
 ## Treasure the porters hold outside. Only a contract has a wagon.
 var wagon: Array[Dictionary] = []
@@ -1846,6 +1847,8 @@ func estate_land() -> void:
 		EstateLand.carry_over(estate, hash([seed_value, String(estate.town), "land"]), EstateLand.region_of(String(estate.town)))
 		estate["plans"] = []
 		estate["stock"] = 0
+	if estate.get("walls", false) and not estate.has("walled"):
+		EstateLand.wall_round(estate)  # walls from before the grid: round the land as it is
 	for b: Dictionary in estate.buildings:
 		if not b.has("at"):  # somewhere to stand, the first place it fits
 			var spot := EstateLand.first_fit(estate, String(b.id))
@@ -2053,8 +2056,8 @@ func _project_done(p: Dictionary) -> void:
 			secrets.append({"town": estate.town, "text": _secret_text(Estate.GREAT_SECRETS, hash([seed_value, "spy", estate.term])), "great": true})
 			_estate_news("The Spy comes home with a great secret. It's worth three of any other, or it ends a rival's claim.")
 		"walls":
-			estate.walls = true
-			_estate_news("The walls are up: Estate Defense +%d." % Estate.WALLS)
+			EstateLand.wall_round(estate)
+			_estate_news("The walls are up round all the land: Estate Defense +%d." % Estate.WALLS)
 
 
 ## A secret about a House or Faction of the Estate's town.
@@ -2140,17 +2143,18 @@ func _season_event(month: int, month_name: String, rng: RandomNumberGenerator, k
 		event = 6  # a neighbour bought out remembers: a quiet month becomes a rival's claim
 	match event:
 		1:
+			if at_estate and not estate.has("raid"):
+				# You're home: they come over the land from its most open side, and you meet them there.
+				var side := EstateLand.open_side(estate)
+				estate.raid = {"side": side, "count": Estate.RAID_BAND + int(estate.tier), "month": month}
+				_estate_news("%s: raiders, coming over the fields from the %s! Meet them on the land." % [month_name, side])
+				return
 			var roll := rng.randi_range(1, 20)
 			var total := roll + Estate.defense(estate)
 			if total >= Estate.RAID_DC:
 				_estate_news("%s: raiders come over the fields, and are seen off (%d + Defense %d)." % [month_name, roll, Estate.defense(estate)])
 			else:
-				var lost := mini(rng.randi_range(1, Estate.RAID_LOSS), int(estate.retainers))
-				estate.retainers = int(estate.retainers) - lost
-				var taken := 0 if Estate.has(estate, "vault") else int(estate.treasury) / 2
-				estate.treasury = int(estate.treasury) - taken
-				_estate_news("%s: a raid (%d + Defense %d, against %d). %d Retainer%s lost%s." % [month_name, roll, Estate.defense(estate), Estate.RAID_DC,
-					lost, "" if lost == 1 else "s", ", and half the Treasury, %d coin" % taken if taken > 0 else ", but the Treasury's safe in the Vault"])
+				_estate_news("%s: a raid (%d + Defense %d, against %d). %s" % [month_name, roll, Estate.defense(estate), Estate.RAID_DC, _raid_loss(rng)])
 		2:
 			if sage > 0 and rng.randi_range(1, 6) <= sage:
 				_estate_news("%s: the Sage reads the signs and the fields are turned in time. No blight." % month_name)
@@ -2190,6 +2194,28 @@ func _season_event(month: int, month_name: String, rng: RandomNumberGenerator, k
 			var came := add_retainers(rng.randi_range(1, Estate.FESTIVAL_RETAINERS))
 			estate.festival = 1
 			_estate_news("%s: a festival on the land. %d people stay on as Retainers, and there's Limelight for whoever's home." % [month_name, came])
+
+
+## Raiders got what they came for: 1d4 Retainers, and half the Treasury unless there's a Vault.
+func _raid_loss(rng: RandomNumberGenerator) -> String:
+	var lost := mini(rng.randi_range(1, Estate.RAID_LOSS), int(estate.retainers))
+	estate.retainers = int(estate.retainers) - lost
+	var taken := 0 if Estate.has(estate, "vault") else int(estate.treasury) / 2
+	estate.treasury = int(estate.treasury) - taken
+	return "%d Retainer%s lost%s." % [lost, "" if lost == 1 else "s", ", and half the Treasury, %d coin" % taken if taken > 0 else ", but the Treasury's safe in the Vault"]
+
+
+## A Raid fought on the land is over. Lines to tell.
+func raid_over(won: bool) -> String:
+	if not estate.has("raid"):
+		return ""
+	estate.erase("raid")
+	if won:
+		var came := add_retainers(1)
+		return "The raiders are dead or fled, and the land is yours still.%s" % (" Word gets round: someone comes to work for you." if came > 0 else "")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, "raid lost", term_now()])
+	return "The raiders carry off what they came for. %s" % _raid_loss(rng)
 
 
 func _estate_news(line: String) -> void:

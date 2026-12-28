@@ -103,7 +103,8 @@ const PROJECTS := {
 	"tournament": {"name": "Host a Tournament", "segments": 4, "coin": 200, "building": "training_yard", "text": "Each of you gains Limelight equal to the Estate's tier + 2."},
 	"orchard": {"name": "Plant an Orchard", "segments": 12, "retainers": 3, "text": "A High quality Flora every month after. 3 Retainers are busy with it until it's grown."},
 	"spy": {"name": "Send a Spy Abroad", "segments": 6, "officer": "Spy", "text": "A great secret about a House or Faction: something it would go to war over."},
-	"walls": {"name": "Raise the Walls", "segments": 10, "holdings": 2, "text": "Estate Defense +4."},
+	"walls": {"name": "Raise the Walls", "segments": 10, "holdings": 2,
+		"text": "Walls round all your land: Estate Defense +4 (ground bought later lowers it until that's walled too). A Raid comes by whatever's left open."},
 }
 ## Clear New Land is gone with the grid: working the land's features clears it (kept for Estates mid-way).
 const P_ORDER: Array[String] = ["map", "shrine", "feast", "tournament", "orchard", "spy", "walls"]
@@ -114,6 +115,7 @@ const WALLS := 4
 ## Season Events, a d8 at each month's turn (Adapted: a season's turn every month).
 const RAID_DC := 15
 const RAID_LOSS := 4                ## 1d4 Retainers
+const RAID_BAND := 3                ## raiders on the land: this many and the Estate's tier
 const TAX_PER_TIER := 50
 const TAX_INFLUENCE := 2
 const REFUGEES := 6                 ## 1d6
@@ -167,7 +169,7 @@ static func cant_start(e: Dictionary, id: String, holdings: int, coin: int, offi
 	var p: Dictionary = PROJECTS[id]
 	if running(e, id):
 		return "It's already under way."
-	if id == "shrine" and String(e.get("shrine", "")) != "" or id == "walls" and e.get("walls", false) or id == "orchard" and e.get("orchard", false):
+	if id == "shrine" and String(e.get("shrine", "")) != "" or id == "walls" and EstateLand.wall_share(e) >= 1.0 or id == "orchard" and e.get("orchard", false):
 		return "That's done already."
 	if p.has("officer") and officer < 0:
 		return "It needs a %s." % p.officer
@@ -251,7 +253,7 @@ static func has(e: Dictionary, id: String) -> bool:
 
 
 static func defense(e: Dictionary) -> int:
-	var total := int(e.tier) + 1 + (WALLS if e.get("walls", false) else 0)
+	var total := int(e.tier) + 1 + floori(WALLS * EstateLand.wall_share(e) + 0.001)
 	for id: String in DEFENSE:
 		if has(e, id):
 			total += int(DEFENSE[id]) + ups(e, id)
