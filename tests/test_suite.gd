@@ -39,7 +39,7 @@ const PARTS := {
 	"mine": ["_test_mine_chart", "_test_mine_level", "_test_breach"],
 	"holdings": ["_test_holdings", "_test_wagon_upgrades"],
 	"estate": ["_test_estate", "_test_estate_b"],
-	"land": ["_test_estate_land", "_test_blueprint", "_test_estate_defence", "_test_estate_raid"],
+	"land": ["_test_estate_land", "_test_blueprint", "_test_estate_defence", "_test_estate_raid", "_test_estate_delves"],
 	"legacy": ["_test_legacy", "_test_legacy_b"],
 	"ready": ["_test_playtest_ready"],
 	"asked": ["_test_dice_asked"],
@@ -12852,6 +12852,57 @@ func _test_estate_raid() -> void:
 		raider.take_pure(raider.max_hp * 10.0)
 	await ticks(60)
 	check(not Run.estate.has("raid"), "all down: the Raid is over")
+	main.resume()
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	main.free()
+	Run.estate = {}
+
+
+func _test_estate_delves() -> void:
+	section("Down under the Estate")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 43, true)
+	while main._level == null or not main._level.ready_to_play:
+		await ticks(1)
+	Run.add_influence(0, Estate.GRANT_INFLUENCE, "Thornwick")
+	Run.add_holdings(Estate.FOUND_HOLDINGS, "test")
+	check(Run.found_estate(9), "an Estate")
+	Run.estate.land.features.clear()
+	Run.estate.buildings.append({"id": "granary", "upgrades": 0, "at": [0, 2], "turn": 0, "ready": 0})
+	Run.estate.haunted = "granary"
+	var ruin: Array = [3, 3]
+	Run.estate.land.features.append({"kind": "ruin", "cells": [ruin], "left": 0})
+	main.enter_estate()
+	while not (main._level is EstateLevel) or not main._level.ready_to_play:
+		await ticks(1)
+	var land: EstateLevel = main._level
+	check(land.marks.has("estate_haunt"), "the haunted building's door leads below")
+	check(land.marks.has("estate_ruin"), "and so does the old ruin")
+	main._on_town_place("estate_haunt", null)
+	while not (main._level is NodeLevel) or main._level is EstateLevel or not main._level.ready_to_play:
+		await ticks(1)
+	check(String(main._level.info.name).begins_with("Under the"), "down under the haunted building")
+	check(main._level.info.race == "crypt", "where the dead are")
+	main._level.finished.emit(true)
+	while not (main._level is EstateLevel) or not main._level.ready_to_play:
+		await ticks(1)
+	check(String(Run.estate.get("haunted", "")) == "", "put down: the spirits are laid")
+	check(not main._level.marks.has("estate_haunt"), "and the door's an ordinary door again")
+	var kept: int = Run.estate.vault.size()
+	main._on_town_place("estate_ruin", null)
+	while main._level is EstateLevel or not main._level.ready_to_play:
+		await ticks(1)
+	main._level.finished.emit(true)
+	while not (main._level is EstateLevel) or not main._level.ready_to_play:
+		await ticks(1)
+	check(EstateLand.ruins(Run.estate).is_empty(), "the ruin's emptied and the ground cleared")
+	check(EstateLand.feature_at(Run.estate.land, EstateLand.cell(ruin)).is_empty(), "and it can be built on")
+	check(Run.estate.vault.size() == kept + 1, "what was down there is kept at the house")
 	main.resume()
 	for c in main._ui.get_children():
 		if c is DiceTray:

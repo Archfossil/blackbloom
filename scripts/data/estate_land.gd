@@ -407,6 +407,15 @@ static func edge_squares(e: Dictionary, way: String) -> Array[Vector2i]:
 	return out
 
 
+## The old ruins on the land, by square.
+static func ruins(e: Dictionary) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for f: Dictionary in e.get("land", {}).get("features", []):
+		if String(f.kind) == "ruin":
+			out.append(cell(f.cells[0]))
+	return out
+
+
 ## A town's region, for its land's look: Board's names, "" for the rest.
 static func region_of(town: String) -> String:
 	return String(Board.REGION.get(town, ""))

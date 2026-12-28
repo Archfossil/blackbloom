@@ -65,6 +65,8 @@ func _spawn_props() -> void:
 		var going_up := int(b.get("ready", 0)) > int(e.get("term", 0))
 		var name: String = Estate.BUILDINGS[id].name + (" (going up)" if going_up else "" if id in work else " (too few hands)")
 		var door := _grid_building(EstateLand.cell(b.at), EstateLand.footprint(id), int(b.get("turn", 0)), LOOK[id], name, going_up, Estate.ups(e, id))
+		if id == String(e.get("haunted", "")):
+			_mark_at(door, "estate_haunt", "Hold to go down under the %s, after what's stirring there" % Estate.BUILDINGS[id].name)
 		if not id in work:
 			continue
 		var shift := 0.0
@@ -76,6 +78,9 @@ func _spawn_props() -> void:
 			shift += 2.4
 	for w: Dictionary in e.get("works", []):
 		_work(String(w.id), EstateLand.cell(w.at), int(w.get("ready", 0)) > int(e.get("term", 0)))
+	var ruins := EstateLand.ruins(e)
+	if not ruins.is_empty():
+		_mark_at(Transform3D(Basis.IDENTITY, _ground(square(ruins[0]) + Vector3(0, 0, 3.4))), "estate_ruin", "Hold to go down into the old ruin")
 	for p: Dictionary in e.get("plans", []):
 		var id := String(p.id)
 		_stakes(EstateLand.cell(p.at), Vector2i.ONE if EstateLand.WORKS.has(id) else EstateLand.turned(EstateLand.footprint(id), int(p.get("turn", 0))), EstateLand.name_of(id))

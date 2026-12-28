@@ -2205,6 +2205,22 @@ func _raid_loss(rng: RandomNumberGenerator) -> String:
 	return "%d Retainer%s lost%s." % [lost, "" if lost == 1 else "s", ", and half the Treasury, %d coin" % taken if taken > 0 else ", but the Treasury's safe in the Vault"]
 
 
+## An old ruin on the land, emptied: what was down there, and the ground clear to build on.
+func ruin_emptied(rng: RandomNumberGenerator) -> Array[String]:
+	var lines: Array[String] = []
+	var squares := EstateLand.ruins(estate)
+	if squares.is_empty():
+		return lines
+	estate.land.features.erase(EstateLand.feature_at(estate.land, squares[0]))
+	var found := Items.treasure(["an old lord's grave goods", "Vestiges", "High"])
+	vault_or_stores(found)
+	lines.append("The old ruin's emptied: %s, kept for you at the house, and the ground is clear to build on." % Items.name_of(found))
+	var magic := Enchants.hoard_find(rng, Enchants.party_jobs(), Enchants.HOARD_FROM + 2, roundi(party_level()))
+	if not magic.is_empty() and give(magic, 0):
+		lines.append("And in a niche: %s. It's in %s's pack." % [Enchants.title(magic), party[0].data.name])
+	return lines
+
+
 ## A Raid fought on the land is over. Lines to tell.
 func raid_over(won: bool) -> String:
 	if not estate.has("raid"):

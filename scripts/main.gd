@@ -4785,6 +4785,9 @@ func _on_town_place(what: String, _hero: Fighter) -> void:
 		"killed_watch":
 			_blood_on_the_street()
 			return
+		"estate_haunt", "estate_ruin":
+			_estate_delve(what)
+			return
 		"estate_raid_won", "estate_raid_lost":
 			var said := Run.raid_over(what == "estate_raid_won")
 			if what == "estate_raid_lost":
@@ -6032,7 +6035,7 @@ func _estate_hall(note := "") -> void:
 	if int(e.get("tax_owed", 0)) > 0:
 		lines.append("The House keeps %d more of the rent, for the tax that went unpaid." % e.tax_owed)
 	if String(e.get("haunted", "")) != "":
-		lines.append("Nobody will work in the %s: restless spirits. A Term of Estate Management lays them to rest." % Estate.BUILDINGS[e.haunted].name)
+		lines.append("Nobody will work in the %s: restless spirits. Something under it has to be put down: its door leads below." % Estate.BUILDINGS[e.haunted].name)
 	lines.append("Stake out buildings and buy land at the blueprint table. Building, upgrading, projects and Officers each take a hero's Term of Estate Management: spend a Term at the house door.")
 	var entries: Array = []
 	entries.append(["The blueprint table", func() -> void: _blueprint.call_deferred(), "The land drawn out from above: stake out where buildings go, and buy more ground."])
@@ -6048,6 +6051,49 @@ func _estate_hall(note := "") -> void:
 	entries.append(["Your Line", func() -> void: _your_line.call_deferred(), "Legacy, Scions, and retiring at home."])
 	entries.append(["Leave", func() -> void: pass])
 	_ask("The Steward", lines, entries)
+
+
+## A short delve from the Estate: under a haunted building (the Restless Spirits), or into an old ruin on
+## the land (once, for what's down there). One place, the crypt's dead, sized by the Estate. Secured, the
+## spirits are laid or the ruin's emptied and the ground cleared; either way, back on the land after.
+var _delving := ""
+
+
+func _estate_delve(what: String) -> void:
+	var e := Run.estate
+	var haunt := what == "estate_haunt"
+	if haunt and String(e.get("haunted", "")) == "" or not haunt and EstateLand.ruins(e).is_empty():
+		return
+	_delving = what
+	var name := "Under the %s" % Estate.BUILDINGS[e.haunted].name if haunt else "The Old Ruin"
+	var info := {"id": 0, "layer": 1, "lane": 0, "lanes": 1, "kind": "den", "name": name, "seed": hash([Run.seed_value, what, Run.term_now()]),
+		"status": DungeonMap.Status.UNKNOWN, "links": [], "chain": 2 + int(e.tier) / 2, "threat": 2 + int(e.tier), "race": "crypt",
+		"shrine": false, "omens": [], "boons": [], "trapped": 0, "estate_delve": what}
+	_clear()
+	_mouse(true)
+	Tension.reset(Estate.DELVE_TENSION)
+	_level = NodeLevel.open(info)
+	_level.finished.connect(_delve_over)
+	_level.retreated.connect(func(_secured: bool) -> void: _delve_over(false))
+	_level.party_lost.connect(_on_party_lost)
+	_level.rout_requested.connect(_on_rout)
+	_add_hud(_level)
+	_world.add_child(_level)
+
+
+func _delve_over(secured: bool) -> void:
+	var e := Run.estate
+	var lines: Array[String] = []
+	if not secured:
+		lines.append("You come back up into the daylight. Whatever's down there is still down there.")
+	elif _delving == "estate_haunt":
+		lines.append("The thing under the %s is put down, and the spirits go quiet. Work starts again." % Estate.BUILDINGS[e.haunted].name)
+		e.haunted = ""
+	else:
+		lines.append_array(Run.ruin_emptied(_dice.rng))
+	_delving = ""
+	enter_estate.call_deferred()
+	_tell.call_deferred("Back on the land", lines)
 
 
 ## The blueprint table, at the Steward: the land from above, to stake out buildings and buy ground. The
@@ -6170,10 +6216,6 @@ func _estate_acts() -> Array:
 			var b: Dictionary = Estate.BUILDINGS[id]
 			out.append(["Estate Management: upgrade the %s (%d Holding): %s" % [b.name, Estate.UPGRADE_HOLDINGS, Estate.UPGRADE[id]], {"id": "estate", "act": "upgrade",
 				"what": id, "label": "upgrading the %s" % b.name}, "Upgraded %d of %d times so far." % [Estate.ups(e, id), Estate.UPGRADES_MOST]])
-	if String(e.get("haunted", "")) != "":
-		var shut: String = Estate.BUILDINGS[e.haunted].name
-		out.append(["Estate Management: lay the spirits in the %s to rest" % shut, {"id": "estate", "act": "spirits", "label": "laying the spirits to rest"},
-			"Something old is stirring in the %s, and nobody will work there until it's quiet again." % shut])
 	for id: String in Estate.P_ORDER:
 		var p: Dictionary = Estate.PROJECTS[id]
 		var officer := Run.officer_level(String(p.get("officer", "Steward")))

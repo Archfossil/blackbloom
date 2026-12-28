@@ -115,6 +115,7 @@ const WALLS := 4
 ## Season Events, a d8 at each month's turn (Adapted: a season's turn every month).
 const RAID_DC := 15
 const RAID_LOSS := 4                ## 1d4 Retainers
+const DELVE_TENSION := 30.0         ## under the Estate: what's below is stirring, not roused
 const RAID_BAND := 3                ## raiders on the land: this many and the Estate's tier
 const TAX_PER_TIER := 50
 const TAX_INFLUENCE := 2
