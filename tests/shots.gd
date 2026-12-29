@@ -49,6 +49,10 @@ func _ready() -> void:
 	me.global_position = foe.global_position + foe.forward() * 3.0
 	Input.action_press("lock_on")
 	pack.turn_hostile(me)
+	for goblin in pack.active_members():
+		goblin.data.minion = false  # not dropped by any solid blow, so a hit leaves one standing for the number shot
+		goblin.max_hp *= 3.0
+		goblin.hp = goblin.max_hp
 	var taken := 0
 	# A few frames after contact, for the spray, the recoil and the camera's kick (Feel).
 	var struck := [-1, 0]
@@ -56,8 +60,19 @@ func _ready() -> void:
 		if struck[0] < 0 and result != Fighter.Result.MISS and result != Fighter.Result.DODGED:
 			struck[0] = 4
 	Events.hit_resolved.connect(on_hit)
+	# Your number by the reticle: a hit on the one you're locked onto, still standing.
+	var numbered := [-1]
+	var on_damage := func(by: Node3D, victim: Node3D, _amount: float, _heavy: bool) -> void:
+		if numbered[0] == -1 and by == me and victim == me.target and (victim as Fighter).hp > 0.0:
+			numbered[0] = 6
+	Events.damage_dealt.connect(on_damage)
 	for i in 60 * 12:
 		await get_tree().physics_frame
+		if numbered[0] > 0:
+			numbered[0] -= 1
+			if numbered[0] == 0:
+				numbered[0] = -2
+				await shot("4_number")
 		if struck[0] > 0:
 			struck[0] -= 1
 			if struck[0] == 0 and struck[1] < 4:
@@ -72,14 +87,14 @@ func _ready() -> void:
 			taken += 1
 			await shot("4_fight%d" % taken)
 	Events.hit_resolved.disconnect(on_hit)
+	Events.damage_dealt.disconnect(on_damage)
 	Input.action_release("lock_on")
 	await shot("5_after_fight")
 	print("fight survived, phase ", level.phase)
 	level.leave()
 	await wait(0.5)
 	await shot("6_chart_after")
-	main.pause()
-	get_tree().quit()
+	get_tree().quit()  # no pause here: the game only pauses in a level
 
 ## A real controller event, through the real bindings.
 func pad(button: JoyButton) -> void:

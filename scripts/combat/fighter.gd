@@ -227,6 +227,7 @@ var _buffer := ""
 var _buffer_time := 0.0
 var _buffer_index := 0
 var _chain := 0
+var _plain_blow := -1.0  ## a blow's own damage, when a rule has it drop the foe outright: for the number shown
 var _step_distance := 0.0
 var wish_dir := Vector3.ZERO     ## where they meant to go this tick, before anything stopped them
 var _fall_top := NAN            ## the highest point of the fall now under way
@@ -1035,6 +1036,7 @@ func _clangs_on_wall(swing: Attack) -> bool:
 
 
 func receive_attack(source: Fighter, swing: Attack) -> Result:
+	_plain_blow = -1.0
 	if not is_up():
 		return Result.MISS
 	var true_strike := Domains.true_strike(source, self, swing)  # Guided Strike: past every defence
@@ -1094,6 +1096,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	var damage := swing.damage * part
 	if caught_unaware:
 		if swing.ambush and not data.get("elite", false):
+			_plain_blow = damage  # the number shown is the blow's, not the kill's
 			damage = max_hp * 5.0
 		else:
 			damage *= 4.0 if swing.ambush else AMBUSH_MULT
@@ -1292,6 +1295,7 @@ func _can_block(source: Fighter, swing: Attack, matches: bool) -> bool:
 ## type: one of the fourteen damage types. Vulnerable doubles it, resistant halves it.
 func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 	if not is_up() or Wings.aloft(self):
+		_plain_blow = -1.0
 		return  # a griffon circling high is out of everyone's reach
 	if source and not _in_swing and amount > 0.0 and source.has_effect("reagent_lit"):
 		Alchemy.empowers(source, self)  # a spell's damage, with a Reagent lit
@@ -1320,7 +1324,11 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 		if hp + temp_hp - amount <= 0.0:
 			amount = Followers.devoted(self, amount)  # a Devoted Follower takes it instead
 	if source and amount > 0.0:
-		Events.damage_dealt.emit(source, self, amount, source.attack != null and source.attack.heavy)
+		# A blow that drops a minion or an unaware foe outright counts as all its health; the number
+		# shown is still the blow's own, through the same armour.
+		var shown := _plain_blow * amount / (max_hp * 5.0) if _plain_blow >= 0.0 else amount
+		Events.damage_dealt.emit(source, self, shown, source.attack != null and source.attack.heavy)
+	_plain_blow = -1.0
 	if temp_hp > 0.0:
 		var soaked := minf(temp_hp, amount)
 		temp_hp -= soaked
@@ -1379,6 +1387,8 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 ## Damage past the body's armour, resistances, spells and wards.
 func _soaked(amount: float, source: Fighter, type: String) -> float:
 	if source and amount >= MINION_HURT and data.get("minion", false):
+		if _plain_blow < 0.0:
+			_plain_blow = amount  # the number shown is the blow's, not the kill's
 		amount = max_hp * 5.0
 	var armour := maxf(float(data.get("armor", 0.0)) - armor_lost + Spells.armour_bonus(self) + RangerPaths.pinned(self, source) + MonsterMoves.shield_wall(self) + Heritage.armour(self) - Mounts.armour_lost(self), 0.0)
 	amount *= hurt_mult * (1.0 - armour) * (1.0 + strain() * STRAIN_COST) * Heritage.shelled(self)
