@@ -2,14 +2,18 @@ class_name Roster
 ## The characters you've made, kept between sessions and between runs. Newest first.
 ## Death is for good: a hero who dies and isn't raised, or is lost in the dark, leaves the roster.
 
-const PATH := "user://characters.json"
+const FILE := "characters.json"  ## in the save slot being played (Saves)
+
+
+static func path() -> String:
+	return Saves.file(FILE)
 
 
 static func all() -> Array[CharacterSheet]:
 	var out: Array[CharacterSheet] = []
-	if not FileAccess.file_exists(PATH):
+	if not FileAccess.file_exists(path()):
 		return out
-	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(path()))
 	var named := false
 	if saved is Array:
 		for entry: Variant in saved:
@@ -67,7 +71,7 @@ static func has(id: String) -> bool:
 
 static func _save(sheets: Array[CharacterSheet]) -> void:
 	var entries: Array = sheets.map(func(s: CharacterSheet) -> Dictionary: return s.to_dict())
-	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	var file := FileAccess.open(path(), FileAccess.WRITE)
 	if file == null:
 		push_error("Can't save characters: %s" % error_string(FileAccess.get_open_error()))
 		return

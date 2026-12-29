@@ -30,6 +30,7 @@ const HOW_TO_PLAY: Array[String] = [
 	"In the dungeon | Light is everything: no light, no warning of traps, and Dread creeps in. Every fight, noise and wasted hour raises Tension, and with it what comes for you. Rest where it's safe, and your crew holds that ground behind you.",
 	"Falling | A fallen hero can crawl, be carried, or be raised by the healer in town. Left behind, or still dead when the run ends, they're gone for good.",
 	"Coming home | Report to the client and get paid, sell what you found, and train. Your heroes, their Influence and Standing, your Estate and your Line carry on to the next run. Coin doesn't.",
+	"Saving | Each party has a save of its own. The trip is saved at every rest and at the end of every Term: Load Game picks it up there. Delete Saves is in Load Game.",
 	"Controls are on their own page. Every menu: up and down to choose, Enter or A to take it, Esc or B to go back.",
 ]
 ## Said the first time this machine's players come to a town.
@@ -56,7 +57,7 @@ var _seating: PlayersScreen
 var _shrine_menu: MenuScreen
 var _kneeling: Fighter
 var _contract := ""
-var _to_board := false  ## the run began from the title's "Work from the board": open the board on arrival
+var _to_board := false  ## open the board on arrival (take_contract's board, for the town screenshots)
 ## Heroes the players have chosen so far, in seat order.
 var _chosen: Array[CharacterSheet] = []
 ## How many heroes go down: the players' own, and companions to make up the rest. 1 is solo.
@@ -120,34 +121,87 @@ func _process(_delta: float) -> void:
 
 func show_title() -> void:
 	_in_run = false
+	_in_lobby = false
 	_clear()
 	Sfx.ambience("")
 	_mouse(false)
+	Saves.migrate()  # the one save from before slots becomes the first slot
 	var lines: Array[String] = ["Something is flowering under the old road."]
 	if Net.is_host():
 		lines.append("Hosting online, port %d: %d guest machine%s, %d player%s." % [Net.PORT, Net.guests.size(), "" if Net.guests.size() == 1 else "s",
 			Controls.remote_seats().size(), "" if Controls.remote_seats().size() == 1 else "s"])
+	var saved := Saves.slots().size()
 	_ui.add_child(MenuScreen.create("The Black Bloom", lines, [
-		["The Harrow Barrow", take_contract.bind("barrow")],
-		["Fernhollow", take_contract.bind("fernhollow")],
-		["The Silver City", take_contract.bind("workings")],
-		["Work from the board", _board_towns, "Start in a town of your choosing and pick from its contract board: jobs from Easy to Extreme, made fresh each run."],
-		["The endless dungeon", take_contract.bind("")],
+		["New Party", _ask_way.bind(false), "A new party, with its own heroes, household and Estate, kept in a save of its own."],
+		["Load Game", _ask_way.bind(true), ("%d saved part%s. Pick up a trip where you last rested, or set out again with heroes you've made." % [saved, "y" if saved == 1 else "ies"])
+			if saved > 0 else "Nothing saved yet. A party's trip is saved at every rest and at the end of every Term."],
+		["Settings", show_settings, "Controls, graphics and sound."],
 		["How to play", func() -> void:
 			_clear()
 			_ui.add_child(MenuScreen.create("How to play", HOW_TO_PLAY, [["Back", show_title]], show_title))],
-		["Players: %d" % Controls.local_seats().size(), show_players],
-		["Online", show_online],
-		["Controls", show_controls],
-		["Graphics: %s" % Graphics.label(), _choose_graphics.bind(show_title), "How the world is lit and graded.\n\n" + Graphics.TEXT[Graphics.current()]],
-		["Sound", _choose_sound.bind(show_title, 0), SOUND_TEXT],
 		["Quit", get_tree().quit],
 	]))
 
 
-# --- Online ---
+func show_settings() -> void:
+	_clear()
+	_ui.add_child(MenuScreen.create("Settings", [] as Array[String], [
+		["Controls", show_controls],
+		["Graphics: %s" % Graphics.label(), _choose_graphics.bind(show_settings), "How the world is lit and graded.\n\n" + Graphics.TEXT[Graphics.current()]],
+		["Sound", _choose_sound.bind(show_settings, 0), SOUND_TEXT],
+		["Back", show_title],
+	], show_title))
+
+
+# --- New Party and Load Game: offline or online, the party table, the starting area ---
+
+var _loading := false          ## Load Game's way through, not New Party's
+var _in_lobby := false         ## the host's page while guests join
+var _fresh_slot := ""          ## a New Party's slot, until the party sets out: gone again if it backs out empty
+## The party table: one place a hero, {kind: "player", "guest" or "ai", sheet: CharacterSheet or null, ready: a ready-made companion}.
+var _places: Array[Dictionary] = []
+## Companions chosen on the party table, after the players' own heroes. begin_with() takes them.
+var _ai_picks: Array[CharacterSheet] = []
+
+
+## Offline or online, for a New Party or a Load Game.
+func _ask_way(loading: bool) -> void:
+	_loading = loading
+	_in_lobby = false
+	_clear()
+	var lines: Array[String] = ["Offline plays on this machine: alone, or sharing the screen with up to three more.",
+		"Online, one machine hosts and friends on others join it."]
+	_ui.add_child(MenuScreen.create("Load Game" if loading else "New Party", lines, [
+		["Offline", _offline],
+		["Online", show_online],
+		["Back", _back_to_title],
+	], _back_to_title))
+
+
+func _back_to_title() -> void:
+	_drop_fresh_slot()
+	show_title()
+
+
+## Offline: who plays at this screen, then on.
+func _offline() -> void:
+	if Net.is_host():
+		Net.leave()
+	_clear()
+	var screen := PlayersScreen.new()
+	screen.done.connect(_after_players)
+	_ui.add_child(screen)
+
+
+func _after_players() -> void:
+	if _loading:
+		_load_list()
+	else:
+		_new_party()
+
 
 func show_online() -> void:
+	_in_lobby = false
 	_clear()
 	var lines: Array[String] = [
 		"The host runs the game. Everyone else joins with the host's address, on port %d: the host forwards that port on their router." % Net.PORT,
@@ -155,20 +209,13 @@ func show_online() -> void:
 	]
 	var entries: Array = []
 	if Net.is_host():
-		lines.append("")
-		lines.append("Hosting: %d guest machine%s connected." % [Net.guests.size(), "" if Net.guests.size() == 1 else "s"])
-		var here := Net.local_addresses()
-		lines.append("On your home network, guests join at %s. Over the internet they need your public address (your router shows it), and port %d forwarded to this machine." % [
-			" or ".join(here) if not here.is_empty() else "this machine's address", Net.PORT])
-		lines.append("Build %d: every guest needs the same one." % Net.build())
-		entries.append(["Stop hosting", func() -> void:
-			Net.leave()
-			show_online()])
+		entries.append(["Back to the lobby", _lobby])
 	else:
-		entries.append(["Host a game", _host_game])
-		entries.append(["Join a game", show_join])
-	entries.append(["Back", show_title])
-	_ui.add_child(MenuScreen.create("Online", lines, entries, show_title))
+		entries.append(["Host a game", _host_game, "Your machine runs the game. Friends join you, then you choose the party and where it starts."])
+		entries.append(["Join a game", _join_for_party, "Join a friend's game. Your heroes are kept on this machine: %s." % (
+			"choose which saved party's heroes you bring" if _loading else "the ones you make go in a new save")])
+	entries.append(["Back", _ask_way.bind(_loading)])
+	_ui.add_child(MenuScreen.create("Load Game: online" if _loading else "New Party: online", lines, entries, _ask_way.bind(_loading)))
 
 
 func _host_game() -> void:
@@ -178,7 +225,343 @@ func _host_game() -> void:
 		_ui.add_child(MenuScreen.create("Online", ["Couldn't host on port %d. Is another game already using it?" % Net.PORT] as Array[String],
 			[["Back", show_online]], show_online))
 		return
-	show_title()
+	_lobby()
+
+
+## The host waits for guests here; they can join until the party sets out.
+func _lobby() -> void:
+	_clear()
+	_in_lobby = true
+	var lines: Array[String] = ["Hosting: %d guest machine%s, %d player%s." % [Net.guests.size(), "" if Net.guests.size() == 1 else "s",
+		Controls.remote_seats().size(), "" if Controls.remote_seats().size() == 1 else "s"]]
+	var here := Net.local_addresses()
+	lines.append("On your home network, guests join at %s. Over the internet they need your public address (your router shows it), and port %d forwarded to this machine." % [
+		" or ".join(here) if not here.is_empty() else "this machine's address", Net.PORT])
+	lines.append("Build %d: every guest needs the same one." % Net.build())
+	var entries: Array = [
+		["Players at this screen: %d" % Controls.local_seats().size(), func() -> void:
+			_in_lobby = false
+			_clear()
+			var screen := PlayersScreen.new()
+			screen.done.connect(_lobby)
+			_ui.add_child(screen)],
+		["Continue", func() -> void:
+			_in_lobby = false
+			_after_players(), "On to %s. Guests who join later can still take a place until the party sets out." % ("your saves" if _loading else "the party")],
+		["Stop hosting", func() -> void:
+			Net.leave()
+			show_online()],
+	]
+	_ui.add_child(MenuScreen.create("Hosting", lines, entries, func() -> void:
+		Net.leave()
+		show_online()))
+
+
+func _join_for_party() -> void:
+	if _loading:
+		_load_list(true)
+		return
+	_fresh_slot = Saves.new_slot("A party online")
+	show_join()
+
+
+# --- The saves ---
+
+## Load Game's list: every saved party, the latest first, and Delete Saves.
+func _load_list(then_join := false) -> void:
+	_clear()
+	var entries: Array = []
+	for m: Dictionary in Saves.slots():
+		entries.append([String(m.name), _open_slot.bind(String(m.id), then_join), _slot_text(m)])
+	var lines: Array[String] = ["Which party?" if not entries.is_empty() else "Nothing saved yet. A party's trip is saved at every rest and at the end of every Term."]
+	if not entries.is_empty():
+		entries.append(["Delete Saves", _delete_saves.bind(then_join), "Remove a saved party for good: its heroes, household, Estate and any trip in progress."])
+	entries.append(["Back", _ask_way.bind(true)])
+	_ui.add_child(MenuScreen.create("Load Game", lines, entries, _ask_way.bind(true)))
+
+
+func _slot_text(m: Dictionary) -> String:
+	var heroes: Array = m.get("heroes", [])
+	var who := ", ".join(heroes.map(func(h: Array) -> String: return "%s (level %d %s)" % [h[0], int(h[2]), h[1]])) if not heroes.is_empty() else "No heroes yet"
+	var when := Time.get_datetime_string_from_unix_time(int(m.get("played", 0)), true).left(16)
+	return "[color=#d8b65a]%s[/color]\n%s\n%s\nLast played %s." % [m.name, who, ("On a trip: " + String(m.where)) if m.get("trip", false) else String(m.get("where", "Between trips")), when]
+
+
+func _open_slot(id: String, then_join := false) -> void:
+	Saves.use(id)
+	_fresh_slot = ""
+	if then_join:
+		show_join()
+	elif Saves.has_run():
+		_continue_trip()
+	else:
+		_new_places()
+		_party_table()
+
+
+func _delete_saves(then_join := false) -> void:
+	_clear()
+	var entries: Array = []
+	for m: Dictionary in Saves.slots():
+		entries.append([String(m.name), _confirm_delete_save.bind(m, then_join), _slot_text(m)])
+	entries.append(["Back", _load_list.bind(then_join)])
+	_ui.add_child(MenuScreen.create("Delete Saves", ["Which party goes? A deleted save is gone for good."] as Array[String], entries, _load_list.bind(then_join)))
+
+
+func _confirm_delete_save(m: Dictionary, then_join: bool) -> void:
+	_clear()
+	var back := _delete_saves.bind(then_join)
+	_ui.add_child(MenuScreen.create("Delete %s?" % m.name, [_slot_text(m).get_slice("\n", 1), "Its heroes, household, Estate and any trip in progress go. This can't be undone."] as Array[String], [
+		["Keep it", back],
+		["Delete it for good", func() -> void:
+			Saves.delete_slot(String(m.id))
+			if Saves.slots().is_empty():
+				_load_list(then_join)
+			else:
+				_delete_saves(then_join)],
+	], back))
+
+
+## A New Party: a slot of its own, kept only if the party sets out (or someone is made for it).
+func _new_party() -> void:
+	_drop_fresh_slot()
+	_fresh_slot = Saves.new_slot("A new party")
+	_new_places()
+	_party_table()
+
+
+func _drop_fresh_slot() -> void:
+	if _fresh_slot and Saves.slot == _fresh_slot and Roster.all().is_empty() and not Saves.has_run():
+		Saves.delete_slot(_fresh_slot)
+	_fresh_slot = ""
+
+
+# --- The party table ---
+
+func _new_places() -> void:
+	_places.clear()
+	_ai_picks.clear()
+	for i in mini(Controls.local_seats().size(), HeroKits.PARTY_SIZE):
+		_places.append({"kind": "player", "sheet": null, "ready": false})
+	for i in mini(Controls.remote_seats().size(), HeroKits.PARTY_SIZE - _places.size()):
+		_places.append({"kind": "guest", "sheet": null, "ready": false})
+	while _places.size() < HeroKits.PARTY_SIZE:
+		_places.append({"kind": "ai", "sheet": null, "ready": false})
+
+
+func _place_name(sheet: CharacterSheet) -> String:
+	return "%s, level %d %s" % [sheet.name, sheet.level, sheet.job]
+
+
+func _taken() -> Array:
+	return _places.filter(func(p: Dictionary) -> bool: return p.sheet != null).map(func(p: Dictionary) -> String: return (p.sheet as CharacterSheet).name)
+
+
+func _party_table(note := "") -> void:
+	_clear()
+	Controls.hand_menus_to(Controls.seats[0].device)
+	var lines: Array[String] = ["Up to four go down. Each player makes or picks their own hero; the other places are companions, played by the AI. An empty place goes unfilled."]
+	if note:
+		lines.append(note)
+	var entries: Array = []
+	for i in _places.size():
+		var p: Dictionary = _places[i]
+		match String(p.kind):
+			"player":
+				entries.append(["Player %d: %s" % [i + 1, _place_name(p.sheet) if p.sheet else "choose a hero"], _choose_place.bind(i),
+					"Player %d's own hero: made in the creator, one you've made before, an heir, or a ready-made one. Chosen on their own controller." % (i + 1)])
+			"guest":
+				entries.append(["Player %d (online): chooses on their own screen" % (i + 1), Callable()])
+			_:
+				entries.append(["Companion: %s" % (_place_name(p.sheet) if p.sheet else "empty place"), _choose_companion.bind(i),
+					"A companion, played by the AI. Pick one of ours, one of your own heroes, or make one."])
+	if _places.any(func(p: Dictionary) -> bool: return p.kind == "ai" and p.sheet == null):
+		entries.append(["Fill with our companions", _fill_places, "Every empty place gets one of our companions, the callings the party lacks first, at the party's level."])
+	entries.append(["Set out", _party_sets_out, "Choose where the party starts."])
+	entries.append(["Back", func() -> void:
+		_drop_fresh_slot()
+		_ask_way(_loading)])
+	_ui.add_child(MenuScreen.create("Load Game: the party" if _loading else "New Party", lines, entries, func() -> void:
+		_drop_fresh_slot()
+		_ask_way(_loading)))
+
+
+## A player's own place: chosen on their own controller.
+func _choose_place(i: int) -> void:
+	_clear()
+	var seats := Controls.local_seats()
+	Controls.hand_menus_to(seats[mini(i, seats.size() - 1)].device)
+	var taken := _taken()
+	var back := _party_table.bind("")
+	var put := func(sheet: CharacterSheet, ready := false) -> void:
+		_places[i].sheet = sheet
+		_places[i].ready = ready
+		_party_table()
+	var entries: Array = [["Create a character", func() -> void:
+		_clear()
+		var creator := CreatorScreen.open(_choose_place.bind(i))
+		creator.created.connect(func(sheet: CharacterSheet) -> void:
+			Roster.add(sheet)
+			put.call(sheet))
+		_ui.add_child(creator)]]
+	for heir: Dictionary in Legacy.heirs():
+		entries.append(["Take up %s's place: %s, level %d" % [heir.from, heir.name, heir.level], _raise_heir.bind(heir, func(sheet: CharacterSheet) -> void: put.call(sheet)),
+			"%s's Scion, of %s. Made in the creator, with the Experience for level %d and the first training to it free, half %s's Influence in each town, and their share of the Holdings." % [
+				heir.from, heir.line, heir.level, heir.from]])
+	for sheet: CharacterSheet in Roster.all():
+		if not sheet.name in taken:
+			entries.append([_place_name(sheet), put.bind(sheet)])
+	for sheet: CharacterSheet in HeroKits.companions():
+		if not sheet.name in taken:
+			entries.append(["%s, %s (ready-made)" % [sheet.name, sheet.job], put.bind(sheet, true)])
+	_offer_delete(entries, _choose_place.bind(i), taken)
+	entries.append(["Back", back])
+	var lines: Array[String] = []
+	if Controls.sharing():
+		lines.append("%s chooses." % PlayersScreen.device_name(seats[mini(i, seats.size() - 1)].device))
+	_ui.add_child(MenuScreen.create("Player %d: who are you?" % (i + 1), lines, entries, back))
+
+
+## A companion's place: one of ours, one of your own heroes, one made now, or nobody.
+func _choose_companion(i: int) -> void:
+	_clear()
+	var taken := _taken()
+	var back := _party_table.bind("")
+	var put := func(sheet: CharacterSheet, ready := false) -> void:
+		_places[i].sheet = sheet
+		_places[i].ready = ready
+		_party_table()
+	var entries: Array = []
+	for sheet: CharacterSheet in HeroKits.companions():
+		if not sheet.name in taken:
+			entries.append(["%s, %s" % [sheet.name, sheet.job], put.bind(sheet, true), "One of our companions. They keep pace with the party's level."])
+	for sheet: CharacterSheet in Roster.all():
+		if not sheet.name in taken:
+			entries.append([_place_name(sheet) + " (yours)", put.bind(sheet), "One of your own heroes, played by the AI this trip."])
+	entries.append(["Create a companion", func() -> void:
+		_clear()
+		var creator := CreatorScreen.open(_choose_companion.bind(i))
+		creator.created.connect(func(sheet: CharacterSheet) -> void:
+			Roster.add(sheet)  # kept with this party's heroes, for later trips
+			put.call(sheet))
+		_ui.add_child(creator), "Make them in the creator. They're kept with this party's heroes."])
+	entries.append(["Leave the place empty", put.bind(null)])
+	entries.append(["Back", back])
+	_ui.add_child(MenuScreen.create("A companion", [] as Array[String], entries, back))
+
+
+## Every empty companion's place filled, the callings the party lacks first.
+func _fill_places() -> void:
+	var have: Array[CharacterSheet] = []
+	for p in _places:
+		if p.sheet:
+			have.append(p.sheet)
+	var empty := _places.filter(func(p: Dictionary) -> bool: return p.kind == "ai" and p.sheet == null)
+	var guests := _places.filter(func(p: Dictionary) -> bool: return p.kind == "guest").size()
+	var filled := HeroKits.fill_party_with(have, mini(have.size() + empty.size(), HeroKits.PARTY_SIZE - guests))
+	for k in mini(empty.size(), filled.size() - have.size()):
+		empty[k].sheet = filled[have.size() + k]
+		empty[k].ready = true
+	_party_table()
+
+
+func _party_sets_out() -> void:
+	if _places.any(func(p: Dictionary) -> bool: return p.kind == "player" and p.sheet == null):
+		_party_table("Every player needs a hero first.")
+		return
+	_starting_area()
+
+
+## Where the party starts: a town, with its own job at the inn and the board in the square.
+func _starting_area() -> void:
+	_clear()
+	var entries: Array = []
+	for key: String in Run.CONTRACTS:
+		if Run.has_town(key):
+			var c: Dictionary = Run.CONTRACTS[key]
+			var region := String(Board.REGION_NAME[Board.REGION.get(key, "crypt")])
+			entries.append([String(c.town), _start_at.bind(key), "[color=#d8b65a]%s[/color]\n%s.\n\nThe local job: %s. Every town also has a contract board, made fresh each run." % [
+				c.town, region.left(1).to_upper() + region.substr(1), c.name]])
+	entries.append(["The endless dungeon (practice)", _start_at.bind(""), "Straight down, no town and no road: deeper and deeper until you leave. Nothing is saved."])
+	entries.append(["Back", _party_table.bind("")])
+	_ui.add_child(MenuScreen.create("Where do you start?", [] as Array[String], entries, _party_table.bind("")))
+
+
+func _start_at(key: String) -> void:
+	_contract = key
+	_to_board = false
+	_chosen.clear()
+	_ai_picks.clear()
+	var levels := 0
+	var players := 0
+	for p in _places:
+		if p.kind == "player":
+			_chosen.append(p.sheet)
+			levels += (p.sheet as CharacterSheet).level
+			players += 1
+	for p in _places:
+		if p.kind == "ai" and p.sheet:
+			var sheet: CharacterSheet = p.sheet
+			if p.ready:
+				sheet.at_level(levels / maxi(players, 1))  # our companions keep pace
+			_ai_picks.append(sheet)
+	_party_size = players + _places.filter(func(p: Dictionary) -> bool: return p.kind == "guest").size() + _ai_picks.size()
+	if _fresh_slot:
+		Saves.rename("%s's party" % _chosen[0].name)
+		_fresh_slot = ""
+	Controls.hand_menus_to(Controls.seats[0].device)
+	_ask_guests(0)
+
+
+## Load Game, with a trip saved: back where the party last rested.
+func _continue_trip() -> void:
+	var where := Saves.load_run()
+	_in_run = true
+	_contract = Run.contract
+	_party_size = Run.party.size()
+	_ai_picks.clear()
+	match where:
+		"town":
+			_dice = Journey.new()
+			_dice.rng.seed = hash([Run.seed_value, "town", Run.contract, Run.watch])
+			enter_town()
+		"estate":
+			enter_estate("Back at the Estate")
+		"road":
+			_next_leg()
+		_:
+			show_map()
+
+
+## The trip saved where it stands (the host's, and only in a town's run: the endless dungeon isn't saved).
+func _autosave(where: String) -> void:
+	_save_due = ""
+	if Net.is_guest() or Run.contract.is_empty():
+		return
+	Saves.save_run(where)
+	Saves.note(_party_list(), _where_words(where))
+
+
+## Who's in the party, for the Load Game list: [[name, calling, level]].
+func _party_list() -> Array:
+	return Run.party.map(func(m: Dictionary) -> Array:
+		var sheet: Dictionary = m.data.get("sheet", {})
+		return [String(m.data.name), String(sheet.get("job", "")), int(sheet.get("level", 1))])
+
+
+## A rest inside a level is saved once the party steps away from the fire, when the level hands its heroes back.
+var _save_due := ""
+
+
+func _where_words(where: String) -> String:
+	match where:
+		"town":
+			return "in %s" % _job("town")
+		"estate":
+			return "at the Estate"
+		"road":
+			return "on the road to %s" % (_road_end(Run.journey) if Run.journey and Run.journey.to else _job("place"))
+	return "in %s, depth %d" % [_job("place"), Run.depth]
 
 
 func show_join() -> void:
@@ -326,6 +709,9 @@ func _on_guests_changed() -> void:
 	if _asking >= 0:
 		_ask_guests(_asking)  # whoever is in that place now
 		return
+	if _in_lobby:
+		_lobby()  # the count of guests, as it is now
+		return
 	if _level and _level.ready_to_play and not _level.mirror:
 		_level.reseat()
 		_fit_split()
@@ -377,9 +763,6 @@ func _choose_for() -> void:
 		entries.append(["%s, %s" % [sheet.name, sheet.job], _picked.bind(sheet)])
 	entries.append(["Random", func() -> void: _picked(choices.pick_random())])
 	_offer_delete(entries, _choose_for, taken)
-	if i == 0 and FileAccess.file_exists(Household.PATH):
-		entries.append(["Start a new household", _new_household,
-			"Start over: the Estate, Holdings, your own wagon, Followers, Lines, Heirlooms and heirs waiting are cleared. You choose whether your heroes go too."])
 	if i == 0:
 		var least := maxi(Controls.local_seats().size() + Controls.remote_seats().size(), 1)
 		_party_size = clampi(_party_size, least, HeroKits.PARTY_SIZE)
@@ -521,21 +904,6 @@ func _delete_menu(back: Callable, taken: Array) -> void:
 	_ui.add_child(MenuScreen.create("Delete a character", ["Who goes? A deleted character is gone for good."] as Array[String], entries, back))
 
 
-## Starting over, for a new playtest or a new family. Nothing is cleared without a second press.
-func _new_household() -> void:
-	_clear()
-	var wipe := func(heroes: bool) -> void:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(Household.PATH))
-		if heroes:
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(Roster.PATH))
-		choose_hero()
-	var entries: Array = [["Keep everything", _choose_for],
-		["Clear the household, keep my heroes", wipe.bind(false)],
-		["Clear the household and every hero", wipe.bind(true)]]
-	_ui.add_child(MenuScreen.create("Start a new household?", ["The Estate, Holdings, your own wagon, Followers, Lines, Heirlooms and heirs waiting all go. This can't be undone."] as Array[String],
-		entries, _choose_for))
-
-
 func _confirm_delete(sheet: CharacterSheet, back: Callable, taken: Array) -> void:
 	_clear()
 	var again := _delete_menu.bind(back, taken)
@@ -546,15 +914,18 @@ func _confirm_delete(sheet: CharacterSheet, back: Callable, taken: Array) -> voi
 
 
 ## A Scion takes up a fallen or retired hero's place: made in the creator, named already.
-func _raise_heir(heir: Dictionary) -> void:
+func _raise_heir(heir: Dictionary, done := Callable()) -> void:
 	_clear()
-	var creator := CreatorScreen.open(_choose_for)
+	var creator := CreatorScreen.open(_choose_for if not done.is_valid() else _party_table.bind(""))
 	creator.heading = "%s, heir to %s" % [heir.name, heir.from]
 	creator.sheet.name = String(heir.name)
 	creator.created.connect(func(sheet: CharacterSheet) -> void:
 		Legacy.raise_heir(sheet, heir)
 		Roster.add(sheet)
-		_picked(sheet))
+		if done.is_valid():
+			done.call(sheet)
+		else:
+			_picked(sheet))
 	_ui.add_child(creator)
 
 
@@ -574,6 +945,8 @@ func begin_with(lead: CharacterSheet, forced_seed := 0, in_town := true) -> void
 	if _chosen.size() > 1 and _chosen[0] == lead:
 		chosen = _chosen.duplicate()
 	_chosen.clear()
+	chosen.append_array(_ai_picks)  # the party table's companions, after the players' own heroes
+	_ai_picks.clear()
 	if in_town and Run.has_town(_contract):
 		Run.start_party(HeroKits.fill_party_with(chosen, _party_size), forced_seed, _contract, true)
 		_start_in_town()
@@ -599,6 +972,8 @@ func begin(hero: String, forced_seed := 0, partner := "") -> void:
 
 func show_map() -> void:
 	_clear()
+	if _save_due:
+		_autosave("dungeon")
 	Sfx.ambience("")
 	_mouse(false)
 	var chart := MapScreen.new()
@@ -1344,6 +1719,8 @@ func _choose_post(post: String) -> void:
 
 ## Between legs: the road chart, the road so far, and what's next.
 func _next_leg() -> void:
+	if _save_due:
+		_autosave("road")
 	var j := Run.journey
 	if j.lost > 0:
 		_deeper(["You break camp no wiser than you made it. The trees all look the same in the morning."] as Array[String])
@@ -3057,6 +3434,7 @@ func _after_the_night() -> void:
 	lines.append_array(Rituals.study(Run.party))  # a Ritualist's book, mastered
 	lines.append_array(Ammo.fletch_party(Run.party))  # arrows whittled by the fire
 	j.rest()
+	_save_due = "road"  # written once the party is back on the road chart
 	lines.append("Dawn. Profile %d. %d Camp Supplies left." % [j.profile, j.supplies])
 	var entries: Array = [["Go on", func() -> void: pass], ["Stay another 8 hours (%d Camp Supplies, Profile -1)" % j.needed(j.eats()), _linger]]
 	if _hermitage_rest and _any_talents():
@@ -7525,6 +7903,7 @@ func _term_passes() -> void:
 			func() -> void: _crime(crime[0], crime[1]))
 		return
 	var back := enter_estate if _at_home() else enter_town
+	_autosave("estate" if _at_home() else "town")  # every Term's end, its Lifestyles done
 	_ask("A Term %s" % _term_place(), lines, [["Spend another Term", _terms.bind("")], ["Go on", func() -> void: back.call_deferred()]],
 		func() -> void: back.call())
 
@@ -8646,6 +9025,7 @@ func _map_rest() -> void:
 	if held.is_empty():
 		Run.rest()
 		Sfx.play("learn")
+		_autosave("dungeon")
 		return
 	var lines := _checkpoint_lines(held, str(node.name))
 	var which := Run.crew.draw(NodeLevel.PATROLS, Tension.tier())
@@ -8680,6 +9060,7 @@ func _rest_at_checkpoint(lines: Array[String]) -> void:
 	lines.append_array(Run.crew.rested())
 	_sent_out = 0
 	_rest_lines = lines
+	_autosave("dungeon")
 	_rest_report()
 
 
@@ -8722,6 +9103,7 @@ func _packmaster(back: Callable) -> void:
 
 
 func _on_camped() -> void:
+	_save_due = "road" if _level is JourneyLevel else "dungeon"  # written once the party steps away from the fire
 	var entries: Array = []
 	if _level and not _level.checkpoint.is_empty():
 		entries.append_array(_packmaster_entries(_on_camped))
@@ -9614,6 +9996,10 @@ func _leave_for_good(note := "") -> void:
 
 func _end(heading: String, lines: Array[String]) -> void:
 	Run.settle_roster()
+	_save_due = ""
+	if not Net.is_guest():
+		Saves.clear_run()  # the trip is over: Load Game sets out again
+		Saves.note(_party_list(), "Between trips")
 	lines.append_array(Run.legacy_news())
 	_clear()
 	_mouse(false)

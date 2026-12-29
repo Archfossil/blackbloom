@@ -7,12 +7,12 @@ Thank you for playing. This is an early build: the art is plain shapes and the s
 - **The build:** `BlackBloom.exe`. If it crashes or something breaks, run `BlackBloom.console.exe` instead and keep the text in its window.
 - **Controls:** a controller is best (Xbox layout). Keyboard and mouse work too. Title screen > Controls lists everything; **How to play** gives the game in a page.
 - **Online:** see PLAYING_ONLINE.md.
-- **Starting over:** on the hero list, **Start a new household** clears the Estate, Followers and Lines, and can clear your heroes too.
+- **Saves:** each party has a save of its own. **New Party** starts one; **Load Game** picks a trip up where you last rested (every rest and every Term's end is saved) and has **Delete Saves**.
 
 ## What to try
 
-1. **The Harrow Barrow** from the title screen: make a hero, agree terms with the client at the inn, buy light, take the road, clear the barrow, come back and get paid.
-2. **Fernhollow** and **the Silver City**: two more contracts, each with its own road and dungeon.
+1. **The Harrow Barrow:** New Party, make a hero, fill the party, start in Harrow's Ford, agree terms with the client at the inn, buy light, take the road, clear the barrow, come back and get paid.
+2. **Thornwick** and **the Silver City**, the other starting areas, each with its own job, road and dungeon.
 3. **The contract board** in the town square: jobs graded by a die from d4 to d12 (banish, hunt, retrieve or survey), each with its own dungeon. Bigger dice pay more and go deeper.
 4. **Fighting with different weapons.** Damage varies a little from blow to blow, and each weapon has its own strong and weak directions: a mace chops hard from above and thrusts weakly, a spear the other way round. Your own hits show small numbers by your lock-on. Does the weapon you hold change how you fight?
 5. **The backpack's item cards:** rest the cursor on anything for its card. A weapon's card shows its damage each way, light and heavy. Do the numbers you see in a fight match it?
@@ -32,4 +32,4 @@ Thank you for playing. This is an early build: the art is plain shapes and the s
 
 ## Where your saves are
 
-`%APPDATA%\Godot\app_userdata\The Black Bloom\` (paste it into Explorer's address bar). `characters.json` holds your heroes and `household.json` your Estate and Lines. Delete them to start completely fresh.
+`%APPDATA%\Godot\app_userdata\The Black Bloom\` (paste it into Explorer's address bar). Each party's save is a folder under `saves`. Delete Saves in Load Game removes one for good.

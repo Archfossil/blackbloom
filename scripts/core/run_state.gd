@@ -5,7 +5,7 @@ enum Approach { CASE, BREACH, BACK_WAY }
 
 enum Light { DARK, LANTERN, TORCH }
 
-const LEXICON_PATH := "user://lexicon.json"
+const LEXICON_FILE := "lexicon.json"  ## in the save slot being played (Saves)
 const START_STANDING := {"goblin": 0.0, "bandit": -10.0, "orc": -100.0}
 
 ## A lantern is a poor light, but it hangs from a belt, lasts and can be hooded. A torch is far brighter,
@@ -300,7 +300,7 @@ func _begin(heroes: Array, forced_seed: int, p_contract := "", purse := -1) -> v
 		_sent_on(party.size() - 1)
 	lead = 0
 	marching.clear()
-	lexicon.load_from(LEXICON_PATH)
+	lexicon.load_from(Saves.file(LEXICON_FILE))
 	boons.clear()
 	omen = 0
 	reckoning = false
@@ -2472,4 +2472,4 @@ func nemesis_charges() -> Array[int]:
 
 
 func save_lexicon() -> void:
-	lexicon.save_to(LEXICON_PATH)
+	lexicon.save_to(Saves.file(LEXICON_FILE))

@@ -1,7 +1,9 @@
 extends Node
-## The playtest-ready screens: title, How to play, Online, a failed join and a new household; then on the
-## road, the wagon's prompt, a failed check's Luck and Omen questions, and their pause-menu setting.
-##   godot --audio-driver Dummy --path . res://tests/shots_ready.tscn -- <output folder>
+## The playtest-ready screens: the title, Settings, How to play, New Party offline and online, a failed
+## join, the party table and its menus, the starting area, Load Game and Delete Saves; then on the road,
+## the wagon's prompt, a failed check's Luck and Omen questions, and their pause-menu setting.
+##   godot --audio-driver Dummy --path . res://tests/shots_ready.tscn -- <output folder> [menus]
+## "menus" stops after the title's menus.
 var out := ""
 var main: Node
 
@@ -10,26 +12,64 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await wait(0.5)
-	await shot("1_title")
+	# Something to load: a party saved mid-trip, and another between trips.
+	Saves.new_slot("Tamsin Holt's party")
+	Saves.note([["Tamsin Holt", "Paladin", 3], ["Hrodna", "Cleric", 3], ["Mott", "Rogue", 3]], "in Thornwick")
+	FileAccess.open(Saves.file(Saves.RUN_FILE), FileAccess.WRITE).store_string("{}")
+	Saves.new_slot("Wren's party")
+	Saves.note([["Wren", "Ranger", 1]], "Between trips")
+	Saves.slot = ""
+	main.show_title()
+	await wait(0.3)
+	await shot("01_title")
+	main.show_settings()
+	await wait(0.3)
+	await shot("02_settings")
 	main._clear()
 	main._ui.add_child(MenuScreen.create("How to play", main.HOW_TO_PLAY, [["Back", main.show_title]], main.show_title))
 	await wait(0.3)
-	await shot("2_how_to_play")
+	await shot("03_how_to_play")
+	main._ask_way(false)
+	await wait(0.3)
+	await shot("04_new_party_way")
 	main.show_online()
 	await wait(0.3)
-	await shot("3_online")
+	await shot("05_online")
 	main._net_left(Net.unreachable())
 	await wait(0.3)
-	await shot("4_unreachable")
-	Household.save({})
-	main.choose_hero()
+	await shot("06_unreachable")
+	main._loading = false
+	main._new_party()
 	await wait(0.3)
-	await shot("5_choose_hero")
-	main._new_household()
+	await shot("07_party_table_empty")
+	main._choose_place(0)
 	await wait(0.3)
-	await shot("6_new_household")
+	await shot("08_choose_hero")
+	main._places[0].sheet = HeroKits.companions()[1]
+	main._choose_companion(1)
+	await wait(0.3)
+	await shot("09_choose_companion")
+	main._fill_places()
+	await wait(0.3)
+	await shot("10_party_table_full")
+	main._starting_area()
+	await wait(0.3)
+	await shot("11_starting_area")
+	main._drop_fresh_slot()
+	main._loading = true
+	main._load_list()
+	await wait(0.3)
+	await shot("12_load_game")
+	main._delete_saves()
+	await wait(0.3)
+	main._confirm_delete_save(Saves.slots()[0], false)
+	await wait(0.3)
+	await shot("13_delete_save")
 	main.queue_free()
 	await wait(0.3)
+	if "menus" in OS.get_cmdline_user_args():
+		get_tree().quit()
+		return
 	await _road()
 	get_tree().quit()
 

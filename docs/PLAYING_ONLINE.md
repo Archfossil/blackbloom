@@ -1,6 +1,6 @@
 # Playing online
 
-One machine **hosts**: it runs the game, and everyone else **joins** it by its address. Each machine can bring up to four players on one screen (Players on the title screen). Everyone plays every place: the dungeons, the road and the towns. The host's menus show on every screen; each player chooses their own hero and packs their own backpack.
+One machine **hosts**: it runs the game, and everyone else **joins** it by its address. Each machine can bring up to four players on one screen (chosen in the host's lobby). Everyone plays every place: the dungeons, the road and the towns. The host's menus show on every screen; each player chooses their own hero and packs their own backpack.
 
 ## Before you start
 
@@ -9,10 +9,10 @@ One machine **hosts**: it runs the game, and everyone else **joins** it by its a
 
 ## Hosting
 
-1. Title screen > **Online** > **Host a game**.
+1. Title screen > **New Party** (or **Load Game**) > **Online** > **Host a game**.
 2. The first time, Windows Firewall asks whether to let the game through. Allow it on private networks (and public ones too, if you're hosting over the internet).
-3. The Online screen now shows the addresses guests can use on your home network (192.168..., 10...). Tell your guests one of them.
-4. Choose a contract and your heroes as usual. Guests who have joined choose their own heroes on their own screens.
+3. The lobby now shows the addresses guests can use on your home network (192.168..., 10...). Tell your guests one of them.
+4. **Continue** from the lobby to the party table: choose your heroes and companions, then where to start. Guests who have joined choose their own heroes on their own screens when the party sets out.
 
 ### Over the internet
 
@@ -26,7 +26,7 @@ Try it on your home network first: if that works and the internet doesn't, it's 
 
 ## Joining
 
-1. Title screen > **Online** > **Join a game**.
+1. Title screen > **New Party** (or **Load Game**, to bring a saved party's heroes) > **Online** > **Join a game**.
 2. Type the host's address. Leave the port at 24565 unless the host changed it.
 3. Wait at the "Connecting" screen. When the host chooses a contract, you choose your hero.
 

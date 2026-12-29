@@ -41,7 +41,7 @@ const PARTS := {
 	"estate": ["_test_estate", "_test_estate_b"],
 	"land": ["_test_estate_land", "_test_blueprint", "_test_estate_defence", "_test_estate_raid", "_test_estate_delves"],
 	"legacy": ["_test_legacy", "_test_legacy_b"],
-	"ready": ["_test_playtest_ready"],
+	"ready": ["_test_playtest_ready", "_test_saves", "_test_party_table"],
 	"asked": ["_test_dice_asked"],
 	"board": ["_test_board", "_test_board_levels"],
 	"jobs": ["_test_board_kinds", "_test_hunt", "_test_retrieve", "_test_survey"],
@@ -91,12 +91,9 @@ var checks := 0
 
 func _ready() -> void:
 	Weapons.rolling = false  # blows land at their usual weight, so numbers come out the same every run
-	# Never touch the player's real save from a test.
-	var real_saves := {}
-	for path: String in [Run.LEXICON_PATH, Roster.PATH, Household.PATH]:
-		if FileAccess.file_exists(path):
-			real_saves[path] = FileAccess.get_file_as_string(path)
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	# Never touch the player's saves: each run of the suite keeps its own, and clears them after.
+	Saves.root = "user://test_saves/suite_%d" % OS.get_process_id()
+	Saves.slot = ""
 	var parts := OS.get_cmdline_user_args()
 	if parts.is_empty():
 		parts = PackedStringArray(PARTS.keys())
@@ -104,11 +101,7 @@ func _ready() -> void:
 		check(PARTS.has(part), "'%s' is a part of the suite" % part)
 		for test: String in PARTS.get(part, []):
 			await call(test)
-	for path: String in [Run.LEXICON_PATH, Roster.PATH, Household.PATH]:
-		if real_saves.has(path):
-			FileAccess.open(path, FileAccess.WRITE).store_string(real_saves[path])
-		else:
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	Saves.wipe_root()
 	print("\n%d checks, %d failed" % [checks, fails])
 	get_tree().quit(fails)
 
@@ -13328,6 +13321,159 @@ func _test_estate() -> void:
 
 
 ## Every button's text under a node.
+## Presses the newest menu's entry whose words begin with these.
+func _menu_press(main: Node, words: String) -> bool:
+	var screens: Array = main._ui.get_children().filter(func(n: Node) -> bool: return n is MenuScreen)
+	if screens.is_empty():
+		return false
+	for b: Array in (screens[-1] as MenuScreen).buttons:
+		if str(b[0]).begins_with(words) and (b[1] as Callable).is_valid():
+			(b[1] as Callable).call()
+			return true
+	return false
+
+
+func _test_saves() -> void:
+	section("Save slots, and a trip saved and picked up again")
+	Saves.slot = ""
+	var first := Saves.new_slot("First")
+	Roster.add(CharacterSheet.from_dict(HeroKits.companions()[0].to_dict()))
+	Saves.note([["Ada", "Fighter", 2]], "in Harrow's Ford")
+	var second := Saves.new_slot("Second")
+	check(Roster.all().is_empty(), "a new slot has its own heroes: none yet")
+	Saves.use(first)
+	check(Roster.all().size() == 1, "and the first keeps its own")
+	var listed := Saves.slots().map(func(m: Dictionary) -> String: return m.id)
+	check(listed.size() == 2 and first in listed and second in listed, "Load Game lists both")
+	Saves.delete_slot(second)
+	check(Saves.slots().size() == 1 and not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(Saves.folder(second))), "Delete Saves: gone, folder and all")
+	# The one save from before slots becomes a slot of its own.
+	var old := Saves.root + "/_old/"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(old))
+	FileAccess.open(old + "household.json", FileAccess.WRITE).store_string(JSON.stringify({"holdings": 2}))
+	Saves.migrate(old)
+	var moved: Array = Saves.slots().filter(func(m: Dictionary) -> bool: return m.name == "Your first party")
+	check(moved.size() == 1 and not FileAccess.file_exists(old + "household.json"), "an old save moves into its own slot, once")
+	Saves.use(moved[0].id)
+	check(int(Household.load_saved().get("holdings", 0)) == 2, "with its household")
+	# A trip: everything in Run and Tension comes back as it was.
+	Saves.use(first)
+	Run.start_party(HeroKits.fill_party(HeroKits.companions()[1]), 41, "fernhollow", true)
+	Run.coins = 77
+	Run.journey = Journey.out_to("fernhollow", Run.seed_value)
+	Run.journey.supplies = 13
+	Run.party[1].case.stow(Items.gear("Spatha"))
+	Run.party[2].hp = 5.0
+	Tension.value = 31.0
+	Run.map = DungeonMap.generate(41, 2)
+	Run.current_id = 3
+	var before := {}
+	for prop in Run.get_property_list():
+		if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not prop.name in Saves.SKIP:
+			before[prop.name] = Saves.pack(Run.get(prop.name))
+	Saves.save_run("road")
+	check(Saves.has_run() and Saves.slots().any(func(m: Dictionary) -> bool: return m.id == first and m.trip), "the trip is saved, and the list says so")
+	Run.start_party(HeroKits.fill_party(HeroKits.companions()[2]), 99, "barrow", true)
+	Run.journey = null
+	Tension.value = 0.0
+	check(Saves.load_run() == "road", "picked up on the road")
+	var differ: Array[String] = []
+	for name: String in before:
+		if JSON.stringify(JSON.from_native(before[name])) != JSON.stringify(JSON.from_native(Saves.pack(Run.get(name)))):
+			differ.append(name)
+	check(differ.is_empty(), "every part of the run comes back the same %s" % [differ])
+	check(Run.coins == 77 and Run.journey.supplies == 13 and Run.party[1].case.items().any(func(it: Dictionary) -> bool: return it.get("name", "") == "Spatha") and is_equal_approx(Run.party[2].hp, 5.0) and is_equal_approx(Tension.value, 31.0),
+		"coin, the wagon's supplies, a pack's sword, a hero's wounds, the Tension")
+	check(Run.map is DungeonMap and Run.map.nodes.size() > 0 and Run.current_id == 3 and Run.party[0].case is Backpack, "the dungeon's chart and the packs are themselves again")
+	Saves.clear_run()
+	check(not Saves.has_run(), "a finished trip clears its save")
+	check(Saves.unpack({"$class": "res://tests/test_suite.gd", "$props": {}}) == null, "a save names only the game's own classes")
+	Saves.slot = ""
+
+
+func _test_party_table() -> void:
+	section("New Party: the party table, the starting area, and Load Game picking it up")
+	Controls.set_seats([Seat.KEYBOARD])
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main._loading = false
+	main._new_party()
+	check(main._places.size() == HeroKits.PARTY_SIZE and main._places[0].kind == "player" and main._places.slice(1).all(func(p: Dictionary) -> bool: return p.kind == "ai" and p.sheet == null),
+		"one player's place, three empty companions' places")
+	var slot := Saves.slot
+	check(slot != "" and Saves.meta().name == "A new party", "a new party has a save of its own")
+	main._party_sets_out()
+	check(_texts(main._ui).has("Player 1: choose a hero"), "nobody sets out without a hero")
+	main._choose_place(0)
+	var ready: String = HeroKits.companions()[3].name
+	check(_menu_press(main, ready), "a ready-made hero to play")
+	main._choose_companion(1)
+	check(_menu_press(main, HeroKits.companions()[0].name), "a companion, picked by name")
+	main._fill_places()
+	var names: Array = main._places.map(func(p: Dictionary) -> String: return (p.sheet as CharacterSheet).name if p.sheet else "")
+	check(not "" in names and names[0] == ready and names[1] == HeroKits.companions()[0].name, "the rest filled with our companions (%s)" % [names])
+	main._choose_companion(3)
+	_menu_press(main, "Leave the place empty")
+	check(main._places[3].sheet == null, "and a place can be left empty")
+	main._party_sets_out()
+	var areas: Array = _texts(main._ui)
+	check(areas.has("Harrow's Ford") and areas.has("Thornwick") and areas.has("The endless dungeon (practice)"), "then where to start: the towns (%s)" % [areas])
+	main._start_at("fernhollow")
+	await _town_ready(main)
+	check(Run.party.size() == 3 and Run.party[0].data.name == ready and Run.party[1].data.name == HeroKits.companions()[0].name and main._level is TownLevel,
+		"three go, in the table's order, and the trip starts in town")
+	check(Saves.meta().name == "%s's party" % ready, "the save takes the lead hero's name")
+	Run.coins = 123
+	main._autosave("town")
+	check(Saves.has_run() and String(Saves.meta().where) == "in Thornwick", "a Term's end saves the trip, and where it is")
+	# A camp in a dungeon or on the road is written once the party steps away from the fire.
+	var had_map: DungeonMap = Run.map
+	Run.map = DungeonMap.generate(Run.seed_value, 1)
+	main._save_due = "dungeon"
+	main.show_map()
+	check(main._save_due == "" and String(Saves.meta().where).begins_with("in "), "back on the dungeon's chart after a camp: saved (%s)" % Saves.meta().where)
+	Run.journey = Journey.out_to("fernhollow", Run.seed_value)
+	main._save_due = "road"
+	main._next_leg()
+	check(String(Saves.meta().where).begins_with("on the road"), "back on the road after a night: saved (%s)" % Saves.meta().where)
+	Run.journey = null
+	Run.map = had_map
+	main._autosave("town")
+	main.queue_free()
+	await ticks(2)
+	Run.coins = 0
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main._loading = true
+	main._load_list()
+	check(_texts(main._ui).has("%s's party" % ready) and _texts(main._ui).has("Delete Saves"), "Load Game lists it, and Delete Saves")
+	main._open_slot(slot)
+	await _town_ready(main)
+	check(Run.coins == 123 and Run.party.size() == 3 and main._level is TownLevel, "and picks the trip up in town, coin and all")
+	main._end("Done", [] as Array[String])
+	check(not Saves.has_run(), "a trip's end clears the save")
+	main._open_slot(slot)
+	await ticks(1)
+	check(main._places[0].kind == "player" and _texts(main._ui).any(func(t: String) -> bool: return t.begins_with("Player 1")), "with no trip, Load Game goes to the party table")
+	main._delete_saves()
+	_menu_press(main, "%s's party" % ready)
+	_menu_press(main, "Delete it for good")
+	check(not Saves.slots().any(func(m: Dictionary) -> bool: return m.id == slot), "Delete Saves, confirmed: gone")
+	Saves.slot = ""
+	main.queue_free()
+	await ticks(2)
+
+
+## Until the level main just opened has finished building (navigation and all).
+func _town_ready(main: Node) -> void:
+	for i in 600:
+		if main._level and main._level.ready_to_play:
+			return
+		await get_tree().physics_frame
+
+
 func _texts(node: Node) -> Array:
 	var out: Array = []
 	if node is Button:
@@ -13345,22 +13491,21 @@ func _test_playtest_ready() -> void:
 	add_child(main)
 	await ticks(2)
 	main.show_title()
-	check(_texts(main._ui).has("How to play"), "the title screen has How to play")
-	Household.save({"holdings": 3})
+	var title: Array = _texts(main._ui)
+	check(title.slice(0, 5) == ["New Party", "Load Game", "Settings", "How to play", "Quit"], "the title: New Party, Load Game, Settings, How to play, Quit (%s)" % [title])
+	main.show_settings()
+	var settings: Array = _texts(main._ui)
+	check(settings.has("Controls") and settings.any(func(t: String) -> bool: return t.begins_with("Graphics")) and settings.has("Sound"), "Settings holds Controls, Graphics and Sound")
+	main._ask_way(false)
+	check(_texts(main._ui).slice(0, 2) == ["Offline", "Online"], "New Party asks offline or online")
+	main.show_online()
+	check(_texts(main._ui).has("Host a game") and _texts(main._ui).has("Join a game"), "and online, host or join")
 	main.take_contract("barrow")
-	check(_texts(main._ui).has("Start a new household"), "with a household saved, the hero list offers to start a new one")
-	main._new_household()
-	check(_texts(main._ui).has("Keep everything") and FileAccess.file_exists(Household.PATH), "it asks first, and nothing's gone yet")
+	check(not _texts(main._ui).has("Start a new household"), "a new household is a New Party now, not a button on the hero list")
 	var plain := CharacterSheet.from_dict(HeroKits.companions()[0].to_dict())
 	plain.id = ""
 	plain.name = "Keeper"
 	Roster.add(plain)
-	for b in main._ui.find_children("*", "Button", true, false):
-		if (b as Button).text == "Clear the household, keep my heroes":
-			(b as Button).pressed.emit()
-	await ticks(2)
-	check(not FileAccess.file_exists(Household.PATH) and Roster.has(plain.id), "the household's cleared, the heroes kept")
-	check(not _texts(main._ui).has("Start a new household"), "and there's nothing to clear now")
 	Roster.remove(plain.id)
 	main.queue_free()
 	await ticks(2)
@@ -13537,9 +13682,10 @@ func _test_board() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await ticks(2)
-	main.show_title()
+	main._starting_area()
 	await ticks(1)
-	check(_texts(main._ui).has("Work from the board"), "the title offers work from the board")
+	check(_texts(main._ui).has("Thornwick") and main._ui.get_child(-1).buttons.any(func(b: Array) -> bool: return str(b[2] if b.size() > 2 else "").contains("contract board")),
+		"every starting town has its contract board")
 	main.take_contract("fernhollow", true)
 	main.begin_with(HeroKits.companions()[0], 52, true)
 	await ticks(3)
@@ -13912,7 +14058,7 @@ func _test_survey() -> void:
 
 func _test_legacy() -> void:
 	section("Legacy: the household, Lines, Scions, retiring and heirs")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Household.PATH))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Household.path()))
 	var plain: CharacterSheet = HeroKits.companions().filter(func(s: CharacterSheet) -> bool: return s.heritage != "Amber Elf")[0]
 	var hero := CharacterSheet.from_dict(plain.to_dict())
 	hero.name = "Wren Holt"
@@ -14023,14 +14169,14 @@ func _test_legacy() -> void:
 	# Runs without a town keep no household.
 	Run.start_party([elf] as Array[CharacterSheet], 9, "fernhollow")
 	check(not Run.household_on and Run.holdings == 0, "a run sent straight out has no household")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Household.PATH))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Household.path()))
 	main.queue_free()
 	await ticks(2)
 
 
 func _test_legacy_b() -> void:
 	section("Legacy: Heirlooms, Family Talents and Sworn Houses")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Household.PATH))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Household.path()))
 	var plain: CharacterSheet = HeroKits.companions().filter(func(s: CharacterSheet) -> bool: return s.heritage != "Amber Elf")[0]
 	var hero := CharacterSheet.from_dict(plain.to_dict())
 	hero.name = "Wren Holt"
@@ -14114,13 +14260,14 @@ func _test_legacy_b() -> void:
 	Roster.add(cousin)
 	Run.start_party([cousin] as Array[CharacterSheet], 9, "fernhollow", true)
 	check(Run.line_of(0) == "Holt" and Run.heirlooms_on(0).size() == 1 and Run.heirlooms_waiting.is_empty(), "the next of the name joins the Line, and brings it home")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Household.PATH))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Household.path()))
 	main.queue_free()
 	await ticks(2)
 
 
 func _test_estate_b() -> void:
 	section("The Estate's clocks, projects, upgrades and Season Events")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Household.path()))  # an earlier test's Term saved its own
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await ticks(2)

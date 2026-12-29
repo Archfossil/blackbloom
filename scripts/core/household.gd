@@ -5,19 +5,23 @@ class_name Household
 ## Online, it's the host's household. The endless dungeon and tests don't touch it.
 ## See docs/DESIGN.md (Legacy) and docs/SMGS.md (the rulings).
 
-const PATH := "user://household.json"
+const FILE := "household.json"  ## in the save slot being played (Saves)
+
+
+static func path() -> String:
+	return Saves.file(FILE)
 
 
 ## The saved household, or {} if there isn't one.
 static func load_saved() -> Dictionary:
-	if not FileAccess.file_exists(PATH):
+	if not FileAccess.file_exists(path()):
 		return {}
-	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(path()))
 	return saved if saved is Dictionary else {}
 
 
 static func save(d: Dictionary) -> void:
-	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	var file := FileAccess.open(path(), FileAccess.WRITE)
 	if file == null:
 		push_error("Can't save the household: %s" % error_string(FileAccess.get_open_error()))
 		return
