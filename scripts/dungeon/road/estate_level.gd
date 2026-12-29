@@ -9,8 +9,11 @@ extends TownLevel
 
 ## The house by size: [width, depth, height]. It stands on its 2 x 2 squares with room all round.
 const HOUSE := [[9.0, 6.0, 3.2], [12.0, 7.5, 4.2], [15.0, 8.5, 5.4], [16.5, 9.5, 7.0], [18.0, 10.0, 8.5]]
-## Clear ground left round a building on its squares, each side.
+## Clear ground left round a building on its squares, at its sides.
 const MARGIN := 3.0
+## In front of its door: a dooryard, so the door's prompts never stand against a hedge. And behind it.
+const DOORYARD := 5.0
+const BACKING := 2.0
 ## Names hang over the roofs and fade out when the camera's this close, so they never fill the screen.
 const SIGN_NEAR := 7.0
 ## A building's [width (along the lane), depth, height, wall colour, roof colour].
@@ -68,7 +71,7 @@ func _raise() -> void:
 			continue
 		var going_up := int(b.get("ready", 0)) > int(e.get("term", 0))
 		var name: String = Estate.BUILDINGS[id].name + (" (going up)" if going_up else "" if id in work else " (too few hands)")
-		_doors[id] = _grid_building(EstateLand.cell(b.at), EstateLand.footprint(id), int(b.get("turn", 0)), LOOK[id], name, going_up, Estate.ups(e, id))
+		_doors[id] = _grid_building(EstateLand.cell(b.at), EstateLand.footprint(id), int(b.get("turn", 0)), LOOK[id], name, going_up, Estate.ups(e, id), id)
 	for w: Dictionary in e.get("works", []):
 		_work(String(w.id), EstateLand.cell(w.at), int(w.get("ready", 0)) > int(e.get("term", 0)))
 
@@ -96,7 +99,7 @@ func _spawn_props() -> void:
 				continue  # one training mark is enough
 			marked.append(mark[0])
 			_mark_at(door * Transform3D(Basis.IDENTITY, Vector3(shift, 0, 0)), mark[0], mark[1])
-			shift += 2.4
+			shift += 3.0
 	var ruins := EstateLand.ruins(e)
 	if not ruins.is_empty():
 		_mark_at(Transform3D(Basis.IDENTITY, _ground(square(ruins[0]) + Vector3(0, 0, 3.4))), "estate_ruin", "Hold to go down into the old ruin")
@@ -306,45 +309,80 @@ func _route(from: Vector2i, to: Vector2i, open: Array[Vector2i], blocked: Array[
 
 
 ## A building on its squares, its door on the side it was turned to. Returns where its door is (facing out).
-func _grid_building(at: Vector2i, size: Vector2i, turn: int, look: Array, label: String, going_up: bool, ups: int) -> Transform3D:
+func _grid_building(at: Vector2i, size: Vector2i, turn: int, look: Array, label: String, going_up: bool, ups: int, id := "") -> Transform3D:
 	var s := EstateLand.turned(size, turn)
 	var centre := (square(at) + square(at + s - Vector2i.ONE)) / 2.0
 	var facing: float = [0.0, -PI / 2.0, PI, PI / 2.0][posmod(turn, 4)]  # door to the south, west, north, east
-	var span := Vector2(size) * EstateLand.CELL - Vector2(MARGIN, MARGIN) * 2.0
-	var width := span.x
-	var depth := span.y
+	var width := size.x * EstateLand.CELL - MARGIN * 2.0
+	var depth := size.y * EstateLand.CELL - DOORYARD - BACKING
+	var back := (BACKING - DOORYARD) / 2.0  # the body sits back from the door side
 	var height: float = look[2] * (0.45 if going_up else 1.0) + 0.6 * ups
 	var holder := Node3D.new()
 	_region.add_child(holder)  # baked into the navigation: walked round
 	holder.global_transform = Transform3D(Basis(Vector3.UP, facing), centre)
-	var body := CSGBox3D.new()
-	body.use_collision = look[2] > 1.5
-	body.size = Vector3(width, height, depth)
-	body.position = Vector3(0, height * 0.5, 0)
-	body.material = _plain(Color("b8a27a") if going_up else look[3])
-	holder.add_child(body)
+	if look[2] <= 1.5 and not going_up:
+		_open_ground(holder, id, width, depth, back, look)
+	else:
+		var body := CSGBox3D.new()
+		body.use_collision = look[2] > 1.5
+		body.size = Vector3(width, height, depth)
+		body.position = Vector3(0, height * 0.5, back)
+		body.material = _plain(Color("b8a27a") if going_up else look[3])
+		holder.add_child(body)
 	if look[2] > 1.5 and not going_up:
 		var top := CSGBox3D.new()
 		top.size = Vector3(width + 0.5, 0.35, depth + 0.5)
-		top.position = Vector3(0, height + 0.17, 0)
+		top.position = Vector3(0, height + 0.17, back)
 		top.material = _plain(look[4])
 		holder.add_child(top)
 		var door := CSGBox3D.new()
 		door.size = Vector3(1.2, 2.1, 0.08)
-		door.position = Vector3(0, 1.05, depth / 2.0 + 0.02)
+		door.position = Vector3(0, 1.05, back + depth / 2.0 + 0.02)
 		door.material = _plain(Color("4a3226"))
 		holder.add_child(door)
 	if going_up:  # scaffolding
 		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 			var pole := CSGBox3D.new()
 			pole.size = Vector3(0.18, look[2], 0.18)
-			pole.position = Vector3(corner.x * (width / 2.0 + 0.3), look[2] / 2.0, corner.y * (depth / 2.0 + 0.3))
+			pole.position = Vector3(corner.x * (width / 2.0 + 0.3), look[2] / 2.0, back + corner.y * (depth / 2.0 + 0.3))
 			pole.material = load("res://materials/timber.tres")
 			holder.add_child(pole)
 	var sign := _sign(label, 56)
-	sign.position = Vector3(0, height + 1.4, 0)
+	sign.position = Vector3(0, maxf(height, 2.0) + 1.4, back)
 	holder.add_child(sign)
-	return holder.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0, depth / 2.0 + 1.6))
+	return holder.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0, back + depth / 2.0 + 1.6))
+
+
+## A building that's open ground: the Herb Garden's beds in rows with paths between, or the Training
+## Yard's fenced mud with a practice post. Fenced on three sides, open to the door side (+Z).
+func _open_ground(holder: Node3D, id: String, width: float, depth: float, back: float, look: Array) -> void:
+	var piece := func(size: Vector3, at: Vector3, colour: Color, solid: bool) -> void:
+		var box := CSGBox3D.new()
+		box.size = size
+		box.position = at + Vector3(0, 0, back)
+		box.material = _plain(colour)
+		box.use_collision = solid
+		holder.add_child(box)
+	if id == "herb_garden":
+		piece.call(Vector3(width, 0.06, depth), Vector3(0, 0.03, 0), Color("4a3a2a"), false)  # tilled earth
+		var rows := maxi(2, int(width / 1.6))
+		for i in rows:
+			var x := -width / 2.0 + (i + 0.5) * width / rows
+			piece.call(Vector3(0.7, 0.22, depth - 0.8), Vector3(x, 0.11, 0), Color("3a2e22"), false)  # the bed
+			for k in int((depth - 1.2) / 0.9):
+				var z := -depth / 2.0 + 0.9 + k * 0.9
+				var green: Color = [Color("4f7a3a"), Color("6a8a3a"), Color("3f6a4a")][(i + k) % 3]
+				piece.call(Vector3(0.34, 0.25 + 0.12 * ((i * 3 + k) % 3), 0.34), Vector3(x, 0.32, z), green, false)
+	else:
+		piece.call(Vector3(width, 0.04, depth), Vector3(0, 0.02, 0), Color("6a5440"), false)  # trodden mud
+		var post := look[3] as Color
+		piece.call(Vector3(width, 1.1, 0.16), Vector3(0, 0.55, -depth / 2.0), post, true)
+		for side: float in [-1.0, 1.0]:
+			piece.call(Vector3(0.16, 1.1, depth), Vector3(side * width / 2.0, 0.55, 0), post, true)
+		piece.call(Vector3(0.24, 1.8, 0.24), Vector3(-width / 4.0, 0.9, -depth / 6.0), Color("4a3a2a"), true)  # the post
+		piece.call(Vector3(1.4, 0.15, 0.16), Vector3(-width / 4.0, 1.3, -depth / 6.0), Color("4a3a2a"), false)
+		piece.call(Vector3(0.44, 0.4, 0.44), Vector3(-width / 4.0, 2.0, -depth / 6.0), Color("8a7444"), false)
+		piece.call(Vector3(1.2, 1.6, 0.2), Vector3(width / 4.0, 0.8, -depth / 3.0), Color("8a7444"), true)  # a straw target
 
 
 ## A work on its feature's square: a hut, and what it does.

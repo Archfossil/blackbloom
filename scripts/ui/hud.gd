@@ -25,12 +25,15 @@ var _result_at := Vector3.ZERO
 var _t := 0.0
 ## The last mana roll for this pane's hero (Events.mana_rolled), and how long it stays up.
 var _mana := {}
+var _numbers: Array[Dictionary] = []  ## your own blows: {victim, amount, heavy, left}
 var _mana_time := 0.0
 
 const MANA_SHOWN := 3.5             ## seconds the dice stay at the top of the screen
 const MANA_ROLLING := 0.45          ## seconds they tumble before they land
 const DIE := 34.0                   ## pixels a side
 const CORRUPT := Color("a24bd6")
+const NUMBER_SHOWN := 0.9          ## seconds a hit's number rises and fades by the reticle
+const NUMBER_RISE := 34.0          ## pixels it climbs meanwhile
 const BURN := Color("e0402c")
 
 
@@ -43,6 +46,7 @@ func _ready() -> void:
 	Events.words_learned.connect(_on_words)
 	Events.feature_used.connect(_on_feature)
 	Events.hit_resolved.connect(_on_hit)
+	Events.damage_dealt.connect(_on_damage)
 	Events.mana_rolled.connect(_on_mana)
 	Events.hit_dice_rolled.connect(_on_hit_dice)
 	Tension.changed.connect(_on_tension)
@@ -58,6 +62,9 @@ func _process(delta: float) -> void:
 	_mana_time -= delta
 	for toast in _toasts:
 		toast.left -= delta
+	for number in _numbers:
+		number.left -= delta
+	_numbers = _numbers.filter(func(n: Dictionary) -> bool: return n.left > 0.0)
 	_toasts = _toasts.filter(func(t: Dictionary) -> bool: return t.left > 0.0)
 	queue_redraw()
 
@@ -133,6 +140,39 @@ func _draw_world(me: Fighter) -> void:
 		var spot := _project(cam, _result_at + Vector3.UP * (0.5 + (0.8 - _result_time) * 0.5))
 		if spot != Vector2.INF:
 			Ui.text(self, spot, _result, 26, Color(_result_color, clampf(_result_time * 2.5, 0, 1)), Ui.CENTER)
+	_draw_numbers(cam, me)
+
+
+## What your own blows took off: small numbers off the upper right of your reticle, or over
+## whoever you hit when you aren't locked on. Nobody else's numbers show.
+func _on_damage(attacker: Node3D, victim: Node3D, amount: float, heavy: bool) -> void:
+	if level == null or _p() == null or attacker != _p().fighter or roundi(amount) < 1:
+		return
+	_numbers.append({"victim": victim, "amount": roundi(amount), "heavy": heavy, "left": NUMBER_SHOWN})
+	if _numbers.size() > 6:
+		_numbers.pop_front()
+
+
+func _draw_numbers(cam: Camera3D, me: Fighter) -> void:
+	for i in _numbers.size():
+		var n: Dictionary = _numbers[i]
+		var victim := n.victim as Fighter
+		if not is_instance_valid(victim):
+			continue
+		var big := float(victim.data.look.scale)
+		var at: Vector2
+		if victim == me.target:
+			at = _project(cam, victim.global_position + Vector3.UP * 1.25 * big)
+			if at != Vector2.INF:
+				at += Vector2(THEIR_RING * 0.8, -THEIR_RING * 0.8)
+		else:
+			at = _project(cam, victim.global_position + Vector3.UP * (2.15 * big + 0.5))
+		if at == Vector2.INF:
+			continue
+		var gone := 1.0 - float(n.left) / NUMBER_SHOWN
+		at += Vector2(10.0 * (i % 3), -NUMBER_RISE * gone)
+		var color := Color("f0c060") if n.heavy else Ui.BONE
+		Ui.text(self, at, str(n.amount), 24 if n.heavy else 19, Color(color, clampf(float(n.left) * 3.0, 0, 1)), Ui.CENTER)
 
 
 func _draw_crosshair(me: Fighter) -> void:

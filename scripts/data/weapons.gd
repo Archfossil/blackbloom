@@ -322,3 +322,62 @@ static func mod_for(weapon: Dictionary, dir: int) -> Dictionary:
 		Dir.TOP: return TOP_MOD
 		Dir.LOW: return THRUST_MOD if weapon.low == "thrust" else SWEEP_MOD
 		_: return SIDE_MOD
+
+
+## How hard each way of swinging lands, by what the weapon in hand does: [top, side, down].
+## A blade that cuts and stabs is even all round; a cutting edge thrusts weakly, a head that crushes
+## barely at all; a point is weak in a chop or a cut and strong in a thrust. Reach, arc and how many
+## it hits still come from the direction (TOP_MOD and the rest).
+const PROFILE := {
+	"blade": [1.1, 1.0, 0.9],
+	"slash": [1.2, 1.0, 0.4],
+	"crush": [1.2, 1.0, 0.3],
+	"pierce": [0.6, 0.7, 1.2],
+}
+## Every blow lands somewhere between (1 - SPREAD) and (1 + SPREAD) of its usual weight, evenly.
+const SPREAD := 0.25
+## Off in the tests, so numbers come out the same every time; a test that wants rolls turns it on.
+static var rolling := true
+
+
+## A blow's roll: a multiplier between 1 - SPREAD and 1 + SPREAD.
+static func roll(rng: RandomNumberGenerator) -> float:
+	return rng.randf_range(1.0 - SPREAD, 1.0 + SPREAD) if rolling else 1.0
+
+
+## The profile for a weapon's damage text ("1d10 Slash or Pierce"): {profile, types}, types in the
+## order the text gives them. Empty if it does nothing a profile knows.
+static func profile_of(text: String) -> Dictionary:
+	var found := []
+	for type: String in ["Slash", "Pierce", "Crush", "Rend"]:
+		var at := text.find(type)
+		if at >= 0:
+			found.append([at, type])
+	if found.is_empty():
+		return {}
+	found.sort()
+	var types: Array[String] = []
+	for f: Array in found:
+		types.append(String(f[1]))
+	var name: String = "blade" if types.size() > 1 else {"Slash": "slash", "Rend": "slash", "Crush": "crush", "Pierce": "pierce"}[types[0]]
+	return {"profile": name, "types": types}
+
+
+## Which column of a profile a direction uses: top 0, either side 1, down 2.
+static func profile_index(dir: int) -> int:
+	match dir:
+		Dir.TOP: return 0
+		Dir.LOW: return 2
+		_: return 1
+
+
+## The weight and type of a plain swing this way with this in hand: {damage, type}. The weight is the
+## direction's share of the kit's light or heavy blow, before anything the hero adds.
+## hand: Fighter.hand (it carries profile and types when a catalogue weapon is held).
+static func swing(weapon: Dictionary, hand: Dictionary, dir: int, heavy: bool) -> Dictionary:
+	var base: Dictionary = weapon.heavy if heavy else weapon.light
+	if not hand.has("profile"):
+		return {"damage": float(base.damage) * float(mod_for(weapon, dir).damage), "type": type_for(weapon, dir)}
+	var types: Array = hand.types
+	return {"damage": float(base.damage) * float(PROFILE[hand.profile][profile_index(dir)]),
+		"type": String(types[1] if dir == Dir.LOW and types.size() > 1 else types[0])}

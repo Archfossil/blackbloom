@@ -718,7 +718,7 @@ func begin_attack(heavy: bool) -> void:
 		guard = Dir.RIGHT if _chain % 2 == 0 else Dir.LEFT
 	# Exhausted fighters can only manage slow, weak lights.
 	var really_heavy := heavy and not exhausted
-	var next := Attack.from_shot(weapon, guard, really_heavy) if ranged_mode else Attack.from_weapon(weapon, guard, really_heavy)
+	var next := Attack.from_shot(weapon, guard, really_heavy) if ranged_mode else Attack.from_weapon(weapon, guard, really_heavy, hand)
 	var numbers: Dictionary = weapon.ranged if ranged_mode else weapon
 	if really_heavy:
 		next.stagger = maxf(next.stagger, float(data.get("heavy_stagger", 0.0)))
@@ -881,6 +881,7 @@ func _start(next: Attack) -> void:
 	if has_effect("quickened"):
 		attack.windup *= Spells.QUICK
 		attack.recover *= Spells.QUICK
+	attack.damage *= Weapons.roll(rng)  # every blow lands somewhere about its usual weight
 	if attack.ranged:
 		attack.damage *= shot_mult  # the Ranger's Archery
 		attack.damage += float(gear_tags.get("shot_bonus", 0.0)) * vigour()  # Balanced, the Bracers of the Archer
@@ -1318,6 +1319,8 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 		amount = Followers.shield_wall(self, amount)  # a Sellsword beside you
 		if hp + temp_hp - amount <= 0.0:
 			amount = Followers.devoted(self, amount)  # a Devoted Follower takes it instead
+	if source and amount > 0.0:
+		Events.damage_dealt.emit(source, self, amount, source.attack != null and source.attack.heavy)
 	if temp_hp > 0.0:
 		var soaked := minf(temp_hp, amount)
 		temp_hp -= soaked

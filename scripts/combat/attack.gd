@@ -27,20 +27,22 @@ var ranged := false
 var shot := {}
 
 
-static func from_weapon(weapon: Dictionary, p_dir: int, p_heavy: bool) -> Attack:
+## hand: Fighter.hand, whose profile (when a catalogue weapon is held) sets each direction's weight and type.
+static func from_weapon(weapon: Dictionary, p_dir: int, p_heavy: bool, hand := {}) -> Attack:
 	var a := Attack.new()
 	var base: Dictionary = weapon.heavy if p_heavy else weapon.light
 	var mod := Weapons.mod_for(weapon, p_dir)
+	var blow := Weapons.swing(weapon, hand, p_dir, p_heavy)
 	a.dir = p_dir
 	a.heavy = p_heavy
-	a.damage = base.damage * mod.damage
+	a.damage = blow.damage
 	a.windup = base.windup * mod.windup
 	a.recover = base.recover
 	a.reach = weapon.reach * mod.reach
 	a.arc = mod.arc
 	a.max_targets = mod.targets
 	a.wide = mod.wide
-	a.type = Weapons.type_for(weapon, p_dir)
+	a.type = blow.type
 	a.stagger = 0.7 if p_heavy else 0.38
 	if p_heavy and p_dir == Dir.LOW and not a.wide:
 		a.max_targets = 2  # a full thrust runs through the first body

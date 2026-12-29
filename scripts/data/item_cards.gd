@@ -1,0 +1,240 @@
+class_name ItemCards
+## What an item's card says when the cursor rests on it in the backpack: drawn by ItemCard.
+## card() gives {grade: [word, colour], name, kind, stats: [[value, label]], badge: [word, colour] or [],
+## text, tags: [words], uses: [lines]}. "proficiency" is the Backpack's (CharacterSheet.proficiency()),
+## so the numbers and the warnings are this hero's. Given the hero too, a weapon's card has "blows":
+## its damage each way, light and heavy, worked out with the same sums the swing itself uses.
+
+const CHALK := Color("e8e2d6")
+const FAINT := Color(0.91, 0.89, 0.84, 0.55)
+const WARN := Color("e0603a")
+const GOOD := Color("8fc07a")
+## Treasure, materials: the five Qualities, dull to bright.
+const QUALITY_COLOUR := {"Junk": Color("8a857c"), "Low": Color("b8b0a0"), "Good": Color("8fc07a"), "High": Color("7aa8e0"), "Amazing": Color("e0b850")}
+## Enchantments by tier, and the rest.
+const TIER_COLOUR := {1: Color("7ab8b0"), 2: Color("7aa0e0"), 3: Color("e0b050")}
+const WORN_COLOUR := Color("b08ad8")
+const MASTER_COLOUR := Color("d8c8a0")
+
+
+static func card(item: Dictionary, proficiency := {}, hero: Fighter = null) -> Dictionary:
+	var out := {"grade": ["", FAINT], "name": Items.name_of(item), "kind": "", "stats": [], "badge": [], "text": Items.describe(item),
+		"tags": [], "uses": [], "blows": []}
+	match item.kind:
+		"gear":
+			_gear(item, proficiency, out)
+			if hero and Catalog.is_weapon(Catalog.entry(String(item.name))):
+				out.blows = blows(item, hero)
+		"treasure":
+			out.grade = [String(item.quality).to_upper(), QUALITY_COLOUR.get(item.quality, FAINT)]
+			out.kind = "Treasure · %s" % item.type
+			out.stats.append([str(Treasure.base_price(item.quality)), "BASE PRICE"])
+			var best := _best_offer(item)
+			if not best.is_empty():
+				out.stats.append([str(best[1]), "BEST HERE"])
+				out.uses.append("Sells best to %s" % Factions.display_name(best[0]))
+			out.stats.append([str(Treasure.QUALITIES.find(item.quality) + 1) + " of 5", "QUALITY"])
+			out.text = "%s %s. Sold in town, at the Faction halls or the market." % [item.quality, String(item.type).to_lower()]
+		"torch":
+			out.grade = ["SUPPLIES", FAINT]
+			out.kind = "Light · Torch"
+			out.stats = [["10 min", "LASTS"], ["Bright", "LIGHT"]]
+			out.text = "Ten minutes of bright light. It burns in the off hand."
+			out.uses.append("Goes in the torch tubes")
+		"oil":
+			out.grade = ["SUPPLIES", FAINT]
+			out.kind = "Light · Lantern oil"
+			out.stats = [["30 min", "LASTS"]]
+			out.text = "Half an hour of lantern light."
+			out.uses.append("Goes in the lantern")
+		"lantern":
+			out.grade = ["SUPPLIES", FAINT]
+			out.kind = "Light · Lantern"
+			out.stats = [["Dim", "LIGHT"], ["Free", "HANDS"]]
+			out.text = "A poor light that leaves your hands free. It burns the oil you put in it."
+			out.uses.append("Hangs under the pack")
+		"scroll":
+			out.grade = ["SCROLL", TIER_COLOUR[1]]
+			out.kind = "Ritual · Scroll"
+			out.stats = [["Once", "USES"]]
+			out.text = String(Rituals.DATA[item.ritual].text)
+			out.tags.append("Magical")
+			out.uses.append("Read at a camp's fire, by anyone. It crumbles after")
+		"ritual_book":
+			out.grade = ["RITUAL BOOK", TIER_COLOUR[2]]
+			out.kind = "Ritual · Book"
+			out.stats = [[str(Rituals.book_resale(item)), "SELLS FOR"]]
+			out.text = String(Rituals.DATA[item.ritual].text)
+			out.tags.append("Magical")
+			out.uses.append("A Ritualist learns from it")
+		"material":
+			out.grade = [String(item.quality).to_upper(), QUALITY_COLOUR.get(item.quality, FAINT)]
+			out.kind = "Affinity Material · %s" % item.affinity
+			var a: Dictionary = Alchemy.AFFINITIES[item.affinity]
+			out.stats.append([str(Treasure.base_price(item.quality)), "WORTH"])
+			if item.quality != "Junk":
+				out.stats.append(["+" + Alchemy.dice_text(item.quality), String(a.type).to_upper()])
+				out.text = "As an oil on a blade: +%s %s, and it %s." % [Alchemy.dice_text(item.quality), a.type, a.does]
+				out.uses.append("On the Main hand: oil the weapon (Alchemy)")
+			else:
+				out.text = "Too weak to oil a weapon, but an alchemist can still brew with it."
+			out.uses.append("At the Waist: the Reagent for your next spell")
+			out.tags.append(String(a.stuff).capitalize())
+		"potion":
+			var p: Dictionary = Alchemy.POTIONS[item.potion]
+			out.grade = ["POTION", QUALITY_COLOUR.get(String(p.get("quality", "Low")), FAINT)]
+			out.kind = "Alchemy · Potion"
+			out.stats = [[str(int(p.get("price", 0))), "WORTH"], [str(int(p.get("level", 1))), "LEVEL"]]
+			out.text = String(p.text)
+			out.uses.append("Drink it with the Drink button" + (", or pour it into a fallen friend" if p.has("heal") else ""))
+		"kit":
+			out.grade = ["TOOLS", FAINT]
+			out.kind = "Alchemy · Kit"
+			out.text = "Alchemist's tools: brew potions at a road camp, and oil a weapon."
+			out.tags.append("Trained in Alchemy")
+	return out
+
+
+static func _gear(item: Dictionary, proficiency: Dictionary, out: Dictionary) -> void:
+	var name := String(item.name)
+	var e := Catalog.entry(name)
+	var info := Items.info(name)
+	var enchant := Enchants.of(item)
+	var material := Materials.material_of(item)
+	# The grade line: worn magic, an enchantment's tier, Masterwork, or the catalogue's tier.
+	if Enchants.is_worn_item(name):
+		var w: Dictionary = Enchants.WORN[name]
+		out.grade = ["WORN MAGIC · LEVEL %d" % int(w.level), WORN_COLOUR]
+		out.kind = "Worn item · %s" % Items.SLOT_NAME.get(String(w.slot), String(w.slot).capitalize())
+		out.stats.append([str(int(w.price)), "WORTH"])
+		out.text = String(w.text) + "."
+		out.tags.append("Magical")
+	elif enchant:
+		var tier := int(Enchants.data(enchant).tier)
+		out.grade = ["%s ENCHANTMENT" % ["", "SIMPLE", "ADVANCED", "ELITE"][tier], TIER_COLOUR[tier]]
+		out.text = Enchants.text(item)
+		out.tags.append("Magical")
+	elif material:
+		out.grade = ["MASTERWORK", MASTER_COLOUR]
+		out.text = String(Materials.DATA[material].text)
+	elif e.has("tier"):
+		out.grade = [String(e.tier).to_upper(), FAINT]
+	else:
+		out.grade = ["GEAR", FAINT]
+	# What it is, and its numbers.
+	if Catalog.is_weapon(e):
+		var ranged := Catalog.qualities(e).any(func(x: String) -> bool: return x.begins_with("Ranged"))
+		out.kind = "Weapon · %s" % ("Ranged" if ranged else "Melee") + (" · %s" % e.group if e.get("group", "") else "")
+		var shots := Thrown.shots(e)
+		out.stats.append(["%d m" % roundi(float(shots.range)) if not shots.is_empty() else "Reach" if Catalog.has_quality(e, "Reach") else "Close", "RANGE"])
+		out.stats.append([" or ".join(Weapons.profile_of(String(e.damage)).get("types", ["None"])), "DAMAGE TYPE"])
+		if Catalog.bulky(e):
+			out.tags.append("Two-handed")
+	elif Catalog.is_shield(e):
+		out.kind = "Shield · %s" % Catalog.shield_size(e)
+		out.stats.append(["+%d" % int(e.shield), "DEFENSE"])
+		out.stats.append([str(int(Catalog.SHIELD[Catalog.shield_size(e)].capacity)), "GUARD"])
+	elif Catalog.is_armour(e):
+		out.kind = "Armour · %s" % e.armour
+		out.stats.append([str(int(e.ar)) + (" +1" if material else ""), "ARMOUR"])
+		out.stats.append([String(e.armour), "WEIGHT"])
+	elif Ammo.is_case(item):
+		var c := Ammo.info(item)
+		out.kind = "Ammunition · %s" % c.shots
+		out.stats.append(["%d / %d" % [Ammo.shots_in(item), int(c.holds)], "SHOTS"])
+		out.text = "Half of what's loosed is found again when a place is secured; a blade makes %d more at camp." % Ammo.FLETCH
+	elif out.kind == "":
+		out.kind = "Gear"
+	if enchant or material:
+		out.stats.append([str(Enchants.price(item) if enchant else Materials.price(item)), "WORTH"])
+	if out.text == Items.describe(item):  # plain gear: its numbers say it, and the catalogue's extra line if it has one
+		out.text = String(e.extra) + "." if e.get("extra", "") else ""
+	elif e.get("extra", ""):
+		out.text += " " + String(e.extra) + "."
+	for q in Catalog.qualities(e):
+		if not q.begins_with("Ranged"):
+			out.tags.append(q)
+	# Where it goes, and whether this hero can use it.
+	var slots: Array = info.slots
+	if not slots.is_empty():
+		var places: Array[String] = []
+		for s: String in slots:
+			var place: String = Items.SLOT_NAME.get(s, Items.SLOT_NAME.get(s + "_1", s.capitalize()))
+			if not place in places:
+				places.append(place)
+		out.uses.append("Worn: " + ", ".join(places))
+	else:
+		out.uses.append("Carried in the pack")
+	if not proficiency.is_empty():
+		var refusal := Catalog.refusal(name, proficiency)
+		if refusal:
+			out.badge = [refusal, WARN]
+		elif not Enchants.wearable(name, int(proficiency.get("level", 99))):
+			out.badge = ["Needs level %d" % int(Enchants.WORN[name].level), WARN]
+		elif enchant and not Enchants.works_for(item, proficiency):
+			var need := maxi(int(Enchants.data(enchant).tier), Catalog.tier(e))
+			out.badge = ["Needs %s to work" % ["", "Simple", "Adept", "Expert"][mini(need, 3)], WARN]
+		elif enchant or Enchants.is_worn_item(name):
+			out.badge = ["Works for you", GOOD]
+
+
+## What this hero would deal with the weapon in hand, each way, as Fighter.begin_attack and _start
+## work it out: [{dir, name, type, light: [low, high], heavy: [low, high]}], top, side and down. A Ranged
+## weapon gives its shots. Before the foe's armour, and leaving out what comes and goes in a fight
+## (tiring, a chain's later blows, the saddle, blessings and curses).
+static func blows(item: Dictionary, hero: Fighter) -> Array[Dictionary]:
+	var name := String(item.name)
+	var hands: Dictionary = hero.pack.hands() if hero.pack else {"main": "", "off": "", "worn": [], "materials": {}, "heirlooms": {}, "magic": []}
+	if String(hands.main) != name:
+		hands.main = name
+		hands.materials = (hands.materials as Dictionary).duplicate()
+		if Materials.material_of(item):
+			hands.materials[name] = item.material
+		hands.heirlooms = (hands.heirlooms as Dictionary).duplicate()
+		if int(item.get("step", 0)) > 0:
+			hands.heirlooms[name] = int(item.step)
+		var magic: Array[Dictionary] = []
+		for m: Dictionary in hands.get("magic", []):
+			if m.slot != "main":
+				magic.append(m)
+		if Enchants.of(item):
+			magic.append({"slot": "main", "item": item})
+		hands.magic = magic
+	var numbers := HeroKits.worn_numbers(CharacterSheet.from_dict(hero.data.sheet), hands)
+	var body: Dictionary = hero.body_weapon if not hero.body_weapon.is_empty() else hero.weapon
+	var vigour := hero.vigour()
+	var each := hero.damage_mult * vigour
+	if hero.hand_on_torch() and not Heritage.one_hands_heavy(hero):
+		each *= float(body.one_handed.damage)
+	var hand: Dictionary = numbers.hand
+	var shots: Variant = numbers.ranged
+	var out: Array[Dictionary] = []
+	for dir: int in [Dir.TOP, Dir.RIGHT, Dir.LOW]:
+		var row := {"dir": dir, "name": ["Top", "Side", "Down"][Weapons.profile_index(dir)]}
+		for heavy: bool in [false, true]:
+			var usual: float
+			var added: float
+			if shots is Dictionary and not (shots as Dictionary).is_empty():
+				var kind: Dictionary = shots.dirs[dir]
+				usual = float((shots.heavy if heavy else shots.light).damage) * float(kind.get("damage", 1.0)) * each * float(numbers.shot_mult)
+				added = float(numbers.tags.get("shot_bonus", 0.0)) * vigour
+				row.type = String(kind.get("type", "Pierce"))
+				row.name = String(kind.name)
+			else:
+				var swing := Weapons.swing(body, hand, dir, heavy)
+				usual = float(swing.damage) * each * float(hand.damage)
+				added = float(numbers.style_damage) * vigour
+				row.type = String(swing.type)
+			row["heavy" if heavy else "light"] = [roundi(usual * (1.0 - Weapons.SPREAD) + added), roundi(usual * (1.0 + Weapons.SPREAD) + added)]
+		out.append(row)
+	return out
+
+
+## The best price a Faction in this town would give, and who: [faction, price]. [] if nobody's buying.
+static func _best_offer(item: Dictionary) -> Array:
+	var best: Array = []
+	for f: String in Run.buyers:
+		var p := Factions.price(f, item)
+		if best.is_empty() or p > int(best[1]):
+			best = [f, p]
+	return best

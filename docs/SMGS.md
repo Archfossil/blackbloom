@@ -28,7 +28,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 
 **We are adapting, not recreating one to one.** Dice, turns and rounds are tabletop abstractions. The game has real clocks, so it uses timers, conditions and animation states instead.
 
-- **No dice in combat.** A blow that connects always lands, for static damage. Different attacks and combos may deal different amounts.
+- **No dice in combat.** A blow that connects always lands. Its damage varies a little (between 75% and 125% of its usual weight), but nothing rolls on screen and no dice notation is shown: an item card gives each direction's range in plain numbers, and your own hits show small numbers by your reticle. Different attacks and combos deal different amounts, and a catalogue weapon sets each direction's weight and type (a mace chops hard and thrusts weakly, a spear the other way round).
 - **Omen comes from decisions, not rolls.** Shrines offer boosts for the next node. Taking one gives the dungeon Omen, which it spends on more dangerous nodes.
 - A negative CON bonus can lower total starting HP, never to zero.
 - A duplicate trained skill can be swapped for any skill. A character can start in any Faction.
@@ -75,7 +75,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Dice are shown.** Outside combat, skill checks and Hit Dice roll in a dice tray on screen. Combat has no dice.
 - Hit points and the class features heroes already have grow with level. Level 4 brings an Improvement: two picks from a Talent, a Skill Advance and a step in gear proficiency. Level 5 brings a Skill Advance. New class features come one class at a time, each brought for an OK; subclasses and Talents after that.
 - **Gear catalogues.** Every class's Arsenal, Armory and Equipment is imported. The outfitter sells Simple and Advanced pieces from the party's own classes; Masterwork armour and shields are made at the Workshops or found (below). At creation a hero takes the class kit or buys their own (below).
-- **Weapons in duels.** The moveset stays the body's. The weapon in hand sets the blow next to the kit's: its average damage scales damage, Light swings faster, Heavy slower and harder, and Defensive makes blocks cheaper. A Ranged weapon in hand gives a Ready move and shots, and a Thrown one a Throw (see the gear follow-ups).
+- **Weapons in duels.** The moveset stays the body's. The weapon in hand sets the blow next to the kit's: its average damage scales damage, its damage types set how hard each direction lands and with which type, Light swings faster, Heavy slower and harder, and Defensive makes blocks cheaper. A Ranged weapon in hand gives a Ready move and shots, and a Thrown one a Throw (see the gear follow-ups).
 - **Shields** have a guard of their own: hold the special to raise it. Blows on a covered side chip the guard instead of stamina, it refills while lowered, and when it breaks the bearer is jarred as if parried. Large shields cover all four directions, medium shields three with Low always among them, and small shields Low and the guard's direction.
 - **Only your own gear.** A hero can't wear gear from another class's catalogues, or a tier they haven't trained for.
 - **Selling gear** back starts at 25% of its price; a good CHA (Oration) haggle raises it, to 75% at most, never 100%.

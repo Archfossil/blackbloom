@@ -1,6 +1,6 @@
 extends Node
-## Screenshots of the backpack screen in a real window: a full pack, an item in hand, a friend's
-## pack, the ground, and the HUD after.
+## Screenshots of the backpack screen in a real window: a full pack, item cards (gear on the figure,
+## magic, alchemy, treasure, the ground), an item in hand, a friend's pack, the ground, and the HUD after.
 ##   godot --path . res://tests/shots_case.tscn -- <existing folder>
 ## Point APPDATA somewhere else first, or it uses the real save. Heavy on the PC: ask first.
 
@@ -26,6 +26,10 @@ func _ready() -> void:
 	for i in level.heroes.size():  # everyone close, so their packs can be reached
 		level.heroes[i].global_position = level.heroes[0].global_position + Vector3(1.2 * i, 0, 0)
 	var a := level.heroes[0]
+	var magic: Array[Dictionary] = [Enchants.make("Spatha", "flaming"), Enchants.worn_item("Helm of the Watch"), Alchemy.potion("minor_healing"),
+		Alchemy.material("Cold", "Good"), Rituals.scroll("alarm_ward")]
+	for item in magic:
+		Run.party[0].case.stow(item)
 	for t: Array in [["a bolt of dyed silk", "Luxuries", "Good"], ["a carved skull", "Memento Mori", "High"],
 			["a puzzle box", "Enigmas", "Low"], ["a humming brass sphere", "Anomalies", "Good"],
 			["an uncut gem", "Stones", "Amazing"], ["a silver goblet", "Heirlooms", "Low"],
@@ -39,6 +43,22 @@ func _ready() -> void:
 	await wait(0.4)
 	await shot("02_tamsin_pack")
 	var screen: CaseScreen = main._case
+	var n := 0
+	var spots: Array[String] = ["s:main", "s:body", "s:off"]
+	for item in magic:
+		for p: Dictionary in screen._case().placed:
+			if p.item == item:
+				spots.append("c:%d:%d" % [p.at.x, p.at.y])
+	for p: Dictionary in screen._case().placed:
+		if p.item.kind == "treasure":
+			spots.append("c:%d:%d" % [p.at.x, p.at.y])
+			break
+	spots.append("g:0:0")
+	for spot in spots:
+		screen._cursor = spot
+		await wait(0.7)
+		n += 1
+		await shot("02_card_%02d_%s" % [n, Items.name_of(screen.item_at(spot)).to_snake_case().validate_filename().left(24)])
 	screen.lift("s:off")
 	screen._cursor = "c:2:2"
 	await wait(0.2)

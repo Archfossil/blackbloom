@@ -6,7 +6,7 @@ extends Node
 ## Independent parts, so tools/test.sh can run them side by side. No argument runs them all.
 const PARTS := {
 	"rules": ["_test_map", "_test_stitcher", "_test_lexicon", "_test_tension", "_test_parley_rules", "_test_sheets", "_test_monsters", "_test_omen"],
-	"combat": ["_test_combat", "_test_flanks", "_test_ranged", "_test_feel", "_test_grit"],
+	"combat": ["_test_combat", "_test_flanks", "_test_ranged", "_test_feel", "_test_grit", "_test_rolled_damage"],
 	"friends": ["_test_friendly_fire"],
 	"levels": ["_test_levels", "_test_stealth", "_test_escape", "_test_graphics"],
 	"orders": ["_test_one_hero", "_test_hold_and_regroup"],
@@ -64,7 +64,7 @@ const PARTS := {
 	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp", "_test_reagents"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
-	"magic": ["_test_enchants", "_test_enchant_fight", "_test_enchanter"],
+	"magic": ["_test_enchants", "_test_enchant_fight", "_test_enchanter", "_test_item_cards"],
 	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade", "_test_buying_gear", "_test_masterwork", "_test_workshops"],
 	"campaign": ["_test_campaign_road", "_test_debts", "_test_lifestyles", "_test_inquisitor"],
 	"repute": ["_test_repute", "_test_law"],
@@ -90,6 +90,7 @@ var checks := 0
 
 
 func _ready() -> void:
+	Weapons.rolling = false  # blows land at their usual weight, so numbers come out the same every run
 	# Never touch the player's real save from a test.
 	var real_saves := {}
 	for path: String in [Run.LEXICON_PATH, Roster.PATH, Household.PATH]:
@@ -4502,6 +4503,8 @@ func _test_packs() -> void:
 	add_child(screen)
 	await ticks(1)
 	check(screen.ground.items().size() == 1 and not pile.enabled, "a pile beside you is laid out on the ground")
+	await ticks(int(ItemCard.DELAY * 60.0) + 4)
+	check(screen.card.showing() and screen.card.data.name == Items.name_of(screen.item_at("c:0:0")), "resting on a find brings up its card")
 	screen.lift("c:0:0")
 	check(screen.held.kind == "treasure" and Run.carried_by(0).size() == room, "picked up, it's in hand")
 	screen.put("s:head")
@@ -4860,6 +4863,49 @@ func _test_town_spacing() -> void:
 		check(level.marks.size() >= 12, "%s: %d places to go" % [town, level.marks.size()])
 		level.queue_free()
 		await ticks(2)
+	# The Estate: buildings along the bottom row, doors to the gate, and still room before the hedge.
+	var was_estate := Run.estate
+	Run.estate = Estate.found("Thornwick", 30, 0, 0)
+	Run.estate_land()
+	Run.estate.land.features.clear()
+	for b: Array in [["herb_garden", [0, 3]], ["stables", [1, 3]], ["vault", [3, 3]], ["training_yard", [2, 2]], ["granary", [0, 1]]]:
+		Run.estate.buildings.append({"id": b[0], "upgrades": 0, "at": b[1], "turn": 0, "ready": 0})
+	var home := EstateLevel.open_estate()
+	add_child(home)
+	var waited_home := 0
+	while not home.ready_to_play and waited_home < 1800:
+		await get_tree().physics_frame
+		waited_home += 1
+	check(home.ready_to_play, "the Estate is up")
+	if home.ready_to_play:
+		var close: Array[String] = []
+		var keys: Array = home.marks.keys()
+		for i in keys.size():
+			for j in range(i + 1, keys.size()):
+				var a: Vector3 = home.marks[keys[i]].global_position
+				var b: Vector3 = home.marks[keys[j]].global_position
+				if Vector2(a.x - b.x, a.z - b.z).length() < MARK_GAP:
+					close.append("%s/%s" % [keys[i], keys[j]])
+		check(close.is_empty(), "the Estate: no two prompts closer than %.1f m %s" % [MARK_GAP, close])
+		var edge_z: float = (home.tiles[0].node.global_transform * Vector3(0, 0, EstateLevel.LAND_SOUTH)).z
+		var hedged: Array[String] = []
+		for id: String in ["estate_herbs", "wainwright", "wagons", "estate_vault"]:
+			if not home.marks.has(id) or edge_z - home.marks[id].global_position.z < 3.0:
+				hedged.append(id)
+		check(hedged.is_empty(), "the bottom row's doors have a dooryard: 3 m or more to the hedge %s" % [hedged])
+		var hmap := home.get_world_3d().navigation_map
+		var gate: Vector3 = NavigationServer3D.map_get_closest_point(hmap, home.marks["estate_leave"].global_position)
+		var walled_in: Array[String] = []
+		for id: String in keys:
+			var at: Vector3 = home.marks[id].global_position
+			var near := NavigationServer3D.map_get_closest_point(hmap, at)
+			var path := NavigationServer3D.map_get_path(hmap, gate, near, true)
+			if Vector2(near.x - at.x, near.z - at.z).length() > 1.0 or path.is_empty() or path[-1].distance_to(near) > 0.5:
+				walled_in.append(id)
+		check(walled_in.is_empty(), "the Estate: every prompt walkable from the gate %s" % [walled_in])
+	home.queue_free()
+	await ticks(2)
+	Run.estate = was_estate
 	Run.buyers.assign(was)
 	Run.contract = was_contract
 
@@ -12005,6 +12051,133 @@ func _test_masterwork() -> void:
 	arena.queue_free()
 
 
+func _test_rolled_damage() -> void:
+	section("rolled damage, each way by the weapon, and the card that shows it")
+	check(Weapons.profile_of("1d10 Slash or Pierce") == {"profile": "blade", "types": ["Slash", "Pierce"] as Array[String]}, "a blade that cuts and stabs: even all round")
+	check(Array(Weapons.profile_of("1d6 Pierce or Slash").types) == ["Pierce", "Slash"], "the types in the order the weapon gives them")
+	check(Weapons.profile_of("1d8 Crush").profile == "crush" and Weapons.profile_of("2d4 Rend").profile == "slash" and Weapons.profile_of("—").is_empty(), "a head crushes, a flail rends like an edge, a bomb has no profile")
+	var sheet := _fighter(1)
+	var arena := _arena()
+	var hero := Fighter.spawn("warrior", HeroKits.fighter_data(sheet), Fighter.Faction.PARTY)
+	arena.add_child(hero)
+	await ticks(2)
+	var pack := Backpack.new()
+	pack.wear(Items.gear("Mace"), "main")
+	hero.pack = pack
+	Thrown.redress(hero)
+	check(hero.hand.get("profile", "") == "crush", "a mace in hand: a crushing head")
+	var chop := Attack.from_weapon(hero.weapon, Dir.TOP, false, hero.hand)
+	var thrust := Attack.from_weapon(hero.weapon, Dir.LOW, false, hero.hand)
+	check(chop.type == "Crush" and is_equal_approx(thrust.damage / chop.damage, 0.3 / 1.2), "strong from above, barely anything low: %.1f and %.1f" % [chop.damage, thrust.damage])
+	var spatha := Backpack.new()
+	spatha.wear(Items.gear("Spatha"), "main")
+	hero.pack = spatha
+	Thrown.redress(hero)
+	var low := Attack.from_weapon(hero.weapon, Dir.LOW, false, hero.hand)
+	check(Attack.from_weapon(hero.weapon, Dir.RIGHT, false, hero.hand).type == "Slash" and low.type == Weapons.profile_of(String(Catalog.entry("Spatha").damage)).types[-1], "a sword cuts from the side and stabs low (%s)" % low.type)
+	# The card's ranges are the swing's: no roll gives the middle, and the ends are the spread.
+	var orc := Fighter.spawn("orc_raider", Enemies.data("orc_raider"), Fighter.Faction.DENIZEN)
+	arena.add_child(orc)
+	orc.position = Vector3(0, 0, -6)
+	await ticks(1)
+	hero.target = orc  # locked on, so the swing goes the way it's asked
+	var card := ItemCards.card(spatha.worn.main, sheet.proficiency(), hero)
+	var wrong: Array[String] = []
+	for row: Dictionary in card.blows:
+		for heavy: bool in [false, true]:
+			hero.attack = null
+			hero.state = Fighter.State.FREE
+			hero.exhausted = false
+			hero.stamina = hero.max_stamina
+			hero._chain = 0
+			hero.guard = int(row.dir)
+			hero.begin_attack(heavy)
+			var shown: Array = row.heavy if heavy else row.light
+			var middle := hero.attack.damage
+			var spread := (middle - hero.style_damage * hero.vigour()) * Weapons.SPREAD
+			if absi(int(shown[0]) - roundi(middle - spread)) > 0 or absi(int(shown[1]) - roundi(middle + spread)) > 0 or hero.attack.type != row.type:
+				wrong.append("%s %s: card %s, swing %.1f %s" % [row.name, "heavy" if heavy else "light", shown, middle, hero.attack.type])
+	check(card.blows.size() == 3 and wrong.is_empty(), "the card's damage is the swing's, each way: %s" % [wrong])
+	var dice := false
+	for st: Array in card.stats:
+		dice = dice or RegEx.create_from_string("\\d+d\\d+").search(String(st[0])) != null
+	check(not dice, "no dice on the card %s" % [card.stats])
+	# Rolling: within the spread, and not all the same.
+	Weapons.rolling = true
+	var seen := {}
+	var outside := 0
+	for i in 60:
+		hero.attack = null
+		hero.state = Fighter.State.FREE
+		hero.stamina = hero.max_stamina
+		hero._chain = 0
+		hero.guard = Dir.RIGHT
+		hero.begin_attack(false)
+		var d := hero.attack.damage
+		var row: Dictionary = card.blows[1]
+		if roundi(d) < int(row.light[0]) or roundi(d) > int(row.light[1]):
+			outside += 1
+		seen[roundi(d)] = true
+	Weapons.rolling = false
+	check(outside == 0 and seen.size() >= 4, "every blow lands in the card's range, and they vary (%d different, %d outside)" % [seen.size(), outside])
+	# The number that rises off a hit is what it took off, and it's the hitter's.
+	var heard: Array = []
+	var listen := func(by: Node3D, on: Node3D, amount: float, heavy: bool) -> void: heard.append([by, on, amount, heavy])
+	Events.damage_dealt.connect(listen)
+	var before := orc.hp
+	orc.take_damage(20.0, hero, "Slash")
+	Events.damage_dealt.disconnect(listen)
+	check(heard.size() == 1 and heard[0][0] == hero and heard[0][1] == orc and is_equal_approx(float(heard[0][2]), before - orc.hp), "a hit tells what it took off, after armour: %s" % [heard])
+	orc.retire()
+	hero.retire()
+	arena.free()
+
+
+func _test_item_cards() -> void:
+	section("Item cards in the backpack")
+	var pieces: Array[Dictionary] = []
+	for name: String in ["Spatha", "Heater Shield", "Round Shield", "Ringmail", "Leather Jack", "Shortbow", "Light Crossbow", "Javelin",
+			"Quarterstaff", "Yew Wand", "Dagger", "Mace", "Arrow quiver", "Basic Holy Symbol", "Healer's Satchel", "Oath Tabard",
+			"Thieves' Tools", "Caltrops", "Raw Meat"]:
+		pieces.append(Items.gear(name))
+	pieces.append_array([Enchants.make("Spatha", "flaming"), Enchants.worn_item("Helm of the Watch"), Materials.make("Leather Jack", "Shadowsilk"),
+		{"kind": "torch"}, {"kind": "oil"}, {"kind": "lantern"}, Rituals.scroll("alarm_ward"), Rituals.book("alarm_ward"),
+		Alchemy.material("Cold", "Low"), Alchemy.material("Body", "Junk"), Alchemy.potion("minor_healing"), {"kind": "kit", "name": Alchemy.KIT}])
+	for type: String in Items.TREASURE_SHAPE:
+		pieces.append(Items.treasure(["a find", type, "Good"]))
+	var blank: Array[String] = []
+	var no_model: Array[String] = []
+	for item in pieces:
+		var c := ItemCards.card(item)
+		if String(c.name) == "" or String(c.grade[0]) == "" or String(c.kind) == "" or c.uses.is_empty() and c.text == "":
+			blank.append(Items.name_of(item))
+		var model := ItemModel.build(item)
+		if not model.get_children().any(func(n: Node) -> bool: return n is MeshInstance3D):
+			no_model.append(Items.name_of(item))
+		model.free()
+	check(blank.is_empty(), "every kind of item has a card: grade, name, kind and something to say %s" % [blank])
+	check(no_model.is_empty(), "and a model to turn in its picture %s" % [no_model])
+	var spatha := ItemCards.card(Items.gear("Spatha"))
+	check(spatha.kind.begins_with("Weapon") and spatha.stats[0][1] == "RANGE" and spatha.uses[0].begins_with("Worn: Main hand"), "a weapon: its range first, and where it's worn")
+	check(ItemCards.card(Enchants.make("Spatha", "flaming")).grade[0] == "ADVANCED ENCHANTMENT" and "Magical" in ItemCards.card(Enchants.make("Spatha", "flaming")).tags, "an enchantment: its tier, and Magical")
+	var hero: CharacterSheet = HeroKits.companions()[0]
+	var helm := ItemCards.card(Enchants.worn_item("Helm of the Watch"), hero.proficiency())
+	check(hero.level < 3 and helm.badge[0] == "Needs level 3", "a worn item above the hero's level says so: %s" % [helm.badge])
+	var was: Array[String] = Run.buyers.duplicate()
+	Run.buyers.assign(["hearthroot_granges", "saltway_company"])
+	var flora := ItemCards.card(Items.treasure(["herbs", "Flora", "Good"]))
+	check(flora.stats[1][1] == "BEST HERE" and int(flora.stats[1][0]) == Factions.price("hearthroot_granges", Items.treasure(["herbs", "Flora", "Good"])), "treasure: the best price in this town, and who pays it")
+	Run.buyers.assign(was)
+	var card := ItemCard.new()
+	add_child(card)
+	await ticks(1)
+	card.show_item(Enchants.make("Spatha", "flaming"), hero.proficiency())
+	check(card.showing() and card.height() > card.height(true), "the card comes up; split screen's has no picture, so it's shorter")
+	card.show_item({})
+	check(not card.showing(), "and goes with nothing under the cursor")
+	card.free()
+
+
 func _test_enchants() -> void:
 	section("Magic items: enchantments and worn items")
 	check(Enchants.WEAPON.size() == 14 and Enchants.ARMOUR.size() == 7 and Enchants.FOCUS.size() == 4, "the wiki's weapon and armour enchantments, and four for a focus")
@@ -13224,7 +13397,7 @@ func _test_dice_asked() -> void:
 	asked.clear()
 	answers.assign([0])
 	result = await j._omen(0, "CHA (Oration)", 10, 14)
-	check(Run.omen == 1, "up to 1: one die rolled, and it goes to the dungeon")
+	check(Run.omen == 1 or Run.omen == 1 + Run.RECKONING_OMEN, "up to 1: one die rolled, and it goes to the dungeon (and a Reckoning on a 1)")
 	asked.clear()
 	Run.omen = 0
 	Run.omen_call = 3

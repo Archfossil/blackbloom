@@ -55,6 +55,10 @@ var _seat: Seat
 ## What would go into a pile waits here to go back with the packs.
 var remote := false
 var dropped: Array[Dictionary] = []
+## The card for what's under the cursor, once it's rested there a moment (ItemCard.DELAY), or for what's in hand.
+var card: ItemCard
+var _resting := 0.0
+var _rested_on := ""
 
 
 static func create(p_level: NodeLevel, p_me: int, seat: Seat = null) -> CaseScreen:
@@ -77,6 +81,8 @@ func _ready() -> void:
 	if not remote:
 		lay_out_piles()
 	_layout()
+	card = ItemCard.new()
+	add_child(card)
 
 
 func lay_out_piles() -> void:
@@ -204,7 +210,22 @@ func _process(delta: float) -> void:
 			close()
 		else:
 			put_back()
+	_update_card(delta)
 	queue_redraw()
+
+
+## Up after the cursor's rested a moment on something, at once for what's in hand; down when there's nothing.
+func _update_card(delta: float) -> void:
+	var item := held if not held.is_empty() else item_at(_cursor)
+	var spot := "held" if not held.is_empty() else _cursor
+	if spot != _rested_on:
+		_rested_on = spot
+		_resting = 0.0
+	_resting += delta
+	if item.is_empty():
+		card.hide_card()
+	elif not held.is_empty() or _resting >= ItemCard.DELAY:
+		card.show_item(item, _case().proficiency, level.heroes[who] if who < level.heroes.size() else null)
 
 
 ## To the nearest spot that way, preferring ones straight ahead.
@@ -591,9 +612,10 @@ func _draw_cursor() -> void:
 func _draw_info() -> void:
 	var item := held if not held.is_empty() else item_at(_cursor)
 	var y := 905.0
-	if not item.is_empty():
+	if card and card.showing():
+		_draw_card()
+	elif not item.is_empty():
 		Ui.text(self, Vector2(DESIGN.x / 2.0, y), Items.name_of(item), 26, CHALK, Ui.CENTER)
-		Ui.text(self, Vector2(DESIGN.x / 2.0, y + 30), Items.describe(item), 18, FAINT, Ui.CENTER)
 	elif _cursor.begins_with("s:"):
 		Ui.text(self, Vector2(DESIGN.x / 2.0, y), Items.SLOT_NAME[_cursor.trim_prefix("s:")], 22, FAINT, Ui.CENTER)
 	if _note:
@@ -603,6 +625,17 @@ func _draw_info() -> void:
 		_seat.label("case_drop"), _seat.label("case_sort"), _seat.label("case_close"),
 		"Put it back" if not held.is_empty() else "Close"]
 	Ui.text(self, Vector2(DESIGN.x / 2.0, 1035), hints, 18, CHALK, Ui.CENTER)
+
+
+## The card beside the grid, on the side away from the cursor: over the ground when you're in the pack or on
+## the figure, over the figure when you're on the ground. Small screens get it without the picture.
+func _draw_card() -> void:
+	var compact := size.x < 1100.0
+	var spot: Rect2 = _spots.get(_cursor, Rect2())
+	var left := spot.position.x >= GROUND_AT.x - CELL
+	var h := card.height(compact)
+	var at := Vector2(40.0 if left else DESIGN.x - ItemCard.WIDTH - 40.0, clampf(150.0, 70.0, maxf(70.0, 1000.0 - h)))
+	card.draw_on(self, at, compact)
 
 
 ## An item on a grid: its squares filled and joined, its name on the first.

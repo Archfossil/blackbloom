@@ -93,6 +93,9 @@ func _ready() -> void:
 	Events.hit_resolved.connect(func(attacker: Node3D, victim: Node3D, result: int, at: Vector3) -> void:
 		if _relaying():
 			_hit.rpc(_id_of(attacker), _id_of(victim), result, at))
+	Events.damage_dealt.connect(func(attacker: Node3D, victim: Node3D, amount: float, heavy: bool) -> void:
+		if _relaying():
+			_damage.rpc(_id_of(attacker), _id_of(victim), amount, heavy))
 	Tension.changed.connect(func(_value: float, delta: float, reason: String) -> void:
 		if _relaying() and not reason.is_empty():
 			_tension_note.rpc(delta, reason))
@@ -964,6 +967,13 @@ func _hit_dice(hero: int, roll: Dictionary) -> void:
 @rpc("authority", "call_remote", "unreliable")
 func _hit(attacker: int, victim: int, result: int, at: Vector3) -> void:
 	Events.hit_resolved.emit(fighter(attacker), fighter(victim), result, at)
+
+
+## Guests: a blow's damage, for the number by the hero's reticle. Each guest's HUD shows only its own.
+@rpc("authority", "call_remote", "unreliable")
+func _damage(attacker: int, victim: int, amount: float, heavy: bool) -> void:
+	if fighter(attacker) and fighter(victim):
+		Events.damage_dealt.emit(fighter(attacker), fighter(victim), amount, heavy)
 
 
 @rpc("authority", "call_remote", "reliable")

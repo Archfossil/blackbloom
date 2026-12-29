@@ -128,7 +128,10 @@ static func hand(worn: Dictionary, kit: Dictionary) -> Dictionary:
 			damage *= pow(HEAVY.damage, toward)
 		if has_quality(e, "Defensive"):
 			block *= pow(DEFENSIVE_BLOCK, toward)
-	return {"damage": clampf(damage, HAND_LIMITS.x, HAND_LIMITS.y), "windup": windup, "block": block}
+	var out := {"damage": clampf(damage, HAND_LIMITS.x, HAND_LIMITS.y), "windup": windup, "block": block}
+	if is_weapon(worn):
+		out.merge(Weapons.profile_of(String(worn.get("damage", ""))))  # {profile, types}: how each direction lands
+	return out
 
 
 ## What the outfitter has for these callings: [{name, job, entry}], cheapest first, each name once.

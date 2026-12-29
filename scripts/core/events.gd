@@ -6,6 +6,8 @@ signal toast(text: String, color: Color)
 ## Anything audible. Denizens listen to this.
 signal noise(position: Vector3, radius: float, source: Node3D)
 signal hit_resolved(attacker: Node3D, victim: Node3D, result: int, position: Vector3)
+## Health a blow took off, after armour and wards: the numbers a hero sees rise off their own hits.
+signal damage_dealt(attacker: Node3D, victim: Node3D, amount: float, heavy: bool)
 ## A class feature did something worth a word over the victim's head.
 signal feature_used(user: Node3D, victim: Node3D, text: String, color: Color)
 signal fighter_downed(fighter: Node3D)
