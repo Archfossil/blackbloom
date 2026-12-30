@@ -2,6 +2,14 @@
 
 How the slice works today and where the numbers are. The [white sheet](WHITE_SHEET.md) is the long-term vision; where the two disagree, this file describes the code.
 
+## Art direction
+
+Every asset is made by code: models from Blender scripts (`tools/models.sh`), materials as shaders or baked procedural textures, effects as particles. No asset packs. CC0 textures may be used as references or baked into our own variants.
+
+- **The world:** low-to-mid poly, chunky shapes that read at a glance, worn procedural materials, and the mood carried by light: torch shadows, volumetric fog, global illumination, particles and weather. Light and atmosphere before detail.
+- **The weight:** fighters should feel physical. Heavy swings carry momentum and commit you; blows shove and unbalance by their direction and weight; staggers have visible stumbles and recovery steps; gear and cloaks swing; the fallen crumple as they fell. But animation stays in charge, so telegraphs stay readable and co-op stays in sync: authored key poses, procedural motion over them (planted feet, leaning into turns, head tracking), and physics layered on top. Not a fully simulated body.
+- **Out of scope:** photorealism, and hand-keyed animation at a large studio's polish.
+
 ## Combat: `scripts/combat/`
 
 Four directions: **High** (overhead), **Left**, **Right** (side swings), **Low** (thrust, or a sweep for weapons that can't stab). Directions are named from the attacker's own side, so your opponent's Right is blocked on your Left. `Dir.mirror()` is the only place that flip happens.
