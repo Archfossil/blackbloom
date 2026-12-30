@@ -1386,6 +1386,10 @@ As built so far:
 - **At camp,** which has no roll: fine work fills a dose more, rough work one fewer.
 - **Drawn flat** over the dimmed world, the grind as a cutaway bowl. A 3D close-up at the bench can come later.
 
+**ESS (Refresh), approved 2026-12-30:**
+- **Refocus** rolls your ESS modifier die (a d4 with no bonus). Trained in Refresh, it never returns fewer than your Refresh dice: 2 Trained, 3 Adept, 4 Expert. A Sorcerer's Innate Well adds one, a Bloodstone Pendant one more once a long rest. It no longer cleans a Corrupt die.
+- **Steady Ally:** a move for anyone Trained in Refresh, mana or not. A second's hand on the friend beside you with the most spent dice, and a DC 15 ESS (Refresh) roll gives them your Refresh dice back. The same friend can't be steadied again for 6 seconds, and Refocus and Steady wait 2 seconds after each other. Companions steady a friend who's running dry.
+
 ## Not in yet
 
 - Elite sections that need a monster not in the game yet.

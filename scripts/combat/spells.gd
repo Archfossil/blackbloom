@@ -412,22 +412,79 @@ static func _burn(f: Fighter) -> int:
 	return hurt
 
 
-## Refocus: an ESS die's worth of spent dice back, or, with none spent, one Corrupt die cleaned.
+## Refocus: the ESS modifier die's worth of Tapped dice back (a d4 with no bonus). Trained in Refresh, never
+## fewer than the skill's dice (2 Trained, 3 Adept, 4 Expert). A Sorcerer's Innate Well returns one more, and a
+## Bloodstone Pendant one more again, once a long rest. Corrupt and Burned dice don't come back this way.
 static func refocus(f: Fighter) -> String:
-	if f.mana_tapped > 0:
-		var back := mini(f.rng.randi_range(1, f.mana_sides), f.mana_tapped)
-		f.mana_tapped -= back
-		Events.feature_used.emit(f, f, "+%d MANA" % back, MANA)
+	if f.mana_tapped <= 0:
+		return "Refocus can't clean a Corrupt die" if corrupt(f) > 0 else "Your mana is all there"
+	var back := maxi(f.rng.randi_range(1, refocus_die(f)), refresh_dice(f)) + refocus_extra(f)
+	back = mini(back, f.mana_tapped)
+	f.mana_tapped -= back
+	f.cooldowns["steady_ally"] = maxf(f.cooldown_left("steady_ally"), SHARED_WAIT)
+	Events.feature_used.emit(f, f, "+%d MANA" % back, MANA)
+	return ""
+
+
+const REFRESH := "ESS (Refresh)"
+const STEADY_DC := 15
+const STEADY_REACH := 2.5
+const SHARED_WAIT := 2.0      ## Refocus and Steady Ally wait this long after each other
+const STEADY_AGAIN := 6.0     ## seconds before the same friend can be steadied again (once a round)
+
+
+## Steady Ally: a hand on the friend beside you with the most Tapped dice; a DC 15 ESS (Refresh) roll gives
+## them back the steadier's Refresh dice. Corrupt and Burned dice stay. Refocus waits a moment after.
+static func steady_ally(f: Fighter) -> String:
+	if refresh_dice(f) <= 0:
+		return "You aren't Trained in Refresh"
+	var friend: Fighter = null
+	for other in AbilityRunner.to_heal(f, STEADY_REACH):
+		if other != f and other.is_up() and other.mana_tapped > 0 and float(other.spent.get("steadied", 0.0)) <= Time.get_ticks_msec() / 1000.0 \
+				and (friend == null or other.mana_tapped > friend.mana_tapped):
+			friend = other
+	if friend == null:
+		return "Nobody beside you has mana to steady"
+	friend.spent["steadied"] = Time.get_ticks_msec() / 1000.0 + STEADY_AGAIN
+	f.cooldowns["refocus"] = maxf(f.cooldown_left("refocus"), SHARED_WAIT)  # not both in one turn
+	var sheet := _sheet(f)
+	var mod := Rulebook.mod_value(sheet.score("ESS"))
+	var total := f.rng.randi_range(1, 20) + (signi(mod) * f.rng.randi_range(1, absi(mod) * 2) if mod != 0 else 0) \
+		+ f.rng.randi_range(1, [4, 6, 8, 10][mini(sheet.skill_tier(REFRESH), 4) - 1])
+	if total < STEADY_DC:
+		Events.feature_used.emit(f, friend, "STEADY FAILS", MANA)
 		return ""
-	if corrupt(f) > 0:
-		if f.rng.randi_range(1, f.mana_sides) == 1:
-			_tell(f, "Refocus", [] as Array[int], 0, 0, [_burn(f)] as Array[int])
-		else:
-			f.spent["mana_corrupt"] = corrupt(f) - 1
-			f.mana_tapped += 1
-			Events.feature_used.emit(f, f, "PURGED", MANA)
-		return ""
-	return "Your mana is all there"
+	var back := mini(refresh_dice(f), friend.mana_tapped)
+	friend.mana_tapped -= back
+	Events.feature_used.emit(f, friend, "+%d MANA" % back, MANA)
+	return ""
+
+
+static func _sheet(f: Fighter) -> CharacterSheet:
+	return CharacterSheet.from_dict(f.data.sheet) if f.data.has("sheet") else null
+
+
+## The ESS modifier die's sides, or 4 when ESS gives no bonus.
+static func refocus_die(f: Fighter) -> int:
+	var sheet := _sheet(f)
+	var value := Rulebook.mod_value(sheet.score("ESS")) if sheet else 0
+	return value * 2 if value > 0 else 4
+
+
+## The Refresh skill's dice: tier + 1 while Trained, else 0.
+static func refresh_dice(f: Fighter) -> int:
+	var sheet := _sheet(f)
+	var tier := sheet.skill_tier(REFRESH) if sheet else 0
+	return tier + 1 if tier > 0 else 0
+
+
+static func refocus_extra(f: Fighter) -> int:
+	var sheet := _sheet(f)
+	var more := 1 if sheet and sheet.job == "Sorcerer" else 0  # Innate Well
+	if f.pack and "Bloodstone Pendant" in f.pack.worn_names() and not f.spent.has("bloodstone"):
+		f.spent["bloodstone"] = 1  # once a long rest: camping gives it back
+		more += 1
+	return more
 
 
 ## Out of the fight for a while, spent dice come back.

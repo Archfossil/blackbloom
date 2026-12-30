@@ -415,6 +415,8 @@ static func gear_moves(sheet: CharacterSheet, main: Variant = null) -> Array[Str
 	if sheet.has_talent("chef"):
 		out.append("eat_treat")  # not gear, but a button the same way
 	out.append_array(Heritage.moves(sheet))  # breath, claws, horn, a mutation's
+	if sheet.skill_tier(Spells.REFRESH) > 0:
+		out.append("steady_ally")  # Trained in Refresh, with or without mana of their own
 	out.append("grapple")  # everyone's; on the bar by itself only for a grappler (lay_out)
 	out.append("drink")  # everyone's; on the bar by itself while there's a potion in the pack (buttons)
 	return out

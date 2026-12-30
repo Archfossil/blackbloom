@@ -70,7 +70,7 @@ const PARTS := {
 	"campaign": ["_test_campaign_road", "_test_debts", "_test_lifestyles", "_test_inquisitor"],
 	"repute": ["_test_repute", "_test_law"],
 	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens", "_test_fighter_paths_sheet", "_test_fighter_paths_duel"],
-	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens", "_test_oaths_sheet", "_test_oaths_duel"],
+	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens", "_test_oaths_sheet", "_test_oaths_duel", "_test_steady_ally"],
 	"cleric": ["_test_cleric_sheet", "_test_cleric_duel", "_test_cleric_camp", "_test_domains_sheet", "_test_domains_duel"],
 	"rogue": ["_test_rogue_sheet", "_test_rogue_duel", "_test_rogue_kit", "_test_rogue_cant", "_test_rogue_paths_sheet", "_test_rogue_paths_duel"],
 	"ranger": ["_test_ranger_sheet", "_test_ranger_duel", "_test_ranger_paths_sheet", "_test_ranger_paths_duel"],
@@ -8037,6 +8037,26 @@ func _test_paladin_duel() -> void:
 	# Out of the fight, spent dice come back; Refocus brings some back sooner.
 	hero.mana_tapped = 2
 	check(Spells.refocus(hero) == "" and hero.mana_tapped < 2, "Refocus brings dice back")
+	if hero.data.has("sheet"):  # Refresh: Trained means never fewer than the skill's dice
+		var was_sheet: Dictionary = hero.data.sheet
+		var trained := CharacterSheet.from_dict(was_sheet)
+		trained.advances.append(Spells.REFRESH)
+		trained.advances.append(Spells.REFRESH)
+		hero.data.sheet = trained.to_dict()
+		var floor_ok := Spells.refresh_dice(hero) == trained.skill_tier(Spells.REFRESH) + 1 and Spells.refresh_dice(hero) >= 2
+		var all_floor := true
+		for k in 20:
+			hero.mana_tapped = 9
+			hero.spent["bloodstone"] = 1
+			Spells.refocus(hero)
+			all_floor = all_floor and 9 - hero.mana_tapped >= Spells.refresh_dice(hero)
+		check(floor_ok and all_floor, "Trained in Refresh, Refocus never returns fewer than the skill's dice")
+		hero.data.sheet = was_sheet
+		hero.spent.erase("bloodstone")
+	hero.mana_tapped = 0
+	hero.spent["mana_corrupt"] = 1
+	check(Spells.refocus(hero) != "" and Spells.corrupt(hero) == 1, "Refocus doesn't clean a Corrupt die")
+	hero.spent.erase("mana_corrupt")
 	hero.mana_tapped = 2
 	orc.pacified = true
 	for k in 22:
@@ -8400,6 +8420,18 @@ func _test_cleric_duel() -> void:
 	friend.hp = friend.max_hp * 0.3
 	was = friend.hp
 	check(Spells.cast(hero, "mend_wounds") == "" and friend.hp >= was + 3.0 * 8.0 + hero.feature("divine_healer") - 0.1, "Mend Wounds, with Divine Healer")
+	# A companion Cleric with the moment to spare mends anyone hurt, not only the badly hurt.
+	var tender := AllyBrain.new(hero, null)
+	friend.hp = friend.max_hp * 0.95
+	hero.cooldowns.erase("mend_wounds")
+	check(not tender._tend(), "out of a fight: barely scratched, nobody bothers")
+	friend.hp = friend.max_hp * 0.7
+	tender._ability_wait = 0.0  # a fresh brain waits a moment before its first
+	check(tender._heal_move(0.7) == "mend_wounds" and tender._tend() and (hero.intent.ability >= 0 or hero.intent.special >= 0),
+		"out of a fight: a friend at 70% gets Mend Wounds")
+	hero.intent.ability = -1
+	hero.intent.special = -1
+	tender.free()
 	# Sacred Strike, once a turn.
 	var orc := _dummy(arena, Vector3(0, 0, -1.8))
 	await ticks(1)
@@ -11295,6 +11327,37 @@ func _of(heritage: String, level := 1) -> CharacterSheet:
 	sheet.heritage = heritage
 	sheet.tidy()
 	return sheet
+
+
+## ESS (Refresh)'s Steady Ally: a hand on a friend who casts.
+func _test_steady_ally() -> void:
+	section("Refresh: Steady Ally")
+	get_tree().paused = false
+	var arena := _arena()
+	var steadier := _hero_of(arena, "Paxiu")
+	var caster := _hero_of(arena, "Paxiu", Vector3(1.2, 0, 0))
+	await ticks(2)
+	check(Spells.steady_ally(steadier) == "You aren't Trained in Refresh", "untrained, there's no Steady Ally")
+	var sheet := CharacterSheet.from_dict(steadier.data.sheet)
+	sheet.advances.append(Spells.REFRESH)
+	check("steady_ally" in HeroKits.gear_moves(sheet) and not "steady_ally" in HeroKits.gear_moves(CharacterSheet.from_dict(caster.data.sheet)),
+		"Trained in Refresh, it's a move")
+	steadier.data.sheet = sheet.to_dict()
+	check(Spells.steady_ally(steadier) == "Nobody beside you has mana to steady", "nobody spent: nothing to do")
+	var landed := false
+	for k in 30:  # a DC 15 roll: it lands sooner or later
+		caster.mana_tapped = 5
+		caster.spent.erase("steadied")
+		Spells.steady_ally(steadier)
+		if caster.mana_tapped < 5:
+			landed = 5 - caster.mana_tapped == Spells.refresh_dice(steadier)
+			break
+	check(landed, "on a pass, the friend gets the Refresh dice back")
+	caster.mana_tapped = 5
+	Spells.steady_ally(steadier)
+	check(caster.mana_tapped == 5 and Spells.steady_ally(steadier) == "Nobody beside you has mana to steady", "not the same friend twice in a moment")
+	check(steadier.cooldown_left("refocus") > 0.0, "Refocus waits a moment after")
+	arena.queue_free()
 
 
 func _hero_of(arena: Node3D, heritage: String, at := Vector3.ZERO, level := 1) -> Fighter:

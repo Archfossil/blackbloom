@@ -244,12 +244,58 @@ func _follow(delta: float) -> void:
 		_engage(foe, delta)
 		return
 	fighter.target = null
+	if _tend():
+		return
 	if _fetch_thrown():
 		return
 	if not is_instance_valid(leader) or leader == fighter:
 		return
 	var in_trouble := level.phase == NodeLevel.Phase.LOUD and leader.is_up() and leader.in_stance()
 	_walk_with(leader, 2.2, leader.crouched, in_trouble)
+
+
+## Out of a fight, a healer has the moment: they go to the most hurt friend nearby and mend them,
+## anyone under TEND_BELOW for a spell, under TEND_SPARING for what doesn't come back until camp
+## (Lay on Hands, an Exploit Die's First Aid). True if they're busy with it.
+const TEND_REACH := 14.0
+const TEND_BELOW := 0.9
+const TEND_SPARING := 0.5
+
+
+func _tend(reach := TEND_REACH) -> bool:
+	if fighter.state != Fighter.State.FREE or fighter.carrying:
+		return false
+	var patient: Fighter = null
+	for friend in AbilityRunner.to_heal(fighter, reach):
+		if friend.is_up() and friend.hp < friend.max_hp * TEND_BELOW and (patient == null or friend.hp / friend.max_hp < patient.hp / patient.max_hp):
+			patient = friend
+	if patient == null:
+		return false
+	var move := _heal_move(patient.hp / patient.max_hp)
+	if move == "":
+		return false
+	if fighter.flat_distance(patient) > ClassFeatures.TOUCH * 0.8 and patient != fighter:
+		_walk_with(patient, ClassFeatures.TOUCH * 0.5, false, false)
+		return true
+	if _ability_wait <= 0.0:
+		_try(move)
+		_ability_wait = rng.randf_range(0.6, 1.0)
+	return true
+
+
+## The heal this fighter could use now on someone at this share of their health, or "".
+func _heal_move(share: float) -> String:
+	var can := func(id: String) -> bool:
+		return fighter.has_move(id) and fighter.cooldown_left(id) <= 0.0 and Spells.affordable(fighter, id) and ClassFeatures.has_left(fighter, id)
+	for id: String in ["mend_wounds", "natural_healing"]:
+		if can.call(id):
+			return id
+	if share < TEND_SPARING:
+		if fighter.feature("lay_on_hands") > 0.0 and ClassFeatures.pool(fighter) >= 1.0:
+			return "lay_on_hands"
+		if can.call("first_aid") and Exploits.dice_left(fighter) > 0:
+			return "first_aid"
+	return ""
 
 
 ## Waiting. Squad turns the soft kind into FOLLOW as soon as a fight starts, so all that is left
@@ -260,6 +306,8 @@ func _hold(delta: float) -> void:
 		_engage(foe, delta)
 		return
 	fighter.target = null
+	if _tend(ClassFeatures.TOUCH + 1.0):
+		return  # held: only someone close enough to reach without leaving the spot
 	fighter.intent.crouch = true
 	steer_to(_hold_at, 0.8)
 	var far := _pick_foe()
@@ -726,6 +774,10 @@ func _use_heritage(foe: Fighter) -> bool:
 		return true
 	if known.call("drink") and Alchemy.wants_drink(fighter):
 		_try("drink")  # below a third, or poisoned with the cure
+		return true
+	if known.call("steady_ally") and AbilityRunner.to_heal(fighter, Spells.STEADY_REACH).any(
+			func(friend: Fighter) -> bool: return friend != fighter and friend.is_up() and friend.mana_tapped > 0 and Spells.ready_dice(friend) <= 1):
+		_try("steady_ally")  # a friend beside them is running dry
 		return true
 	if known.call("war_howl") and near >= 1 and fighter.hp < fighter.max_hp * 0.6:
 		_try("war_howl")
