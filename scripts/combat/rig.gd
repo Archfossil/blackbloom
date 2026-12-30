@@ -349,7 +349,7 @@ func _pose_off_hand(f: Fighter, k: float) -> void:
 	if f.holds_torch:
 		pos = Vector3(-0.46, 1.3, -0.34)
 		dir = Vector3(-0.2, 0.9, -0.35)
-	elif _shield:
+	elif _shows_shield(f):
 		pos = Vector3(-0.34, 1.1, -0.38)
 		if f.has_effect("brace") or f.has_effect("shield_up") or (f.in_stance() and f.state == Fighter.State.FREE):
 			pos = Vector3(-0.22, 1.2, -0.5)
@@ -602,7 +602,13 @@ func _update_lights(f: Fighter) -> void:
 		_rune_light.omni_range = Enchants.SUNLIT_REACH if Enchants.has(f, "sunlit") else 2.2
 		_rune_light.light_energy = 1.2 if Enchants.has(f, "sunlit") else 0.5
 	for part in _off_gear:
-		part.visible = not f.holds_torch
+		part.visible = not f.holds_torch and (not _shield or _shows_shield(f))
+
+
+## A hero's figure carries a shield only when there's one in the off hand (the look alone isn't enough).
+## Foes' looks are what they carry.
+func _shows_shield(f: Fighter) -> bool:
+	return _shield and (not f.data.has("sheet") or bool(f.gear_tags.get("shield", false)))
 
 
 func _place(node: Node3D, pos: Vector3, dir: Vector3) -> void:

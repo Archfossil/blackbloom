@@ -1379,6 +1379,13 @@ As built so far:
 - **Alchemical salts:** 10 to 25 base, poured in at the cauldron.
 - **Where they're found:** chests have the same chance as a magic piece (1 in 25), and the contract dungeons' hoards and the Estate's ruin half the time. Neither sells.
 
+**The cauldron, played by hand (approved 2026-12-30):**
+- **Where:** the Lab's and the Workshops' Terms, and a camp's fire. Only a player's own hero plays it; companions and online guests roll as before.
+- **The steps:** put the material in; grind it with the rod until the pile reaches its fill line (each material always wants the same: a gentle mash, a coarse grind or a fine powder); hold the bellows to keep the fire's needle in its band until the brew takes (into the red and it boils over and spoils); stir round steadily; decant. No step is timed.
+- **What it's worth:** the three scored steps are averaged into -3 to +3 on the INT (Alchemy) roll. Each skill tier widens every band by a fifth. "Leave it to the dice" at any point makes a plain roll.
+- **At camp,** which has no roll: fine work fills a dose more, rough work one fewer.
+- **Drawn flat** over the dimmed world, the grind as a cutaway bowl. A 3D close-up at the bench can come later.
+
 ## Not in yet
 
 - Elite sections that need a monster not in the game yet.

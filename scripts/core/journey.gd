@@ -776,17 +776,18 @@ func defence() -> int:
 
 
 ## One hero's test: d20, the attribute's modifier die and the skill's proficiency die.
-## skill is a wiki skill such as "INT (Knowledge)". dis: disadvantage, which advantage cancels. [passed, total]
-func hero_test(who: int, skill: String, dc: int, adv := false, dis := false) -> Array:
+## skill is a wiki skill such as "INT (Knowledge)". dis: disadvantage, which advantage cancels. bonus: added to the
+## total, as from work done by hand at a bench (CraftStation). [passed, total]
+func hero_test(who: int, skill: String, dc: int, adv := false, dis := false, bonus := 0) -> Array:
 	var with_adv := adv or helped or in_camp and skill.begins_with("PER") and has("lamps") or skill == "INT (Use Magic Device)" and scholar(who) or Oaths.advantage(Run.party[who].data, skill) \
 		or not dis and Heritage.counsel(who, skill)  # a Sagax's Counsel
 	_open("%s: %s" % [Run.party[who].data.name, skill])
 	var nat := _d20_low() if dis and not with_adv else _d20(with_adv and not dis)
-	var result := _shut(await _lucky(who, skill, nat, nat + roll_bonus(Run.party[who].data, skill), dc), dc)
+	var result := _shut(await _lucky(who, skill, nat, nat + roll_bonus(Run.party[who].data, skill) + _flat(bonus), dc), dc)
 	if not result[0] and dc > 0 and Heritage.seize_the_day(who):
 		_open("%s: %s, Seize the Day" % [Run.party[who].data.name, skill])
 		nat = _d20(false)
-		result = _shut(await _lucky(who, skill, nat, nat + roll_bonus(Run.party[who].data, skill), dc), dc)
+		result = _shut(await _lucky(who, skill, nat, nat + roll_bonus(Run.party[who].data, skill) + _flat(bonus), dc), dc)
 		if not result[0]:
 			Luck.gain(Run.party[who], Run.party[who].data, 1, rng, "Seize the Day")
 	if not result[0] and dc > 0 and String(Run.party[who].get("favour_live", "")) != "":
@@ -794,7 +795,7 @@ func hero_test(who: int, skill: String, dc: int, adv := false, dis := false) -> 
 		Run.party[who].erase("favour_live")
 		_open("%s: %s, by the favour of %s" % [Run.party[who].data.name, skill, god])
 		nat = _d20(false)
-		result = _shut(await _lucky(who, skill, nat, nat + roll_bonus(Run.party[who].data, skill), dc), dc)
+		result = _shut(await _lucky(who, skill, nat, nat + roll_bonus(Run.party[who].data, skill) + _flat(bonus), dc), dc)
 	if not result[0] and dc > 0 and nat != 1:
 		result = await _omen(who, skill, int(result[1]), dc)
 	if not result[0] and dc > 0 and Heritage.trait_in(Run.party[who].data, "Lucky Break") and not Run.party[who].has("lucky_break"):

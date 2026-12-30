@@ -31,6 +31,10 @@ func _ready() -> void:
 		await _crafting()
 		get_tree().quit()
 		return
+	if "bench" in OS.get_cmdline_user_args():
+		await _bench()
+		get_tree().quit()
+		return
 	if "lab" in OS.get_cmdline_user_args():
 		await _lab()
 		get_tree().quit()
@@ -269,6 +273,65 @@ func _lab() -> void:
 	await shot("%02d_table_menu" % n)
 
 
+## The cauldron played by hand, a step at a time: driven here rather than by a player.
+func _bench() -> void:
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[1], 7)
+	await ready_level()
+	get_tree().paused = true
+	var stuff := Alchemy.material("Fire", "Good")
+	var st := CraftStation.create(null, "Paxiu at the cauldron: Healing Draught", stuff, ItemModel._affinity_colour("Fire"), 1)
+	st.set_process(false)
+	main._ui.add_child(st)
+	var n := [1]
+	var snap := func(on: CraftStation, what: String) -> void:
+		on.queue_redraw()
+		await wait(0.2)
+		await shot("%02d_bench_%s" % [n[0], what])
+		n[0] += 1
+	await snap.call(st, "put_in")
+	st.feed(Vector2.ZERO, true, true, 0.05)
+	st.feed(Vector2.ZERO, false, false, 0.15)
+	await snap.call(st, "falling")
+	for k in 10:
+		st.feed(Vector2.ZERO, false, false, 0.1)
+	var k := 0
+	while st.ground < st.target * 0.45:
+		st.feed(Vector2(0.2, 1) if k % 2 == 0 else Vector2(-0.2, -0.15), false, false, 0.05)
+		k += 1
+	st.feed(Vector2(0.3, 0.75), false, false, 0.05)
+	await snap.call(st, "grinding")
+	while st.ground < st.target:
+		st.feed(Vector2(0, 1) if k % 2 == 0 else Vector2(0, -0.15), false, false, 0.05)
+		k += 1
+	st.feed(Vector2(-0.5, 0.2), false, false, 0.2)
+	await snap.call(st, "at_the_line")
+	st.feed(Vector2.ZERO, false, true, 0.016)
+	for j in 60:
+		st.feed(Vector2.ZERO, st.heat < CraftStation.HEAT_AT, false, 1.0 / 30.0)
+	await snap.call(st, "heat")
+	while st.current() == "heat":
+		st.feed(Vector2.ZERO, st.heat < CraftStation.HEAT_AT, false, 1.0 / 30.0)
+	var a := 0.0
+	for j in 150:
+		a += TAU * CraftStation.STIR_TURN / 60.0
+		st.feed(Vector2.from_angle(a), false, false, 1.0 / 60.0)
+	await snap.call(st, "stir")
+	while st.current() == "stir":
+		a += TAU * CraftStation.STIR_TURN / 60.0
+		st.feed(Vector2.from_angle(a), false, false, 1.0 / 60.0)
+	st.feed(Vector2.ZERO, false, true, 0.05)
+	st.feed(Vector2.ZERO, false, false, 0.4)
+	await snap.call(st, "decant")
+	st.queue_free()
+	var hot := CraftStation.create(null, "Too hot", stuff, ItemModel._affinity_colour("Fire"), 0, "", ["heat"] as Array[String])
+	hot.set_process(false)
+	main._ui.add_child(hot)
+	for j in 75:
+		hot.feed(Vector2.ZERO, true, false, 1.0 / 30.0)
+	await snap.call(hot, "too_hot")
+
+
 func _holdings() -> void:
 	main.take_contract("fernhollow")
 	main.begin_with(HeroKits.companions()[1], 7)
@@ -364,9 +427,9 @@ func _estate() -> void:
 	await ready_level()
 	await shot("%02d_manor_arrival" % n)
 	n += 1
-	for plot: String in ["Plot1", "Plot3", "Hall"]:
-		await stand_at(plot)
-		await shot("%02d_at_%s" % [n, plot.to_lower()])
+	for mark: String in ["estate_granary", "estate_herbs", "estate_terms"]:  # the buildings' doors, and the house's
+		await face_mark(mark, 4.0)
+		await shot("%02d_at_%s" % [n, mark.trim_prefix("estate_")])
 		n += 1
 	main._estate_hall()
 	await wait(0.3)

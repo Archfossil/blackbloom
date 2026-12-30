@@ -348,6 +348,18 @@ static func dose_cap(data: Dictionary) -> int:
 	return int(DOSE_CAP[clampi(tier, 0, 3)])
 
 
+## A camp brew has no roll: worked by hand at the kit (CraftStation), fine work fills one more dose and
+## rough work one fewer. Left to the dice, or a companion's, it's as it always was.
+const CAMP_FINE := 0.8
+const CAMP_ROUGH := 0.3
+
+
+static func camp_doses(work: Dictionary) -> int:
+	if work.is_empty() or work.get("skipped", false):
+		return 0
+	return 1 if float(work.score) >= CAMP_FINE else -1 if float(work.score) < CAMP_ROUGH else 0
+
+
 ## What one brew fills: the hand's doses, and Moon Pestle's one more.
 static func doses(data: Dictionary) -> int:
 	return dose_cap(data) + (1 if pestle(data) else 0)

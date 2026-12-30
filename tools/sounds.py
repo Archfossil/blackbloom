@@ -371,6 +371,23 @@ def make(name, rng):
         return mix((creak, 1.0), (thud(r, 0.3, 60, 0.3), 0.8, 0.6)), 0.45
     if name == "tick":
         return env(tone(0.04, 900), 0.001, 0.02), 0.25
+    # The cauldron at work.
+    if name == "grind":  # a pestle crunching something in a stone bowl
+        grit = rough(band(noise(0.22, r), 1800, 1.2), 40.0, 0.8, r)
+        return mix((env(grit, 0.004, 0.18), 1.0), (thud(r, 0.12, 120, 0.5, 600), 0.5)), 0.3
+    if name == "bellows":  # one breath of the bellows into the coals
+        return mix((bell(lowpass(brown(0.45, r), 700)), 1.0), (bell(band(noise(0.45, r), 500, 1.5)), 0.4)), 0.3
+    if name == "bubble":  # a plop from the pot
+        return reverb(env(tone(0.14, lambda t: 260 + 2600 * t, "sine"), 0.003, 0.1), 0.4, 0.2, 0.2), 0.3
+    if name == "stir":  # the spoon going round
+        slosh = band(noise(0.5, r), lambda t: 500 + 300 * math.sin(t * TAU * 2), 3.0)
+        return bell(lowpass(slosh, 1600)), 0.25
+    if name == "pour":  # a trickle into glass
+        drops = silence(0.7)
+        for k in range(9):
+            f = 900 + 80 * k + r.uniform(-60, 60)
+            drops = mix((drops, 1.0), (env(tone(0.06, lambda t, f=f: f * (1 + 2 * t)), 0.002, 0.05), 0.5, 0.06 * k + r.uniform(0, 0.03)))
+        return mix((drops, 1.0), (bell(band(noise(0.7, r), 2400, 2.0)), 0.3)), 0.3
     raise SystemExit("no recipe for " + name)
 
 
@@ -493,7 +510,7 @@ NAMES = (["swing", "swing_heavy", "dodge", "throw", "hit", "hit_slash", "hit_pie
           "bow", "crossbow", "cast_white", "cast_red", "cast_blue", "cast_green", "cast_black"]
          + [f"{k}_{w}" for k in CREATURES for w in ("spot", "hurt")]
          + [f"nemesis_{s}" for s in ("hound", "king", "warden", "saint", "eater")]
-         + ["amb_dungeon", "amb_road", "amb_town", "drone", "alarm", "learn", "coin", "door", "tick"])
+         + ["amb_dungeon", "amb_road", "amb_town", "drone", "alarm", "learn", "coin", "door", "tick", "grind", "bellows", "bubble", "stir", "pour"])
 
 
 def write(name, sig, peak):

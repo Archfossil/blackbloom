@@ -19,7 +19,8 @@ const NAMES: Array[String] = ["swing", "swing_heavy", "dodge", "throw", "hit", "
 	"goblin_spot", "goblin_hurt", "hobgoblin_spot", "hobgoblin_hurt", "orc_spot", "orc_hurt", "bandit_spot", "bandit_hurt",
 	"dead_spot", "dead_hurt", "beast_spot", "beast_hurt", "vermin_spot", "vermin_hurt",
 	"nemesis_hound", "nemesis_king", "nemesis_warden", "nemesis_saint", "nemesis_eater",
-	"amb_dungeon", "amb_road", "amb_town", "drone", "alarm", "learn", "coin", "door", "tick"]
+	"amb_dungeon", "amb_road", "amb_town", "drone", "alarm", "learn", "coin", "door", "tick",
+	"grind", "bellows", "bubble", "stir", "pour"]
 const VARIANTS := {"step_stone": 4, "step_water": 3}
 const PHYSICAL := {"Slash": "hit_slash", "Pierce": "hit_pierce", "Crush": "hit_crush"}
 ## Who cries how, by race, then by body.

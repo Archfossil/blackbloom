@@ -8176,6 +8176,51 @@ func _pick_form(i: int, choice: Dictionary) -> void:
 
 
 ## A Term of Alchemy: progress, then a potion for each price's worth, each from a material or coin.
+## A player's own hero works the brew by hand at the bench (CraftStation): {} if nobody's there to play it
+## (a companion, a guest online, or under a test), else the station's result.
+func _at_the_bench(i: int, title: String, stuff: Dictionary, potion: Dictionary, form: String) -> Dictionary:
+	if _is_companion(i) or not _dice.asking() or _ui == null:
+		return {}
+	var seats := Controls.seats
+	var seat: Seat = seats[mini(i, seats.size() - 1)]
+	if _level:
+		for p in _level.players:
+			if i < _level.heroes.size() and p.own == _level.heroes[i]:
+				seat = p.seat
+	if seat.is_remote():
+		return {}
+	var colour := ItemModel._affinity_colour(String(stuff.get("affinity", potion.get("affinity", ""))))
+	var station := CraftStation.create(seat, title, stuff if not stuff.is_empty() else {"name": "Market materials"}, colour,
+		_sheet_of(i).skill_tier(Alchemy.SKILL), form)
+	var was_paused := get_tree().paused
+	var hud_was := _hud != null and _hud.visible
+	get_tree().paused = true
+	if _hud:
+		_hud.hide()
+	var below: Array[Control] = []
+	for child in _ui.get_children():
+		if child is Control and child.visible:
+			below.append(child)
+			child.visible = false
+	_ui.add_child(station)
+	var result: Dictionary = await station.finished
+	station.queue_free()
+	for c in below:
+		if is_instance_valid(c):
+			c.visible = true
+	if hud_was:
+		_hud.show()
+	get_tree().paused = was_paused
+	return result
+
+
+## " Worked by hand: Good (+1)." for a line, or "" if it was left to the dice.
+static func _bench_note(work: Dictionary) -> String:
+	if work.is_empty() or work.get("skipped", false):
+		return ""
+	return " Worked by hand: %s (%+d)." % [CraftStation.word_for(float(work.score)), int(work.bonus)]
+
+
 func _alchemy_term(i: int, choice: Dictionary) -> String:
 	var member: Dictionary = Run.party[i]
 	var name: String = member.data.name
@@ -8190,12 +8235,19 @@ func _alchemy_term(i: int, choice: Dictionary) -> String:
 	var brewing: Dictionary = (member.get("brewing", {}) as Dictionary).duplicate()
 	if String(brewing.get("potion", "")) != id or String(brewing.get("resists", "")) != resists:
 		brewing = {"potion": id, "resists": resists, "progress": 0}
-	var roll := await _dice.hero_test(i, Alchemy.SKILL, Lifestyles.CRAFT_FAILS)
+	var work := await _at_the_bench(i, "%s at the cauldron: %s" % [name, _brew_title(choice)], Alchemy.brew_from(id, pack.items(), resists), r,
+		"elixir" if r.get("elixir", false) else form)
+	if work.get("spoiled", false):
+		var burnt := mini(price / 4, Run.coins)
+		Run.coins -= burnt
+		member["brewing"] = brewing
+		return "%s lets the fire run too hot under the %s: it boils over and spoils, and %d coin of materials is wasted." % [name, _brew_title(choice), burnt]
+	var roll := await _dice.hero_test(i, Alchemy.SKILL, Lifestyles.CRAFT_FAILS, false, false, int(work.get("bonus", 0)))
 	if not roll[0]:
 		var waste := mini(price / 4, Run.coins)
 		Run.coins -= waste
 		member["brewing"] = brewing
-		return "%s spoils the work on the %s (%d): nothing made, and %d coin of materials wasted." % [name, _brew_title(choice), roll[1], waste]
+		return "%s spoils the work on the %s (%d): nothing made, and %d coin of materials wasted.%s" % [name, _brew_title(choice), roll[1], waste, _bench_note(work)]
 	brewing.progress = int(brewing.progress) + int(roll[1]) * Lifestyles.CRAFT_PER
 	var made: Array[String] = []
 	var short := false
@@ -8248,7 +8300,7 @@ func _alchemy_term(i: int, choice: Dictionary) -> String:
 		line += ": %d of %d toward %s." % [int(brewing.progress), price, _brew_title(choice)] if not short and not dry else \
 			": enough work for one, but the cauldron hasn't the %d base it wants." % need if dry else \
 			": enough work for one, but no material in the pack and no coin for it."
-		return line
+		return line + _bench_note(work)
 	var unit: String = {"": "a vial", "troche": "a tin", "syringe": "a stack", "elixir": "a vial"}[form] if made.size() == 1 else "%d %s" % [made.size(), {"": "vials", "troche": "tins", "syringe": "stacks", "elixir": "vials"}[form]]
 	line += ": %s of %s" % [unit, made[0]]
 	if spent > 0:
@@ -8264,7 +8316,7 @@ func _alchemy_term(i: int, choice: Dictionary) -> String:
 		line += " The cauldron has %d base left." % int(Run.estate.get("base", 0))
 	if int(brewing.progress) > 0:
 		line += " %d of %d toward the next." % [int(brewing.progress), price]
-	return line
+	return line + _bench_note(work)
 
 
 ## The enchantments this hero could lay by hand now: [item, id, material], in their own pack.
@@ -9813,7 +9865,7 @@ func _rituals(back: Callable, note: String) -> void:
 			entries.append([label, _begin_ritual.bind(who, id, scroll, back), about])
 	for option: Array in _alchemy_options():
 		entries.append([option[0], func() -> void:
-			var said: String = option[1].call()
+			var said: String = await option[1].call()
 			_rituals.call_deferred(back, said), option[2]])
 	entries.append(["Back", back])
 	_ask("Rituals", lines, entries, back)
@@ -9840,7 +9892,7 @@ func _alchemy_options() -> Array:
 			var stuff := Alchemy.brew_with(id, pack)
 			var potion_name := String(Alchemy.made_from(id, stuff).name)
 			out.append(["%s brews a vial of %s, %d doses (from %s)" % [name, potion_name, made, stuff.name], func() -> String:
-				return _brew(i, id),
+				return await _brew(i, id),
 				"[color=#d8b65a]Brew Potion[/color]  (level %d, %s)\n%s\nAn hour with the Alchemy Kit. Uses one %s material, %s or better: the poorest that will do%s. A vial of %d doses: 3 Trained, 4 Adept, 5 Expert%s." % [
 					r.level, Alchemy.SKILL, r.text, r.affinity, r.quality, ", or a Batch of herbs" if Alchemy.takes_batch(id) else "", made, ", and Moon Pestle's one more" if Alchemy.pestle(member.data) else ""]])
 		if Alchemy.trained(member.data) and Alchemy.has_kit(pack) and not _rites.has("volatile:%d" % i):
@@ -9856,12 +9908,17 @@ func _brew(i: int, id: String) -> String:
 	var stuff := Alchemy.brew_with(id, pack)
 	if stuff.is_empty():
 		return "There's nothing left to brew it from."
+	var r: Dictionary = Alchemy.POTIONS[id]
+	var work := await _at_the_bench(i, "%s over the kit: %s" % [member.data.name, String(Alchemy.made_from(id, stuff).name)], stuff, r, "camp")
 	pack.remove(stuff)
-	var made := Alchemy.made_from(id, stuff, Alchemy.doses(member.data))
+	if work.get("spoiled", false):
+		return "%s lets the fire run too hot: the brew boils over, and the %s is lost." % [member.data.name, stuff.name]
+	var doses := Alchemy.doses(member.data) + Alchemy.camp_doses(work)
+	var made := Alchemy.made_from(id, stuff, maxi(doses, 1))
 	var kept := Run.give(made, i) or _spread(made) >= 0
 	Events.say("%s brews %s." % [member.data.name, made.name], Alchemy.COLOR)
-	return "%s works an hour over the kit: a vial of %s, %d doses, from the %s.%s" % [member.data.name, made.name, Alchemy.doses_in(made), stuff.name,
-		"" if kept else " There's no room for it in any pack, so it's poured away."]
+	return "%s works an hour over the kit: a vial of %s, %d doses, from the %s.%s%s" % [member.data.name, made.name, Alchemy.doses_in(made), stuff.name,
+		_bench_note(work), "" if kept else " There's no room for it in any pack, so it's poured away."]
 
 
 func _volatile(i: int) -> String:

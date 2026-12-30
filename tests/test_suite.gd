@@ -61,12 +61,12 @@ const PARTS := {
 	"omen_dice": ["_test_omen_dice"],
 	"ammo": ["_test_ammo", "_test_companion_throws"],
 	"disease": ["_test_disease", "_test_tend"],
-	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp", "_test_reagents", "_test_cultivate_rules", "_test_blade_poison", "_test_herbalist", "_test_doses", "_test_brew_forms", "_test_elixirs"],
+	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp", "_test_reagents", "_test_cultivate_rules", "_test_blade_poison", "_test_herbalist", "_test_doses", "_test_brew_forms", "_test_elixirs", "_test_craft_station"],
 	"crafting": ["_test_affinity_slots", "_test_alchemy_term", "_test_hand_enchanting", "_test_alchemy_lab", "_test_codex"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
 	"magic": ["_test_enchants", "_test_enchant_fight", "_test_enchanter", "_test_item_cards"],
-	"gear": ["_test_gear", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade", "_test_buying_gear", "_test_masterwork", "_test_workshops"],
+	"gear": ["_test_gear", "_test_shield_shown", "_test_shield", "_test_ai_shield", "_test_ranged_in_hand", "_test_gear_trade", "_test_buying_gear", "_test_masterwork", "_test_workshops"],
 	"campaign": ["_test_campaign_road", "_test_debts", "_test_lifestyles", "_test_inquisitor"],
 	"repute": ["_test_repute", "_test_law"],
 	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens", "_test_fighter_paths_sheet", "_test_fighter_paths_duel"],
@@ -10143,6 +10143,64 @@ func _test_brew_forms() -> void:
 	arena.queue_free()
 
 
+## The cauldron played by hand: put in, grind to the fill line, heat in the band, stir steady, decant.
+func _test_craft_station() -> void:
+	section("alchemy: the cauldron, by hand")
+	var herb := {"name": "Wolfsbane", "kind": "material", "affinity": "Toxic"}
+	check(CraftStation.grind_target(herb) == CraftStation.grind_target(herb.duplicate()) and CraftStation.grind_target(herb) >= 0.3
+		and CraftStation.grind_target(herb) <= 0.85, "each material always wants the same fill line")
+	check(CraftStation.bonus_for(1.0) == 3 and CraftStation.bonus_for(0.5) == 0 and CraftStation.bonus_for(0.0) == -3, "the average is -3 to +3 on the roll")
+	var st := CraftStation.create(null, "Test", herb, Color.GREEN, 0)
+	var got: Array[Dictionary] = []
+	st.finished.connect(func(r: Dictionary) -> void: got.append(r))
+	check(CraftStation.create(null, "Test", herb, Color.GREEN, 2).widen() > st.widen(), "skill widens the bands")
+	st.feed(Vector2.ZERO, true, true, 0.05)
+	for k in 10:
+		st.feed(Vector2.ZERO, false, false, 0.1)
+	check(st.current() == "grind", "in, then the grind")
+	st.feed(Vector2.ZERO, false, false, 0.5)
+	var guard := 0
+	while st.ground < st.target and guard < 5000:  # the rod worked up and down through it
+		st.feed(Vector2(0, 1) if guard % 2 == 0 else Vector2(0, -0.15), false, false, 0.05)
+		guard += 1
+	check(st.ground > 0.0 and guard < 5000, "working the rod through it grinds it down")
+	check(st.grind_score() == 1.0, "stopped at the line: full marks")
+	st.feed(Vector2.ZERO, false, true, 0.016)
+	check(st.current() == "heat" and is_equal_approx(float(st.scores.grind), 1.0), "then the fire")
+	guard = 0
+	while st.current() == "heat" and guard < 5000:  # pump when it's below the middle
+		st.feed(Vector2.ZERO, st.heat < CraftStation.HEAT_AT, false, 1.0 / 30.0)
+		guard += 1
+	check(st.current() == "stir" and not st.spoiled and float(st.scores.heat) > 0.7, "kept in the band, it takes (%.2f)" % float(st.scores.get("heat", 0.0)))
+	var a := 0.0
+	guard = 0
+	while st.current() == "stir" and guard < 5000:  # round at the steady pace
+		a += TAU * CraftStation.STIR_TURN / 60.0
+		st.feed(Vector2.from_angle(a), false, false, 1.0 / 60.0)
+		guard += 1
+	check(st.current() == "decant" and float(st.scores.stir) > 0.8, "a steady stir (%.2f)" % float(st.scores.get("stir", 0.0)))
+	st.feed(Vector2.ZERO, false, true, 0.05)
+	for k in 20:
+		st.feed(Vector2.ZERO, false, false, 0.1)
+	check(got.size() == 1 and not got[0].skipped and int(got[0].bonus) >= 2, "decanted: good work is a bonus on the roll (%s)" % [got])
+	var hot := CraftStation.create(null, "Test", herb, Color.GREEN, 0, "", ["heat"] as Array[String])
+	var burnt: Array[Dictionary] = []
+	hot.finished.connect(func(r: Dictionary) -> void: burnt.append(r))
+	for k in 600:
+		hot.feed(Vector2.ZERO, true, false, 1.0 / 30.0)
+	check(burnt.size() == 1 and burnt[0].spoiled, "bellows held past the red: it spoils")
+	var left := CraftStation.create(null, "Test", herb, Color.GREEN, 0)
+	var skipped: Array[Dictionary] = []
+	left.finished.connect(func(r: Dictionary) -> void: skipped.append(r))
+	left.skip()
+	check(skipped.size() == 1 and skipped[0].skipped and int(skipped[0].bonus) == 0, "left to the dice: a plain roll")
+	check(Alchemy.camp_doses({"score": 0.9}) == 1 and Alchemy.camp_doses({"score": 0.1}) == -1 and Alchemy.camp_doses({}) == 0
+		and Alchemy.camp_doses({"skipped": true, "score": 0.5}) == 0, "at camp: fine work a dose more, rough one fewer")
+	check(not Journey.chooser.is_valid(), "under a test nobody is at the bench: the dice decide")
+	for s2 in [st, hot, left]:
+		s2.free()
+
+
 func _test_elixirs() -> void:
 	section("alchemy: the Elixirs")
 	get_tree().paused = false
@@ -11244,6 +11302,19 @@ func _hero_of(arena: Node3D, heritage: String, at := Vector3.ZERO, level := 1) -
 	arena.add_child(hero)
 	hero.global_position = at + Vector3(0, 0.02, 0)
 	return hero
+
+
+func _test_shield_shown() -> void:
+	section("a hero's figure shows a shield only with one in hand")
+	get_tree().paused = false
+	var arena := _arena()
+	var hero := _hero_of(arena, "Paxiu")
+	await ticks(2)
+	hero.gear_tags["shield"] = false
+	check(not hero.rig._shows_shield(hero), "no shield in the off hand: none on the figure")
+	hero.gear_tags["shield"] = true
+	check(hero.rig._shows_shield(hero) == hero.rig._shield, "one in hand: shown, if the figure carries one")
+	arena.queue_free()
 
 
 func _test_heritage_sheet() -> void:
