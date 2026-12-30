@@ -61,7 +61,7 @@ const PARTS := {
 	"omen_dice": ["_test_omen_dice"],
 	"ammo": ["_test_ammo", "_test_companion_throws"],
 	"disease": ["_test_disease", "_test_tend"],
-	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp", "_test_reagents", "_test_cultivate_rules", "_test_blade_poison", "_test_herbalist"],
+	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp", "_test_reagents", "_test_cultivate_rules", "_test_blade_poison", "_test_herbalist", "_test_doses"],
 	"crafting": ["_test_affinity_slots", "_test_alchemy_term", "_test_hand_enchanting"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
@@ -9300,7 +9300,7 @@ func _test_alchemy_rules() -> void:
 	check(is_equal_approx(Alchemy.heal_amount("minor_healing"), 4.5 * HeroKits.HP_SCALE) and is_equal_approx(Alchemy.empower("Low"), 2.5 * HeroKits.HP_SCALE), "a d8 heals 36; a Low oil adds a d4")
 	var paxiu := _of("Paxiu")
 	var data := {"sheet": paxiu.to_dict()}
-	check(Alchemy.trained(data) and Alchemy.doses(data) == 2, "a Paxiu is Trained in Alchemy, and Moon Pestle makes two doses")
+	check(Alchemy.trained(data) and Alchemy.doses(data) == Alchemy.DOSES + 1, "a Paxiu is Trained in Alchemy, and Moon Pestle puts a dose more in the vial")
 	check(not Alchemy.trained({"sheet": _of("Tiriande Human").to_dict()}), "a Human paladin isn't")
 	var pack := Backpack.grid(6, 6)
 	pack.stow(Alchemy.material("Body", "Good"))
@@ -9320,8 +9320,8 @@ func _test_alchemy_fight() -> void:
 	var hero := _hero_of(arena, "Paxiu")
 	hero.pack = Backpack.grid(6, 6)
 	await ticks(2)
-	hero.pack.stow(Alchemy.potion("minor_healing"))
-	hero.pack.stow(Alchemy.potion("antidote"))
+	hero.pack.stow(Alchemy.potion("minor_healing", "", 1))
+	hero.pack.stow(Alchemy.potion("antidote", "", 1))
 	var moves := HeroKits.buttons(CharacterSheet.from_dict(hero.data.sheet), hero.pack)
 	check("drink" in moves.abilities, "a potion in the pack puts Drink on the bar")
 	check(not "drink" in HeroKits.buttons(CharacterSheet.from_dict(hero.data.sheet), Backpack.grid(6, 6)).abilities, "no potion, no Drink button")
@@ -9895,11 +9895,11 @@ func _test_alchemy_camp() -> void:
 		await get_tree().process_frame
 	var options: Array = main._alchemy_options()
 	var brew: Array = options.filter(func(o: Array) -> bool: return String(o[0]).contains("Minor Healing"))
-	check(brew.size() == 1 and String(brew[0][0]).contains("two doses"), "a Paxiu at a road camp can brew two doses")
+	check(brew.size() == 1 and String(brew[0][0]).contains("%d doses" % (Alchemy.DOSES + 1)), "a Paxiu at a road camp brews a vial with a dose more")
 	brew[0][1].call()
 	var potions: int = Run.party.reduce(func(n: int, m: Dictionary) -> int:
-		return n + (m.case as Backpack).items().filter(func(i: Dictionary) -> bool: return i.kind == "potion").size(), 0)
-	check(potions == 2, "two Minor Healing Potions from one material")
+		return n + (m.case as Backpack).items().filter(func(i: Dictionary) -> bool: return i.kind == "potion").map(func(i: Dictionary) -> int: return Alchemy.doses_in(i)).reduce(func(a: int, b: int) -> int: return a + b, 0), 0)
+	check(potions == Alchemy.DOSES + 1, "one vial of four doses from one material")
 	var smoke: Array = main._alchemy_options().filter(func(o: Array) -> bool: return String(o[0]).contains("Volatile"))
 	check(smoke.size() == 1, "and a Volatile Reaction")
 	smoke[0][1].call()
@@ -10042,6 +10042,52 @@ func _test_herbalist() -> void:
 	check(not wagon_menu.is_empty() and (wagon_menu[-1] as MenuScreen).buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Herbalist")), "and the post can be held")
 	main.queue_free()
 	await ticks(2)
+
+
+func _test_doses() -> void:
+	section("alchemy: vials, doses and pouring them together")
+	get_tree().paused = false
+	var arena := _arena()
+	var hero := _hero_of(arena, "Paxiu")
+	hero.pack = Backpack.grid(6, 6)
+	await ticks(2)
+	check(float(Abilities.DATA.drink.cast) == Alchemy.DRINK_SECONDS and Alchemy.DRINK_SECONDS == 2.0, "a drink takes two seconds")
+	var vial := Alchemy.potion("minor_healing")
+	hero.pack.stow(vial)
+	hero.hp = hero.max_hp * 0.3
+	Alchemy.drink(hero)
+	check(Alchemy.doses_in(vial) == Alchemy.DOSES - 1 and hero.pack.holds(vial), "a dose drunk, the vial kept")
+	Alchemy.drink(hero)
+	hero.hp = hero.max_hp * 0.3
+	Alchemy.drink(hero)
+	check(not hero.pack.holds(vial), "three doses, and the vial is empty")
+	var sheet: Dictionary = hero.data.sheet
+	check(Alchemy.dose_cap({"sheet": sheet}) == 3, "Trained: three doses to a vial")
+	# Pouring together
+	var fire := Alchemy.potion("resistance", "Heat", 2)
+	var mend := Alchemy.potion("minor_healing", "", 1)
+	var said := Alchemy.combine(hero, mend, fire)
+	if fire.get("spoiled", false):
+		check(said.contains("Spoiled") and Alchemy.effects(fire).is_empty() and Alchemy.doses_in(fire) == 3, "a failed pour spoils both, and a spoiled vial does nothing")
+	else:
+		check(fire.name == "Heat Resist + Minor Healing" and Alchemy.doses_in(fire) == 3 and Alchemy.doses_in(mend) == 0, "two draughts in one vial, the doses added")
+		check(Alchemy.effects(fire).all(func(e: Array) -> bool: return is_equal_approx(float(e[2]), 0.5)), "each at half strength")
+		check(is_equal_approx(Alchemy.heals(fire), Alchemy.heal_amount("minor_healing") * 0.5), "so a dose heals half as much")
+	var full := Alchemy.potion("antidote")
+	check(Alchemy.combine(hero, Alchemy.potion("antidote", "", 1), full) == "That vial is full", "a full vial takes no more")
+	var part := Alchemy.potion("antidote", "", 1)
+	var more := Alchemy.potion("antidote", "", 1)
+	check(Alchemy.combine(hero, more, part).begins_with("Topped up") and Alchemy.doses_in(part) == 2, "the same draught just tops up, no test")
+	var two := Alchemy.potion("night_eyes", "", 1)
+	two["mix"] = [{"potion": "night_eyes"}, {"potion": "antidote"}]
+	check(Alchemy.combine(hero, Alchemy.potion("haste", "", 1), two).contains("Expert") and Alchemy.spoiled(two), "a third draught needs an Expert: below that it spoils")
+	check(not Alchemy.drinkable(Alchemy.potion("blade_poison")) and Alchemy.combine(hero, Alchemy.potion("blade_poison", "", 1), part) == "A blade poison doesn't mix", "poison doesn't mix")
+	# Single doses find a vial
+	var party := [{"alive": true, "case": hero.pack}]
+	var tops := Alchemy.potion("minor_healing", "", 2)
+	hero.pack.stow(tops)
+	check(Alchemy.add_doses(party, "minor_healing", 2) == 2 and Alchemy.doses_in(tops) == 3, "a single dose tops a vial up, and the rest makes a new one")
+	arena.queue_free()
 
 
 func _test_affinity_slots() -> void:

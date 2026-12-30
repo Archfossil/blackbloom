@@ -84,9 +84,20 @@ static func card(item: Dictionary, proficiency := {}, hero: Fighter = null) -> D
 			var p: Dictionary = Alchemy.POTIONS[item.potion]
 			out.grade = ["POTION", QUALITY_COLOUR.get(String(p.get("quality", "Low")), FAINT)]
 			out.kind = "Alchemy · Potion"
-			out.stats = [[str(int(p.get("level", 1))), "LEVEL"]]
+			out.stats = [[str(Alchemy.doses_in(item)), "DOSES"], [str(int(p.get("level", 1))), "LEVEL"]]
 			out.text = String(p.text)
-			if p.get("coat", false):
+			if Alchemy.spoiled(item):
+				out.grade = ["SPOILED", WARN]
+				out.stats = [[str(Alchemy.doses_in(item)), "DOSES"]]
+				out.text = "Two draughts that wouldn't sit together. It does nothing now: tip it out, or into a cauldron."
+			elif item.has("mix"):
+				out.grade = ["MIXED BREW", QUALITY_COLOUR.get("Good", FAINT)]
+				var parts: Array[String] = []
+				for e: Array in Alchemy.effects(item):
+					parts.append("%s at %s strength" % [Alchemy.short_name(String(e[0]), String(e[1])), "half" if is_equal_approx(float(e[2]), 0.5) else "a third"])
+				out.text = "Each dose gives every draught in it: %s." % ", ".join(parts)
+				out.uses.append("Drink it with the Drink button")
+			elif p.get("coat", false):
 				out.grade = ["BLADE POISON", QUALITY_COLOUR.get(String(p.get("quality", "Low")), FAINT)]
 				out.uses.append("On the Main hand: coat the weapon (anyone)")
 			elif item.potion == "resistance":
@@ -94,6 +105,8 @@ static func card(item: Dictionary, proficiency := {}, hero: Fighter = null) -> D
 				out.uses.append("Drink it with the Drink button")
 			else:
 				out.uses.append("Drink it with the Drink button" + (", or pour it into a fallen friend" if p.has("heal") else ""))
+			if not Alchemy.spoiled(item) and Alchemy.drinkable(item):
+				out.uses.append("Hold it over another vial to pour them together (Alchemy)")
 			out.uses.append("No stall buys it")
 		"kit":
 			out.grade = ["TOOLS", FAINT]

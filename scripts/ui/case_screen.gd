@@ -328,6 +328,8 @@ func put(id: String) -> void:
 			if bits[0] == "c" and held.kind in ["torch", "oil"]:
 				_note = "Torches go in the tubes" if held.kind == "torch" else "Oil goes in the lantern"
 				return
+			if _pour_into(case if bits[0] == "c" else ground, Vector2i(int(bits[1]), int(bits[2]))):
+				return
 			_into_grid(case if bits[0] == "c" else ground, Vector2i(int(bits[1]), int(bits[2])), bits[0])
 		"s":
 			if held.kind == "material" and bits[1] == "main":
@@ -394,8 +396,27 @@ func _coat() -> void:
 		return
 	Alchemy.coat(hero, held)
 	_note = "%s: the next %d hits carry it" % [held.name, Alchemy.BLADE_HITS]
-	held = {}
+	held["doses"] = Alchemy.doses_in(held) - 1  # a dose a coat; the vial stays in hand while there's more
+	if Alchemy.doses_in(held) <= 0:
+		held = {}
 	Sfx.play("tick")
+
+
+## A vial held over another in the pack: pour it in (Alchemy.combine). The rest stays in hand.
+func _pour_into(grid: Backpack, at: Vector2i) -> bool:
+	if held.get("kind", "") != "potion":
+		return false
+	var p := grid.occupant(at)
+	if p.is_empty() or p.item.get("kind", "") != "potion" or is_same(p.item, held):
+		return false
+	if remote:
+		_note = "Pour vials together on the host's screen for now"
+		return true
+	_note = Alchemy.combine(level.heroes[who], held, p.item)
+	if Alchemy.doses_in(held) <= 0:
+		held = {}
+	Sfx.play("tick")
+	return true
 
 
 ## A material tied at the belt: the Reagent for the next spell (Alchemy). One at a time; the last comes back to hand.

@@ -235,7 +235,9 @@ static func color(item: Dictionary) -> Color:
 		"material":
 			return Color("8fb58a").lerp(Color("e8d27a"), Alchemy.rank(item.quality) / 4.0)
 		"potion":
-			return Color("c95a6a") if Alchemy.POTIONS[item.potion].has("heal") else Color("7a8fd0")
+			if Alchemy.spoiled(item):
+				return Color("6a6050")
+			return Color("c95a6a") if Alchemy.heals(item) > 0.0 else Color("7a8fd0")
 		"kit":
 			return Color("6f8a5a") if item.name == Alchemy.HERB_TOOLS else Color("9a8466")
 		"batch":

@@ -32,6 +32,11 @@ static func build(item: Dictionary) -> Node3D:
 			_ball(root, 0.035, Vector3.ZERO, Color("ffcf70"), 2.0)
 		"potion":
 			var c := _potion_colour(String(item.get("potion", "")), String(item.get("resists", "")))
+			if Alchemy.spoiled(item):
+				c = Color("5a5240")  # murky
+			elif item.has("mix"):
+				var mix: Array = item.mix
+				c = _potion_colour(String(mix[0].potion), String(mix[0].get("resists", ""))).lerp(_potion_colour(String(mix[-1].potion), String(mix[-1].get("resists", ""))), 0.5)
 			_flask(root, c, 0.1)
 		"material":
 			var colour := _affinity_colour(String(item.get("affinity", "")))

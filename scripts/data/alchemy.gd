@@ -36,7 +36,20 @@ const HARVEST_REACH := 2.2
 const GRADES := [[25, "Amazing"], [20, "High"], [15, "Good"], [10, "Low"]]
 ## The wiki's Empower dice by quality: Amazing's 3d6 also Empowers for 1d6. Junk is too weak to oil.
 const EMPOWER := {"Low": [4], "Good": [6], "High": [6, 6], "Amazing": [6, 6, 6, 6]}
-const DRINK_SECONDS := 1.0       ## the Drink button's cast: no swinging or dodging meanwhile
+const DRINK_SECONDS := 2.0       ## the Drink button's cast: no swinging or dodging meanwhile
+## Doses: a vial holds DOSES as it's brewed or bought, more from a better hand (by INT (Alchemy) tier).
+## Each dose is the effect a whole potion used to be. Vials can be poured together: two effects against
+## MIX_DC, a third (diluted) only for an Expert, against DILUTE_DC; each dose then gives every effect at
+## an equal share. A failed pour spoils the lot, and a spoiled vial does nothing.
+const DOSES := 3
+const DOSE_CAP := {0: 3, 1: 3, 2: 4, 3: 5}
+const MIX_DC := 10
+const DILUTE_DC := 15
+const MIX_MOST := 3
+const SPOILED_NAME := "Spoiled brew"
+const SHORT := {"minor_healing": "Minor Healing", "antidote": "Antidote", "night_eyes": "Night Eyes", "healing": "Healing",
+	"spirit_ward": "Spirit Ward", "blade_poison": "Blade Poison", "resistance": "%s Resist", "haste": "Quicksilver",
+	"greater_healing": "Greater Healing"}
 const POISONED := 0.8              ## a poisoned fighter's blows (the wiki's disadvantage on every d20)
 const ANTIDOTE_SECONDS := 60.0
 const NIGHT_EYES_SECONDS := 600.0  ## ten minutes: a torch's worth
@@ -108,11 +121,11 @@ static func material(affinity: String, quality: String) -> Dictionary:
 		"name": "%s %s" % [quality, AFFINITIES[affinity].stuff]}
 
 
-static func potion(id: String, resists := "") -> Dictionary:
+static func potion(id: String, resists := "", doses := DOSES) -> Dictionary:
 	if id == "resistance":
 		var type := resists if resists else "Heat"
-		return {"kind": "potion", "potion": id, "resists": type, "name": "Draught of %s Resistance" % type}
-	return {"kind": "potion", "potion": id, "name": POTIONS[id].name}
+		return {"kind": "potion", "potion": id, "resists": type, "name": "Draught of %s Resistance" % type, "doses": doses}
+	return {"kind": "potion", "potion": id, "name": POTIONS[id].name, "doses": doses}
 
 
 static func kit() -> Dictionary:
@@ -209,10 +222,19 @@ static func has_tools(pack: Backpack, name: String) -> bool:
 	return pack != null and pack.items().any(func(i: Dictionary) -> bool: return i.kind == "kit" and i.name == name)
 
 
-## Moon Pestle: two doses from one material.
+## How many doses this hand gets into a vial: by INT (Alchemy) tier, and a vial holds no more when pouring.
+static func dose_cap(data: Dictionary) -> int:
+	var tier := CharacterSheet.from_dict(data.sheet).skill_tier(SKILL) if data.has("sheet") else 0
+	return int(DOSE_CAP[clampi(tier, 0, 3)])
+
+
+## What one brew fills: the hand's doses, and Moon Pestle's one more.
 static func doses(data: Dictionary) -> int:
-	var pestle := Heritage.trait_in(data, "Moon Pestle") or data.has("sheet") and "Moon Pestle" in CharacterSheet.from_dict(data.sheet).traits()
-	return 2 if pestle else 1
+	return dose_cap(data) + (1 if pestle(data) else 0)
+
+
+static func pestle(data: Dictionary) -> bool:
+	return Heritage.trait_in(data, "Moon Pestle") or data.has("sheet") and "Moon Pestle" in CharacterSheet.from_dict(data.sheet).traits()
 
 
 ## [potion id, material] pairs this hero could brew at a camp now: any material (or a Batch) that meets a
@@ -253,10 +275,30 @@ static func brew_from(id: String, items: Array, resists := "") -> Dictionary:
 
 
 ## The potion a material makes: a Draught of Resistance takes its type from it.
-static func made_from(id: String, stuff: Dictionary) -> Dictionary:
+static func made_from(id: String, stuff: Dictionary, doses := DOSES) -> Dictionary:
 	if id == "resistance":
-		return potion(id, String(RESIST_BY.get(stuff.get("affinity", ""), "Heat")))
-	return potion(id)
+		return potion(id, String(RESIST_BY.get(stuff.get("affinity", ""), "Heat")), doses)
+	return potion(id, "", doses)
+
+
+## Single doses (a Herbalist's, a temple's draught): topped into a vial of the same in someone's pack with
+## room, else a vial of their own. Returns how many found a place.
+static func add_doses(party: Array, id: String, count: int) -> int:
+	var placed := 0
+	for member: Dictionary in party:
+		if not member.get("alive", true) or member.get("case") == null:
+			continue
+		for item: Dictionary in (member.case as Backpack).items():
+			while placed < count and item.get("kind", "") == "potion" and String(item.potion) == id and not item.has("mix") \
+					and not spoiled(item) and doses_in(item) < DOSES:
+				item["doses"] = doses_in(item) + 1
+				placed += 1
+	if placed < count:
+		var rest := potion(id, "", count - placed)
+		for member: Dictionary in party:
+			if member.get("alive", true) and member.get("case") != null and (member.case as Backpack).stow(rest):
+				return count
+	return placed
 
 
 # --- Harvesting ---
@@ -295,51 +337,114 @@ static func harvest(hero: Fighter, body: Fighter) -> Dictionary:
 	return item
 
 
+# --- Vials and doses ---
+
+static func doses_in(item: Dictionary) -> int:
+	return int(item.get("doses", 1))
+
+
+static func spoiled(item: Dictionary) -> bool:
+	return bool(item.get("spoiled", false))
+
+
+## A vial you drink (not a blade poison you lay on a weapon).
+static func drinkable(item: Dictionary) -> bool:
+	return item.get("kind", "") == "potion" and not POTIONS[item.potion].get("coat", false)
+
+
+## What a vial does, a dose: [[id, resists, strength]]. A mixed one gives each effect an equal share; a
+## spoiled one, nothing.
+static func effects(item: Dictionary) -> Array:
+	if spoiled(item):
+		return []
+	var mix: Array = item.get("mix", [])
+	if mix.is_empty():
+		return [[String(item.potion), String(item.get("resists", "")), 1.0]]
+	var out: Array = []
+	for e: Dictionary in mix:
+		out.append([String(e.potion), String(e.get("resists", "")), 1.0 / mix.size()])
+	return out
+
+
+static func gives(item: Dictionary, id: String) -> bool:
+	return effects(item).any(func(e: Array) -> bool: return e[0] == id)
+
+
+## A dose's healing, its shares counted.
+static func heals(item: Dictionary) -> float:
+	var total := 0.0
+	for e: Array in effects(item):
+		total += heal_amount(String(e[0])) * float(e[2])
+	return total
+
+
+## "Fire Resist", "Minor Healing".
+static func short_name(id: String, resists := "") -> String:
+	var said := String(SHORT.get(id, POTIONS[id].name))
+	return said % (resists if resists else "Heat") if said.contains("%s") else said
+
+
+## One dose gone from a vial in this pack; the empty vial goes too.
+static func sip(pack: Backpack, item: Dictionary) -> void:
+	item["doses"] = doses_in(item) - 1
+	if doses_in(item) <= 0 and pack != null:
+		pack.remove(item)
+
+
 # --- Drinking ---
 
-## The potion this fighter would drink now: an Antidote when poisoned, else the smallest healing potion
-## that doesn't spill much, else the biggest. {} when nothing helps.
+## The vial this fighter would drink from now: one with an Antidote in it when poisoned, else the smallest
+## healing that doesn't spill much, else the biggest. {} when nothing helps.
 static func pick(f: Fighter) -> Dictionary:
 	if f.pack == null:
 		return {}
-	var potions := f.pack.items().filter(func(i: Dictionary) -> bool: return i.kind == "potion" and not POTIONS[i.potion].get("coat", false))
+	var potions := f.pack.items().filter(func(i: Dictionary) -> bool: return drinkable(i) and not spoiled(i))
 	if f.has_effect("poison"):
 		for item: Dictionary in potions:
-			if item.potion == "antidote":
+			if gives(item, "antidote"):
 				return item
 	var missing := f.max_hp - f.hp
 	if missing <= 1.0:
 		return {}
-	var heals := potions.filter(func(i: Dictionary) -> bool: return POTIONS[i.potion].has("heal"))
-	heals.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return heal_amount(a.potion) < heal_amount(b.potion))
-	for item: Dictionary in heals:
-		if heal_amount(item.potion) >= missing * 0.6:
+	var mending := potions.filter(func(i: Dictionary) -> bool: return heals(i) > 0.0)
+	mending.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return heals(a) < heals(b))
+	for item: Dictionary in mending:
+		if heals(item) >= missing * 0.6:
 			return item
-	return heals[-1] if not heals.is_empty() else {}
+	return mending[-1] if not mending.is_empty() else {}
 
 
 ## Something to drink that isn't for healing or poison: out of a fight, the button drinks these too.
 static func _other(f: Fighter) -> Dictionary:
 	for item: Dictionary in f.pack.items():
-		if item.kind == "potion" and item.potion in ["night_eyes", "spirit_ward", "haste"] and not f.has_effect(effect_of(item)):
-			return item
-		if item.kind == "potion" and item.potion == "resistance" and not f.has_effect(effect_of(item)):
-			return item
+		if not drinkable(item) or spoiled(item):
+			continue
+		for e: Array in effects(item):
+			if e[0] in ["night_eyes", "spirit_ward", "haste", "resistance"] and not f.has_effect(effect_of({"potion": e[0], "resists": e[1]})):
+				return item
 	return {}
 
 
-## The Drink button. Returns why not, or "".
+## The Drink button: a dose. Returns why not, or "".
 static func drink(f: Fighter) -> String:
-	if f.pack == null or not f.pack.items().any(func(i: Dictionary) -> bool: return i.kind == "potion" and not POTIONS[i.potion].get("coat", false)):
+	if f.pack == null or not f.pack.items().any(func(i: Dictionary) -> bool: return drinkable(i) and not spoiled(i)):
 		return "No potions"
 	var item := pick(f)
 	if item.is_empty():
 		item = _other(f)
 	if item.is_empty():
 		return "Nothing to drink for"
-	f.pack.remove(item)
-	quaff(f, String(item.potion), String(item.get("resists", "")))
+	sip(f.pack, item)
+	quaff_item(f, item)
 	return ""
+
+
+## A dose of a vial, every effect in it.
+static func quaff_item(f: Fighter, item: Dictionary) -> void:
+	for e: Array in effects(item):
+		quaff(f, String(e[0]), String(e[1]), float(e[2]), false)
+	Sfx.play("cast_green", f, -8.0)
+	Events.feature_used.emit(f, f, String(item.name).to_upper(), COLOR)
 
 
 ## The effect a draught puts on whoever drinks it.
@@ -352,35 +457,35 @@ static func effect_of(item: Dictionary) -> String:
 	return String(item.get("potion", ""))
 
 
-## What a potion does to whoever has it.
-static func quaff(f: Fighter, id: String, resists := "") -> void:
+## What a potion does to whoever has it, at a share of its strength (a mixed vial's).
+static func quaff(f: Fighter, id: String, resists := "", strength := 1.0, say := true) -> void:
 	var r: Dictionary = POTIONS[id]
 	match id:
 		"haste":
-			f.add_effect("quickened", HASTE_SECONDS)
+			f.add_effect("quickened", HASTE_SECONDS * strength)
 		"resistance":
-			f.effects["resist_" + (resists if resists else "Heat").to_lower()] = RESIST_SECONDS
+			f.effects["resist_" + (resists if resists else "Heat").to_lower()] = RESIST_SECONDS * strength
 		"antidote":
 			f.effects.erase("poison")
-			f.effects["antidote"] = ANTIDOTE_SECONDS
+			f.effects["antidote"] = ANTIDOTE_SECONDS * strength
 		"night_eyes":
-			f.effects["night_eyes"] = NIGHT_EYES_SECONDS
+			f.effects["night_eyes"] = NIGHT_EYES_SECONDS * strength
 		"spirit_ward":
-			f.effects["spirit_ward"] = WARD_SECONDS
+			f.effects["spirit_ward"] = WARD_SECONDS * strength
 	if r.has("heal"):
-		f.heal(heal_amount(id))
-	Sfx.play("cast_green", f, -8.0)
-	Events.feature_used.emit(f, f, String(r.name).to_upper(), COLOR)
+		f.heal(heal_amount(id) * strength)
+	if say:
+		Sfx.play("cast_green", f, -8.0)
+		Events.feature_used.emit(f, f, String(r.name).to_upper(), COLOR)
 
 
-## A healing potion for a fallen friend, from this hero's pack: the smallest. {} if none.
+## A healing vial for a fallen friend, from this hero's pack: the smallest. {} if none.
 static func for_fallen(f: Fighter) -> Dictionary:
 	if f.pack == null:
 		return {}
 	var best := {}
 	for item: Dictionary in f.pack.items():
-		if item.kind == "potion" and POTIONS[item.potion].has("heal") \
-				and (best.is_empty() or heal_amount(item.potion) < heal_amount(best.potion)):
+		if drinkable(item) and heals(item) > 0.0 and (best.is_empty() or heals(item) < heals(best)):
 			best = item
 	return best
 
@@ -389,8 +494,11 @@ static func pour(f: Fighter, friend: Fighter) -> void:
 	var item := for_fallen(f)
 	if item.is_empty() or friend.state != Fighter.State.DOWNED:
 		return
-	f.pack.remove(item)
-	friend.heal(heal_amount(String(item.potion)))
+	sip(f.pack, item)
+	friend.heal(heals(item))
+	for e: Array in effects(item):
+		if not POTIONS[e[0]].has("heal"):
+			quaff(friend, String(e[0]), String(e[1]), float(e[2]), false)
 	Events.feature_used.emit(f, friend, String(item.name).to_upper(), COLOR)
 
 
@@ -399,7 +507,66 @@ static func wants_drink(f: Fighter) -> bool:
 	var item := pick(f)
 	if item.is_empty():
 		return false
-	return item.potion == "antidote" or f.hp < f.max_hp * COMPANION_DRINK
+	return f.has_effect("poison") and gives(item, "antidote") or f.hp < f.max_hp * COMPANION_DRINK
+
+
+# --- Pouring vials together ---
+
+## Pour `from` into `into` (both vials, `into` left in place). A hand's dose cap is the room. The same
+## draught just tops up; another needs a test, and a failure spoils both. Returns what happened, for the
+## pack screen; `from` keeps what didn't fit.
+static func combine(hero: Fighter, from: Dictionary, into: Dictionary) -> String:
+	if Tension.fighting:
+		return "Not in the middle of a fight"
+	if not drinkable(from) or not drinkable(into):
+		return "A blade poison doesn't mix"
+	var room := maxi(dose_cap(hero.data), doses_in(into)) - doses_in(into)
+	if room <= 0:
+		return "That vial is full"
+	var poured := mini(room, doses_in(from))
+	var kinds := _kinds(into)
+	for k: Dictionary in _kinds(from):
+		if not kinds.any(func(o: Dictionary) -> bool: return o.potion == k.potion and String(o.get("resists", "")) == String(k.get("resists", ""))):
+			kinds.append(k)
+	from["doses"] = doses_in(from) - poured
+	into["doses"] = doses_in(into) + poured
+	if spoiled(from) or spoiled(into):
+		_spoil(into)
+		return "It's spoiled: %d doses of nothing" % doses_in(into)
+	if kinds.size() == _kinds(into).size():
+		return "Topped up: %d doses" % doses_in(into)
+	var tier := CharacterSheet.from_dict(hero.data.sheet).skill_tier(SKILL) if hero.data.has("sheet") else 0
+	if kinds.size() > MIX_MOST or kinds.size() == MIX_MOST and tier < 3:
+		_spoil(into)
+		return "Three draughts in one vial needs an Expert's hand: it's spoiled"
+	var dc := DILUTE_DC if kinds.size() == MIX_MOST else MIX_DC
+	var total := hero.rng.randi_range(1, 20)
+	for sides: int in Journey.bonus_dice({"sheet": hero.data.get("sheet", {})}, SKILL):
+		total += signi(sides) * hero.rng.randi_range(1, absi(sides))
+	if total < dc:
+		_spoil(into)
+		return "%s (%d against %d): it curdles. Spoiled" % [SKILL, total, dc]
+	into["mix"] = kinds
+	into["potion"] = String(kinds[0].potion)
+	into["resists"] = String(kinds[0].get("resists", ""))
+	into["name"] = " + ".join(kinds.map(func(k: Dictionary) -> String: return short_name(String(k.potion), String(k.get("resists", "")))))
+	return "%s (%d against %d): %s, %d doses" % [SKILL, total, dc, into.name, doses_in(into)]
+
+
+static func _kinds(item: Dictionary) -> Array:
+	var mix: Array = item.get("mix", [])
+	if not mix.is_empty():
+		return mix.duplicate(true)
+	var one := {"potion": String(item.potion)}
+	if item.has("resists"):
+		one["resists"] = String(item.resists)
+	return [one]
+
+
+static func _spoil(item: Dictionary) -> void:
+	item["spoiled"] = true
+	item.erase("mix")
+	item["name"] = SPOILED_NAME
 
 
 ## Neutralize Toxins: an alchemist with a kit makes the first spore trap of a node harmless to them.

@@ -3375,13 +3375,12 @@ func _herbalist(j: Journey) -> Array[String]:
 	var potions := 0
 	while pool >= HERBALIST_POTION:
 		pool -= HERBALIST_POTION
-		if _spread(Alchemy.potion("minor_healing")) >= 0:
-			potions += 1
+		potions += Alchemy.add_doses(Run.party, "minor_healing", 1)
 	var parts: Array[String] = []
 	if healed > 0:
 		parts.append("%d health shared among the hurt" % roundi(healed * HeroKits.HP_SCALE))
 	if potions > 0:
-		parts.append("%s from what's left" % ("a Minor Healing Potion" if potions == 1 else "%d Minor Healing Potions" % potions))
+		parts.append("%s of Minor Healing from what's left" % ("a dose" if potions == 1 else "%d doses" % potions))
 	out.append("%s works the Herbalist's Table (%d on %dd4): %s." % [who, rolled, level, ", and ".join(parts) if parts else "nothing much needed, and not enough left for a potion"])
 	return out
 
@@ -6131,7 +6130,7 @@ func _apothecary(note: String) -> void:
 	lines.append("Minor Healing Potions and Antidotes on the shelf; anything stronger, you brew yourself from Affinity Materials, Trained in Alchemy with a kit. You have %d coin." % Run.coins)
 	var stock: Array = [[Alchemy.kit(), Alchemy.KIT_PRICE], [Alchemy.herb_tools(), Alchemy.HERB_TOOLS_PRICE]]
 	for id in Alchemy.SOLD:
-		stock.append([Alchemy.potion(id), int(Alchemy.POTIONS[id].price)])
+		stock.append([Alchemy.potion(id), int(Alchemy.POTIONS[id].price) * Alchemy.DOSES])  # a vial: three doses
 	var entries: Array = []
 	for pair: Array in stock:
 		var item: Dictionary = pair[0]
@@ -6654,7 +6653,7 @@ func _herbs(note := "") -> void:
 		extra.append(["Leave", func() -> void: pass])
 		_ask("The Herb Garden", lines, extra)
 		return
-	lines.append("%d ready, each a Minor Healing Potion or a Good Flora to sell." % grown)
+	lines.append("%d ready, each a dose of Minor Healing or a Good Flora to sell." % grown)
 	var take := func(item: Dictionary, what: String) -> void:
 		var who := _spread(item)
 		if who < 0:
@@ -6663,7 +6662,7 @@ func _herbs(note := "") -> void:
 		Run.estate.herbs = int(Run.estate.herbs) - 1
 		_herbs.call_deferred("%s goes into %s's pack." % [what, Run.party[who].data.name])
 	_ask("The Herb Garden", lines, [
-		["Take a Minor Healing Potion", take.bind(Alchemy.potion("minor_healing"), "A Minor Healing Potion")],
+		["Take a dose of Minor Healing", take.bind(Alchemy.potion("minor_healing", "", 1), "A dose of Minor Healing")],
 		["Take a Good Flora", take.bind(Items.treasure(["a bundle of garden herbs", "Flora", "Good"]), "A bundle of herbs")]] + extra + [
 		["Leave", func() -> void: pass]])
 
@@ -8012,13 +8011,12 @@ func _alchemy_term(i: int, choice: Dictionary) -> String:
 			spent += price / 2
 		else:
 			pack.remove(stuff)
-		var potion := Alchemy.made_from(id, stuff) if not stuff.is_empty() else Alchemy.potion(id, resists)
 		var doses := Alchemy.doses(member.data) + (1 if made.is_empty() and int(roll[1]) >= Lifestyles.BREW_EXTRA else 0)
-		for n in doses:
-			if not Run.give(potion.duplicate(), i):
-				Run.wagon.append(potion.duplicate())
-				wagon = true
-			made.append(String(potion.name))
+		var potion := Alchemy.made_from(id, stuff, doses) if not stuff.is_empty() else Alchemy.potion(id, resists, doses)
+		if not Run.give(potion, i):
+			Run.wagon.append(potion)
+			wagon = true
+		made.append(String(potion.name))
 		brewing.progress = int(brewing.progress) - price
 	member["brewing"] = brewing
 	var line := "%s works the stills (%d)" % [name, roll[1]]
@@ -8026,7 +8024,7 @@ func _alchemy_term(i: int, choice: Dictionary) -> String:
 		line += ": %d of %d toward %s." % [int(brewing.progress), price, _brew_title(choice)] if not short else \
 			": enough work for one, but no material in the pack and no coin for it."
 		return line
-	line += ": %d %s" % [made.size(), made[0] if made.size() == 1 else _brew_title(choice)]
+	line += ": %s of %s" % ["a vial" if made.size() == 1 else "%d vials" % made.size(), made[0]]
 	if spent > 0:
 		line += " (%d coin of materials)" % spent
 	line += "."
@@ -8581,10 +8579,8 @@ func _drop(kind: String) -> String:
 			Run.light_up()
 			return "a bundle of torches and 2 flasks of oil%s." % ("" if kept == TORCH_BUNDLE + 2 else ", some left behind for want of room")
 		"potions":
-			var kept := 0
-			for n in 2:
-				kept += int(_spread(Alchemy.potion("minor_healing")) >= 0)
-			return "%d Minor Healing Potion%s%s." % [kept, "" if kept == 1 else "s", "" if kept == 2 else ", one left behind for want of room"]
+			var kept := Alchemy.add_doses(Run.party, "minor_healing", 2)
+			return "%d dose%s of Minor Healing%s." % [kept, "" if kept == 1 else "s", "" if kept == 2 else ", one left behind for want of room"]
 	return ""
 
 
@@ -9591,10 +9587,10 @@ func _alchemy_options() -> Array:
 			var r: Dictionary = Alchemy.POTIONS[id]
 			var stuff := Alchemy.brew_with(id, pack)
 			var potion_name := String(Alchemy.made_from(id, stuff).name)
-			out.append(["%s brews %s%s (from %s)" % [name, "two doses of " if made > 1 else "a ", potion_name, stuff.name], func() -> String:
+			out.append(["%s brews a vial of %s, %d doses (from %s)" % [name, potion_name, made, stuff.name], func() -> String:
 				return _brew(i, id),
-				"[color=#d8b65a]Brew Potion[/color]  (level %d, %s)\n%s\nAn hour with the Alchemy Kit. Uses one %s material, %s or better: the poorest that will do%s.%s" % [
-					r.level, Alchemy.SKILL, r.text, r.affinity, r.quality, ", or a Batch of herbs" if Alchemy.takes_batch(id) else "", "\nMoon Pestle: two doses." if made > 1 else ""]])
+				"[color=#d8b65a]Brew Potion[/color]  (level %d, %s)\n%s\nAn hour with the Alchemy Kit. Uses one %s material, %s or better: the poorest that will do%s. A vial of %d doses: 3 Trained, 4 Adept, 5 Expert%s." % [
+					r.level, Alchemy.SKILL, r.text, r.affinity, r.quality, ", or a Batch of herbs" if Alchemy.takes_batch(id) else "", made, ", and Moon Pestle's one more" if Alchemy.pestle(member.data) else ""]])
 		if Alchemy.trained(member.data) and Alchemy.has_kit(pack) and not _rites.has("volatile:%d" % i):
 			out.append(["%s starts a Volatile Reaction (a Smoke Pellet)" % name, func() -> String:
 				return _volatile(i),
@@ -9609,15 +9605,11 @@ func _brew(i: int, id: String) -> String:
 	if stuff.is_empty():
 		return "There's nothing left to brew it from."
 	pack.remove(stuff)
-	var made := Alchemy.made_from(id, stuff)
-	var kept := 0
-	for n in Alchemy.doses(member.data):
-		if Run.give(made.duplicate(), i) or _spread(made.duplicate()) >= 0:
-			kept += 1
+	var made := Alchemy.made_from(id, stuff, Alchemy.doses(member.data))
+	var kept := Run.give(made, i) or _spread(made) >= 0
 	Events.say("%s brews %s." % [member.data.name, made.name], Alchemy.COLOR)
-	return "%s works an hour over the kit: %s from the %s.%s" % [member.data.name,
-		"two doses of %s" % made.name if kept > 1 else made.name, stuff.name,
-		"" if kept >= Alchemy.doses(member.data) else " There's no room for it in any pack, so it's poured away."]
+	return "%s works an hour over the kit: a vial of %s, %d doses, from the %s.%s" % [member.data.name, made.name, Alchemy.doses_in(made), stuff.name,
+		"" if kept else " There's no room for it in any pack, so it's poured away."]
 
 
 func _volatile(i: int) -> String:
@@ -10265,7 +10257,7 @@ func _healer(note := "") -> void:
 			if Run.coins < draught:
 				_healer.call_deferred("You can't pay for that.")
 				return
-			if _spread(Alchemy.potion("minor_healing")) < 0:
+			if Alchemy.add_doses(Run.party, "minor_healing", 1) < 1:
 				_healer.call_deferred("Nobody has room for it.")
 				return
 			Run.coins -= draught

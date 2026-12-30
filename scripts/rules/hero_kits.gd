@@ -454,7 +454,7 @@ static func buttons(sheet: CharacterSheet, pack: Backpack) -> Dictionary:
 static func _from_pack(moves: Dictionary, pack: Backpack) -> void:
 	var items := pack.items()
 	var wanted: Array[String] = []
-	if items.any(func(i: Dictionary) -> bool: return i.kind == "potion"):
+	if items.any(func(i: Dictionary) -> bool: return Alchemy.drinkable(i) and not Alchemy.spoiled(i)):
 		wanted.append("drink")
 	if items.any(func(i: Dictionary) -> bool: return i.get("name", "") == "Smoke Pellet") and not "smoke_pellet" in moves.specials + moves.abilities:
 		wanted.append("smoke_pellet")

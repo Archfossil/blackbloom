@@ -1314,6 +1314,29 @@ Measured with `playthrough -- 6 four board <kind> d<die> level<n>`, six runs of 
 10. **Found potions will be unidentified.** That, together with Identify Poisons, Purify Water, Volatile Reaction's other uses, syringes and mutagens, gets its own rulings later.
 11. **Companions brew on their own.** In town, an AI companion who is Trained in Alchemy, carries a kit and has the makings of something in the pack takes the Alchemy Lifestyle without being told, until a player chooses otherwise. This is a first step toward companions living their own lives in Quarters.
 
+## Rulings (2026-12-29, brews, cauldrons and runes)
+
+Nobody buys brews: potions, troches, syringes, oils and tinctures have no sell option. The stall says so: "Nobody in their right mind will buy those. Adventurers find all kinds of tonics in all kinds of ancient dungeons. You can never tell if they're cursed, rotten, or what. You're better off dumping your unwanted potions into a cauldron, making a brew of it." A shop's work on gear sells back for at most 90% of what was paid. Raw Affinity Materials still sell.
+
+1. **Doses.** A vial holds 3 doses, each the effect a whole potion used to be. One brew fills one vial; the outfitter's vials cost three times a dose. Things the wiki gives as one potion (the Herbalist, the Herb Garden, a temple's draught, a dead drop) give single doses, topped into a vial of the same with room.
+2. **Doses a brew makes:** Trained 3, Adept 4, Expert 5 (the vial's room when pouring too). Moon Pestle adds 1, and 2 on troches.
+3. **Use time:** a potion 2 s, a troche 1 s, a syringe 0.3 s. No swinging or dodging meanwhile.
+4. **Pouring vials together** in the backpack (hold one over another): the same draught just tops up. A second draught needs INT (Alchemy) against 10; a third (diluted) needs an Expert and 15, and below Expert it always spoils. Doses add up to the hand's room, and each dose gives every draught in it an equal share (half each for two, a third for three).
+5. **Spoiled vials** do nothing, and are only good for a cauldron.
+6. **The Alchemist's Lab** at the Estate (2 Holdings, 1 staff) holds the cauldron. Alchemy at home works with the Lab or the Herb Garden.
+7. **Base points** in the Lab: a poured dose adds its potion's level (Minor Healing 1, Greater Healing 4); a spoiled dose or a Batch adds 1; base enhancers from loot add more.
+8. **What base does:** plain potions and tinctures need none; brewed oils 3; troches 10; syringes 15. Spending 5 more makes a brew Potent: half again as strong or as long.
+9. **Elixirs:** one per affinity, from a High or better material and 20 base over a Term at the Lab, each a strong effect. Drafted for review before building.
+10. **Troches:** any potion as a tin of 10 doses at half strength, one square of the pack. Extra doses count double for troches.
+11. **Syringes:** one dose at full strength, three to a square. Companions use them as they drink.
+12. **Oils and tinctures:** a raw material rubbed on a weapon stays the one-hit field oil. Brewed oils give a weapon enchantment's effect for one place (until it's made safe), from that enchantment's material at Good and 3 base; tinctures do the same for armour. Blade Poison becomes a brewed oil.
+13. **The auto-injector** waits for the Gunslinger's Chemist (Vialmaster, as the wiki has it).
+14. **The Enchanter's Codex:** a scroll in the pack, one per enchanter, listing every enchantment absorbed into it and holding rune points.
+15. **Absorbing** at the Estate's Enchanting Table, or the Workshops' enchanter for a fee: the enchantment comes out of the piece (left plain) onto the Codex's list, with runes: Simple 2, Advanced 5, Elite 12. Disenchanting for Aether Crystals stays the other choice.
+16. **Laying from the Codex:** a known enchantment costs its runes in place of its Affinity Material, still a Crafting Term and still capped by skill tier.
+17. **New loot:** base enhancers (alchemical salts, 10 to 25 base) and Rune Scrolls (runes, or an enchantment for the Codex), about as often as ritual scrolls. Neither sells.
+18. **Order:** doses and pouring; the Lab, base, troches, syringes, oils and tinctures; the Codex, runes and loot; then the Elixirs once reviewed.
+
 ## Not in yet
 
 - Elite sections that need a monster not in the game yet.

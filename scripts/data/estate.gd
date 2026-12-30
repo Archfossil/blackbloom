@@ -42,7 +42,7 @@ const OFFICER_INFO := {
 const BUILDINGS := {
 	"granary": {"name": "Granary", "cost": 1, "staff": 2,
 		"text": "Each month, 100 Camp Supplies for the wagon, and in spring and autumn 1d4 Retainers come for the surplus."},
-	"herb_garden": {"name": "Herb Garden", "cost": 1, "staff": 1, "text": "Each Term, a Minor Healing Potion or a Good Flora, and a Batch of herbs for brewing, kept in the stores."},
+	"herb_garden": {"name": "Herb Garden", "cost": 1, "staff": 1, "text": "Each Term, a dose of Minor Healing or a Good Flora, and a Batch of herbs for brewing, kept in the stores."},
 	"watchtower": {"name": "Watchtower", "cost": 1, "staff": 2, "text": "Estate Defense +2."},
 	"vault": {"name": "Vault", "cost": 1, "staff": 0, "text": "Treasure kept here waits for a better buyer, and can't be stolen."},
 	"stables": {"name": "Stables & Yard", "cost": 1, "staff": 2, "text": "Buy, mend and upgrade your wagon at home."},
