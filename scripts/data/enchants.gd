@@ -380,7 +380,7 @@ static func working(pieces: Array, proficiency: Dictionary, level: int, main: St
 # --- Reading a fighter ---
 
 static func has(f: Fighter, id: String) -> bool:
-	return f.gear_tags.get("enchants", {}).has(id) or f.coats.values().has(id)  # or a brewed oil or tincture
+	return f.gear_tags.get("enchants", {}).has(id) or f.coats.values().has(id) or Alchemy.grants(f, id)  # or a brewed oil, tincture or Elixir
 
 
 static func wears(f: Fighter, name: String) -> bool:
@@ -446,6 +446,8 @@ static func falls(f: Fighter, amount: float) -> float:
 
 ## Shadow-Woven, the Cloak of Shadows: harder to spot in dim light.
 static func shade(f: Fighter, light: float) -> float:
+	if light < DIM and Alchemy.shade(f) < 1.0:
+		return Alchemy.shade(f)  # the Elixir of Shadow
 	if light < DIM and (has(f, "shadow_woven") or wears(f, "Cloak of Shadows")):
 		return SHADE
 	return 1.0
@@ -463,7 +465,7 @@ static func magical(f: Fighter) -> bool:
 
 ## Helm of the Watch: never caught unaware while awake.
 static func watchful(f: Fighter) -> bool:
-	return wears(f, "Helm of the Watch") and not f.has_effect("sleep")
+	return (wears(f, "Helm of the Watch") or Alchemy.watchful(f)) and not f.has_effect("sleep")
 
 
 ## Warded: harmful conditions wear off sooner. The Circlet's Power throws one off the mind.
@@ -499,7 +501,7 @@ static func struck(source: Fighter, foe: Fighter, swing: Attack) -> void:
 
 
 static func _landed(source: Fighter, foe: Fighter, swing: Attack) -> void:
-	if source.gear_tags.get("enchants", {}).is_empty() and source.coats.is_empty() or not foe.is_hostile_to(source):
+	if source.gear_tags.get("enchants", {}).is_empty() and source.coats.is_empty() and source.elixir.is_empty() or not foe.is_hostile_to(source):
 		return
 	if swing.seeking or swing.shot.has("magic"):
 		return  # spells: the focus does those
@@ -524,8 +526,10 @@ static func _landed(source: Fighter, foe: Fighter, swing: Attack) -> void:
 			foe.take_magic(3.5 * HeroKits.HP_SCALE, source, "Disruption")
 	if has(source, "wounding") and swing.heavy and foe.is_up():
 		foe.add_effect("bleed", BLEED)
-	if has(source, "venomous") and swing.heavy and foe.is_up() and power(source, "venomous", "VENOMOUS"):
+	if has(source, "venomous") and swing.heavy and foe.is_up() and (Alchemy.elixir_of(source) == "elixir_toxic" or power(source, "venomous", "VENOMOUS")):
 		foe.add_effect("poison", POISON)
+	if Alchemy.elixir_of(source) == "elixir_void" and swing.heavy and foe.is_up() and not foe.data.get("boss", false) and not foe.data.has("nemesis"):
+		foe.velocity += foe.global_position.direction_to(source.global_position) * Vector3(1, 0, 1) * Alchemy.HOLLOW_DRAG  # the Hollow drags it in
 
 
 ## Thorned, the Ring of the Ram: whoever struck the blow in melee pays.
@@ -535,6 +539,9 @@ static func _answered(f: Fighter, source: Fighter, swing: Attack) -> void:
 	if has(f, "thorned"):
 		source.take_damage(DIE * HeroKits.HP_SCALE, f, "Pierce")
 		Events.feature_used.emit(f, source, "THORNED", COLOR)
+	if Alchemy.elixir_of(f) == "elixir_holy" and String(source.data.get("race", "")) in Spells.UNHOLY:
+		source.take_magic(DIE * HeroKits.HP_SCALE, f, "Radiant")  # the Elixir of Sanctity burns the dead that touch you
+		Events.feature_used.emit(f, source, "SANCTITY", Alchemy.COLOR)
 	if swing.heavy and source.is_up() and f.is_up() and wears(f, "Ring of the Ram") and power(f, "Ring of the Ram", "RING OF THE RAM"):
 		source.take_magic(RAM * HeroKits.HP_SCALE, f, "Disruption")
 		if not WarPaths.steadfast(source) and not source.data.get("boss", false):
@@ -569,7 +576,7 @@ static func last_breath(f: Fighter) -> bool:
 
 ## A spell's damage through the focus: Potent.
 static func potent(f: Fighter) -> float:
-	return HeroKits.HP_SCALE if has(f, "potent") else 0.0
+	return (HeroKits.HP_SCALE if has(f, "potent") else 0.0) + Alchemy.potent_spells(f)
 
 
 ## A spell's reach through the focus: Far-Reaching, for spells that reach 30 ft (9 m) or more.
@@ -644,6 +651,9 @@ static func secured(heroes: Array) -> void:
 		if is_instance_valid(f) and not f.coats.is_empty():
 			f.coats.clear()  # brewed oils and tinctures last a place
 			Events.say("The brews on %s's gear have worn off" % f.display_name, Alchemy.COLOR)
+		if is_instance_valid(f) and not f.elixir.is_empty():
+			Events.say("%s's %s has run its course" % [f.display_name, Alchemy.POTIONS[Alchemy.elixir_of(f)].name], Alchemy.COLOR)
+			Alchemy.end_elixir(f)  # an Elixir lasts the place
 		if not is_instance_valid(f) or not f.is_up():
 			continue
 		if wears(f, "Amulet of the Hearth"):
@@ -652,6 +662,103 @@ static func secured(heroes: Array) -> void:
 			f.spent["rallied"] = 1
 		if f.exhaustion >= 1.0 and wears(f, "Belt of Endurance") and power(f, "Belt of Endurance", "BELT OF ENDURANCE"):
 			f.exhaustion = maxf(f.exhaustion - 1.0, 0.0)
+
+
+# --- The Enchanter's Codex ---
+## A rolled scroll in the pack, one to an enchanter: the enchantments absorbed into it, and rune points.
+## Absorbing (at the Estate's Enchanting Table, or the Workshops' enchanter for a fee) lifts an enchantment
+## out of a piece, leaving it plain, onto the Codex's list with its runes. Laying a known one by hand then
+## costs its runes in place of its Affinity Material. Rune Scrolls, found, add runes or teach one.
+## known: ids, "resistant:Cold" for a Resistant one.
+
+const RUNES := {1: 2, 2: 5, 3: 12}        ## Simple, Advanced, Elite: given absorbing, spent laying
+const CODEX_NAME := "Enchanter's Codex"
+const CODEX_PRICE := 50
+const ABSORB_FEE := 0.1                   ## the Workshops' enchanter: a tenth of the enchantment's price
+const SCROLL_RUNES := [2, 6]
+const SCROLL_TEACHES := 0.4               ## the share of Rune Scrolls that teach an enchantment, not runes
+const ARCANA_CHANCE := 0.04               ## a chest's chance of salts or a Rune Scroll (as of a magic piece)
+const HOARD_ARCANA := 0.5                 ## a hoard's
+
+
+static func codex() -> Dictionary:
+	return {"kind": "codex", "name": CODEX_NAME, "known": [], "runes": 0}
+
+
+static func codex_in(pack: Backpack) -> Dictionary:
+	if pack == null:
+		return {}
+	for item: Dictionary in pack.items():
+		if item.get("kind", "") == "codex":
+			return item
+	return {}
+
+
+static func runes_for(id: String) -> int:
+	return int(RUNES.get(int(data(id.get_slice(":", 0)).get("tier", 1)), 2))
+
+
+## "Flaming", "Resistant (Cold)".
+static func known_name(entry: String) -> String:
+	var id := entry.get_slice(":", 0)
+	return "%s (%s)" % [data(id).name, entry.get_slice(":", 1)] if entry.contains(":") else String(data(id).name)
+
+
+## Can this piece's (first) enchantment be lifted into a Codex? Worn Items are made, not enchanted.
+static func absorbable(item: Dictionary) -> bool:
+	return item.get("kind", "") == "gear" and not of(item).is_empty() and not is_worn_item(String(item.get("name", "")))
+
+
+## Lift the piece's enchantment into the Codex: the piece goes plain (or keeps its second), the Codex learns
+## it and gains its runes. Returns what was learnt, for the line.
+static func absorb(item: Dictionary, book: Dictionary) -> String:
+	var taken := take(item)
+	var entry := "resistant:%s" % taken[1] if taken[0] == "resistant" else String(taken[0])
+	var known: Array = book.get("known", [])
+	if not entry in known:
+		known.append(entry)
+	book["known"] = known
+	book["runes"] = int(book.get("runes", 0)) + runes_for(entry)
+	return entry
+
+
+## A found Rune Scroll: runes, or one enchantment to know.
+static func rune_scroll(rng: RandomNumberGenerator) -> Dictionary:
+	if rng.randf() < SCROLL_TEACHES:
+		var ids: Array[String] = []
+		for table: Dictionary in [WEAPON, ARMOUR, FOCUS]:
+			for id: String in table:
+				if int(table[id].tier) <= 2 and id != "resistant":
+					ids.append(id)
+		var id := ids[rng.randi_range(0, ids.size() - 1)]
+		return {"kind": "rune_scroll", "name": "Rune Scroll: %s" % data(id).name, "teaches": id}
+	var runes := rng.randi_range(SCROLL_RUNES[0], SCROLL_RUNES[1])
+	return {"kind": "rune_scroll", "name": "Rune Scroll (%d runes)" % runes, "runes": runes}
+
+
+## Read a Rune Scroll into a Codex: its runes, or its enchantment (runes instead if it's known). The scroll
+## crumbles. Returns the line.
+static func read_into(scroll: Dictionary, book: Dictionary) -> String:
+	if scroll.has("teaches"):
+		var id := String(scroll.teaches)
+		var known: Array = book.get("known", [])
+		if not id in known:
+			known.append(id)
+			book["known"] = known
+			return "The Codex takes in %s" % data(id).name
+		book["runes"] = int(book.get("runes", 0)) + runes_for(id)
+		return "%s is known already: %d runes instead" % [data(id).name, runes_for(id)]
+	book["runes"] = int(book.get("runes", 0)) + int(scroll.get("runes", 0))
+	return "+%d runes: the Codex holds %d" % [int(scroll.get("runes", 0)), int(book.runes)]
+
+
+## Salts or a Rune Scroll, half and half: neither sells.
+static func arcana(rng: RandomNumberGenerator) -> Dictionary:
+	return Alchemy.salts(rng) if rng.randf() < 0.5 else rune_scroll(rng)
+
+
+static func arcana_find(rng: RandomNumberGenerator, chance := ARCANA_CHANCE) -> Dictionary:
+	return arcana(rng) if rng.randf() < chance else {}
 
 
 # --- Finding them ---

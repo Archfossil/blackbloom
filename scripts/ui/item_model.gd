@@ -49,6 +49,10 @@ static func build(item: Dictionary) -> Node3D:
 						tube.rotation.z = 0.5
 						var needle := _cyl(root, 0.004, 0.004, 0.08, Vector3(x + 0.07, -0.14, 0), Color("c8ccd0"))
 						needle.rotation.z = 0.5
+				_ when Alchemy.elixir(item):  # a tall flask, glowing, with a gilt stopper
+					_ball(root, 0.11, Vector3(0, -0.05, 0), Color(c, 0.9), 1.4)
+					_cyl(root, 0.022, 0.03, 0.16, Vector3(0, 0.12, 0), GLASS, 0.0, 0.5)
+					_cyl(root, 0.03, 0.03, 0.04, Vector3(0, 0.21, 0), Color("d8b65a"))
 				_:
 					_flask(root, c, 0.08 if Alchemy.POTIONS.get(String(item.get("potion", "")), {}).get("coat", false) else 0.1)
 					if Alchemy.potent(item):
@@ -78,6 +82,23 @@ static func build(item: Dictionary) -> Node3D:
 			roll.rotation.z = PI / 2.0
 			_cyl(root, 0.052, 0.052, 0.04, Vector3.ZERO, Color("a8322c")).rotation.z = PI / 2.0
 			glow = Color("9fd0ff")
+		"rune_scroll":
+			var roll := _cyl(root, 0.05, 0.05, 0.36, Vector3.ZERO, Color("d8c8e8"))
+			roll.rotation.z = PI / 2.0
+			_cyl(root, 0.052, 0.052, 0.04, Vector3.ZERO, Color("6a4a9a")).rotation.z = PI / 2.0
+			glow = Color("b89cff")
+		"codex":  # a thick roll on two dark spindles
+			var roll := _cyl(root, 0.08, 0.08, 0.3, Vector3.ZERO, Color("e8dcc0"))
+			roll.rotation.z = PI / 2.0
+			for side: float in [-1.0, 1.0]:
+				_cyl(root, 0.03, 0.03, 0.08, Vector3(side * 0.19, 0, 0), Color("3a2a4a")).rotation.z = PI / 2.0
+			_cyl(root, 0.082, 0.082, 0.05, Vector3.ZERO, Color("6a4a9a")).rotation.z = PI / 2.0
+			glow = Color("b89cff")
+		"salts":  # a stoppered jar of pale crystals
+			_cyl(root, 0.09, 0.1, 0.2, Vector3(0, -0.04, 0), GLASS, 0.0, 0.5)
+			for k in 4:
+				_box(root, Vector3(0.05, 0.05, 0.05), Vector3((k % 2) * 0.06 - 0.03, -0.1 + (k / 2) * 0.05, 0.0), Color("e8e0c8"), 0.4)
+			_cyl(root, 0.07, 0.07, 0.04, Vector3(0, 0.08, 0), WOOD)
 		"ritual_book":
 			_box(root, Vector3(0.3, 0.4, 0.08), Vector3.ZERO, Color("4a2a2a"))
 			_box(root, Vector3(0.28, 0.38, 0.06), Vector3(0.01, 0, 0), Color("e8dcc0"))

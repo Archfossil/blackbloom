@@ -213,6 +213,12 @@ static func describe(item: Dictionary) -> String:
 			return "A ritual anyone can perform once, at a camp's fire: %s It crumbles after" % Rituals.DATA[item.ritual].text
 		"material", "potion", "kit", "batch":
 			return Alchemy.describe(item)
+		"salts":
+			return "Alchemical salts: pour them into the Alchemist's Lab's cauldron for %d base. Nobody buys them" % int(item.get("base", 0))
+		"codex":
+			return "An Enchanter's Codex: %d runes, %d enchantments known" % [int(item.get("runes", 0)), Array(item.get("known", [])).size()]
+		"rune_scroll":
+			return "A Rune Scroll: put it on an Enchanter's Codex to read it in. Nobody buys it"
 	return ""
 
 
@@ -237,11 +243,17 @@ static func color(item: Dictionary) -> Color:
 		"potion":
 			if Alchemy.spoiled(item):
 				return Color("6a6050")
+			if Alchemy.elixir(item):
+				return Color("c9a04a")
 			return Color("c95a6a") if Alchemy.heals(item) > 0.0 else Color("7a8fd0")
 		"kit":
 			return Color("6f8a5a") if item.name == Alchemy.HERB_TOOLS else Color("9a8466")
 		"batch":
 			return Color("7aa860")
+		"salts":
+			return Color("d8d0b8")
+		"codex", "rune_scroll":
+			return Color("8a7ab0")
 	return Color.GRAY
 
 

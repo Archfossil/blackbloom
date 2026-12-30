@@ -51,6 +51,8 @@ const BUILDINGS := {
 	"bank": {"name": "Bank", "cost": 2, "staff": 2, "text": "A clock of 8 Terms: when it fills, 100 coin to the Treasury, and it starts again."},
 	"market_hall": {"name": "Market Hall", "cost": 2, "staff": 3, "text": "The Steward adds 10 coin to each Term's income."},
 	"forge": {"name": "Forge", "cost": 2, "staff": 2, "text": "Crafting at home, and your callings' gear 10% cheaper at any outfitter."},
+	"enchanting_table": {"name": "Enchanting Table", "cost": 1, "staff": 1,
+		"text": "Lift enchantments out of your gear into an Enchanter's Codex, for runes to lay them again by hand. No fee."},
 	"alchemy_lab": {"name": "Alchemist's Lab", "cost": 2, "staff": 1,
 		"text": "Alchemy at home, round a cauldron: pour unwanted brews in for base, and brew troches, syringes, oils and Potent brews with it."},
 	"library": {"name": "Library", "cost": 2, "staff": 1, "text": "Research and training at home."},
@@ -59,7 +61,7 @@ const BUILDINGS := {
 	"atlas_guild": {"name": "Atlas Guild", "cost": 2, "staff": 3, "text": "Your Packmaster and Cartographer, and the wagon's Guide and Outrider, count 2 levels higher."},
 }
 const ORDER: Array[String] = ["granary", "herb_garden", "watchtower", "vault", "stables", "training_yard", "barracks", "bank",
-	"market_hall", "forge", "alchemy_lab", "library", "abbey", "atlas_guild"]
+	"market_hall", "forge", "enchanting_table", "alchemy_lab", "library", "abbey", "atlas_guild"]
 
 const MARKET_HALL := 10
 const BANK_SEGMENTS := 8

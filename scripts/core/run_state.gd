@@ -2226,6 +2226,9 @@ func ruin_emptied(rng: RandomNumberGenerator) -> Array[String]:
 	var magic := Enchants.hoard_find(rng, Enchants.party_jobs(), Enchants.HOARD_FROM + 2, roundi(party_level()))
 	if not magic.is_empty() and give(magic, 0):
 		lines.append("And in a niche: %s. It's in %s's pack." % [Enchants.title(magic), party[0].data.name])
+	var arcana := Enchants.arcana_find(rng, Enchants.HOARD_ARCANA)
+	if not arcana.is_empty() and give(arcana, 0):
+		lines.append("And %s. It's in %s's pack." % [arcana.name, party[0].data.name])
 	return lines
 
 

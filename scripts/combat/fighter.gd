@@ -124,6 +124,7 @@ var charge_dir := Vector3.ZERO
 var moved_recent := 0.0          ## metres in about the last second: Mounted Raider
 var disease := ""               ## a disease caught (Disease.DATA), carried for the run in the party member
 var oil := {}                    ## a Weapon Oil on the weapon in hand (Alchemy): {affinity, quality}, until the next hit
+var elixir := {}                 ## the Elixir working (Alchemy): {id, strength, spent}, until a place is made safe
 var coats := {}                  ## brewed oils and tinctures: {"main" or "body": enchantment id}, until a place is made safe
 var reagent := {}                ## a Reagent at the belt (Alchemy), for the next spell that counts
 var _in_swing := false           ## taking a weapon blow's own damage: no Reagent comes of it
@@ -1043,7 +1044,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 	if not is_up():
 		return Result.MISS
 	var true_strike := Domains.true_strike(source, self, swing)  # Guided Strike: past every defence
-	if state == State.DODGE and (state_time >= IFRAMES.x and state_time <= IFRAMES.y or has_effect("escaping")) and not swing.seeking \
+	if state == State.DODGE and (state_time >= IFRAMES.x and state_time <= IFRAMES.y or has_effect("escaping") or Alchemy.untouchable(self)) and not swing.seeking \
 			and not true_strike and not (swing.ranged and has_effect("sought")):
 		return Result.DODGED
 	if state == State.DODGE and is_hostile_to(source) and not true_strike and Exploits.slips(self):
@@ -1147,7 +1148,7 @@ func receive_attack(source: Fighter, swing: Attack) -> Result:
 		Spells.lose_focus(self)  # trained in CON (Concentration), only a broken guard or going down ends it
 	if is_up() and not (state == State.WINDUP and attack.armored) and not Grit.withstands(self, swing, before - hp):
 		stagger(swing.stagger * part)
-	if swing.knockback > 0.0 and not WarPaths.steadfast(self) and not Materials.steady(self):
+	if swing.knockback > 0.0 and not WarPaths.steadfast(self) and not Materials.steady(self) and not Alchemy.unmoved(self):
 		velocity += source.global_position.direction_to(global_position) * swing.knockback * part * Talents.knockback(self)
 		if swing.knockback * part >= Mounts.HARD_PUSH:
 			Mounts.shaken(self)  # a hard shove may unseat a rider
@@ -1383,6 +1384,8 @@ func take_damage(amount: float, source: Fighter = null, type := "") -> void:
 		pass  # Hard to Kill, Winter Sleep, Last Vigil
 	elif Enchants.last_breath(self):
 		hp = 1.0  # the Amulet of the Last Breath
+	elif Alchemy.phoenix(self):
+		pass  # the Elixir of the Phoenix
 	else:
 		_fall()
 
@@ -1393,7 +1396,7 @@ func _soaked(amount: float, source: Fighter, type: String) -> float:
 		if _plain_blow < 0.0:
 			_plain_blow = amount  # the number shown is the blow's, not the kill's
 		amount = max_hp * 5.0
-	var armour := maxf(float(data.get("armor", 0.0)) - armor_lost + Spells.armour_bonus(self) + RangerPaths.pinned(self, source) + MonsterMoves.shield_wall(self) + Heritage.armour(self) - Mounts.armour_lost(self), 0.0)
+	var armour := maxf(float(data.get("armor", 0.0)) - armor_lost + Spells.armour_bonus(self) + RangerPaths.pinned(self, source) + MonsterMoves.shield_wall(self) + Heritage.armour(self) - Mounts.armour_lost(self) + Alchemy.armour(self), 0.0)
 	amount *= hurt_mult * (1.0 - armour) * (1.0 + strain() * STRAIN_COST) * Heritage.shelled(self)
 	if source and feature("dr") > 0.0:
 		amount = maxf(amount - feature("dr"), amount * 0.25)  # Ironclad Protector
@@ -1413,6 +1416,7 @@ func _soaked(amount: float, source: Fighter, type: String) -> float:
 	amount *= _taken_from(type, source)
 	amount = Materials.soak(self, amount, type)  # Deep-Iron
 	amount = Enchants.soak(self, amount, type)  # Bulwark
+	amount = Alchemy.soak(self, amount, type)  # the Elixir of Stoneskin
 	amount = Domains.soak(self, amount, type)  # Soul of the Forge, Elemental Protection
 	if source and source.data.get("pack_leader", false) and state == State.STAGGER:
 		amount *= Nemeses.PACK_LEADER  # the Hound goes for whoever is off their feet
@@ -1581,6 +1585,8 @@ func put_down() -> void:
 
 func stagger(seconds: float) -> void:
 	seconds *= Heritage.stagger_share(self, seconds)  # Moon-Leap, Shell
+	if Alchemy.sure_footed(self):
+		seconds = minf(seconds, Heritage.KNOCKDOWN * 0.5)  # the Hollow, the Tide: rocked, never floored
 	if not is_up() or seconds <= 0.0:
 		return
 	put_down()
@@ -1738,6 +1744,7 @@ func _tick_timers(delta: float) -> void:
 		Spells.settle(self, delta)
 	WarPaths.tick(self, delta)
 	RangerPaths.tick(self, delta)
+	Alchemy.tick(self, delta)
 	ArcanePaths.tick(self)
 	if standing and not has_effect("last_stand") and is_up() and hp <= 1.0:
 		_fall()
@@ -1805,7 +1812,7 @@ func _move(delta: float) -> void:
 					wish *= Feats.HOBBLED
 				if has_effect("quickened"):
 					wish *= Spells.QUICK_STEPS
-				wish *= Oaths.alacrity(self) * RoguePaths.speed(self) * ArcanePaths.speed(self) * Talents.speed(self) * Materials.speed(self) * Enchants.speed(self) * Heritage.speed(self) * Grapple.speed(self)
+				wish *= Oaths.alacrity(self) * RoguePaths.speed(self) * ArcanePaths.speed(self) * Talents.speed(self) * Materials.speed(self) * Enchants.speed(self) * Alchemy.speed(self) * Heritage.speed(self) * Grapple.speed(self)
 			Talents.tick(self)  # Furious Charge
 			if has_effect("rooted") or has_effect("grabbed"):
 				wish = Vector3.ZERO
@@ -1819,7 +1826,7 @@ func _move(delta: float) -> void:
 			elif state_time > attack.windup * 0.5:
 				wish = forward() * attack.drive * 0.5
 		State.DODGE:
-			wish = _dodge_dir * DODGE_SPEED * (1.0 - 0.7 * state_time / DODGE_TIME) * (2.0 if has_effect("pursuing") else 1.0) \
+			wish = _dodge_dir * DODGE_SPEED * Alchemy.dodge(self) * (1.0 - 0.7 * state_time / DODGE_TIME) * (2.0 if has_effect("pursuing") else 1.0) \
 				* (RoguePaths.SKIRMISH_FAR if has_effect("skirmishing") else 1.0)
 		State.CAST, State.RECOVER:
 			wish = intent.move.limit_length() * 0.8

@@ -338,6 +338,9 @@ func put(id: String) -> void:
 			if held.kind == "potion" and bits[1] == Alchemy.coats_at(held):
 				_coat()
 				return
+			if held.kind == "potion" and bits[1] == "head" and Alchemy.drinkable(held):
+				_drink_held()
+				return
 			if held.kind == "material" and bits[1] == "waist":
 				_ready_reagent()
 				return
@@ -404,8 +407,33 @@ func _coat() -> void:
 	Sfx.play("tick")
 
 
+## A vial put to the Head: drink a dose of it, out of a fight (in one, the Drink button). The way to an Elixir.
+func _drink_held() -> void:
+	var hero: Fighter = level.heroes[who]
+	if remote:
+		_note = "Drink from the pack on the host's screen for now"
+		return
+	if Tension.fighting:
+		_note = "In a fight, the Drink button"
+		return
+	if Alchemy.spoiled(held):
+		_note = "It's spoiled: it would do nothing"
+		return
+	if not hero.is_up():
+		_note = "Not while they're down"
+		return
+	held["doses"] = Alchemy.doses_in(held) - 1
+	Alchemy.quaff_item(hero, held)
+	_note = "%s drinks a dose of %s" % [hero.display_name, held.name]
+	if Alchemy.doses_in(held) <= 0:
+		held = {}
+	Sfx.play("tick")
+
+
 ## A vial held over another in the pack: pour it in (Alchemy.combine). The rest stays in hand.
 func _pour_into(grid: Backpack, at: Vector2i) -> bool:
+	if held.get("kind", "") == "rune_scroll":
+		return _read_scroll(grid, at)
 	if held.get("kind", "") != "potion":
 		return false
 	var p := grid.occupant(at)
@@ -417,6 +445,20 @@ func _pour_into(grid: Backpack, at: Vector2i) -> bool:
 	_note = Alchemy.combine(level.heroes[who], held, p.item)
 	if Alchemy.doses_in(held) <= 0:
 		held = {}
+	Sfx.play("tick")
+	return true
+
+
+## A Rune Scroll put on a Codex: read into it, and it crumbles.
+func _read_scroll(grid: Backpack, at: Vector2i) -> bool:
+	var p := grid.occupant(at)
+	if p.is_empty() or p.item.get("kind", "") != "codex":
+		return false
+	if remote:
+		_note = "Read a scroll into the Codex on the host's screen for now"
+		return true
+	_note = Enchants.read_into(held, p.item)
+	held = {}
 	Sfx.play("tick")
 	return true
 
@@ -742,6 +784,8 @@ func _chalk_round_rect(r: Rect2, radius: float) -> void:
 
 ## A few words: the item's own name for kit, its type for Treasure, a tin's or a Potent brew's draught.
 func _short(item: Dictionary) -> String:
+	if Alchemy.elixir(item):  # "Phoenix", "Life"
+		return String(Alchemy.POTIONS[item.potion].name).trim_prefix("Elixir of ").trim_prefix("the ")
 	if item.kind == "potion" and (Alchemy.form(item) or Alchemy.potent(item)) and not item.has("mix") and not Alchemy.spoiled(item):
 		return Alchemy.short_name(String(item.potion), String(item.get("resists", "")))
 	return item.type if item.kind == "treasure" else Items.name_of(item)

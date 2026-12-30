@@ -107,6 +107,11 @@ static func card(item: Dictionary, proficiency := {}, hero: Fighter = null) -> D
 			elif p.get("coat", false):
 				out.grade = ["BLADE POISON", QUALITY_COLOUR.get(String(p.get("quality", "Low")), FAINT)]
 				out.uses.append("On the Main hand: coat the weapon (anyone)")
+			elif Alchemy.elixir(item):
+				out.grade = ["ELIXIR", QUALITY_COLOUR.get("Amazing", FAINT)]
+				out.kind = "Alchemy · Elixir"
+				out.uses.append("On the Head: drink it (the Drink button leaves Elixirs be)")
+				out.uses.append("One Elixir works at a time: a new one ends the last")
 			elif item.potion == "resistance":
 				out.text = "Resist %s damage for ten minutes." % String(item.get("resists", "Heat"))
 				out.uses.append("Drink it with the Drink button")
@@ -124,9 +129,10 @@ static func card(item: Dictionary, proficiency := {}, hero: Fighter = null) -> D
 				out.text = "%s A dose each, taken in a moment: up to %d stack in a square." % [String(p.text), Alchemy.SYRINGE_STACK]
 			if Alchemy.potent(item) and not Alchemy.spoiled(item):
 				out.tags.append("Potent: half again as strong, or as long")
-			if not Alchemy.spoiled(item) and Alchemy.drinkable(item):
+			if not Alchemy.spoiled(item) and Alchemy.drinkable(item) and not Alchemy.elixir(item):
 				out.uses.append("Hold it over another vial to pour them together (Alchemy)" if Alchemy.form(item).is_empty() else
 					"Hold it over more of the same to put them together")
+				out.uses.append("On the Head: drink a dose of this one, out of a fight")
 			out.uses.append("Pour it into the Alchemist's Lab's cauldron for %d base" % Alchemy.base_of(item))
 			out.uses.append("No stall buys it")
 		"kit":
@@ -143,6 +149,34 @@ static func card(item: Dictionary, proficiency := {}, hero: Fighter = null) -> D
 			out.kind = "Alchemy · Batch"
 			out.text = "Herbs grown and dried with care. A potion's recipe takes it in place of any material up to Good, whatever its affinity."
 			out.uses.append("Brewing, in place of a material (not oils or blade poison)")
+			out.uses.append("No stall buys it")
+		"salts":
+			out.grade = ["BASE ENHANCER", QUALITY_COLOUR.get("Good", FAINT)]
+			out.kind = "Alchemy · Salts"
+			out.stats = [[str(int(item.get("base", 0))), "BASE"]]
+			out.text = "Crystals some old alchemist left behind, sealed in wax. Poured into a cauldron, they make a strong base for troches, syringes, oils and Elixirs."
+			out.uses.append("Pour them into the Alchemist's Lab's cauldron")
+			out.uses.append("No stall buys them")
+		"codex":
+			out.grade = ["CODEX", Enchants.COLOR]
+			out.kind = "Enchanting · Codex"
+			var names: Array[String] = []
+			for entry: String in item.get("known", []):
+				names.append(Enchants.known_name(entry))
+			out.stats = [[str(int(item.get("runes", 0))), "RUNES"], [str(names.size()), "KNOWN"]]
+			out.text = ("Knows: %s." % ", ".join(names)) if not names.is_empty() else "Blank yet: lift an enchantment out of a piece into it, at an Enchanting Table or the Workshops' enchanter."
+			out.uses.append("Enchanting by hand: lay what it knows for its runes (Simple %d, Advanced %d, Elite %d), no material" % [Enchants.RUNES[1], Enchants.RUNES[2], Enchants.RUNES[3]])
+			out.uses.append("Put a Rune Scroll on it to read the scroll in")
+		"rune_scroll":
+			out.grade = ["RUNE SCROLL", Enchants.COLOR]
+			out.kind = "Enchanting · Scroll"
+			if item.has("teaches"):
+				var e := Enchants.data(String(item.teaches))
+				out.text = "Runes for one enchantment: %s. %s." % [e.name, e.text]
+			else:
+				out.stats = [[str(int(item.get("runes", 0))), "RUNES"]]
+				out.text = "Runes worked into old vellum, waiting to be read into a Codex."
+			out.uses.append("Put it on an Enchanter's Codex: it's read in, and crumbles")
 			out.uses.append("No stall buys it")
 	return out
 

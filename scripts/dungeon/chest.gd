@@ -38,4 +38,8 @@ func use(hero: Fighter) -> void:
 	if not magic.is_empty():
 		Events.item_found.emit(magic, hero, global_position)
 		found += ", and %s" % Enchants.title(magic)
+	var arcana := Enchants.arcana_find(rng)  # alchemical salts, or a Rune Scroll
+	if not arcana.is_empty():
+		Events.item_found.emit(arcana, hero, global_position)
+		found += ", and %s" % arcana.name
 	Events.say("Found %s" % found, Color("d8b65a"))

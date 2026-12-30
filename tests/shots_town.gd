@@ -224,7 +224,7 @@ func _lab() -> void:
 	main.resume()
 	Run.estate.tier = 1
 	Run.estate.retainers = 10
-	for id: String in ["alchemy_lab", "herb_garden"]:
+	for id: String in ["alchemy_lab", "herb_garden", "enchanting_table"]:
 		Run.estate.buildings.append({"id": id, "upgrades": 0})
 	Run.estate["batches"] = 3
 	Run.estate["base"] = 14
@@ -257,6 +257,16 @@ func _lab() -> void:
 	main._pick_form(who, {"id": "alchemy", "potion": "healing"})
 	await wait(0.3)
 	await shot("%02d_lab_forms" % n)
+	n += 1
+	main.resume()
+	Run.party[who].case.stow({"kind": "codex", "name": Enchants.CODEX_NAME, "known": ["guarding"], "runes": 4})
+	Run.party[who].case.stow(Enchants.make("Spatha", "flaming"))
+	await face_mark("estate_table", 4.0)
+	await shot("%02d_table" % n)
+	n += 1
+	main._enchanting_table()
+	await wait(0.3)
+	await shot("%02d_table_menu" % n)
 
 
 func _holdings() -> void:

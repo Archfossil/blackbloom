@@ -59,6 +59,27 @@ const BASE := {"": 0, "oil": 3, "troche": 10, "syringe": 15}
 const BASE_POTENT := 5
 const BASE_DREGS := 1              ## a spoiled dose, a troche or a syringe's dose, or a Batch, poured into the cauldron
 const FORM_NAME := {"": "vial", "troche": "tin of troches", "syringe": "syringes"}
+## Alchemical salts, found: a base enhancer, poured into the cauldron for this much base.
+const SALTS_BASE := [10, 25]
+## Elixirs: what each does, in numbers. Strength (a Potent one's 1.5) scales the numbers that scale.
+const GALE_SPEED := 0.2
+const GALE_DODGE := 1.3
+const THRESHOLD_DODGE := 1.5
+const STONESKIN := 2.0             ## off each blow, before HP_SCALE
+const ANVIL := 2.0                 ## Defense
+const PHOENIX := 0.25              ## of max HP back
+const PHOENIX_REACH := 3.0
+const ROAR_REACH := 6.0
+const ROAR_STAGGER := 0.8
+const ROAR_FRIGHT := 2.0
+const TIDE := 0.005                ## of max HP a second
+const SHADOW := 0.4                ## how visible in dim light (Shadow-Woven's is 0.7)
+const HOLLOW_DRAG := 6.0
+const FOREVER := 99999.0           ## an effect that lasts the place: cleared when it's made safe
+## The enchantments an Elixir gives while it works, read through Enchants.has.
+const ELIXIR_GRANTS := {"elixir_cold": ["frostbitten"], "elixir_radiant": ["sunlit"], "elixir_sonic": ["thundering"],
+	"elixir_spirit": ["spirit_cutting"], "elixir_toxic": ["venomous"]}
+const ELIXIR_RESISTS := {"elixir_cold": ["Cold"], "elixir_holy": ["Soul", "Curse"], "elixir_spirit": ["Soul"], "elixir_toxic": ["Toxic"]}
 const SHORT := {"minor_healing": "Minor Healing", "antidote": "Antidote", "night_eyes": "Night Eyes", "healing": "Healing",
 	"spirit_ward": "Spirit Ward", "blade_poison": "Blade Poison", "resistance": "%s Resist", "haste": "Quicksilver",
 	"greater_healing": "Greater Healing"}
@@ -154,6 +175,44 @@ const POTIONS := {
 		"enchant": "thorned", "worn": true, "text": "Brush it on medium or heavy armour you wear: until the place is made safe, it's Thorned."},
 	"tincture_mending": {"name": "Mending Tincture", "level": 3, "affinity": "Body", "quality": "Good", "price": 100, "coat": true,
 		"enchant": "mending", "worn": true, "text": "Brush it on armour you wear: until the place is made safe, it's Mending."},
+	# Elixirs: one per affinity, a High or better material and the cauldron's base, over a Term at the Lab. One
+	# works at a time, until the place is made safe. Never mixed, nor made as troches or syringes.
+	"elixir_air": {"name": "Elixir of the Gale", "level": 5, "affinity": "Air", "quality": "High", "price": 200, "term": true, "base": 20, "elixir": true,
+		"text": "A fifth quicker on your feet, and your dodges carry farther. Until the place is made safe."},
+	"elixir_arcane": {"name": "Elixir of the Wellspring", "level": 5, "affinity": "Arcane", "quality": "High", "price": 200, "term": true, "base": 20, "elixir": true,
+		"text": "All your mana dice come back, and your spells hit harder, as a Potent focus does. Until the place is made safe."},
+	"elixir_body": {"name": "Elixir of Life", "level": 5, "affinity": "Body", "quality": "High", "price": 200, "term": true, "base": 20, "elixir": true,
+		"text": "Heals you fully and stops bleeding. Poured into a fallen friend, they're up on half their HP. Until the place is made safe."},
+	"elixir_cold": {"name": "Elixir of Winter's Blood", "level": 5, "affinity": "Cold", "quality": "High", "price": 200, "term": true, "base": 20, "elixir": true,
+		"text": "You resist Cold, and your hits slow foes as Frostbitten does. Until the place is made safe."},
+	"elixir_earth": {"name": "Elixir of Stoneskin", "level": 5, "affinity": "Earth", "quality": "High", "price": 200, "term": true, "base": 20, "elixir": true,
+		"text": "Takes 2 off every Crush, Pierce, Slash and Rend blow. Until the place is made safe."},
+	"elixir_electric": {"name": "Elixir of Quicksilver Nerves", "level": 5, "affinity": "Electric", "quality": "High", "price": 200, "term": true, "base": 20, "elixir": true,
+		"text": "Your swings and spells come quicker, and you can't be caught unaware. Until the place is made safe."},
+	"elixir_fire": {"name": "Elixir of the Phoenix", "level": 5, "affinity": "Fire", "quality": "High", "price": 200, "term": true, "base": 20, "elixir": true,
+		"text": "Once, a blow that would drop you leaves you burning instead: a quarter of your HP back, and foes close by catch fire. Until the place is made safe."},
+	"elixir_holy": {"name": "Elixir of Sanctity", "level": 5, "affinity": "Holy", "quality": "High", "price": 200, "term": true, "base": 20, "elixir": true,
+		"text": "You resist Soul and Curse, nothing frightens you, and undead that strike you in melee are burned by it. Until the place is made safe."},
+	"elixir_metal": {"name": "Elixir of the Anvil", "level": 5, "affinity": "Metal", "quality": "High", "price": 200, "term": true, "base": 20, "elixir": true,
+		"text": "+2 Defense. Until the place is made safe."},
+	"elixir_mind": {"name": "Elixir of Clarity", "level": 5, "affinity": "Mind", "quality": "High", "price": 200, "term": true, "base": 20, "elixir": true,
+		"text": "Nothing takes hold of your mind (charm, muddle, fear, domination, sleep), and you hear foes before they're on you. Until the place is made safe."},
+	"elixir_radiant": {"name": "Elixir of Daylight", "level": 5, "affinity": "Radiant", "quality": "High", "price": 200, "term": true, "base": 20, "elixir": true,
+		"text": "You shed a torch's light hands-free, and your hits deal 1d4 more Radiant, as Sunlit does. Until the place is made safe."},
+	"elixir_realm": {"name": "Elixir of the Threshold", "level": 5, "affinity": "Realm", "quality": "High", "price": 200, "term": true, "base": 20, "elixir": true,
+		"text": "Your dodges become steps through nothing: half as far again, and nothing touches you on the way. Until the place is made safe."},
+	"elixir_sonic": {"name": "Elixir of the Roar", "level": 5, "affinity": "Sonic", "quality": "High", "price": 200, "term": true, "base": 20, "elixir": true,
+		"text": "Drinking it, you roar: foes within 6 m stagger and take fright. Your blows then shove, as Thundering does. Until the place is made safe."},
+	"elixir_spirit": {"name": "Elixir of the Veil", "level": 5, "affinity": "Spirit", "quality": "High", "price": 200, "term": true, "base": 20, "elixir": true,
+		"text": "Your blows bite spirits fully, as Spirit-Cutting does, and you resist Soul. Until the place is made safe."},
+	"elixir_toxic": {"name": "Elixir of Mithridate", "level": 5, "affinity": "Toxic", "quality": "High", "price": 200, "term": true, "base": 20, "elixir": true,
+		"text": "No poison takes you, you resist Toxic, and your heavy blows poison foes without spending a Power. Until the place is made safe."},
+	"elixir_umbra": {"name": "Elixir of Shadow", "level": 5, "affinity": "Umbra", "quality": "High", "price": 200, "term": true, "base": 20, "elixir": true,
+		"text": "You see in the dark, and in dim light you're much harder to spot. Until the place is made safe."},
+	"elixir_void": {"name": "Elixir of the Hollow", "level": 5, "affinity": "Void", "quality": "High", "price": 200, "term": true, "base": 20, "elixir": true,
+		"text": "Nothing shoves, grabs or knocks you down, and your heavy blows drag the foe to you. Until the place is made safe."},
+	"elixir_water": {"name": "Elixir of the Tide", "level": 5, "affinity": "Water", "quality": "High", "price": 200, "term": true, "base": 20, "elixir": true,
+		"text": "Your wounds close slowly through the place, and nothing knocks you off your feet. Until the place is made safe."},
 }
 ## What the outfitter sells. The rest have to be brewed.
 const SOLD: Array[String] = ["minor_healing", "antidote"]
@@ -468,6 +527,8 @@ static func base_of(item: Dictionary) -> int:
 	match String(item.get("kind", "")):
 		"batch":
 			return BASE_DREGS
+		"salts":
+			return int(item.get("base", SALTS_BASE[0]))
 		"potion":
 			if form(item) == "troche":
 				return doses_in(item) * BASE_DREGS / 2  # half-strength doses: half the dregs
@@ -595,6 +656,8 @@ static func quaff(f: Fighter, id: String, resists := "", strength := 1.0, say :=
 			f.effects["spirit_ward"] = WARD_SECONDS * strength
 	if r.has("heal"):
 		f.heal(heal_amount(id) * strength)
+	if r.get("elixir", false):
+		take_elixir(f, id, strength)
 	if say:
 		Sfx.play("cast_green", f, -8.0)
 		Events.feature_used.emit(f, f, String(r.name).to_upper(), COLOR)
@@ -608,6 +671,10 @@ static func for_fallen(f: Fighter) -> Dictionary:
 	for item: Dictionary in f.pack.items():
 		if drinkable(item) and heals(item) > 0.0 and (best.is_empty() or heals(item) < heals(best)):
 			best = item
+	if best.is_empty():  # nothing else: the Elixir of Life
+		for item: Dictionary in f.pack.items():
+			if drinkable(item) and gives(item, "elixir_body"):
+				return item
 	return best
 
 
@@ -616,6 +683,10 @@ static func pour(f: Fighter, friend: Fighter) -> void:
 	if item.is_empty() or friend.state != Fighter.State.DOWNED:
 		return
 	sip(f.pack, item)
+	if gives(item, "elixir_body"):  # the Elixir of Life: up on half their HP
+		friend.heal(friend.max_hp * 0.5 * float(effects(item)[0][2]))
+		Events.feature_used.emit(f, friend, String(item.name).to_upper(), COLOR)
+		return
 	friend.heal(heals(item))
 	for e: Array in effects(item):
 		if not POTIONS[e[0]].has("heal"):
@@ -641,6 +712,8 @@ static func combine(hero: Fighter, from: Dictionary, into: Dictionary) -> String
 		return "Not in the middle of a fight"
 	if not drinkable(from) or not drinkable(into):
 		return "%s doesn't mix" % String((into if drinkable(from) else from).name)
+	if elixir(from) or elixir(into):
+		return "An Elixir doesn't mix"
 	var same := _kinds(from) == _kinds(into) and potent(from) == potent(into) and not spoiled(from) and not spoiled(into)
 	if form(from) or form(into):
 		if form(from) != form(into) or not same:
@@ -709,11 +782,156 @@ static func neutralizes(f: Fighter) -> bool:
 
 ## What the effects mean elsewhere.
 static func blocks(f: Fighter, effect: String) -> bool:
-	return effect == "poison" and f.has_effect("antidote")
+	return effect == "poison" and f.has_effect("antidote") or elixir_blocks(f, effect)
 
 
 static func warded(f: Fighter, type: String) -> bool:
-	return f.has_effect("spirit_ward") and type in ["Soul", "Curse"] or f.has_effect("resist_" + type.to_lower())
+	return f.has_effect("spirit_ward") and type in ["Soul", "Curse"] or f.has_effect("resist_" + type.to_lower()) or elixir_resists(f, type)
+
+
+static func salts(rng: RandomNumberGenerator) -> Dictionary:
+	var base := rng.randi_range(SALTS_BASE[0], SALTS_BASE[1])
+	return {"kind": "salts", "name": "Alchemical salts", "base": base}
+
+
+# --- Elixirs ---
+
+static func elixir(item: Dictionary) -> bool:
+	return item.get("kind", "") == "potion" and bool(POTIONS.get(String(item.get("potion", "")), {}).get("elixir", false))
+
+
+## The Elixir working on this fighter now ("elixir_fire"), or "".
+static func elixir_of(f: Fighter) -> String:
+	return String(f.elixir.get("id", ""))
+
+
+static func _elixir_strength(f: Fighter) -> float:
+	return float(f.elixir.get("strength", 1.0))
+
+
+## Drunk: it replaces whatever Elixir was working, and does what it does at once.
+static func take_elixir(f: Fighter, id: String, strength := 1.0) -> void:
+	end_elixir(f)
+	f.elixir = {"id": id, "strength": strength}
+	match id:
+		"elixir_arcane":
+			f.mana_tapped = 0
+		"elixir_body":
+			f.effects.erase("bleed")
+			f.heal(f.max_hp * strength)
+		"elixir_electric":
+			f.effects["quickened"] = FOREVER
+		"elixir_umbra":
+			f.effects["night_eyes"] = FOREVER
+		"elixir_sonic":
+			Events.feature_used.emit(f, f, "ROAR", COLOR)
+			for foe in AbilityRunner.foes_within(f, ROAR_REACH):
+				foe.stagger(ROAR_STAGGER * strength)
+				foe.add_effect("frightened", ROAR_FRIGHT * strength)
+	Events.say("%s drinks the %s" % [f.display_name, POTIONS[id].name], COLOR)
+
+
+## The place is made safe (Enchants.secured), or another Elixir is drunk: this one's done.
+static func end_elixir(f: Fighter) -> void:
+	match elixir_of(f):
+		"elixir_electric":
+			if float(f.effects.get("quickened", 0.0)) > FOREVER / 2.0:
+				f.effects.erase("quickened")
+				f._was_quick = false  # an Elixir's quickness ends without the stagger a spell's does
+		"elixir_umbra":
+			if float(f.effects.get("night_eyes", 0.0)) > FOREVER / 2.0:
+				f.effects.erase("night_eyes")
+	f.elixir = {}
+
+
+## Read by Enchants.has: the enchantments an Elixir lends.
+static func grants(f: Fighter, id: String) -> bool:
+	return id in ELIXIR_GRANTS.get(elixir_of(f), [])
+
+
+static func elixir_resists(f: Fighter, type: String) -> bool:
+	return type in ELIXIR_RESISTS.get(elixir_of(f), [])
+
+
+## Conditions an Elixir keeps off.
+static func elixir_blocks(f: Fighter, effect: String) -> bool:
+	match elixir_of(f):
+		"elixir_toxic":
+			return effect == "poison"
+		"elixir_holy":
+			return effect == "frightened"
+		"elixir_mind":
+			return effect in Enchants.MIND
+		"elixir_void":
+			return effect in ["grabbed", "held"]
+	return false
+
+
+static func speed(f: Fighter) -> float:
+	return 1.0 + GALE_SPEED * _elixir_strength(f) if elixir_of(f) == "elixir_air" else 1.0
+
+
+static func dodge(f: Fighter) -> float:
+	match elixir_of(f):
+		"elixir_air":
+			return GALE_DODGE
+		"elixir_realm":
+			return THRESHOLD_DODGE
+	return 1.0
+
+
+## The Threshold: nothing touches you the whole way through a dodge.
+static func untouchable(f: Fighter) -> bool:
+	return elixir_of(f) == "elixir_realm"
+
+
+static func soak(f: Fighter, amount: float, type: String) -> float:
+	if elixir_of(f) == "elixir_earth" and type in Materials.PHYSICAL:
+		return maxf(amount - STONESKIN * HeroKits.HP_SCALE * _elixir_strength(f), 0.0)
+	return amount
+
+
+static func armour(f: Fighter) -> float:
+	return ANVIL * HeroKits.ARMOUR_PER_DEFENSE * _elixir_strength(f) if elixir_of(f) == "elixir_metal" else 0.0
+
+
+static func potent_spells(f: Fighter) -> float:
+	return HeroKits.HP_SCALE * _elixir_strength(f) if elixir_of(f) == "elixir_arcane" else 0.0
+
+
+static func watchful(f: Fighter) -> bool:
+	return elixir_of(f) in ["elixir_electric", "elixir_mind"]
+
+
+static func shade(f: Fighter) -> float:
+	return SHADOW if elixir_of(f) == "elixir_umbra" else 1.0
+
+
+## The Hollow and the Tide keep you on your feet; only the Hollow stops a shove.
+static func sure_footed(f: Fighter) -> bool:
+	return elixir_of(f) in ["elixir_void", "elixir_water"]
+
+
+static func unmoved(f: Fighter) -> bool:
+	return elixir_of(f) == "elixir_void"
+
+
+## The Phoenix: a blow that would drop you, once. Returns true when it caught you.
+static func phoenix(f: Fighter) -> bool:
+	if elixir_of(f) != "elixir_fire" or f.elixir.get("spent", false):
+		return false
+	f.elixir["spent"] = true
+	f.hp = maxf(f.max_hp * PHOENIX * _elixir_strength(f), 1.0)
+	Events.feature_used.emit(f, f, "PHOENIX", Color("ff8a3a"))
+	for foe in AbilityRunner.foes_within(f, PHOENIX_REACH):
+		foe.add_effect("burn", 3.0 * _elixir_strength(f))
+	return true
+
+
+## Every frame: the Tide's slow mending.
+static func tick(f: Fighter, delta: float) -> void:
+	if elixir_of(f) == "elixir_water" and f.is_up() and f.hp < f.max_hp:
+		f.heal(f.max_hp * TIDE * _elixir_strength(f) * delta)
 
 
 # --- Weapon Oils ---

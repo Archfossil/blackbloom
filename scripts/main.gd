@@ -5276,6 +5276,8 @@ func _on_town_place(what: String, _hero: Fighter) -> void:
 			_herbs()
 		"estate_lab":
 			_lab()
+		"estate_table":
+			_enchanting_table()
 		"den":
 			_den()
 		"steward":
@@ -6687,7 +6689,7 @@ func _lab(note := "") -> void:
 			continue
 		var pack: Backpack = member.case
 		for item: Dictionary in pack.items():
-			if not item.get("kind", "") in ["potion", "batch"]:
+			if not item.get("kind", "") in ["potion", "batch", "salts"]:
 				continue
 			if Alchemy.spoiled(item):
 				dregs.append([pack, item])
@@ -6720,6 +6722,91 @@ func _lab(note := "") -> void:
 		lines.append("Nobody's carrying anything to pour in.")
 	entries.append(["Leave", func() -> void: pass])
 	_ask("The Alchemist's Lab", lines, entries)
+
+
+## The Codex a hero would use: their own, else the first in the party's packs. {} if nobody has one.
+func _codex_for(i: int) -> Dictionary:
+	var own := Enchants.codex_in(Run.party[i].case)
+	if not own.is_empty():
+		return own
+	for member: Dictionary in Run.party:
+		if member.get("alive", true):
+			var book := Enchants.codex_in(member.case)
+			if not book.is_empty():
+				return book
+	return {}
+
+
+## Absorbing rows for a menu: each enchanted piece in the packs, into its carrier's Codex (or the party's).
+## fee: a share of the enchantment's price (the Workshops), or 0 (the Estate's own table).
+func _absorb_rows(fee: float, back: Callable) -> Array:
+	var rows: Array = []
+	for i in Run.party.size():
+		if not Run.party[i].alive:
+			continue
+		var book := _codex_for(i)
+		if book.is_empty():
+			continue
+		for item: Dictionary in (Run.party[i].case as Backpack).items():
+			if not Enchants.absorbable(item):
+				continue
+			var id := Enchants.of(item)
+			var cost := _cost(roundi(int(Enchants.data(id).price) * fee)) if fee > 0.0 else 0
+			var title := Enchants.title(item)
+			rows.append(["Absorb the %s (+%d runes%s)" % [title, Enchants.runes_for(id), ", %d coin" % cost if cost > 0 else ""], func() -> void:
+					if Run.coins < cost:
+						back.call_deferred("You can't pay for that.")
+						return
+					Run.coins -= cost
+					var entry := Enchants.absorb(item, book)
+					Sfx.play("tick")
+					back.call_deferred("The %s comes out of the %s and into the Codex, which holds %d runes now. The %s is plain." % [
+						Enchants.known_name(entry), title, int(book.runes), item.name]),
+				"[color=#d8b65a]%s[/color]\nOut of %s's %s, into %s Codex. The piece goes plain%s; the Codex learns it, and gets %d runes to lay it (or another) by hand. Disenchanting for Aether Crystals is the other way." % [
+					Enchants.data(id).name, Run.party[i].data.name, title, "their" if not Enchants.codex_in(Run.party[i].case).is_empty() else "the party's",
+					" but keeps its second" if Enchants.second(item) else "", Enchants.runes_for(id)]])
+	return rows
+
+
+## What the Codices in the packs hold, a line each.
+func _codex_lines() -> Array[String]:
+	var out: Array[String] = []
+	for member: Dictionary in Run.party:
+		if not member.get("alive", true):
+			continue
+		var book := Enchants.codex_in(member.case)
+		if book.is_empty():
+			continue
+		var names: Array[String] = []
+		for entry: String in book.get("known", []):
+			names.append(Enchants.known_name(entry))
+		out.append("%s's Codex: %d runes. %s" % [member.data.name, int(book.get("runes", 0)), "Knows " + ", ".join(names) + "." if not names.is_empty() else "Nothing in it yet."])
+	return out
+
+
+## The Estate's Enchanting Table: absorb with no fee, and bind a Codex.
+func _enchanting_table(note := "") -> void:
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("A slab of dark wood scored with old circles. Lay a piece on it and the enchantment lifts free, into a Codex, with runes to lay it (or another) by hand: Simple %d, Advanced %d, Elite %d." % [
+		Enchants.RUNES[1], Enchants.RUNES[2], Enchants.RUNES[3]])
+	lines.append_array(_codex_lines())
+	var entries: Array = _absorb_rows(0.0, _enchanting_table)
+	for i in Run.party.size():
+		if Run.party[i].alive and Enchants.codex_in(Run.party[i].case).is_empty():
+			var price := Enchants.CODEX_PRICE / 2
+			entries.append(["A Codex for %s (%d coin)" % [Run.party[i].data.name, price], func() -> void:
+				if Run.coins < price:
+					_enchanting_table.call_deferred("You can't pay for that.")
+					return
+				if not (Run.party[i].case as Backpack).stow(Enchants.codex()):
+					_enchanting_table.call_deferred("There's no room in %s's pack." % Run.party[i].data.name)
+					return
+				Run.coins -= price
+				_enchanting_table.call_deferred("A Codex, bound and blank, for %s." % Run.party[i].data.name)])
+	entries.append(["Leave", func() -> void: pass])
+	_ask("The Enchanting Table", lines, entries)
 
 
 ## What a hero can put in hand with a Term of Estate Management: [label, choice, tooltip].
@@ -7041,7 +7128,21 @@ func _enchanter(note := "") -> void:
 	if note:
 		lines.append(note)
 	lines.append("\"Bring it out of the pack. An enchantment works only for a hero who's reached its tier in that catalogue, and the piece's.\" You have %d coin." % Run.coins)
-	var entries: Array = []
+	lines.append_array(_codex_lines())
+	var entries: Array = _absorb_rows(Enchants.ABSORB_FEE, _enchanter)
+	if _codex_for(0).is_empty():
+		entries.append(["Buy an Enchanter's Codex (%d coin)" % _cost(Enchants.CODEX_PRICE), func() -> void:
+			var price := _cost(Enchants.CODEX_PRICE)
+			if Run.coins < price:
+				_enchanter.call_deferred("You can't pay for that.")
+				return
+			var who := _spread(Enchants.codex())
+			if who < 0:
+				_enchanter.call_deferred("There's no room for it in anyone's pack.")
+				return
+			Run.coins -= price
+			_enchanter.call_deferred("\"Blank, and yours. Bring me what you want lifted.\" The Codex is in %s's pack." % Run.party[who].data.name),
+			"[color=#d8b65a]Enchanter's Codex[/color]\nA rolled scroll: enchantments lifted out of your gear go into it, with runes to lay them again by hand in place of their Affinity Material."])
 	for i in Run.party.size():
 		if not Run.party[i].alive:
 			continue
@@ -8024,7 +8125,7 @@ func _pick_brew(i: int) -> void:
 			entries.append(["%s (level %d, worth %d; %s)%s" % [_brew_title(choice), int(r.level), int(r.price),
 				"from the %s" % stuff.name if not stuff.is_empty() else "%d coin of materials each" % (int(r.price) / 2),
 				"  (only the Lab)" if r.has("base") else "  (only a workshop)" if r.get("term", false) else ""], func() -> void:
-					if lab and Alchemy.drinkable(Alchemy.potion(id)):
+					if lab and Alchemy.drinkable(Alchemy.potion(id)) and not Alchemy.elixir(Alchemy.potion(id)):
 						_pick_form.call_deferred(i, choice)
 						return
 					_life[i] = choice
@@ -8118,7 +8219,13 @@ func _alchemy_term(i: int, choice: Dictionary) -> String:
 			Run.estate.base = int(Run.estate.get("base", 0)) - need
 		var doses := Alchemy.doses(member.data) + (1 if made.is_empty() and int(roll[1]) >= Lifestyles.BREW_EXTRA else 0)
 		var batch: Array[Dictionary] = []
+		if r.get("elixir", false):  # a dose, two from an Expert's hand; an Amazing material makes it Potent
+			var expert := CharacterSheet.from_dict(member.data.sheet).skill_tier(Alchemy.SKILL) >= 3
+			form = "elixir"
+			batch.append(Alchemy.made_from(id, stuff, 2 if expert else 1, "", potent or String(stuff.get("quality", "")) == "Amazing"))
 		match form:
+			"elixir":
+				pass  # made above
 			"troche":  # a tin of ten; each extra dose the hand gets is two troches
 				batch.append(Alchemy.made_from(id, stuff, Alchemy.TROCHE_DOSES + 2 * (doses - Alchemy.dose_cap(member.data)), form, potent) if not stuff.is_empty() \
 					else Alchemy.potion(id, resists, Alchemy.TROCHE_DOSES + 2 * (doses - Alchemy.dose_cap(member.data)), form, potent))
@@ -8142,7 +8249,7 @@ func _alchemy_term(i: int, choice: Dictionary) -> String:
 			": enough work for one, but the cauldron hasn't the %d base it wants." % need if dry else \
 			": enough work for one, but no material in the pack and no coin for it."
 		return line
-	var unit: String = {"": "a vial", "troche": "a tin", "syringe": "a stack"}[form] if made.size() == 1 else "%d %s" % [made.size(), {"": "vials", "troche": "tins", "syringe": "stacks"}[form]]
+	var unit: String = {"": "a vial", "troche": "a tin", "syringe": "a stack", "elixir": "a vial"}[form] if made.size() == 1 else "%d %s" % [made.size(), {"": "vials", "troche": "tins", "syringe": "stacks", "elixir": "vials"}[form]]
 	line += ": %s of %s" % [unit, made[0]]
 	if spent > 0:
 		line += " (%d coin of materials)" % spent
@@ -8176,6 +8283,14 @@ func _hand_enchants(i: int) -> Array:
 			var stuff := Lifestyles.enchant_material(id, pack.items())
 			if not stuff.is_empty():
 				out.append([item, id, stuff])
+		var book := Enchants.codex_in(pack)  # a known one, for runes in place of the material
+		for entry: String in book.get("known", []):
+			var id := entry.get_slice(":", 0)
+			if not id in Enchants.can_take(item) or id == "resistant" and String(item.get("resist", "")):
+				continue
+			if int(Enchants.data(id).tier) > Lifestyles.enchant_tier(sheet, Enchants.FOCUS.has(id)) or int(book.runes) < Enchants.runes_for(id):
+				continue
+			out.append([item, entry, book])
 	return out
 
 
@@ -8188,14 +8303,20 @@ func _pick_hand_enchant(i: int) -> void:
 	var entries: Array = []
 	for row: Array in _hand_enchants(i):
 		var item: Dictionary = row[0]
-		var id: String = row[1]
+		var entry: String = row[1]
+		var id := entry.get_slice(":", 0)
 		var stuff: Dictionary = row[2]
+		var codex: bool = stuff.get("kind", "") == "codex"
 		var e := Enchants.data(id)
 		var work := int(int(e.price) * Lifestyles.ENCHANT_SHARE)
-		var resist := String(Alchemy.RESIST_BY.get(stuff.affinity, "Heat")) if id == "resistant" else ""
+		var resist := (entry.get_slice(":", 1) if codex else String(Alchemy.RESIST_BY.get(stuff.affinity, "Heat"))) if id == "resistant" else ""
 		var said := String(Enchants.ARMOUR.resistant.text) % resist if id == "resistant" else String(e.text)
-		entries.append(["%s in the %s, with the %s (work %d). %s" % [e.name, Enchants.title(item), stuff.name, work, said], func() -> void:
-			_life[i] = {"id": "crafting", "piece": String(item.name), "enchant": id, "resist": resist, "item": item, "material": stuff, "price": work}
+		var with := "%d runes from the Codex" % Enchants.runes_for(id) if codex else "the %s" % stuff.name
+		entries.append(["%s in the %s, with %s (work %d). %s" % [e.name, Enchants.title(item), with, work, said], func() -> void:
+			var choice := {"id": "crafting", "piece": String(item.name), "enchant": id, "resist": resist, "item": item, "material": stuff, "price": work}
+			if codex:
+				choice["runes"] = Enchants.runes_for(id)
+			_life[i] = choice
 			_terms.call_deferred()])
 	entries.append(["Back", _pick_life.bind(i)])
 	_ask("%s's enchanting" % sheet.name, lines, entries)
@@ -8765,7 +8886,15 @@ func _craft(i: int, choice: Dictionary) -> String:
 		return await _move_by_hand(i, choice)
 	if bench.is_empty():
 		bench = {"name": choice.piece, "price": int(choice.price), "progress": 0}  # materials paid up front
-		if choice.has("material") or choice.has("enchant"):
+		if choice.has("runes"):  # laid from the Codex: its runes, not a material
+			var book: Dictionary = choice.material
+			if not pack.holds(book) or int(book.get("runes", 0)) < int(choice.runes):
+				_life[i] = {"id": "work"}
+				return "%s goes to the bench, but the Codex hasn't the %d runes: nothing done." % [name, int(choice.runes)]
+			book["runes"] = int(book.runes) - int(choice.runes)
+			bench["enchant"] = String(choice.enchant)
+			bench["resist"] = String(choice.resist)
+		elif choice.has("material") or choice.has("enchant"):
 			if not pack.remove(choice.material):
 				_life[i] = {"id": "work"}
 				return "%s goes to the bench, but the %s isn't in the pack any more: nothing done." % [name, choice.material.name]

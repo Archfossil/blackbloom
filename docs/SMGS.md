@@ -1344,6 +1344,41 @@ As built so far:
 - **Where they're made:** tinctures need no base, so a camp's fire makes them too. Blade Poison is laid on like an oil, but keeps its old recipe without base, so an Assassin can still brew it on the road.
 - **Base from troches:** a troche poured back gives half a dose's dregs, so a tin never pays back the base it took.
 
+**The Elixirs (approved 2026-12-30, as drafted):**
+- **Making one:** a High or better material of the affinity and 20 base, over a Term at the Lab. An Amazing material makes it Potent.
+- **Doses:** one a vial, two from an Expert's hand. Elixirs are never mixed, nor made as troches or syringes.
+- **How long:** the place, until it's made safe.
+- **One at a time:** a new Elixir ends the one working.
+- **Level:** recipe level 5, so a hero brews them from level 3.
+- **How to drink one:** put it on the figure's Head in the backpack, out of a fight. That works for any vial, as a way to pick which one. The Drink button never picks an Elixir.
+- Air, the Gale: a fifth quicker, dodges farther.
+- Arcane, the Wellspring: mana dice back, spells as a Potent focus.
+- Body, Life: heals fully and stops bleeding. Poured into a fallen friend, they're up on half their HP.
+- Cold, Winter's Blood: resist Cold, hits as Frostbitten.
+- Earth, Stoneskin: 2 off every physical blow.
+- Electric, Quicksilver Nerves: quickened, and can't be caught unaware.
+- Fire, the Phoenix: once, a blow that would drop you leaves you on a quarter of your HP, and sets close foes alight.
+- Holy, Sanctity: resist Soul and Curse, no fear, undead that strike you in melee are burned.
+- Metal, the Anvil: +2 Defense.
+- Mind, Clarity: no charm, muddle, fear, domination or sleep; watchful.
+- Radiant, Daylight: light and Sunlit hits.
+- Realm, the Threshold: dodges half as far again, untouchable the whole way.
+- Sonic, the Roar: a roar that staggers and frightens foes within 6 m; Thundering blows.
+- Spirit, the Veil: Spirit-Cutting, and resist Soul.
+- Toxic, Mithridate: no poison, resist Toxic, Venomous blows without a Power.
+- Umbra, Shadow: see in the dark, and much harder to spot in dim light.
+- Void, the Hollow: never shoved, grabbed or knocked down; heavy blows drag the foe in.
+- Water, the Tide: slow mending through the place, never knocked down.
+
+**The Codex, runes and loot (batch 4), as built:**
+- **Getting a Codex:** the Workshops' enchanter sells an Enchanter's Codex for 50 coin. The Estate's Enchanting Table binds one for 25.
+- **The Enchanting Table:** a new Estate building (1 Holding, 1 staff). Absorbing there has no fee; at the Workshops it costs a tenth of the enchantment's price.
+- **Absorbing:** a piece's enchantment comes out (the piece goes plain, or keeps its second) and goes into the carrier's Codex, or the party's if they have none, with its runes. A Resistant one keeps its type. Worn Items can't be absorbed. Disenchanting for Aether Crystals stays the other choice.
+- **Laying from the Codex:** enchanting by hand lists what the hero's own Codex knows. It costs runes in place of the material, still a Crafting Term, still capped by tier.
+- **Rune Scrolls:** 2 to 6 runes, or (two in five) one Simple or Advanced enchantment to know; runes instead if it's known already. You read one in by putting it on a Codex in the backpack.
+- **Alchemical salts:** 10 to 25 base, poured in at the cauldron.
+- **Where they're found:** chests have the same chance as a magic piece (1 in 25), and the contract dungeons' hoards and the Estate's ruin half the time. Neither sells.
+
 ## Not in yet
 
 - Elite sections that need a monster not in the game yet.

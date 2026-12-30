@@ -61,8 +61,8 @@ const PARTS := {
 	"omen_dice": ["_test_omen_dice"],
 	"ammo": ["_test_ammo", "_test_companion_throws"],
 	"disease": ["_test_disease", "_test_tend"],
-	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp", "_test_reagents", "_test_cultivate_rules", "_test_blade_poison", "_test_herbalist", "_test_doses", "_test_brew_forms"],
-	"crafting": ["_test_affinity_slots", "_test_alchemy_term", "_test_hand_enchanting", "_test_alchemy_lab"],
+	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp", "_test_reagents", "_test_cultivate_rules", "_test_blade_poison", "_test_herbalist", "_test_doses", "_test_brew_forms", "_test_elixirs"],
+	"crafting": ["_test_affinity_slots", "_test_alchemy_term", "_test_hand_enchanting", "_test_alchemy_lab", "_test_codex"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
 	"magic": ["_test_enchants", "_test_enchant_fight", "_test_enchanter", "_test_item_cards"],
@@ -10143,6 +10143,140 @@ func _test_brew_forms() -> void:
 	arena.queue_free()
 
 
+func _test_elixirs() -> void:
+	section("alchemy: the Elixirs")
+	get_tree().paused = false
+	var arena := _arena()
+	var hero := _hero_of(arena, "Paxiu")
+	hero.pack = Backpack.grid(6, 6)
+	await ticks(2)
+	var ids: Array = Alchemy.POTIONS.keys().filter(func(id: String) -> bool: return Alchemy.POTIONS[id].get("elixir", false))
+	check(ids.size() == 18 and ids.all(func(id: String) -> bool: return Alchemy.AFFINITIES.has(String(Alchemy.POTIONS[id].affinity))), "eighteen, one per affinity")
+	check(ids.all(func(id: String) -> bool: return int(Alchemy.POTIONS[id].base) == 20 and Alchemy.POTIONS[id].quality == "High"), "each a High material and 20 base")
+	check(not "elixir_fire" in Lifestyles.term_potions({"sheet": {"level": 2}}, true) and "elixir_fire" in Lifestyles.term_potions({"sheet": {"level": 3}}, true)
+		and not "elixir_fire" in Lifestyles.term_potions({"sheet": {"level": 5}}), "only at the Lab, from level 3")
+	var anvil := Alchemy.potion("elixir_metal", "", 1)
+	check(Alchemy.combine(hero, Alchemy.potion("elixir_metal", "", 1), anvil) == "An Elixir doesn't mix", "never mixed")
+	hero.pack.stow(anvil)
+	hero.hp = hero.max_hp * 0.2
+	check(Alchemy.pick(hero).is_empty(), "the Drink button leaves Elixirs be")
+	# Drunk: what each does, a few
+	Alchemy.quaff(hero, "elixir_metal")
+	check(Alchemy.elixir_of(hero) == "elixir_metal" and is_equal_approx(Alchemy.armour(hero), Alchemy.ANVIL * HeroKits.ARMOUR_PER_DEFENSE), "the Anvil: +2 Defense")
+	Alchemy.quaff(hero, "elixir_earth")
+	check(Alchemy.elixir_of(hero) == "elixir_earth" and Alchemy.armour(hero) == 0.0, "a new Elixir ends the last")
+	check(is_equal_approx(Alchemy.soak(hero, 10.0 * HeroKits.HP_SCALE, "Slash"), 8.0 * HeroKits.HP_SCALE) and Alchemy.soak(hero, 10.0, "Heat") == 10.0, "Stoneskin: 2 off a blow")
+	Alchemy.quaff(hero, "elixir_body")
+	check(hero.hp == hero.max_hp, "the Elixir of Life heals fully")
+	Alchemy.quaff(hero, "elixir_cold")
+	check(Enchants.has(hero, "frostbitten") and Alchemy.warded(hero, "Cold"), "Winter's Blood: Frostbitten hits and Cold resisted")
+	Alchemy.quaff(hero, "elixir_toxic")
+	hero.add_effect("poison", 5.0)
+	check(not hero.has_effect("poison") and Enchants.has(hero, "venomous"), "Mithridate: no poison takes you")
+	Alchemy.quaff(hero, "elixir_electric")
+	check(hero.has_effect("quickened") and Enchants.watchful(hero), "Quicksilver Nerves: quicker, and watchful")
+	Alchemy.quaff(hero, "elixir_air")
+	check(not hero.has_effect("quickened") and Alchemy.speed(hero) > 1.0 and Alchemy.dodge(hero) > 1.0, "its quickness ends quietly; the Gale: quicker and farther")
+	Alchemy.quaff(hero, "elixir_void")
+	hero.add_effect("grabbed", 3.0)
+	check(not hero.has_effect("grabbed") and Alchemy.unmoved(hero) and Alchemy.sure_footed(hero), "the Hollow: nothing grabs or moves you")
+	Alchemy.quaff(hero, "elixir_fire", "", 1.5)
+	hero.take_pure(hero.max_hp * 3.0)
+	check(hero.is_up() and is_equal_approx(hero.hp, hero.max_hp * Alchemy.PHOENIX * 1.5) and hero.elixir.get("spent", false), "the Phoenix: once, a Potent quarter and a half back")
+	hero.take_pure(hero.max_hp * 3.0)
+	check(not hero.is_up(), "only once")
+	hero.revive(1.0)
+	hero.hp = hero.max_hp * 0.5
+	Alchemy.quaff(hero, "elixir_water")
+	var was := hero.hp
+	await ticks(30)
+	check(hero.hp > was, "the Tide mends you slowly")
+	Enchants.secured([hero])
+	check(hero.elixir.is_empty(), "until the place is made safe")
+	# Drunk from the Head, in the pack
+	var arcane := Alchemy.potion("elixir_arcane", "", 2, "", true)
+	check(Alchemy.effects(arcane)[0][2] == Alchemy.POTENT and Items.describe(arcane) != "", "a Potent Elixir")
+	arena.queue_free()
+
+
+func _test_codex() -> void:
+	section("the Enchanter's Codex: absorbing, runes, Rune Scrolls and salts")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var book := Enchants.codex()
+	var blade := Enchants.make("Spatha", "flaming")
+	check(Enchants.absorbable(blade) and not Enchants.absorbable(Enchants.worn_item("Helm of the Watch")), "an enchanted piece can be absorbed, a Worn Item can't")
+	var entry := Enchants.absorb(blade, book)
+	check(entry == "flaming" and Enchants.of(blade).is_empty() and book.known == ["flaming"] and int(book.runes) == Enchants.RUNES[2], "the piece goes plain; the Codex knows it, and has 5 runes")
+	var warded := Enchants.make("Gambeson", "resistant", "Cold")
+	check(Enchants.absorb(warded, book) == "resistant:Cold" and Enchants.known_name("resistant:Cold") == "Resistant (Cold)", "a Resistant one keeps its type")
+	check(Enchants.runes_for("balanced") == 2 and Enchants.runes_for("quick") == 12, "Simple 2, Elite 12")
+	var scroll := {"kind": "rune_scroll", "name": "Rune Scroll (4 runes)", "runes": 4}
+	var had := int(book.runes)
+	Enchants.read_into(scroll, book)
+	check(int(book.runes) == had + 4, "a Rune Scroll's runes go in")
+	check(Enchants.read_into({"kind": "rune_scroll", "teaches": "guarding"}, book).contains("Guarding") and "guarding" in book.known, "or it teaches one")
+	check(Enchants.read_into({"kind": "rune_scroll", "teaches": "guarding"}, book).contains("runes instead"), "known already: runes instead")
+	var salts := Alchemy.salts(rng)
+	check(int(salts.base) >= Alchemy.SALTS_BASE[0] and int(salts.base) <= Alchemy.SALTS_BASE[1] and Alchemy.base_of(salts) == int(salts.base), "salts: 10 to 25 base")
+	var found := Enchants.arcana_find(rng, 1.0)
+	check(found.get("kind", "") in ["salts", "rune_scroll"] and Enchants.arcana_find(rng, 0.0).is_empty(), "found in chests and hoards, now and then")
+	# At home and in town
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.start_party(HeroKits.fill_party(HeroKits.companions()[1]), 33, "fernhollow", true)
+	main.enter_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var who := 3
+	var sheet: CharacterSheet = main._sheet_of(who)
+	sheet.advances.append(Lifestyles.CRAFT_SKILL)
+	main._set_sheet(who, sheet)
+	var pack: Backpack = Run.party[who].case
+	Run.coins = 2000
+	var piece: Dictionary = Catalog.for_sale([sheet.job], 1)[0]
+	var plain := Items.gear(piece.name)
+	pack.stow(plain)
+	var old := Enchants.make(piece.name, Enchants.fitting(piece.name, 1)[0])
+	pack.stow(old)
+	main._enchanter()
+	await ticks(1)
+	var buy: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Buy an Enchanter's Codex"))
+	check(buy.size() == 1, "the Workshops' enchanter sells a Codex")
+	(buy[0][1] as Callable).call()
+	await ticks(2)
+	var codex: Dictionary = main._codex_for(who)
+	check(not codex.is_empty(), "bought")
+	var absorb: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Absorb") and str(b[0]).contains("coin"))
+	check(not absorb.is_empty(), "and lifts an enchantment out for a fee")
+	var coins := Run.coins
+	(absorb[0][1] as Callable).call()
+	await ticks(2)
+	check(Run.coins < coins and not Array(codex.known).is_empty() and int(codex.runes) >= Enchants.RUNES[1], "paid, and in the Codex")
+	main.resume()
+	if not pack.holds(codex):  # into the enchanter's own pack, for laying by hand
+		for m: Dictionary in Run.party:
+			(m.case as Backpack).remove(codex)
+		pack.stow(codex)
+	codex.runes = 20
+	codex.known = [Enchants.fitting(piece.name, 1)[0]]
+	var rows: Array = main._hand_enchants(who).filter(func(r: Array) -> bool: return r[2].get("kind", "") == "codex")
+	check(not rows.is_empty(), "a known enchantment can be laid by hand for runes")
+	main._pick_hand_enchant(who)
+	await ticks(1)
+	var lay: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).contains("runes from the Codex"))
+	check(not lay.is_empty(), "the hand list says so")
+	(lay[0][1] as Callable).call()
+	await ticks(2)
+	var line: String = await main._craft(who, main._life[who])
+	check(int(codex.runes) == 20 - Enchants.runes_for(String(codex.known[0])), "the runes are spent, no material (%s)" % line)
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	main.free()
+
+
 func _test_alchemy_lab() -> void:
 	section("the Alchemist's Lab: the cauldron, base, and brewing forms")
 	var main: Node = load("res://scenes/main.tscn").instantiate()
@@ -10215,6 +10349,31 @@ func _test_alchemy_lab() -> void:
 		if dry.contains("base"):
 			break
 	check(dry.contains("hasn't the 15 base"), "too little base: nothing made")
+	# An Elixir: High material and 20 base, a dose (two from an Expert), Potent from Amazing
+	Run.party[who].erase("brewing")
+	Run.estate.base = 40
+	pack.stow(Alchemy.material("Fire", "Amazing"))
+	var elixirs: Array = []
+	for n in 12:
+		await main._alchemy_term(who, {"id": "alchemy", "potion": "elixir_fire"})
+		elixirs = pack.items().filter(func(i: Dictionary) -> bool: return Alchemy.elixir(i)) + Run.wagon.filter(func(i: Dictionary) -> bool: return Alchemy.elixir(i))
+		if not elixirs.is_empty():
+			break
+	check(elixirs.size() == 1 and Alchemy.doses_in(elixirs[0]) <= 2 and Alchemy.potent(elixirs[0]) and int(Run.estate.base) == 20, "an Elixir of the Phoenix, Potent from the Amazing ember, 20 base gone")
+	# The Enchanting Table: bind a Codex, absorb with no fee
+	Run.estate.buildings.append({"id": "enchanting_table", "upgrades": 0})
+	check(Estate.has(Run.estate, "enchanting_table"), "an Enchanting Table")
+	pack.stow(Enchants.make("Spatha", "balanced"))
+	Run.coins = 100
+	main._enchanting_table()
+	await ticks(1)
+	var bind: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("A Codex for %s" % Run.party[who].data.name))
+	check(bind.size() == 1, "binds a Codex")
+	(bind[0][1] as Callable).call()
+	await ticks(2)
+	var free: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).contains("Balanced") and str(b[0]).begins_with("Absorb") and not str(b[0]).contains("coin)"))
+	check(not free.is_empty(), "and absorbs for nothing")
+	main.resume()
 	for c in main._ui.get_children():
 		if c is DiceTray:
 			c.free()

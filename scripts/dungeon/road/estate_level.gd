@@ -29,6 +29,7 @@ const LOOK := {
 	"market_hall": [3.8, 6.0, 3.8, Color("a8977a"), Color("8a4a3a")],
 	"forge": [3.2, 3.8, 3.0, Color("5a5048"), Color("26262a")],
 	"alchemy_lab": [3.4, 3.4, 3.2, Color("8a8070"), Color("3f5a4a")],
+	"enchanting_table": [3.0, 3.0, 3.4, Color("6a6080"), Color("3a2e4a")],
 	"library": [3.4, 4.6, 4.2, Color("d8d0c0"), Color("4f6a8a")],
 	"abbey": [3.6, 5.6, 4.6, Color("d8d0c0"), Color("8a7444")],
 	"atlas_guild": [3.4, 4.4, 4.0, Color("a8977a"), Color("4f8a6a")],
@@ -39,6 +40,7 @@ const DOORS := {
 	"granary": [["estate_granary", "Hold to see what the Granary has put by"]],
 	"herb_garden": [["estate_herbs", "Hold to see what's grown in the Herb Garden"]],
 	"alchemy_lab": [["estate_lab", "Hold to tend the cauldron"]],
+	"enchanting_table": [["estate_table", "Hold to sit at the Enchanting Table"]],
 	"stables": [["wainwright", "Hold to see your own wainwright"], ["wagons", "Hold to look over the yard's wagons"]],
 	"training_yard": [["train", "Hold to train in the yard"]],
 	"library": [["train", "Hold to study and train in the Library"]],
@@ -344,6 +346,8 @@ func _grid_building(at: Vector2i, size: Vector2i, turn: int, look: Array, label:
 		holder.add_child(door)
 		if id == "alchemy_lab":
 			_lab_dressing(holder, width, depth, height, back)
+		elif id == "enchanting_table":
+			_table_dressing(holder, width, depth, back)
 	if going_up:  # scaffolding
 		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 			var pole := CSGBox3D.new()
@@ -395,6 +399,41 @@ func _lab_dressing(holder: Node3D, width: float, depth: float, height: float, ba
 	light.light_energy = 0.8
 	light.omni_range = 3.0
 	light.position = pot.position + Vector3(0, 0.8, 0)
+	holder.add_child(light)
+
+
+## The Enchanting Table: a dark slab out by the door, scored with a glowing circle, and a lamp.
+func _table_dressing(holder: Node3D, width: float, depth: float, back: float) -> void:
+	var front := back + depth / 2.0
+	var at := Vector3(-width / 4.0, 0, front + 1.1)
+	var slab := CSGBox3D.new()
+	slab.size = Vector3(1.4, 0.16, 0.9)
+	slab.position = at + Vector3(0, 0.82, 0)
+	slab.material = _plain(Color("2e2430"))
+	holder.add_child(slab)
+	for side: float in [-1.0, 1.0]:
+		var leg := CSGBox3D.new()
+		leg.size = Vector3(0.14, 0.75, 0.7)
+		leg.position = at + Vector3(side * 0.55, 0.37, 0)
+		leg.material = _plain(Color("2e2430"))
+		holder.add_child(leg)
+	var circle := CSGTorus3D.new()
+	circle.inner_radius = 0.26
+	circle.outer_radius = 0.32
+	circle.sides = 6
+	circle.ring_sides = 24
+	circle.position = at + Vector3(0, 0.91, 0)
+	var glow := _plain(Color("b89cff"))
+	glow.emission_enabled = true
+	glow.emission = Color("9a7ae0")
+	glow.emission_energy_multiplier = 1.6
+	circle.material = glow
+	holder.add_child(circle)
+	var light := OmniLight3D.new()
+	light.light_color = Color("b89cff")
+	light.light_energy = 0.7
+	light.omni_range = 2.6
+	light.position = at + Vector3(0, 1.4, 0)
 	holder.add_child(light)
 
 

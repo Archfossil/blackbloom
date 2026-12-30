@@ -44,6 +44,11 @@ func _ready() -> void:
 		mixed["name"] = "Antidote + Minor Healing"
 		magic = [Alchemy.potion("healing", "", Alchemy.TROCHE_DOSES, "troche"), Alchemy.potion("minor_healing", "", 3, "syringe"),
 			Alchemy.potion("healing", "", 3, "", true), Alchemy.potion("oil_flaming", "", 1), Alchemy.potion("tincture_thorned", "", 1), bad, mixed]
+	if "elixirs" in OS.get_cmdline_user_args():  # batch three: a few Elixirs, one Potent
+		magic = [Alchemy.potion("elixir_fire", "", 1), Alchemy.potion("elixir_metal", "", 2), Alchemy.potion("elixir_realm", "", 1, "", true),
+			Alchemy.potion("elixir_body", "", 1), Alchemy.potion("elixir_umbra", "", 1),
+			{"kind": "codex", "name": Enchants.CODEX_NAME, "known": ["flaming", "resistant:Cold", "balanced"], "runes": 9},
+			{"kind": "rune_scroll", "name": "Rune Scroll: Guarding", "teaches": "guarding"}, {"kind": "salts", "name": "Alchemical salts", "base": 18}]
 	for item in magic:
 		Run.party[0].case.stow(item)
 	for t: Array in [["a bolt of dyed silk", "Luxuries", "Good"], ["a carved skull", "Memento Mori", "High"],
