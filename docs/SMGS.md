@@ -1390,6 +1390,13 @@ As built so far:
 - **Refocus** rolls your ESS modifier die (a d4 with no bonus). Trained in Refresh, it never returns fewer than your Refresh dice: 2 Trained, 3 Adept, 4 Expert. A Sorcerer's Innate Well adds one, a Bloodstone Pendant one more once a long rest. It no longer cleans a Corrupt die.
 - **Steady Ally:** a move for anyone Trained in Refresh, mana or not. A second's hand on the friend beside you with the most spent dice, and a DC 15 ESS (Refresh) roll gives them your Refresh dice back. The same friend can't be steadied again for 6 seconds, and Refocus and Steady wait 2 seconds after each other. Companions steady a friend who's running dry.
 
+**ESS (Manipulation), approved 2026-12-30, as built so far:**
+- **One Trick button** acts on what you're looking at, 9 m off. Everyone has it; it's only on the bar by itself for heroes Trained in Manipulation.
+- **Prestidigitation:** anyone snuffs a lit wall torch, no roll.
+- **Greater Tricks (Trained):** light a torch (DC 15), work loose a trap you've spotted (DC 25), or knock something over to draw foes to that spot (DC 10). A failure locks that trick on that thing until a short rest.
+- **Subtle Trick:** foes who can see you notice unless a Manipulation check beats 12.
+- **Still to come:** levers and bolts (the levels have none yet), muffling a sound, a thrown shout, and a wall mark for the chart. Companions don't use tricks.
+
 ## Not in yet
 
 - Elite sections that need a monster not in the game yet.

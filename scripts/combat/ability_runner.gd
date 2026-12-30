@@ -46,6 +46,8 @@ static func fire(f: Fighter, id: String) -> void:
 			_or_refund(f, id, ClassFeatures.get_over_here(f))
 		"refocus":
 			_or_refund(f, id, Spells.refocus(f))
+		"trick":
+			_or_refund(f, id, Tricks.trick(f))
 		"steady_ally":
 			_or_refund(f, id, Spells.steady_ally(f))
 		"sacred_weapon":

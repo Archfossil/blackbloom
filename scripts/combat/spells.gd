@@ -1101,6 +1101,7 @@ static func protect(source: Fighter, victim: Fighter, damage: float) -> float:
 ## A short rest: a node secured. Channel Divinity comes back, and Corrupt dice are clean again.
 static func short_rest(f: Fighter) -> void:
 	arcane_recovery(f)
+	Tricks.rest(f)
 	f.spent.erase("channel")
 	f.spent.erase("mana_corrupt")
 	f.mana_tapped = 0

@@ -417,6 +417,7 @@ static func gear_moves(sheet: CharacterSheet, main: Variant = null) -> Array[Str
 	out.append_array(Heritage.moves(sheet))  # breath, claws, horn, a mutation's
 	if sheet.skill_tier(Spells.REFRESH) > 0:
 		out.append("steady_ally")  # Trained in Refresh, with or without mana of their own
+	out.append("trick")  # everyone's (Prestidigitation); on the bar by itself only for the Trained (lay_out)
 	out.append("grapple")  # everyone's; on the bar by itself only for a grappler (lay_out)
 	out.append("drink")  # everyone's; on the bar by itself while there's a potion in the pack (buttons)
 	return out
@@ -494,6 +495,8 @@ static func lay_out(sheet: CharacterSheet, moves: Dictionary) -> Dictionary:
 	if not Grapple.is_grappler(sheet):
 		quiet.append("grapple")
 	quiet.append("drink")
+	if sheet.skill_tier(Tricks.SKILL) <= 0:
+		quiet.append("trick")
 	var slots: Array[String] = []  # X, Y, then the bar
 	slots.resize(2 + BAR)
 	slots.fill("")

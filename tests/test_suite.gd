@@ -70,7 +70,7 @@ const PARTS := {
 	"campaign": ["_test_campaign_road", "_test_debts", "_test_lifestyles", "_test_inquisitor"],
 	"repute": ["_test_repute", "_test_law"],
 	"fighter": ["_test_fighter_sheet", "_test_fighter_duel", "_test_fighter_screens", "_test_fighter_paths_sheet", "_test_fighter_paths_duel"],
-	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens", "_test_oaths_sheet", "_test_oaths_duel", "_test_steady_ally"],
+	"paladin": ["_test_paladin_sheet", "_test_paladin_duel", "_test_paladin_screens", "_test_oaths_sheet", "_test_oaths_duel", "_test_steady_ally", "_test_tricks"],
 	"cleric": ["_test_cleric_sheet", "_test_cleric_duel", "_test_cleric_camp", "_test_domains_sheet", "_test_domains_duel"],
 	"rogue": ["_test_rogue_sheet", "_test_rogue_duel", "_test_rogue_kit", "_test_rogue_cant", "_test_rogue_paths_sheet", "_test_rogue_paths_duel"],
 	"ranger": ["_test_ranger_sheet", "_test_ranger_duel", "_test_ranger_paths_sheet", "_test_ranger_paths_duel"],
@@ -11329,6 +11329,50 @@ func _of(heritage: String, level := 1) -> CharacterSheet:
 	return sheet
 
 
+## ESS (Manipulation): the Trick button.
+func _test_tricks() -> void:
+	section("Manipulation: tricks")
+	get_tree().paused = false
+	var arena := _arena()
+	var hero := _hero_of(arena, "Paxiu")
+	var torch := Torch.new()
+	arena.add_child(torch)
+	torch.global_position = Vector3(0, 1.4, -4)
+	await ticks(2)
+	check("trick" in HeroKits.gear_moves(CharacterSheet.from_dict(hero.data.sheet)), "everyone has a Trick")
+	hero.intent.aim = torch.global_position
+	check(torch.lit and Tricks.trick(hero) == "" and not torch.lit, "anyone can snuff a torch they're looking at")
+	check(Tricks.trick(hero) == "Lighting it from here takes a hand Trained in Manipulation", "lighting one takes training")
+	var sheet := CharacterSheet.from_dict(hero.data.sheet)
+	sheet.advances.append(Tricks.SKILL)
+	hero.data.sheet = sheet.to_dict()
+	for k in 40:
+		Tricks.rest(hero)
+		Tricks.trick(hero)
+		if torch.lit:
+			break
+	check(torch.lit, "Trained, a DC 15 trick lights it")
+	torch.lit = false
+	hero.spent[Tricks.LOCK + str(torch.get_instance_id())] = 1
+	check(Tricks.trick(hero) == "That trick won't take on it again until a short rest" and not torch.lit, "a failed trick is locked on that thing")
+	Spells.short_rest(hero)
+	check(not hero.spent.has(Tricks.LOCK + str(torch.get_instance_id())), "until a short rest")
+	var heard: Array[Vector3] = []
+	var listen := func(at: Vector3, _r: float, source: Node3D) -> void:
+		if source == null:
+			heard.append(at)
+	Events.noise.connect(listen)
+	hero.intent.aim = Vector3(4, 0.5, -4)
+	for k in 30:
+		Tricks.rest(hero)
+		Tricks.trick(hero)
+		if not heard.is_empty():
+			break
+	Events.noise.disconnect(listen)
+	check(not heard.is_empty() and heard[0].distance_to(hero.global_position) > 3.0, "a clatter over there draws foes to it, not you")
+	arena.queue_free()
+
+
 ## ESS (Refresh)'s Steady Ally: a hand on a friend who casts.
 func _test_steady_ally() -> void:
 	section("Refresh: Steady Ally")
@@ -12530,7 +12574,7 @@ func _test_buttons_sheet() -> void:
 	section("buttons on the sheet")
 	var sheet := _fighter(5)
 	var plain := HeroKits.fighter_moves(sheet)
-	check(plain.specials.size() == 2 and plain.abilities.size() <= HeroKits.BAR and Array(plain.book) == ["grapple", "drink"], "the class's own layout to start, Grapple and Drink waiting in the book")
+	check(plain.specials.size() == 2 and plain.abilities.size() <= HeroKits.BAR and Array(plain.book) == ["trick", "grapple", "drink"], "the class's own layout to start, Trick, Grapple and Drink waiting in the book")
 	var x: String = plain.specials[0]
 	var first: String = plain.abilities[0]
 	var known: Array = Array(plain.specials) + Array(plain.abilities)
@@ -12541,10 +12585,10 @@ func _test_buttons_sheet() -> void:
 	bar[1] = ""
 	sheet.layout.bar = bar
 	moved = HeroKits.fighter_moves(sheet)
-	check(moved.abilities[1] == "" and Array(moved.book) == [plain.abilities[1], "grapple", "drink"], "a button left empty: its move waits in the book")
+	check(moved.abilities[1] == "" and Array(moved.book) == [plain.abilities[1], "trick", "grapple", "drink"], "a button left empty: its move waits in the book")
 	sheet.layout.seen = known.filter(func(id: String) -> bool: return id != plain.abilities[1])
 	moved = HeroKits.fighter_moves(sheet)
-	check(moved.abilities[1] == plain.abilities[1] and Array(moved.book) == ["grapple", "drink"], "a move learned since takes the first empty button")
+	check(moved.abilities[1] == plain.abilities[1] and Array(moved.book) == ["trick", "grapple", "drink"], "a move learned since takes the first empty button")
 	sheet.layout.seen = known
 	bar[1] = "forgotten_move"
 	sheet.layout.bar = bar

@@ -49,6 +49,8 @@ const DATA := {
 	"divine_smite": {"name": "Divine Smite", "cooldown": 2.0, "stamina": 14.0,
 		"desc": "An overhead blow. If it lands, mana dice burn through it with holy light.",
 		"attack": {"damage": 16.0, "windup": 0.5, "recover": 0.5, "reach": 2.3, "arc": 60.0, "stagger": 0.6, "dir": Dir.TOP}},
+	"trick": {"name": "Trick", "cooldown": 2.0, "stamina": 0.0, "cast": 0.6,
+		"desc": "A little magic at what you're looking at, 9 m off. Anyone can snuff a torch. Trained in Manipulation: light one (DC 15), work loose a trap you've spotted (DC 25), or knock something over to draw foes there (DC 10). Foes watching may see it was you."},
 	"steady_ally": {"name": "Steady Ally", "cooldown": 8.0, "stamina": 0.0, "cast": 1.0,
 		"desc": "Trained in Refresh: a hand on a friend beside you who casts. On a DC 15 ESS (Refresh) roll they get your Refresh dice of Tapped mana back. Not the same friend twice in a few seconds."},
 	"refocus": {"name": "Refocus", "cooldown": 8.0, "stamina": 0.0, "cast": 1.5,
