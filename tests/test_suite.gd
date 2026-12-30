@@ -1457,6 +1457,16 @@ func _test_crew_town() -> void:
 	main._follower(f)
 	await ticks(1)
 	check_fills(main._pause_menu, "a Follower")
+	main._party_sheet(func() -> void: pass)
+	await ticks(1)
+	check_fills(main._pause_menu, "the party sheet")
+	var pages: Array = main._pause_menu.buttons
+	var hero_page := String(pages[0][2])
+	check(pages.size() == Run.party.size() + Run.crew.followers.size() + 1 and hero_page.contains("Attributes") and hero_page.contains("Skills")
+		and String(pages[Run.party.size()][2]).contains("In a fight:") and String(pages[Run.party.size()][2]).contains("Posts"),
+		"the party sheet: every hero's attributes and skills, and what each Follower does")
+	main._follower(f)
+	await ticks(1)
 	var post: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Post: Captain"))
 	post[0][1].call()
 	await ticks(2)

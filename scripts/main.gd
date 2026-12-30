@@ -1038,6 +1038,7 @@ func pause() -> void:
 		["Graphics: %s" % Graphics.label(), _choose_graphics.bind(pause), "How the world is lit and graded.\n\n" + Graphics.TEXT[Graphics.current()]],
 		["Sound", _choose_sound.bind(pause, 0), SOUND_TEXT],
 		["Players: %d" % Controls.local_seats().size(), _change_players],
+		["The Party", _party_sheet.bind(_reopen.bind(pause)), "Everyone's sheet: attributes, skills, moves, and what your Followers can do."],
 		["Marching order: %s first" % Run.party[Run.march()[0]].data.name, _marching.bind(pause), MARCHING_TEXT],
 		[_luck_omen_label(), _choose_omen.bind(0), OMEN_TEXT],
 		["Leave the game" if Net.is_guest() else "Abandon the run", _abandon],
@@ -7430,6 +7431,90 @@ func _follower_line(f: Dictionary) -> String:
 	var scion := ("%s's Scion: " % _hero_named(str(f.scion_of))) if f.has("scion_of") else ""
 	return scion + "%s, %s %d, %s. Loyalty %d (%s). %s" % [f.name, Followers.TEMPLATES[f.template].name, f.level, kind.name, f.loyalty,
 		Followers.state(int(f.loyalty)), ("At your side." if f.post == Followers.SIDE else "Post: %s." % f.post) if f.post else "No post."]
+
+
+# --- The party sheet ---
+
+const KNACK_TEXT := {
+	"sellsword": "Holds the line: a friend right beside them takes a little less from every blow (Shield Wall).",
+	"wanderer": "Moves without a sound, and strikes again at once after a blow lands.",
+	"hedge_druid": "Kneels by whoever nearby is worst hurt and mends them, once a rest.",
+	"rune_scribe": "Fights with a rune rod, keeping a little way back.",
+	"hedge_blood": "Fights with hexes from the hand.",
+}
+
+
+## Everyone at a glance: each hero's and each Follower's sheet, shown as they're highlighted. Read only.
+func _party_sheet(back: Callable) -> void:
+	var entries: Array = []
+	for i in Run.party.size():
+		var member: Dictionary = Run.party[i]
+		var tag := "" if member.get("alive", true) else "  (fallen)"
+		entries.append([String(member.data.name) + tag, _party_sheet.bind(back), _hero_sheet_text(i)])
+	for f: Dictionary in Run.crew.followers:
+		entries.append(["%s (Follower)" % f.name, _party_sheet.bind(back), _follower_sheet_text(f)])
+	entries.append(["Back", back])
+	_paused_with(MenuScreen.create("The Party", ["Highlight anyone to read their sheet. Skills in grey aren't rolled in the game yet."] as Array[String], entries, back, 0.88))
+
+
+func _hero_sheet_text(i: int) -> String:
+	var data: Dictionary = Run.party[i].data
+	if not data.has("sheet"):
+		return String(data.name)
+	var sh := CharacterSheet.from_dict(data.sheet)
+	var gold := "[color=#d8b65a]%s[/color]"
+	var out: Array[String] = []
+	out.append((gold % data.name) + "  %s %s, level %d" % [sh.heritage, sh.job, sh.level])
+	var numbers := "Health %d   Armour %d%%   Phase %d   Pack %d   Followers %d" % [sh.max_hp(), roundi(HeroKits.fighter_data(sh).armor * 100.0),
+		sh.phase(), sh.inventory_slots(), sh.follower_capacity()]
+	var mana := sh.mana_pool()
+	if mana.size() == 2:
+		numbers += "   Mana %dd%d" % [mana[0], mana[1]]
+	out.append(numbers + "   Limelight %d" % Run.limelight_of(i))
+	var scores: Array[String] = []
+	for attribute in Rulebook.ATTRIBUTES:
+		scores.append("%s %d (%s)" % [attribute, sh.score(attribute), Rulebook.mod_text(sh.score(attribute))])
+	out.append(gold % "Attributes" + "  " + "   ".join(scores))
+	var trained: Array[String] = []
+	var untrained: Array[String] = []
+	for skill: String in Rulebook.skills():
+		var tier := sh.skill_tier(skill)
+		if tier > 0:
+			trained.append("%s, %s d%d: %s" % [skill, ["Trained", "Adept", "Expert", "Master"][mini(tier, 4) - 1], [4, 6, 8, 10][mini(tier, 4) - 1],
+				SheetText.skill(skill)] if SheetText.in_game(skill) else "[color=#8a8a8a]%s, tabletop only[/color]" % skill)
+		else:
+			untrained.append(skill.get_slice("(", 1).trim_suffix(")") if SheetText.in_game(skill) else "[color=#8a8a8a]%s[/color]" % skill.get_slice("(", 1).trim_suffix(")"))
+	out.append(gold % "Skills")
+	out.append_array(trained)
+	out.append("Untrained: " + ", ".join(untrained))
+	if not sh.talents.is_empty():
+		out.append(gold % "Talents" + "  " + ", ".join(sh.talents.map(func(id: String) -> String: return Talents.title(id))))
+	var moves: Array[String] = []
+	for id: String in Array(data.get("specials", [])) + Array(data.get("abilities", [])):
+		if Abilities.DATA.has(id) and not id in moves:
+			moves.append(id)
+	if not moves.is_empty():
+		out.append(gold % "Moves")
+		for id in moves:
+			out.append("%s: %s" % [Abilities.DATA[id].name, String(Abilities.DATA[id].get("desc", ""))])
+	return "\n".join(out)
+
+
+func _follower_sheet_text(f: Dictionary) -> String:
+	var out: Array[String] = [_follower_line(f)]
+	var template: Dictionary = Followers.TEMPLATES.get(String(f.get("template", "")), {})
+	if not template.is_empty():
+		out.append("[color=#d8b65a]%s[/color] (%s): %s" % [template.name, template["class"], template.about])
+		out.append("In a fight: " + String(KNACK_TEXT.get(String(f.template), "Fights at your side.")))
+		var posts: Array[String] = []
+		for post: String in Followers.POSTS:
+			posts.append("%s%s: %s" % [post, " (suits them: a level higher)" if post in Array(template.suits) else "", Followers.POST_INFO[post]])
+		out.append("[color=#d8b65a]Posts[/color]")
+		out.append_array(posts)
+	if not f.get("retired", false):
+		var kind: Dictionary = Followers.ARCHETYPES[f.archetype]
+		out.append("Loyalty rises with %s, and falls with %s." % [kind.likes, kind.hates])
+	return "\n".join(out)
 
 
 func _followers_menu(note := "") -> void:
