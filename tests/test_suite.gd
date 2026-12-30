@@ -2559,6 +2559,10 @@ func _test_creator() -> void:
 	await ticks(3)
 	var screen: CreatorScreen = main._ui.get_child(0)
 	check_fills(screen, "creation")
+	var con := CreatorScreen.attribute_numbers(screen.sheet, "CON")
+	check(con.contains("health %d" % screen.sheet.max_hp()) and CreatorScreen.attribute_numbers(screen.sheet, "STR").contains("pack room"),
+		"each attribute says what it gives in numbers (%s)" % con)
+	check(screen._about_attribute("CON").contains("One more point") or screen._about_attribute("CON").contains("Now:"), "and what one more point would give")
 	screen.finish()
 	check(main._ui.get_child(0) == screen, "an unfinished character can't leave")
 	# Every page: down goes round every row and comes back.

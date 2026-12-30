@@ -683,6 +683,7 @@ func _write_summary() -> void:
 		"",
 		gold % ["HP", sheet.max_hp()] + "    " + gold % ["Armor", "%d%%" % roundi(HeroKits.fighter_data(sheet).armor * 100.0)],
 		gold % ["Phase", sheet.phase()] + "    " + gold % ["Perception", sheet.score("PER")] + "    " + gold % ["Slots", sheet.inventory_slots()],
+		gold % ["Followers", sheet.follower_capacity()],
 	]
 	var mana := sheet.mana_pool()
 	if not mana.is_empty():
@@ -731,11 +732,39 @@ func _about_attribute(attribute: String) -> String:
 	var out := "[color=%s]%s %d[/color]  (modifier die %s)\n%s" % [GOLD, attribute, sheet.score(attribute), Rulebook.mod_text(sheet.score(attribute)), ATTRIBUTE_TEXT[attribute]]
 	out += "\n\nYour %s gives %d; each Build Point adds one, to %d at most. Left and right, or press to add." % [sheet.heritage, base, Rulebook.MAX_SCORE]
 	out += "\nScores of 12 and up give a modifier die on checks; 9 and below take one away."
+	var more := CharacterSheet.from_dict(sheet.to_dict())
+	out += "\n\n[color=%s]Now:[/color] %s" % [BLUE, attribute_numbers(sheet, attribute)]
+	if more.spend(attribute, 1):
+		out += "\n[color=%s]One more point:[/color] %s" % [BLUE, attribute_numbers(more, attribute)]
 	if Spells.casts_spells(sheet.job) and sheet.casting_attribute() == attribute:
 		out += "\n\n[color=%s]Your class casts with %s.[/color]" % [BLUE, attribute]
+	var kit: Dictionary = HeroKits.KITS.get(sheet.job, {})
+	if String(kit.get("attack", "")) == attribute:
+		out += "\n\n[color=%s]Your class attacks with %s.[/color]" % [BLUE, attribute]
+	elif attribute in Array(kit.get("wants", [])):
+		out += "\n\n[color=%s]Your class leans on %s.[/color]" % [BLUE, attribute]
 	if not skills.is_empty():
 		out += "\n\n[color=%s]Its skills:[/color] %s" % [BLUE, ", ".join(skills.map(func(s: String) -> String: return s.get_slice("(", 1).trim_suffix(")")))]
 	return out
+
+
+## What a score gives on this sheet, in the game's own numbers.
+static func attribute_numbers(on: CharacterSheet, attribute: String) -> String:
+	var parts: Array[String] = ["modifier %s" % Rulebook.mod_text(on.score(attribute))]
+	match attribute:
+		"STR":
+			parts.append("pack room %d (%d wide)" % [on.inventory_slots(), Backpack.cols_for(on.score("STR"))])
+		"DEX":
+			parts.append("Phase %d" % on.phase())
+			parts.append("armour %d%% in your kit (DEX counts in light and medium)" % roundi(HeroKits.fighter_data(on).armor * 100.0))
+		"CON":
+			parts.append("health %d" % on.max_hp())
+		"CHA":
+			parts.append("followers %d" % on.follower_capacity())
+		"ESS":
+			var pool := on.mana_pool()
+			parts.append("mana %dd%d" % [pool[0], pool[1]] if pool.size() == 2 else "mana die d%d, if you cast" % maxi(on.value("ESS") * 2, 4))
+	return ", ".join(parts)
 
 
 func _about_skill(skill: String) -> String:
