@@ -51,13 +51,15 @@ const BUILDINGS := {
 	"bank": {"name": "Bank", "cost": 2, "staff": 2, "text": "A clock of 8 Terms: when it fills, 100 coin to the Treasury, and it starts again."},
 	"market_hall": {"name": "Market Hall", "cost": 2, "staff": 3, "text": "The Steward adds 10 coin to each Term's income."},
 	"forge": {"name": "Forge", "cost": 2, "staff": 2, "text": "Crafting at home, and your callings' gear 10% cheaper at any outfitter."},
+	"alchemy_lab": {"name": "Alchemist's Lab", "cost": 2, "staff": 1,
+		"text": "Alchemy at home, round a cauldron: pour unwanted brews in for base, and brew troches, syringes, oils and Potent brews with it."},
 	"library": {"name": "Library", "cost": 2, "staff": 1, "text": "Research and training at home."},
 	"abbey": {"name": "Abbey", "cost": 2, "staff": 2,
 		"text": "Devotion and Recovery at home, with a free Caretaker; in summer and winter 1d4 Retainers come seeking refuge."},
 	"atlas_guild": {"name": "Atlas Guild", "cost": 2, "staff": 3, "text": "Your Packmaster and Cartographer, and the wagon's Guide and Outrider, count 2 levels higher."},
 }
 const ORDER: Array[String] = ["granary", "herb_garden", "watchtower", "vault", "stables", "training_yard", "barracks", "bank",
-	"market_hall", "forge", "library", "abbey", "atlas_guild"]
+	"market_hall", "forge", "alchemy_lab", "library", "abbey", "atlas_guild"]
 
 const MARKET_HALL := 10
 const BANK_SEGMENTS := 8
@@ -69,7 +71,7 @@ const ATLAS_ROAD_POSTS: Array[String] = ["guide", "outrider"]
 const FORGE := 0.9
 const DEFENSE := {"watchtower": 2, "barracks": 2}
 ## What a building lets you take at home, beside Peaceful Rest and Estate Management.
-const HOME_LIFE := {"forge": ["crafting"], "herb_garden": ["alchemy"], "library": ["research", "mentorship"], "barracks": ["mentorship"], "abbey": ["devotion", "recovery"]}
+const HOME_LIFE := {"forge": ["crafting"], "herb_garden": ["alchemy"], "alchemy_lab": ["alchemy"], "library": ["research", "mentorship"], "barracks": ["mentorship"], "abbey": ["devotion", "recovery"]}
 const RETAINER_GIFT := 4            ## the Granary's and the Abbey's 1d4
 
 ## The calendar's seasons, three months each: the year starts in spring (Estrao is the world's March).

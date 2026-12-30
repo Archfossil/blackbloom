@@ -380,7 +380,7 @@ static func working(pieces: Array, proficiency: Dictionary, level: int, main: St
 # --- Reading a fighter ---
 
 static func has(f: Fighter, id: String) -> bool:
-	return f.gear_tags.get("enchants", {}).has(id)
+	return f.gear_tags.get("enchants", {}).has(id) or f.coats.values().has(id)  # or a brewed oil or tincture
 
 
 static func wears(f: Fighter, name: String) -> bool:
@@ -396,7 +396,7 @@ static func weapon_glow(f: Fighter) -> Color:
 	for id: String in f.gear_tags.get("enchants", {}):
 		if f.gear_tags.enchants[id] == "main" and GLOW.has(id):
 			return GLOW[id]
-	return Color.TRANSPARENT
+	return GLOW.get(String(f.coats.get("main", "")), Color.TRANSPARENT)
 
 
 # --- Numbers: HeroKits.worn_numbers ---
@@ -499,7 +499,7 @@ static func struck(source: Fighter, foe: Fighter, swing: Attack) -> void:
 
 
 static func _landed(source: Fighter, foe: Fighter, swing: Attack) -> void:
-	if source.gear_tags.get("enchants", {}).is_empty() or not foe.is_hostile_to(source):
+	if source.gear_tags.get("enchants", {}).is_empty() and source.coats.is_empty() or not foe.is_hostile_to(source):
 		return
 	if swing.seeking or swing.shot.has("magic"):
 		return  # spells: the focus does those
@@ -629,7 +629,7 @@ static func left(f: Fighter) -> int:
 
 ## Does this hero carry any Powers at all? For the HUD's pips.
 static func has_powers(f: Fighter) -> bool:
-	for id: String in f.gear_tags.get("enchants", {}):
+	for id: String in f.gear_tags.get("enchants", {}).keys() + f.coats.values():
 		if id in ["venomous", "mending", "mana_bound"]:
 			return true
 	for name: String in f.gear_tags.get("worn_items", []):
@@ -641,6 +641,9 @@ static func has_powers(f: Fighter) -> bool:
 ## A place made safe: the Rally (one Power back, once between camps), and the Belt of Endurance.
 static func secured(heroes: Array) -> void:
 	for f: Fighter in heroes:
+		if is_instance_valid(f) and not f.coats.is_empty():
+			f.coats.clear()  # brewed oils and tinctures last a place
+			Events.say("The brews on %s's gear have worn off" % f.display_name, Alchemy.COLOR)
 		if not is_instance_valid(f) or not f.is_up():
 			continue
 		if wears(f, "Amulet of the Hearth"):

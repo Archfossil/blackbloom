@@ -47,9 +47,25 @@ const MIX_DC := 10
 const DILUTE_DC := 15
 const MIX_MOST := 3
 const SPOILED_NAME := "Spoiled brew"
+## Forms a brew can take at the Alchemist's Lab, past the plain vial: a tin of troches (many weak doses,
+## quick to take) or syringes (one full dose each, quicker still, a few to a square). Each wants base from
+## the cauldron; a brewed oil does too, and any of them can be made Potent with a little more.
+const USE_SECONDS := {"": 2.0, "troche": 1.0, "syringe": 0.3}
+const TROCHE_DOSES := 10
+const TROCHE_STRENGTH := 0.5
+const SYRINGE_STACK := 3
+const POTENT := 1.5                ## half again as strong, or as long
+const BASE := {"": 0, "oil": 3, "troche": 10, "syringe": 15}
+const BASE_POTENT := 5
+const BASE_DREGS := 1              ## a spoiled dose, a troche or a syringe's dose, or a Batch, poured into the cauldron
+const FORM_NAME := {"": "vial", "troche": "tin of troches", "syringe": "syringes"}
 const SHORT := {"minor_healing": "Minor Healing", "antidote": "Antidote", "night_eyes": "Night Eyes", "healing": "Healing",
 	"spirit_ward": "Spirit Ward", "blade_poison": "Blade Poison", "resistance": "%s Resist", "haste": "Quicksilver",
 	"greater_healing": "Greater Healing"}
+## Brewed oils and tinctures: an enchantment's effect on the weapon in hand, or the armour worn, until the
+## place is made safe. The ones that bite as a blow lands, or guard as you're struck.
+const OIL_FROM: Array[String] = ["flaming", "frostbitten", "storm_struck", "thundering", "wounding", "venomous", "sunlit", "spirit_cutting"]
+const TINCTURE_FROM: Array[String] = ["featherlight", "warded", "shadow_woven", "thorned", "mending"]
 const POISONED := 0.8              ## a poisoned fighter's blows (the wiki's disadvantage on every d20)
 const ANTIDOTE_SECONDS := 60.0
 const NIGHT_EYES_SECONDS := 600.0  ## ten minutes: a torch's worth
@@ -109,6 +125,35 @@ const POTIONS := {
 		"text": "Your swings and spells come quicker for a minute."},
 	"greater_healing": {"name": "Greater Healing Potion", "level": 4, "affinity": "Body", "quality": "High", "price": 200, "term": true,
 		"heal": [[8, 8, 8, 8], 4], "text": "Heals 4d8 + 4 (×8)."},
+	# Brewed oils: rubbed on the weapon in hand, an enchantment's effect until the place is made safe.
+	# Each wants the cauldron's base, so only the Alchemist's Lab makes them.
+	"oil_flaming": {"name": "Flaming Oil", "level": 3, "affinity": "Fire", "quality": "Good", "price": 100, "coat": true, "term": true, "base": 3,
+		"enchant": "flaming", "text": "Rub it on the weapon in hand: until the place is made safe, it's Flaming."},
+	"oil_frostbitten": {"name": "Frostbitten Oil", "level": 3, "affinity": "Cold", "quality": "Good", "price": 100, "coat": true, "term": true, "base": 3,
+		"enchant": "frostbitten", "text": "Rub it on the weapon in hand: until the place is made safe, it's Frostbitten."},
+	"oil_storm_struck": {"name": "Storm-Struck Oil", "level": 3, "affinity": "Electric", "quality": "Good", "price": 100, "coat": true, "term": true, "base": 3,
+		"enchant": "storm_struck", "text": "Rub it on the weapon in hand: until the place is made safe, it's Storm-Struck."},
+	"oil_thundering": {"name": "Thundering Oil", "level": 3, "affinity": "Sonic", "quality": "Good", "price": 100, "coat": true, "term": true, "base": 3,
+		"enchant": "thundering", "text": "Rub it on a hammer, flail, staff or shield in hand: until the place is made safe, it's Thundering."},
+	"oil_wounding": {"name": "Wounding Oil", "level": 3, "affinity": "Body", "quality": "Good", "price": 100, "coat": true, "term": true, "base": 3,
+		"enchant": "wounding", "text": "Rub it on an edged or pointed weapon in hand: until the place is made safe, it's Wounding."},
+	"oil_venomous": {"name": "Venomous Oil", "level": 3, "affinity": "Toxic", "quality": "Good", "price": 100, "coat": true, "term": true, "base": 3,
+		"enchant": "venomous", "text": "Rub it on a knife, dagger, fencing blade, dart, spear or bow in hand: until the place is made safe, it's Venomous."},
+	"oil_sunlit": {"name": "Sunlit Oil", "level": 3, "affinity": "Radiant", "quality": "Good", "price": 100, "coat": true, "term": true, "base": 3,
+		"enchant": "sunlit", "text": "Rub it on the weapon in hand: until the place is made safe, it's Sunlit."},
+	"oil_spirit_cutting": {"name": "Spirit-Cutting Oil", "level": 3, "affinity": "Spirit", "quality": "Good", "price": 100, "coat": true, "term": true, "base": 3,
+		"enchant": "spirit_cutting", "text": "Rub it on the weapon in hand: until the place is made safe, it's Spirit-Cutting."},
+	# Tinctures: brushed on the armour worn, the same for armour. No base: a camp's fire will do.
+	"tincture_featherlight": {"name": "Featherlight Tincture", "level": 2, "affinity": "Air", "quality": "Good", "price": 100, "coat": true,
+		"enchant": "featherlight", "worn": true, "text": "Brush it on light armour you wear: until the place is made safe, it's Featherlight."},
+	"tincture_warded": {"name": "Warded Tincture", "level": 2, "affinity": "Any", "quality": "Good", "price": 100, "coat": true,
+		"enchant": "warded", "worn": true, "text": "Brush it on armour you wear: until the place is made safe, it's Warded. Any of the Resistance affinities makes it."},
+	"tincture_shadow_woven": {"name": "Shadow-Woven Tincture", "level": 3, "affinity": "Umbra", "quality": "Good", "price": 100, "coat": true,
+		"enchant": "shadow_woven", "worn": true, "text": "Brush it on light armour you wear: until the place is made safe, it's Shadow-Woven."},
+	"tincture_thorned": {"name": "Thorned Tincture", "level": 3, "affinity": "Metal", "quality": "Good", "price": 100, "coat": true,
+		"enchant": "thorned", "worn": true, "text": "Brush it on medium or heavy armour you wear: until the place is made safe, it's Thorned."},
+	"tincture_mending": {"name": "Mending Tincture", "level": 3, "affinity": "Body", "quality": "Good", "price": 100, "coat": true,
+		"enchant": "mending", "worn": true, "text": "Brush it on armour you wear: until the place is made safe, it's Mending."},
 }
 ## What the outfitter sells. The rest have to be brewed.
 const SOLD: Array[String] = ["minor_healing", "antidote"]
@@ -121,11 +166,27 @@ static func material(affinity: String, quality: String) -> Dictionary:
 		"name": "%s %s" % [quality, AFFINITIES[affinity].stuff]}
 
 
-static func potion(id: String, resists := "", doses := DOSES) -> Dictionary:
+static func potion(id: String, resists := "", doses := DOSES, form := "", potent := false) -> Dictionary:
+	var out := {"kind": "potion", "potion": id, "doses": doses}
 	if id == "resistance":
-		var type := resists if resists else "Heat"
-		return {"kind": "potion", "potion": id, "resists": type, "name": "Draught of %s Resistance" % type, "doses": doses}
-	return {"kind": "potion", "potion": id, "name": POTIONS[id].name, "doses": doses}
+		out["resists"] = resists if resists else "Heat"
+	if form:
+		out["form"] = form
+	if potent:
+		out["potent"] = true
+	out["name"] = named(id, String(out.get("resists", "")), form, potent)
+	return out
+
+
+## "Draught of Cold Resistance", "Tin of Healing Troches", "Potent Minor Healing Syringe".
+static func named(id: String, resists := "", form := "", potent := false) -> String:
+	var name := "Draught of %s Resistance" % (resists if resists else "Heat") if id == "resistance" else String(POTIONS[id].name)
+	match form:
+		"troche":
+			name = "Tin of %s Troches" % short_name(id, resists)
+		"syringe":
+			name = "%s Syringe" % short_name(id, resists)
+	return "Potent " + name if potent else name
 
 
 static func kit() -> Dictionary:
@@ -275,10 +336,10 @@ static func brew_from(id: String, items: Array, resists := "") -> Dictionary:
 
 
 ## The potion a material makes: a Draught of Resistance takes its type from it.
-static func made_from(id: String, stuff: Dictionary, doses := DOSES) -> Dictionary:
+static func made_from(id: String, stuff: Dictionary, doses := DOSES, form := "", potent := false) -> Dictionary:
 	if id == "resistance":
-		return potion(id, String(RESIST_BY.get(stuff.get("affinity", ""), "Heat")), doses)
-	return potion(id, "", doses)
+		return potion(id, String(RESIST_BY.get(stuff.get("affinity", ""), "Heat")), doses, form, potent)
+	return potion(id, "", doses, form, potent)
 
 
 ## Single doses (a Herbalist's, a temple's draught): topped into a vial of the same in someone's pack with
@@ -290,7 +351,7 @@ static func add_doses(party: Array, id: String, count: int) -> int:
 			continue
 		for item: Dictionary in (member.case as Backpack).items():
 			while placed < count and item.get("kind", "") == "potion" and String(item.potion) == id and not item.has("mix") \
-					and not spoiled(item) and doses_in(item) < DOSES:
+					and not spoiled(item) and form(item).is_empty() and not potent(item) and doses_in(item) < DOSES:
 				item["doses"] = doses_in(item) + 1
 				placed += 1
 	if placed < count:
@@ -357,13 +418,72 @@ static func drinkable(item: Dictionary) -> bool:
 static func effects(item: Dictionary) -> Array:
 	if spoiled(item):
 		return []
+	var strength := (TROCHE_STRENGTH if form(item) == "troche" else 1.0) * (POTENT if potent(item) else 1.0)
 	var mix: Array = item.get("mix", [])
 	if mix.is_empty():
-		return [[String(item.potion), String(item.get("resists", "")), 1.0]]
+		return [[String(item.potion), String(item.get("resists", "")), strength]]
 	var out: Array = []
 	for e: Dictionary in mix:
-		out.append([String(e.potion), String(e.get("resists", "")), 1.0 / mix.size()])
+		out.append([String(e.potion), String(e.get("resists", "")), strength / mix.size()])
 	return out
+
+
+static func form(item: Dictionary) -> String:
+	return String(item.get("form", ""))
+
+
+static func potent(item: Dictionary) -> bool:
+	return bool(item.get("potent", false))
+
+
+## Seconds to take a dose: a vial's two, a troche's one, a syringe's moment.
+static func use_seconds(item: Dictionary) -> float:
+	return float(USE_SECONDS.get(form(item), DRINK_SECONDS))
+
+
+## The Drink button's time: whatever it would take now.
+static func next_use(f: Fighter) -> float:
+	if f.pack == null:
+		return DRINK_SECONDS
+	var item := pick(f)
+	if item.is_empty():
+		item = _other(f)
+	return DRINK_SECONDS if item.is_empty() else use_seconds(item)
+
+
+## How many doses it holds at most: a tin's ten (or what it was made with), a stack of syringes, a vial
+## as much as this hand can pour into one.
+static func room_of(item: Dictionary, data: Dictionary) -> int:
+	match form(item):
+		"troche":
+			return maxi(TROCHE_DOSES, doses_in(item))
+		"syringe":
+			return SYRINGE_STACK
+	return maxi(dose_cap(data), doses_in(item))
+
+
+## What it gives the cauldron poured in: a vial's doses at their draughts' levels; spoiled brews, syringes
+## and Batches only dregs, and troches half that.
+static func base_of(item: Dictionary) -> int:
+	match String(item.get("kind", "")):
+		"batch":
+			return BASE_DREGS
+		"potion":
+			if form(item) == "troche":
+				return doses_in(item) * BASE_DREGS / 2  # half-strength doses: half the dregs
+			if spoiled(item) or form(item):
+				return doses_in(item) * BASE_DREGS
+			var per := 0.0
+			for e: Dictionary in _kinds(item):
+				per += float(POTIONS[e.potion].level) / _kinds(item).size()
+			return doses_in(item) * maxi(roundi(per), 1)
+	return 0
+
+
+## The base a brew wants from the cauldron: its form's, or an oil's, and BASE_POTENT more to be Potent.
+static func base_for(id: String, form_id := "", is_potent := false) -> int:
+	var need := maxi(int(BASE.get(form_id, 0)), int(POTIONS[id].get("base", 0)))
+	return need + (BASE_POTENT if is_potent else 0)
 
 
 static func gives(item: Dictionary, id: String) -> bool:
@@ -407,7 +527,8 @@ static func pick(f: Fighter) -> Dictionary:
 	if missing <= 1.0:
 		return {}
 	var mending := potions.filter(func(i: Dictionary) -> bool: return heals(i) > 0.0)
-	mending.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return heals(a) < heals(b))
+	mending.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return heals(a) < heals(b) or is_equal_approx(heals(a), heals(b)) and use_seconds(a) < use_seconds(b))
 	for item: Dictionary in mending:
 		if heals(item) >= missing * 0.6:
 			return item
@@ -519,10 +640,16 @@ static func combine(hero: Fighter, from: Dictionary, into: Dictionary) -> String
 	if Tension.fighting:
 		return "Not in the middle of a fight"
 	if not drinkable(from) or not drinkable(into):
-		return "A blade poison doesn't mix"
-	var room := maxi(dose_cap(hero.data), doses_in(into)) - doses_in(into)
+		return "%s doesn't mix" % String((into if drinkable(from) else from).name)
+	var same := _kinds(from) == _kinds(into) and potent(from) == potent(into) and not spoiled(from) and not spoiled(into)
+	if form(from) or form(into):
+		if form(from) != form(into) or not same:
+			return "Only %s of the same goes in with it" % ("troches" if form(into) == "troche" else "syringes" if form(into) == "syringe" else "a vial")
+	elif potent(from) != potent(into) and _kinds(from) == _kinds(into):
+		return "Only a Potent brew tops up a Potent one"
+	var room := room_of(into, hero.data) - doses_in(into)
 	if room <= 0:
-		return "That vial is full"
+		return "That's full" if form(into) else "That vial is full"
 	var poured := mini(room, doses_in(from))
 	var kinds := _kinds(into)
 	for k: Dictionary in _kinds(from):
@@ -535,6 +662,7 @@ static func combine(hero: Fighter, from: Dictionary, into: Dictionary) -> String
 		return "It's spoiled: %d doses of nothing" % doses_in(into)
 	if kinds.size() == _kinds(into).size():
 		return "Topped up: %d doses" % doses_in(into)
+	into.erase("potent")  # two draughts in one: the strength is shared out, not kept
 	var tier := CharacterSheet.from_dict(hero.data.sheet).skill_tier(SKILL) if hero.data.has("sheet") else 0
 	if kinds.size() > MIX_MOST or kinds.size() == MIX_MOST and tier < 3:
 		_spoil(into)
@@ -605,16 +733,40 @@ static func can_oil(f: Fighter, item: Dictionary) -> String:
 	return ""
 
 
-## Lay a blade poison on the weapon in hand: anyone can, out of a fight. Returns why not, or "".
-static func can_coat(item: Dictionary) -> String:
-	if item.kind != "potion" or not POTIONS[item.potion].get("coat", false):
+## Where it goes: the Main hand for a blade poison or an oil, the Body for a tincture; "" if it's drunk.
+static func coats_at(item: Dictionary) -> String:
+	if item.get("kind", "") != "potion" or not POTIONS[item.potion].get("coat", false):
+		return ""
+	return "body" if POTIONS[item.potion].get("worn", false) else "main"
+
+
+## Lay a blade poison or an oil on the weapon in hand, or a tincture on the armour worn: anyone can, out of
+## a fight. Returns why not, or "".
+static func can_coat(item: Dictionary, f: Fighter = null) -> String:
+	var at := coats_at(item)
+	if at.is_empty():
 		return ""
 	if Tension.fighting:
 		return "Not in the middle of a fight"
+	var enchant := String(POTIONS[item.potion].get("enchant", ""))
+	if f == null or f.pack == null or enchant.is_empty():
+		return ""
+	var piece := f.pack.in_slot(at)
+	if piece.is_empty():
+		return "There's no armour on to brush it on" if at == "body" else "There's no weapon in hand to coat"
+	if not Enchants.fits(piece, enchant):
+		return "It won't take on the %s" % piece
 	return ""
 
 
 static func coat(f: Fighter, item: Dictionary) -> void:
+	var enchant := String(POTIONS[item.potion].get("enchant", ""))
+	if enchant:
+		var at := coats_at(item)
+		f.coats[at] = enchant
+		Events.say("%s works %s into their %s. Until the place is made safe, it's %s." % [f.display_name, item.name,
+			"armour" if at == "body" else "weapon", Enchants.data(enchant).name], COLOR)
+		return
 	f.oil = {"affinity": "Toxic", "quality": "Low", "poison": BLADE_HITS}
 	Events.say("%s coats their weapon with %s. The next %d hits carry it." % [f.display_name, item.name, BLADE_HITS], COLOR)
 

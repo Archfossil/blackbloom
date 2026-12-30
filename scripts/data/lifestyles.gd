@@ -267,11 +267,14 @@ static func can_brew(data: Dictionary, pack: Backpack) -> bool:
 	return Alchemy.trained(data) and Alchemy.has_kit(pack)
 
 
-## The potions a Term of Alchemy can make for this hero: up to BREW_ABOVE levels past their own.
-static func term_potions(data: Dictionary) -> Array[String]:
+## The potions a Term of Alchemy can make for this hero: up to BREW_ABOVE levels past their own. Brewed oils
+## want the cauldron's base: only at the Alchemist's Lab.
+static func term_potions(data: Dictionary, lab := false) -> Array[String]:
 	var out: Array[String] = []
 	var level := int(data.get("sheet", {}).get("level", data.get("level", 1)))
 	for id: String in Alchemy.POTIONS:
+		if int(Alchemy.POTIONS[id].get("base", 0)) > 0 and not lab:
+			continue
 		if int(Alchemy.POTIONS[id].level) <= level + BREW_ABOVE:
 			out.append(id)
 	return out

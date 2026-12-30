@@ -28,6 +28,7 @@ const LOOK := {
 	"bank": [3.2, 3.6, 3.6, Color("c9c2b4"), Color("26262a")],
 	"market_hall": [3.8, 6.0, 3.8, Color("a8977a"), Color("8a4a3a")],
 	"forge": [3.2, 3.8, 3.0, Color("5a5048"), Color("26262a")],
+	"alchemy_lab": [3.4, 3.4, 3.2, Color("8a8070"), Color("3f5a4a")],
 	"library": [3.4, 4.6, 4.2, Color("d8d0c0"), Color("4f6a8a")],
 	"abbey": [3.6, 5.6, 4.6, Color("d8d0c0"), Color("8a7444")],
 	"atlas_guild": [3.4, 4.4, 4.0, Color("a8977a"), Color("4f8a6a")],
@@ -37,6 +38,7 @@ const DOORS := {
 	"vault": [["estate_vault", "Hold to open the Vault"]],
 	"granary": [["estate_granary", "Hold to see what the Granary has put by"]],
 	"herb_garden": [["estate_herbs", "Hold to see what's grown in the Herb Garden"]],
+	"alchemy_lab": [["estate_lab", "Hold to tend the cauldron"]],
 	"stables": [["wainwright", "Hold to see your own wainwright"], ["wagons", "Hold to look over the yard's wagons"]],
 	"training_yard": [["train", "Hold to train in the yard"]],
 	"library": [["train", "Hold to study and train in the Library"]],
@@ -340,6 +342,8 @@ func _grid_building(at: Vector2i, size: Vector2i, turn: int, look: Array, label:
 		door.position = Vector3(0, 1.05, back + depth / 2.0 + 0.02)
 		door.material = _plain(Color("4a3226"))
 		holder.add_child(door)
+		if id == "alchemy_lab":
+			_lab_dressing(holder, width, depth, height, back)
 	if going_up:  # scaffolding
 		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
 			var pole := CSGBox3D.new()
@@ -351,6 +355,47 @@ func _grid_building(at: Vector2i, size: Vector2i, turn: int, look: Array, label:
 	sign.position = Vector3(0, maxf(height, 2.0) + 1.4, back)
 	holder.add_child(sign)
 	return holder.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0, back + depth / 2.0 + 1.6))
+
+
+## The Alchemist's Lab: a brick chimney at the back, and the cauldron out by the door on its fire, glowing.
+func _lab_dressing(holder: Node3D, width: float, depth: float, height: float, back: float) -> void:
+	var chimney := CSGBox3D.new()
+	chimney.size = Vector3(0.9, 2.0, 0.9)
+	chimney.position = Vector3(width / 2.0 - 1.0, height + 1.0, back - depth / 2.0 + 0.8)
+	chimney.material = _plain(Color("7a4a3a"))
+	holder.add_child(chimney)
+	var front := back + depth / 2.0
+	var pot := CSGCylinder3D.new()
+	pot.radius = 0.55
+	pot.height = 0.7
+	pot.sides = 16
+	pot.position = Vector3(-width / 4.0, 0.55, front + 1.0)
+	pot.material = _plain(Color("2a2a2e"))
+	holder.add_child(pot)
+	var brew := CSGCylinder3D.new()
+	brew.radius = 0.47
+	brew.height = 0.04
+	brew.sides = 16
+	brew.position = pot.position + Vector3(0, 0.34, 0)
+	var glow := _plain(Color("7ad08a"))
+	glow.emission_enabled = true
+	glow.emission = Color("5ab86a")
+	glow.emission_energy_multiplier = 1.5
+	brew.material = glow
+	holder.add_child(brew)
+	for k in 3:  # the legs of the stand, over the fire
+		var leg := CSGBox3D.new()
+		leg.size = Vector3(0.08, 0.5, 0.08)
+		var a := k * TAU / 3.0
+		leg.position = pot.position + Vector3(cos(a) * 0.5, -0.3, sin(a) * 0.5)
+		leg.material = _plain(Color("2a2a2e"))
+		holder.add_child(leg)
+	var light := OmniLight3D.new()
+	light.light_color = Color("8ae09a")
+	light.light_energy = 0.8
+	light.omni_range = 3.0
+	light.position = pot.position + Vector3(0, 0.8, 0)
+	holder.add_child(light)
 
 
 ## A building that's open ground: the Herb Garden's beds in rows with paths between, or the Training

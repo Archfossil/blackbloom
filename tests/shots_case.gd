@@ -36,6 +36,14 @@ func _ready() -> void:
 		room["affinity_made"] = true
 		magic = [Alchemy.batch(), Alchemy.herb_tools(), Alchemy.potion("blade_poison"), Alchemy.potion("resistance", "Cold"),
 			Alchemy.potion("haste"), Alchemy.potion("greater_healing"), twice, room]
+	if "brews" in OS.get_cmdline_user_args():  # batch two: troches, syringes, Potent, oils, tinctures, spoiled and mixed
+		var bad := Alchemy.potion("healing", "", 2)
+		bad["spoiled"] = true
+		var mixed := Alchemy.potion("antidote", "", 3)
+		mixed["mix"] = [{"potion": "antidote"}, {"potion": "minor_healing"}]
+		mixed["name"] = "Antidote + Minor Healing"
+		magic = [Alchemy.potion("healing", "", Alchemy.TROCHE_DOSES, "troche"), Alchemy.potion("minor_healing", "", 3, "syringe"),
+			Alchemy.potion("healing", "", 3, "", true), Alchemy.potion("oil_flaming", "", 1), Alchemy.potion("tincture_thorned", "", 1), bad, mixed]
 	for item in magic:
 		Run.party[0].case.stow(item)
 	for t: Array in [["a bolt of dyed silk", "Luxuries", "Good"], ["a carved skull", "Memento Mori", "High"],

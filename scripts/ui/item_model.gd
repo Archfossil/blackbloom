@@ -37,7 +37,22 @@ static func build(item: Dictionary) -> Node3D:
 			elif item.has("mix"):
 				var mix: Array = item.mix
 				c = _potion_colour(String(mix[0].potion), String(mix[0].get("resists", ""))).lerp(_potion_colour(String(mix[-1].potion), String(mix[-1].get("resists", ""))), 0.5)
-			_flask(root, c, 0.1)
+			match Alchemy.form(item):
+				"troche":  # a flat round tin, its lid the brew's colour
+					_cyl(root, 0.14, 0.14, 0.05, Vector3(0, -0.02, 0), Color("9aa0a6"))
+					_cyl(root, 0.135, 0.135, 0.02, Vector3(0, 0.02, 0), c, 0.4)
+				"syringe":  # thin glass tubes with a plunger, one for each in the stack
+					var n := Alchemy.doses_in(item)
+					for k in n:
+						var x := (k - (n - 1) / 2.0) * 0.07
+						var tube := _cyl(root, 0.022, 0.022, 0.24, Vector3(x, 0, 0), Color(c, 0.9), 0.4)
+						tube.rotation.z = 0.5
+						var needle := _cyl(root, 0.004, 0.004, 0.08, Vector3(x + 0.07, -0.14, 0), Color("c8ccd0"))
+						needle.rotation.z = 0.5
+				_:
+					_flask(root, c, 0.08 if Alchemy.POTIONS.get(String(item.get("potion", "")), {}).get("coat", false) else 0.1)
+					if Alchemy.potent(item):
+						_ring(root, 0.085, 0.012, Vector3(0, 0.0, 0), Color("d8b65a"), true)
 		"material":
 			var colour := _affinity_colour(String(item.get("affinity", "")))
 			for i in 3:

@@ -335,7 +335,7 @@ func put(id: String) -> void:
 			if held.kind == "material" and bits[1] == "main":
 				_oil()
 				return
-			if held.kind == "potion" and bits[1] == "main" and Alchemy.POTIONS[held.potion].get("coat", false):
+			if held.kind == "potion" and bits[1] == Alchemy.coats_at(held):
 				_coat()
 				return
 			if held.kind == "material" and bits[1] == "waist":
@@ -381,21 +381,23 @@ func _oil() -> void:
 	Sfx.play("tick")
 
 
-## A blade poison on the weapon in hand: anyone can, out of a fight.
+## A blade poison or a brewed oil on the weapon in hand, a tincture on the armour worn: anyone can, out of a fight.
 func _coat() -> void:
 	var hero: Fighter = level.heroes[who]
 	if remote:
 		_note = "Coat a weapon on the host's screen for now"
 		return
-	if _case().in_slot("main").is_empty():
+	if _case().in_slot("main").is_empty() and Alchemy.coats_at(held) == "main":
 		_note = "There's no weapon in hand to coat"
 		return
-	var why := Alchemy.can_coat(held)
+	var why := Alchemy.can_coat(held, hero)
 	if why:
 		_note = why
 		return
 	Alchemy.coat(hero, held)
-	_note = "%s: the next %d hits carry it" % [held.name, Alchemy.BLADE_HITS]
+	var enchant := String(Alchemy.POTIONS[held.potion].get("enchant", ""))
+	_note = "%s: %s until the place is made safe" % [held.name, Enchants.data(enchant).name] if enchant else \
+		"%s: the next %d hits carry it" % [held.name, Alchemy.BLADE_HITS]
 	held["doses"] = Alchemy.doses_in(held) - 1  # a dose a coat; the vial stays in hand while there's more
 	if Alchemy.doses_in(held) <= 0:
 		held = {}
@@ -738,8 +740,10 @@ func _chalk_round_rect(r: Rect2, radius: float) -> void:
 	draw_polyline(pts, CHALK, 3.0)
 
 
-## A few words: the item's own name for kit, its type for Treasure.
+## A few words: the item's own name for kit, its type for Treasure, a tin's or a Potent brew's draught.
 func _short(item: Dictionary) -> String:
+	if item.kind == "potion" and (Alchemy.form(item) or Alchemy.potent(item)) and not item.has("mix") and not Alchemy.spoiled(item):
+		return Alchemy.short_name(String(item.potion), String(item.get("resists", "")))
 	return item.type if item.kind == "treasure" else Items.name_of(item)
 
 

@@ -26,6 +26,7 @@ const FOOTPRINT := {
 	"herb_garden": Vector2i(1, 1), "watchtower": Vector2i(1, 1), "vault": Vector2i(1, 1),
 	"granary": Vector2i(2, 1), "stables": Vector2i(2, 1), "training_yard": Vector2i(2, 1),
 	"barracks": Vector2i(2, 2), "bank": Vector2i(2, 2), "market_hall": Vector2i(2, 2), "forge": Vector2i(2, 2), "library": Vector2i(2, 2),
+	"alchemy_lab": Vector2i(2, 1),
 	"abbey": Vector2i(3, 2), "atlas_guild": Vector2i(3, 2),
 }
 

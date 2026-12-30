@@ -124,6 +124,7 @@ var charge_dir := Vector3.ZERO
 var moved_recent := 0.0          ## metres in about the last second: Mounted Raider
 var disease := ""               ## a disease caught (Disease.DATA), carried for the run in the party member
 var oil := {}                    ## a Weapon Oil on the weapon in hand (Alchemy): {affinity, quality}, until the next hit
+var coats := {}                  ## brewed oils and tinctures: {"main" or "body": enchantment id}, until a place is made safe
 var reagent := {}                ## a Reagent at the belt (Alchemy), for the next spell that counts
 var _in_swing := false           ## taking a weapon blow's own damage: no Reagent comes of it
 var _magic := false              ## taking damage from magic (take_magic): past a resistance to ordinary weapons
@@ -457,6 +458,8 @@ func _cast_time() -> float:
 	var medic := _casting == "first_aid" and (feature("field_medic") > 0.0 or Talents.has(self, "field_medic"))  # Field Medic
 	if has_effect("song_casting") and Spells.known(_casting):
 		return 0.05  # the Bladesinger's Extra Attack
+	if _casting == "drink":
+		return Alchemy.next_use(self)  # a vial's two seconds, a troche's one, a syringe's moment
 	return float(Abilities.DATA[_casting].get("cast", 0.3)) * (ClassFeatures.QUICK_WIND if quick else 1.0) * (RoguePaths.MEDIC_CAST if medic else 1.0)
 
 

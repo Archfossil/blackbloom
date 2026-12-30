@@ -31,6 +31,10 @@ func _ready() -> void:
 		await _crafting()
 		get_tree().quit()
 		return
+	if "lab" in OS.get_cmdline_user_args():
+		await _lab()
+		get_tree().quit()
+		return
 	if "estate" in OS.get_cmdline_user_args():
 		await _estate()
 		get_tree().quit()
@@ -205,6 +209,54 @@ func _crafting() -> void:
 	main.show_caravan()
 	await wait(0.3)
 	await shot("%02d_wagon_herbalist" % n)
+
+
+## The Alchemist's Lab: the building, its cauldron, the Lab's brew list and its forms.
+func _lab() -> void:
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[1], 7)
+	await ready_level()
+	Run.add_influence(0, Estate.GRANT_INFLUENCE, "Thornwick")
+	Run.add_holdings(Estate.FOUND_HOLDINGS + 3, "shots")
+	main._found_estate()
+	await wait(0.2)
+	await ready_level()
+	main.resume()
+	Run.estate.tier = 1
+	Run.estate.retainers = 10
+	for id: String in ["alchemy_lab", "herb_garden"]:
+		Run.estate.buildings.append({"id": id, "upgrades": 0})
+	Run.estate["batches"] = 3
+	Run.estate["base"] = 14
+	var who := 3
+	var sheet: CharacterSheet = main._sheet_of(who)
+	if sheet.skill_tier(Alchemy.SKILL) < 1:
+		sheet.advances.append(Alchemy.SKILL)
+	main._set_sheet(who, sheet)
+	var bad := Alchemy.potion("healing", "", 2)
+	bad["spoiled"] = true
+	for item: Dictionary in [Alchemy.kit(), bad, Alchemy.potion("antidote", "", 2), Alchemy.material("Fire", "Good")]:
+		Run.party[who].case.stow(item)
+	main.enter_estate()
+	await ready_level()
+	var n := 1
+	for far: float in [5.0, -9.0]:
+		await face_mark("estate_lab", far)
+		await shot("%02d_lab_%d" % [n, int(far)])
+		n += 1
+	main._lab()
+	await wait(0.3)
+	await shot("%02d_cauldron" % n)
+	n += 1
+	main.resume()
+	main._pick_brew(who)
+	await wait(0.3)
+	await shot("%02d_lab_brews" % n)
+	n += 1
+	main.resume()
+	main._pick_form(who, {"id": "alchemy", "potion": "healing"})
+	await wait(0.3)
+	await shot("%02d_lab_forms" % n)
 
 
 func _holdings() -> void:
@@ -784,6 +836,19 @@ func stand_at(place: String, shift := Vector3.ZERO) -> void:
 		back = Vector3(0, 0, 1)
 	hero.global_position = spot.origin + back * 4.5 + Vector3.UP * 0.05
 	var to := spot.origin - hero.global_position
+	level.player.camera.yaw = atan2(-to.x, -to.z)
+	await wait(1.0)
+
+
+## Stand back from a mark on the Estate (a building's door), looking at it and the building behind.
+func face_mark(what: String, far: float) -> void:
+	var level: EstateLevel = main._level
+	var mark: Node3D = level.marks[what]
+	var hero: Fighter = level.player.fighter
+	var out := mark.global_transform.basis.z.normalized()  # the door side
+	var side := mark.global_transform.basis.x.normalized()
+	hero.global_position = mark.global_position + out * 1.5 + side * far + Vector3.UP * 0.05  # along the dooryard, clear of the hedge
+	var to := mark.global_position - hero.global_position
 	level.player.camera.yaw = atan2(-to.x, -to.z)
 	await wait(1.0)
 

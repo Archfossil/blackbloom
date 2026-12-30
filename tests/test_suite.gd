@@ -61,8 +61,8 @@ const PARTS := {
 	"omen_dice": ["_test_omen_dice"],
 	"ammo": ["_test_ammo", "_test_companion_throws"],
 	"disease": ["_test_disease", "_test_tend"],
-	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp", "_test_reagents", "_test_cultivate_rules", "_test_blade_poison", "_test_herbalist", "_test_doses"],
-	"crafting": ["_test_affinity_slots", "_test_alchemy_term", "_test_hand_enchanting"],
+	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp", "_test_reagents", "_test_cultivate_rules", "_test_blade_poison", "_test_herbalist", "_test_doses", "_test_brew_forms"],
+	"crafting": ["_test_affinity_slots", "_test_alchemy_term", "_test_hand_enchanting", "_test_alchemy_lab"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
 	"magic": ["_test_enchants", "_test_enchant_fight", "_test_enchanter", "_test_item_cards"],
@@ -9932,7 +9932,7 @@ func _test_cultivate_rules() -> void:
 	at_camp.stow(Alchemy.kit())
 	at_camp.stow(Alchemy.material("Air", "Good"))
 	at_camp.stow(Alchemy.material("Fire", "Good"))
-	check(Alchemy.brewable(data, at_camp).is_empty(), "the workshop's potions aren't brewed at a camp's fire")
+	check(Alchemy.brewable(data, at_camp).all(func(b: Array) -> bool: return String(b[0]).begins_with("tincture_")), "the workshop's potions aren't brewed at a camp's fire (a tincture is)")
 	check("haste" in Lifestyles.term_potions({"sheet": {"level": 1}}) and not "greater_healing" in Lifestyles.term_potions({"sheet": {"level": 1}}),
 		"a Term brews up to two levels past the hero's own")
 	var own := Lifestyles.own_brew(data, at_camp)
@@ -10081,13 +10081,144 @@ func _test_doses() -> void:
 	var two := Alchemy.potion("night_eyes", "", 1)
 	two["mix"] = [{"potion": "night_eyes"}, {"potion": "antidote"}]
 	check(Alchemy.combine(hero, Alchemy.potion("haste", "", 1), two).contains("Expert") and Alchemy.spoiled(two), "a third draught needs an Expert: below that it spoils")
-	check(not Alchemy.drinkable(Alchemy.potion("blade_poison")) and Alchemy.combine(hero, Alchemy.potion("blade_poison", "", 1), part) == "A blade poison doesn't mix", "poison doesn't mix")
+	check(not Alchemy.drinkable(Alchemy.potion("blade_poison")) and Alchemy.combine(hero, Alchemy.potion("blade_poison", "", 1), part) == "Blade Poison doesn't mix", "poison doesn't mix")
 	# Single doses find a vial
 	var party := [{"alive": true, "case": hero.pack}]
 	var tops := Alchemy.potion("minor_healing", "", 2)
 	hero.pack.stow(tops)
 	check(Alchemy.add_doses(party, "minor_healing", 2) == 2 and Alchemy.doses_in(tops) == 3, "a single dose tops a vial up, and the rest makes a new one")
 	arena.queue_free()
+
+
+func _test_brew_forms() -> void:
+	section("alchemy: troches, syringes, Potent brews, oils and tinctures")
+	get_tree().paused = false
+	var arena := _arena()
+	var hero := _hero_of(arena, "Paxiu")
+	hero.pack = Backpack.grid(6, 6)
+	await ticks(2)
+	var tin := Alchemy.potion("healing", "", Alchemy.TROCHE_DOSES, "troche")
+	var jab := Alchemy.potion("healing", "", 2, "syringe")
+	var strong := Alchemy.potion("healing", "", 3, "", true)
+	check(tin.name == "Tin of Healing Troches" and jab.name == "Healing Syringe" and strong.name == "Potent Healing Potion", "named by form")
+	check(is_equal_approx(Alchemy.heals(tin), Alchemy.heal_amount("healing") * 0.5) and is_equal_approx(Alchemy.heals(jab), Alchemy.heal_amount("healing"))
+		and is_equal_approx(Alchemy.heals(strong), Alchemy.heal_amount("healing") * 1.5), "troches half strength, syringes full, Potent half again")
+	check(Alchemy.use_seconds(tin) == 1.0 and Alchemy.use_seconds(jab) == 0.3 and Alchemy.use_seconds(strong) == 2.0, "a second for a troche, a moment for a syringe")
+	hero.pack.stow(jab)
+	hero.hp = hero.max_hp * 0.3
+	check(Alchemy.next_use(hero) == 0.3, "the Drink button's time is the syringe's")
+	hero.pack.stow(Alchemy.potion("healing", "", 3))
+	check(Alchemy.form(Alchemy.pick(hero)) == "syringe", "in the same strength, the quicker one is taken first")
+	check(Alchemy.room_of(tin, hero.data) == Alchemy.TROCHE_DOSES and Alchemy.room_of(jab, hero.data) == Alchemy.SYRINGE_STACK, "a tin holds ten, a square three syringes")
+	var one := Alchemy.potion("healing", "", 1, "syringe")
+	check(Alchemy.combine(hero, one, jab).begins_with("Topped up") and Alchemy.doses_in(jab) == 3, "syringes of the same stack")
+	check(Alchemy.combine(hero, Alchemy.potion("antidote", "", 1, "syringe"), Alchemy.potion("healing", "", 1, "syringe")).begins_with("Only"), "not different ones")
+	check(Alchemy.combine(hero, Alchemy.potion("healing", "", 1), tin).begins_with("Only"), "nor a vial into a tin")
+	check(Alchemy.combine(hero, Alchemy.potion("healing", "", 1), Alchemy.potion("healing", "", 1, "", true)).contains("Potent"), "only a Potent brew tops up a Potent one")
+	# Base for the cauldron
+	check(Alchemy.base_of(Alchemy.potion("greater_healing")) == 12 and Alchemy.base_of(Alchemy.potion("minor_healing", "", 2)) == 2, "a vial's doses at their level")
+	var bad := Alchemy.potion("healing", "", 3)
+	bad["spoiled"] = true
+	check(Alchemy.base_of(bad) == 3 and Alchemy.base_of(tin) == Alchemy.TROCHE_DOSES / 2 and Alchemy.base_of(Alchemy.batch()) == 1, "spoiled brews, troches and Batches only dregs")
+	check(Alchemy.base_of(tin) < Alchemy.base_for("healing", "troche"), "a tin poured back gives less than it took")
+	check(Alchemy.base_for("healing", "syringe", true) == 20 and Alchemy.base_for("oil_flaming") == 3 and Alchemy.base_for("tincture_thorned") == 0, "what each form wants")
+	# Oils and tinctures
+	var spatha := Items.gear("Spatha")
+	hero.pack.wear(spatha, "main")
+	var oil := Alchemy.potion("oil_flaming", "", 1)
+	check(Alchemy.coats_at(oil) == "main" and not Alchemy.drinkable(oil) and Alchemy.can_coat(oil, hero) == "", "a brewed oil goes on the weapon in hand")
+	check(Alchemy.can_coat(Alchemy.potion("oil_thundering", "", 1), hero).begins_with("It won't take"), "if it's the kind of weapon that takes it")
+	Alchemy.coat(hero, oil)
+	check(Enchants.has(hero, "flaming") and Enchants.weapon_glow(hero) == Enchants.GLOW.flaming, "and it's Flaming, glow and all")
+	var tincture := Alchemy.potion("tincture_thorned", "", 1)
+	check(Alchemy.coats_at(tincture) == "body" and Alchemy.can_coat(tincture, hero).begins_with("There's no armour"), "a tincture wants armour on")
+	hero.pack.wear(Items.gear("Splint"), "body")
+	check(Alchemy.can_coat(tincture, hero) == "", "heavy armour takes Thorned")
+	Alchemy.coat(hero, tincture)
+	check(Enchants.has(hero, "thorned"), "and it's Thorned")
+	Enchants.secured([hero])
+	check(not Enchants.has(hero, "flaming") and not Enchants.has(hero, "thorned"), "until the place is made safe")
+	check(not "oil_flaming" in Lifestyles.term_potions({"sheet": {"level": 3}}) and "oil_flaming" in Lifestyles.term_potions({"sheet": {"level": 3}}, true),
+		"brewed oils only at the Lab")
+	arena.queue_free()
+
+
+func _test_alchemy_lab() -> void:
+	section("the Alchemist's Lab: the cauldron, base, and brewing forms")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[1], 41, true)
+	while main._level == null or not main._level.ready_to_play:
+		await ticks(1)
+	Run.add_influence(0, Estate.GRANT_INFLUENCE, "Thornwick")
+	Run.add_holdings(Estate.FOUND_HOLDINGS + 2, "test")
+	check(Run.found_estate(9), "an Estate")
+	Run.estate.buildings.append({"id": "alchemy_lab", "upgrades": 0})
+	check(Estate.has(Run.estate, "alchemy_lab") and "alchemy" in Estate.home_life(Run.estate), "the Lab: Alchemy at home")
+	main.enter_estate()
+	while not (main._level is EstateLevel) or not main._level.ready_to_play:
+		await ticks(1)
+	check(main._lab_here(), "at the Lab")
+	var who := 3
+	var sheet: CharacterSheet = main._sheet_of(who)
+	if sheet.skill_tier(Alchemy.SKILL) < 1:
+		sheet.advances.append(Alchemy.SKILL)
+	main._set_sheet(who, sheet)
+	var pack: Backpack = Run.party[who].case
+	for item in pack.items().filter(func(i: Dictionary) -> bool: return i.get("kind", "") == "potion"):
+		pack.remove(item)
+	var bad := Alchemy.potion("minor_healing", "", 3)
+	bad["spoiled"] = true
+	pack.stow(bad)
+	pack.stow(Alchemy.potion("greater_healing"))
+	Run.estate["batches"] = 2
+	Run.estate["base"] = 0
+	main._lab()
+	await ticks(1)
+	var buttons: Array = main._pause_menu.buttons
+	check(buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Pour in every spoiled brew (1, +3)")), "the spoiled brews all at once")
+	check(buttons.any(func(b: Array) -> bool: return str(b[0]).contains("Greater Healing Potion (+12)")), "a vial, at its doses' levels")
+	check(buttons.any(func(b: Array) -> bool: return str(b[0]).contains("Batches (2, +2)")), "and the Herb Garden's Batches")
+	for label in ["Pour in every spoiled", "Greater Healing", "Batches"]:
+		for b: Array in main._pause_menu.buttons:
+			if str(b[0]).contains(label):
+				(b[1] as Callable).call()
+				break
+		await ticks(1)
+	check(int(Run.estate.base) == 17 and not pack.holds(bad) and int(Run.estate.batches) == 0, "poured: 17 base")
+	main.resume()
+	main._pick_brew(who)
+	await ticks(1)
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).contains("Flaming Oil") and str(b[0]).contains("only the Lab")), "brewed oils on the Lab's list")
+	main.resume()
+	main._pick_form(who, {"id": "alchemy", "potion": "minor_healing"})
+	await ticks(1)
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).contains("Tins of Minor Healing Troches (10 base each)")), "a vial, troches or syringes, plain or Potent")
+	main.resume()
+	Run.coins = 1000
+	var choice := {"id": "alchemy", "potion": "minor_healing", "form": "troche"}
+	var tins: Array = []
+	for n in 8:
+		var line: String = await main._alchemy_term(who, choice)
+		tins = pack.items().filter(func(i: Dictionary) -> bool: return Alchemy.form(i) == "troche") \
+			+ Run.wagon.filter(func(i: Dictionary) -> bool: return Alchemy.form(i) == "troche")
+		if not tins.is_empty():
+			check(line.contains("base left"), "the line says what's left in the cauldron")
+			break
+	check(tins.size() == 1 and Alchemy.doses_in(tins[0]) >= Alchemy.TROCHE_DOSES and int(Run.estate.base) == 7, "a tin of troches, ten base from the cauldron")
+	Run.party[who].erase("brewing")
+	var dry := ""
+	for n in 8:
+		dry = await main._alchemy_term(who, {"id": "alchemy", "potion": "minor_healing", "form": "syringe"})
+		if dry.contains("base"):
+			break
+	check(dry.contains("hasn't the 15 base"), "too little base: nothing made")
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	main.free()
 
 
 func _test_affinity_slots() -> void:

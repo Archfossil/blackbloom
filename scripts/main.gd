@@ -5274,6 +5274,8 @@ func _on_town_place(what: String, _hero: Fighter) -> void:
 			_granary()
 		"estate_herbs":
 			_herbs()
+		"estate_lab":
+			_lab()
 		"den":
 			_den()
 		"steward":
@@ -6634,7 +6636,9 @@ func _granary() -> void:
 func _herbs(note := "") -> void:
 	var grown := int(Run.estate.get("herbs", 0))
 	var batches := int(Run.estate.get("batches", 0))
-	var lines: Array[String] = [note] if note else []
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
 	if grown <= 0 and batches <= 0:
 		lines.append("Nothing's ready yet: the garden gives one a Term.")
 		_tell("The Herb Garden", lines)
@@ -6665,6 +6669,57 @@ func _herbs(note := "") -> void:
 		["Take a dose of Minor Healing", take.bind(Alchemy.potion("minor_healing", "", 1), "A dose of Minor Healing")],
 		["Take a Good Flora", take.bind(Items.treasure(["a bundle of garden herbs", "Flora", "Good"]), "A bundle of herbs")]] + extra + [
 		["Leave", func() -> void: pass]])
+
+
+## The Alchemist's Lab: pour brews nobody wants into the cauldron for base. A vial's doses give their
+## draughts' levels; spoiled brews, troches, syringes and Batches only dregs.
+func _lab(note := "") -> void:
+	var base := int(Run.estate.get("base", 0))
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	lines.append("The cauldron holds %d base. Troches want %d, syringes %d, brewed oils %d, and any brew %d more to be Potent: choose them with a Term of Alchemy here." % [
+		base, Alchemy.BASE.troche, Alchemy.BASE.syringe, Alchemy.BASE.oil, Alchemy.BASE_POTENT])
+	var entries: Array = []
+	var dregs: Array = []  # [pack, item]: the spoiled ones, all at once
+	for member: Dictionary in Run.party:
+		if not member.get("alive", true) or member.get("case") == null:
+			continue
+		var pack: Backpack = member.case
+		for item: Dictionary in pack.items():
+			if not item.get("kind", "") in ["potion", "batch"]:
+				continue
+			if Alchemy.spoiled(item):
+				dregs.append([pack, item])
+				continue
+			var gives := Alchemy.base_of(item)
+			entries.append(["Pour in %s's %s (+%d)" % [member.data.name, item.name, gives], func() -> void:
+				pack.remove(item)
+				Run.estate.base = int(Run.estate.get("base", 0)) + gives
+				Sfx.play("tick")
+				_lab.call_deferred("In goes the %s: +%d base." % [item.name, gives]),
+				"[color=#d8b65a]%s[/color]\n%d dose%s, +%d base." % [item.name, Alchemy.doses_in(item), "" if Alchemy.doses_in(item) == 1 else "s", gives]])
+	if not dregs.is_empty():
+		var all := 0
+		for d: Array in dregs:
+			all += Alchemy.base_of(d[1])
+		entries.push_front(["Pour in every spoiled brew (%d, +%d)" % [dregs.size(), all], func() -> void:
+			for d: Array in dregs:
+				(d[0] as Backpack).remove(d[1])
+			Run.estate.base = int(Run.estate.get("base", 0)) + all
+			Sfx.play("tick")
+			_lab.call_deferred("The spoiled brews go in: +%d base." % all)])
+	var batches := int(Run.estate.get("batches", 0))
+	if batches > 0:
+		entries.append(["Tip in the Herb Garden's Batches (%d, +%d)" % [batches, batches * Alchemy.BASE_DREGS], func() -> void:
+			Run.estate.batches = 0
+			Run.estate.base = int(Run.estate.get("base", 0)) + batches * Alchemy.BASE_DREGS
+			Sfx.play("tick")
+			_lab.call_deferred("The dried herbs go in: +%d base." % (batches * Alchemy.BASE_DREGS))])
+	if entries.is_empty():
+		lines.append("Nobody's carrying anything to pour in.")
+	entries.append(["Leave", func() -> void: pass])
+	_ask("The Alchemist's Lab", lines, entries)
 
 
 ## What a hero can put in hand with a Term of Estate Management: [label, choice, tooltip].
@@ -7952,8 +8007,11 @@ func _pick_brew(i: int) -> void:
 	var lines: Array[String] = ["Each Term adds %s result x %d coin of progress; every potion's price of it makes one, %d at most. Each takes a material (or a Batch) from %s's pack, the poorest that will do, or half its price in coin. Under %d, nothing, and a quarter of the price wasted. At %d, a dose more." % [
 		Alchemy.SKILL, Lifestyles.CRAFT_PER, Lifestyles.BREW_MOST, data.name, Lifestyles.CRAFT_FAILS, Lifestyles.BREW_EXTRA],
 		"A workshop makes potions a camp's fire can't, and some %d levels past %s's own." % [Lifestyles.BREW_ABOVE, data.name]]
+	var lab := _lab_here()
+	if lab:
+		lines.append("At the Alchemist's Lab: the cauldron holds %d base, for troches, syringes, brewed oils and Potent brews." % int(Run.estate.get("base", 0)))
 	var entries: Array = []
-	for id in Lifestyles.term_potions(data):
+	for id in Lifestyles.term_potions(data, lab):
 		var r: Dictionary = Alchemy.POTIONS[id]
 		var kinds: Array = [""]
 		if id == "resistance":
@@ -7965,7 +8023,10 @@ func _pick_brew(i: int) -> void:
 			var stuff := Alchemy.brew_from(id, pack.items(), type)
 			entries.append(["%s (level %d, worth %d; %s)%s" % [_brew_title(choice), int(r.level), int(r.price),
 				"from the %s" % stuff.name if not stuff.is_empty() else "%d coin of materials each" % (int(r.price) / 2),
-				"  (only a workshop)" if r.get("term", false) else ""], func() -> void:
+				"  (only the Lab)" if r.has("base") else "  (only a workshop)" if r.get("term", false) else ""], func() -> void:
+					if lab and Alchemy.drinkable(Alchemy.potion(id)):
+						_pick_form.call_deferred(i, choice)
+						return
 					_life[i] = choice
 					_terms.call_deferred(), "[color=#d8b65a]%s[/color]\n%s" % [_brew_title(choice), r.text]])
 	entries.append(["Back", _pick_life.bind(i)])
@@ -7973,9 +8034,44 @@ func _pick_brew(i: int) -> void:
 
 
 func _brew_title(choice: Dictionary) -> String:
+	var form := String(choice.get("form", ""))
+	var potent := "Potent " if choice.get("potent", false) else ""
+	if form:
+		return potent + Alchemy.named(String(choice.potion), String(choice.get("resists", "")), form).replace("Tin of ", "Tins of ") + ("s" if form == "syringe" else "")
 	if choice.potion == "resistance":
-		return "Draughts of %s Resistance" % String(choice.get("resists", "Heat"))
-	return "%ss" % Alchemy.POTIONS[choice.potion].name if not String(Alchemy.POTIONS[choice.potion].name).ends_with("s") else String(Alchemy.POTIONS[choice.potion].name)
+		return "%sDraughts of %s Resistance" % [potent, String(choice.get("resists", "Heat"))]
+	return potent + ("%ss" % Alchemy.POTIONS[choice.potion].name if not String(Alchemy.POTIONS[choice.potion].name).ends_with("s") else String(Alchemy.POTIONS[choice.potion].name))
+
+
+## At the Alchemist's Lab, with the Estate's cauldron.
+func _lab_here() -> bool:
+	return _at_home() and Estate.has(Run.estate, "alchemy_lab")
+
+
+## At the Lab: brew it as a vial, a tin of troches or syringes, plain or Potent. Base comes out of the
+## cauldron as each is made.
+func _pick_form(i: int, choice: Dictionary) -> void:
+	var base := int(Run.estate.get("base", 0))
+	var id := String(choice.potion)
+	var lines: Array[String] = ["The cauldron holds %d base. Each brew takes its form's base as it's made: troches %d, syringes %d, and %d more for a Potent one (half again as strong, or as long)." % [
+		base, Alchemy.BASE.troche, Alchemy.BASE.syringe, Alchemy.BASE_POTENT],
+		"A tin holds %d troches at half strength, and each extra dose a skilled hand gets is two troches. Syringes are a dose each, %d to a square, and take a moment to use." % [Alchemy.TROCHE_DOSES, Alchemy.SYRINGE_STACK]]
+	var entries: Array = []
+	for form: String in ["", "troche", "syringe"]:
+		for potent: bool in [false, true]:
+			var made := choice.duplicate()
+			if form:
+				made["form"] = form
+			if potent:
+				made["potent"] = true
+			var need := Alchemy.base_for(id, form, potent)
+			entries.append(["%s%s" % [_brew_title(made), " (%d base each)" % need if need > 0 else ""], func() -> void:
+				_life[i] = made
+				_terms.call_deferred(),
+				"[color=#d8b65a]%s[/color]\n%s%s" % [_brew_title(made), Alchemy.POTIONS[id].text,
+					"\nThe cauldron has only %d: there won't be enough for one." % base if need > base else ""]])
+	entries.append(["Back", _pick_brew.bind(i)])
+	_ask("%s at the cauldron" % Run.party[i].data.name, lines, entries)
 
 
 ## A Term of Alchemy: progress, then a potion for each price's worth, each from a material or coin.
@@ -7984,9 +8080,12 @@ func _alchemy_term(i: int, choice: Dictionary) -> String:
 	var name: String = member.data.name
 	var id := String(choice.potion)
 	var resists := String(choice.get("resists", ""))
+	var form := String(choice.get("form", ""))
+	var potent := bool(choice.get("potent", false))
 	var r: Dictionary = Alchemy.POTIONS[id]
 	var price := int(r.price)
 	var pack: Backpack = member.case
+	var need := Alchemy.base_for(id, form, potent)
 	var brewing: Dictionary = (member.get("brewing", {}) as Dictionary).duplicate()
 	if String(brewing.get("potion", "")) != id or String(brewing.get("resists", "")) != resists:
 		brewing = {"potion": id, "resists": resists, "progress": 0}
@@ -8001,7 +8100,11 @@ func _alchemy_term(i: int, choice: Dictionary) -> String:
 	var short := false
 	var spent := 0
 	var wagon := false
+	var dry := false
 	while int(brewing.progress) >= price and made.size() < Lifestyles.BREW_MOST:
+		if need > 0 and (not _lab_here() or int(Run.estate.get("base", 0)) < need):
+			dry = true  # the cauldron's run dry (or it's not to hand)
+			break
 		var stuff := Alchemy.brew_from(id, pack.items(), resists)
 		if stuff.is_empty():
 			if Run.coins < price / 2:
@@ -8011,20 +8114,36 @@ func _alchemy_term(i: int, choice: Dictionary) -> String:
 			spent += price / 2
 		else:
 			pack.remove(stuff)
+		if need > 0:
+			Run.estate.base = int(Run.estate.get("base", 0)) - need
 		var doses := Alchemy.doses(member.data) + (1 if made.is_empty() and int(roll[1]) >= Lifestyles.BREW_EXTRA else 0)
-		var potion := Alchemy.made_from(id, stuff, doses) if not stuff.is_empty() else Alchemy.potion(id, resists, doses)
-		if not Run.give(potion, i):
-			Run.wagon.append(potion)
-			wagon = true
-		made.append(String(potion.name))
+		var batch: Array[Dictionary] = []
+		match form:
+			"troche":  # a tin of ten; each extra dose the hand gets is two troches
+				batch.append(Alchemy.made_from(id, stuff, Alchemy.TROCHE_DOSES + 2 * (doses - Alchemy.dose_cap(member.data)), form, potent) if not stuff.is_empty() \
+					else Alchemy.potion(id, resists, Alchemy.TROCHE_DOSES + 2 * (doses - Alchemy.dose_cap(member.data)), form, potent))
+			"syringe":  # a dose each, stacked three to a square
+				while doses > 0:
+					var n := mini(doses, Alchemy.SYRINGE_STACK)
+					batch.append(Alchemy.made_from(id, stuff, n, form, potent) if not stuff.is_empty() else Alchemy.potion(id, resists, n, form, potent))
+					doses -= n
+			_:
+				batch.append(Alchemy.made_from(id, stuff, doses, "", potent) if not stuff.is_empty() else Alchemy.potion(id, resists, doses, "", potent))
+		for potion in batch:
+			if not Run.give(potion, i):
+				Run.wagon.append(potion)
+				wagon = true
+		made.append(String(batch[0].name))
 		brewing.progress = int(brewing.progress) - price
 	member["brewing"] = brewing
 	var line := "%s works the stills (%d)" % [name, roll[1]]
 	if made.is_empty():
-		line += ": %d of %d toward %s." % [int(brewing.progress), price, _brew_title(choice)] if not short else \
+		line += ": %d of %d toward %s." % [int(brewing.progress), price, _brew_title(choice)] if not short and not dry else \
+			": enough work for one, but the cauldron hasn't the %d base it wants." % need if dry else \
 			": enough work for one, but no material in the pack and no coin for it."
 		return line
-	line += ": %s of %s" % ["a vial" if made.size() == 1 else "%d vials" % made.size(), made[0]]
+	var unit: String = {"": "a vial", "troche": "a tin", "syringe": "a stack"}[form] if made.size() == 1 else "%d %s" % [made.size(), {"": "vials", "troche": "tins", "syringe": "stacks"}[form]]
+	line += ": %s of %s" % [unit, made[0]]
 	if spent > 0:
 		line += " (%d coin of materials)" % spent
 	line += "."
@@ -8032,6 +8151,10 @@ func _alchemy_term(i: int, choice: Dictionary) -> String:
 		line += " Some wouldn't fit in the pack: they're in the wagon."
 	if short:
 		line += " There was work for more, but nothing left to make it from."
+	if dry:
+		line += " There was work for more, but the cauldron's run dry."
+	if need > 0:
+		line += " The cauldron has %d base left." % int(Run.estate.get("base", 0))
 	if int(brewing.progress) > 0:
 		line += " %d of %d toward the next." % [int(brewing.progress), price]
 	return line

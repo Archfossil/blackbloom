@@ -1337,6 +1337,13 @@ Nobody buys brews: potions, troches, syringes, oils and tinctures have no sell o
 17. **New loot:** base enhancers (alchemical salts, 10 to 25 base) and Rune Scrolls (runes, or an enchantment for the Codex), about as often as ritual scrolls. Neither sells.
 18. **Order:** doses and pouring; the Lab, base, troches, syringes, oils and tinctures; the Codex, runes and loot; then the Elixirs once reviewed.
 
+As built so far:
+- **Brewed oils:** Flaming, Frostbitten, Storm-Struck, Thundering, Wounding, Venomous, Sunlit and Spirit-Cutting, level 3.
+- **Tinctures:** Featherlight, Warded, Shadow-Woven, Thorned and Mending.
+- **Left out:** enchantments that only change a weapon's numbers (Balanced, Guarding, Quick, Returning, Far-Flying), Vampiric (Elite), Resistant (the Draught of Resistance does it), and Bulwark (Elite).
+- **Where they're made:** tinctures need no base, so a camp's fire makes them too. Blade Poison is laid on like an oil, but keeps its old recipe without base, so an Assassin can still brew it on the road.
+- **Base from troches:** a troche poured back gives half a dose's dregs, so a tin never pays back the base it took.
+
 ## Not in yet
 
 - Elite sections that need a monster not in the game yet.

@@ -97,6 +97,13 @@ static func card(item: Dictionary, proficiency := {}, hero: Fighter = null) -> D
 					parts.append("%s at %s strength" % [Alchemy.short_name(String(e[0]), String(e[1])), "half" if is_equal_approx(float(e[2]), 0.5) else "a third"])
 				out.text = "Each dose gives every draught in it: %s." % ", ".join(parts)
 				out.uses.append("Drink it with the Drink button")
+			elif p.has("enchant"):
+				var worn := bool(p.get("worn", false))
+				out.grade = ["TINCTURE" if worn else "BREWED OIL", QUALITY_COLOUR.get(String(p.get("quality", "Good")), FAINT)]
+				out.kind = "Alchemy · %s" % ("Tincture" if worn else "Oil")
+				var does := String(Enchants.data(String(p.enchant)).text)
+				out.text = "%s: %s." % [String(p.text).trim_suffix("."), does.left(1).to_lower() + does.substr(1)]
+				out.uses.append("On the Body: brush the armour worn (anyone)" if worn else "On the Main hand: oil the weapon (anyone)")
 			elif p.get("coat", false):
 				out.grade = ["BLADE POISON", QUALITY_COLOUR.get(String(p.get("quality", "Low")), FAINT)]
 				out.uses.append("On the Main hand: coat the weapon (anyone)")
@@ -105,8 +112,22 @@ static func card(item: Dictionary, proficiency := {}, hero: Fighter = null) -> D
 				out.uses.append("Drink it with the Drink button")
 			else:
 				out.uses.append("Drink it with the Drink button" + (", or pour it into a fallen friend" if p.has("heal") else ""))
+			if not Alchemy.spoiled(item) and Alchemy.form(item) == "troche":
+				out.grade = ["TROCHES", out.grade[1]]
+				out.kind = "Alchemy · Troches"
+				out.stats[0] = [str(Alchemy.doses_in(item)), "IN THE TIN"]
+				out.text = "%s Each troche gives it at half strength, and takes a second." % String(p.text)
+			elif not Alchemy.spoiled(item) and Alchemy.form(item) == "syringe":
+				out.grade = ["SYRINGE", out.grade[1]]
+				out.kind = "Alchemy · Syringe"
+				out.stats[0] = [str(Alchemy.doses_in(item)), "SYRINGES"]
+				out.text = "%s A dose each, taken in a moment: up to %d stack in a square." % [String(p.text), Alchemy.SYRINGE_STACK]
+			if Alchemy.potent(item) and not Alchemy.spoiled(item):
+				out.tags.append("Potent: half again as strong, or as long")
 			if not Alchemy.spoiled(item) and Alchemy.drinkable(item):
-				out.uses.append("Hold it over another vial to pour them together (Alchemy)")
+				out.uses.append("Hold it over another vial to pour them together (Alchemy)" if Alchemy.form(item).is_empty() else
+					"Hold it over more of the same to put them together")
+			out.uses.append("Pour it into the Alchemist's Lab's cauldron for %d base" % Alchemy.base_of(item))
 			out.uses.append("No stall buys it")
 		"kit":
 			out.grade = ["TOOLS", FAINT]
