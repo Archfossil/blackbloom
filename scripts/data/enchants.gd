@@ -2,7 +2,8 @@ class_name Enchants
 ## Magic items: enchantments laid into gear, the Worn Items anyone can wear, and Item Powers.
 ##
 ## An enchanted item is the plain one's gear dict with "enchant" added (and "resist" for Resistant), so
-## everything that looks a piece up by name still finds it. It's tiered like the piece: the hero needs
+## everything that looks a piece up by name still finds it. An Affinity-made piece ("affinity_made", crafted
+## round a High or Amazing material) takes a second, "enchant2". It's tiered like the piece: the hero needs
 ## the piece's tier and the enchantment's tier in that catalogue, or it works as the plain piece. A
 ## worn item is {kind: "gear", name, worn: true}: it needs only the hero's level.
 ##
@@ -181,6 +182,64 @@ static func of(item: Dictionary) -> String:
 	return String(item.get("enchant", ""))
 
 
+static func second(item: Dictionary) -> String:
+	return String(item.get("enchant2", ""))
+
+
+## Every enchantment in it: one, or two in an Affinity-made piece.
+static func ids(item: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for id in [of(item), second(item)]:
+		if id:
+			out.append(id)
+	return out
+
+
+static func affinity_made(item: Dictionary) -> bool:
+	return bool(item.get("affinity_made", false))
+
+
+## Has it room for another enchantment?
+static func room(item: Dictionary) -> bool:
+	if item.get("kind", "") != "gear" or is_worn_item(String(item.get("name", ""))):
+		return false
+	return of(item).is_empty() or affinity_made(item) and second(item).is_empty()
+
+
+## What this piece can still take, up to a tier: not what's in it already, and only one Resistant.
+static func can_take(item: Dictionary, up_to := 3) -> Array[String]:
+	var out: Array[String] = []
+	if not room(item):
+		return out
+	for id in fitting(String(item.name), up_to):
+		if id != of(item):
+			out.append(id)
+	return out
+
+
+## Lay an enchantment in the first free slot.
+static func lay(item: Dictionary, id: String, resist := "") -> void:
+	if of(item).is_empty():
+		item["enchant"] = id
+	else:
+		item["enchant2"] = id
+	if id == "resistant":
+		item["resist"] = resist if resist else "Heat"
+
+
+## Take the first enchantment out (the second moves up): [id, resist].
+static func take(item: Dictionary) -> Array:
+	var id := of(item)
+	var resist := String(item.get("resist", "")) if id == "resistant" else ""
+	item.erase("enchant")
+	if id == "resistant":
+		item.erase("resist")
+	if second(item):
+		item["enchant"] = second(item)
+		item.erase("enchant2")
+	return [id, resist]
+
+
 static func is_worn_item(name: String) -> bool:
 	return WORN.has(name)
 
@@ -201,21 +260,23 @@ static func title(item: Dictionary) -> String:
 	var id := of(item)
 	if id.is_empty():
 		return Materials.title(item)
+	if second(item):
+		return "%s %s %s" % [data(id).name, data(second(item)).name, Materials.title(item)]
 	return "%s %s" % [data(id).name, Materials.title(item)]
 
 
 ## What an enchantment does, in a line.
 static func text(item: Dictionary) -> String:
-	var id := of(item)
-	if id == "resistant":
-		return ARMOUR.resistant.text % String(item.get("resist", "Heat"))
-	return String(data(id).get("text", ""))
+	var parts: Array[String] = []
+	for id in ids(item):
+		parts.append(ARMOUR.resistant.text % String(item.get("resist", "Heat")) if id == "resistant" else String(data(id).get("text", "")))
+	return ". ".join(parts) if parts else String(data(of(item)).get("text", ""))
 
 
 static func price(item: Dictionary) -> int:
 	if WORN.has(String(item.get("name", ""))):
 		return int(WORN[item.name].price)
-	return Materials.price(item) + int(data(of(item)).get("price", 0))
+	return Materials.price(item) + int(data(of(item)).get("price", 0)) + int(data(second(item)).get("price", 0))
 
 
 static func focus_type(name: String) -> String:
@@ -263,8 +324,9 @@ static func fitting(name: String, up_to := 3) -> Array[String]:
 
 
 ## Does this hero get the enchantment? The piece's catalogue, at the enchantment's tier and the piece's.
-static func works_for(item: Dictionary, proficiency: Dictionary) -> bool:
-	var id := of(item)
+static func works_for(item: Dictionary, proficiency: Dictionary, id := "") -> bool:
+	if id.is_empty():
+		id = of(item)
 	if id.is_empty():
 		return false
 	var e := Catalog.entry(String(item.name), String(proficiency.get("job", "")))
@@ -296,20 +358,22 @@ static func working(pieces: Array, proficiency: Dictionary, level: int, main: St
 				taken[kind] = int(taken.get(kind, 0)) + 1
 				worn_items.append(name)
 			continue
-		var id := of(item)
-		if id.is_empty() or not works_for(item, proficiency):
-			continue
-		if WEAPON.has(id):
-			if slot == "main" and name == main or slot == "off" and Catalog.is_shield(Catalog.entry(name)):
+		var focused := false
+		for id in ids(item):
+			if not works_for(item, proficiency, id):
+				continue
+			if WEAPON.has(id):
+				if slot == "main" and name == main or slot == "off" and Catalog.is_shield(Catalog.entry(name)):
+					enchants[id] = slot
+			elif ARMOUR.has(id):
+				if slot == "body":
+					enchants[id] = slot
+					if id == "resistant":
+						resist.append(String(item.get("resist", "Heat")))
+			elif FOCUS.has(id) and (focus.is_empty() or focused):
+				focus = id  # one focus at a time: the first worn, else carried (both of an Affinity-made one)
+				focused = true
 				enchants[id] = slot
-		elif ARMOUR.has(id):
-			if slot == "body":
-				enchants[id] = slot
-				if id == "resistant":
-					resist.append(String(item.get("resist", "Heat")))
-		elif FOCUS.has(id) and focus.is_empty():
-			focus = id  # one focus at a time: the first worn, else carried
-			enchants[id] = slot
 	return {"enchants": enchants, "resist": resist, "worn_items": worn_items}
 
 
@@ -646,12 +710,13 @@ static func hoard_find(rng: RandomNumberGenerator, jobs: Array, die: int, level:
 static func aether(item: Dictionary) -> int:
 	if WORN.has(String(item.get("name", ""))):
 		return floori(int(WORN[item.name].price) * DISENCHANT_SHARE)
-	return floori(int(data(of(item)).get("price", 0)) * DISENCHANT_SHARE)
+	return floori((int(data(of(item)).get("price", 0)) + int(data(second(item)).get("price", 0))) * DISENCHANT_SHARE)
 
 
 ## A plain piece, the magic taken out.
 static func plain(item: Dictionary) -> Dictionary:
 	var out := item.duplicate()
 	out.erase("enchant")
+	out.erase("enchant2")
 	out.erase("resist")
 	return out

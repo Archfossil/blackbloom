@@ -84,14 +84,32 @@ static func card(item: Dictionary, proficiency := {}, hero: Fighter = null) -> D
 			var p: Dictionary = Alchemy.POTIONS[item.potion]
 			out.grade = ["POTION", QUALITY_COLOUR.get(String(p.get("quality", "Low")), FAINT)]
 			out.kind = "Alchemy · Potion"
-			out.stats = [[str(int(p.get("price", 0))), "WORTH"], [str(int(p.get("level", 1))), "LEVEL"]]
+			out.stats = [[str(int(p.get("level", 1))), "LEVEL"]]
 			out.text = String(p.text)
-			out.uses.append("Drink it with the Drink button" + (", or pour it into a fallen friend" if p.has("heal") else ""))
+			if p.get("coat", false):
+				out.grade = ["BLADE POISON", QUALITY_COLOUR.get(String(p.get("quality", "Low")), FAINT)]
+				out.uses.append("On the Main hand: coat the weapon (anyone)")
+			elif item.potion == "resistance":
+				out.text = "Resist %s damage for ten minutes." % String(item.get("resists", "Heat"))
+				out.uses.append("Drink it with the Drink button")
+			else:
+				out.uses.append("Drink it with the Drink button" + (", or pour it into a fallen friend" if p.has("heal") else ""))
+			out.uses.append("No stall buys it")
 		"kit":
 			out.grade = ["TOOLS", FAINT]
-			out.kind = "Alchemy · Kit"
-			out.text = "Alchemist's tools: brew potions at a road camp, and oil a weapon."
-			out.tags.append("Trained in Alchemy")
+			if item.name == Alchemy.HERB_TOOLS:
+				out.kind = "Alchemy · Herbalist's Tools"
+				out.text = "Trowel, shears and seed pouches: tend a bed of herbs at camp for a Batch, and hold the wagon's Herbalist post."
+			else:
+				out.kind = "Alchemy · Kit"
+				out.text = "Alchemist's tools: brew potions at a road camp, and oil a weapon."
+				out.tags.append("Trained in Alchemy")
+		"batch":
+			out.grade = ["CULTIVATED", QUALITY_COLOUR.get(Alchemy.BATCH_WORTH, FAINT)]
+			out.kind = "Alchemy · Batch"
+			out.text = "Herbs grown and dried with care. A potion's recipe takes it in place of any material up to Good, whatever its affinity."
+			out.uses.append("Brewing, in place of a material (not oils or blade poison)")
+			out.uses.append("No stall buys it")
 	return out
 
 
@@ -110,7 +128,9 @@ static func _gear(item: Dictionary, proficiency: Dictionary, out: Dictionary) ->
 		out.text = String(w.text) + "."
 		out.tags.append("Magical")
 	elif enchant:
-		var tier := int(Enchants.data(enchant).tier)
+		var tier := 0
+		for id in Enchants.ids(item):
+			tier = maxi(tier, int(Enchants.data(id).tier))
 		out.grade = ["%s ENCHANTMENT" % ["", "SIMPLE", "ADVANCED", "ELITE"][tier], TIER_COLOUR[tier]]
 		out.text = Enchants.text(item)
 		out.tags.append("Magical")
@@ -121,6 +141,10 @@ static func _gear(item: Dictionary, proficiency: Dictionary, out: Dictionary) ->
 		out.grade = [String(e.tier).to_upper(), FAINT]
 	else:
 		out.grade = ["GEAR", FAINT]
+	if Enchants.affinity_made(item):
+		out.tags.append("Affinity-made")
+		if Enchants.room(item):
+			out.uses.append("Room for %s enchantment" % ("an" if enchant.is_empty() else "a second"))
 	# What it is, and its numbers.
 	if Catalog.is_weapon(e):
 		var ranged := Catalog.qualities(e).any(func(x: String) -> bool: return x.begins_with("Ranged"))

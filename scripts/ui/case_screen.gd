@@ -333,6 +333,9 @@ func put(id: String) -> void:
 			if held.kind == "material" and bits[1] == "main":
 				_oil()
 				return
+			if held.kind == "potion" and bits[1] == "main" and Alchemy.POTIONS[held.potion].get("coat", false):
+				_coat()
+				return
 			if held.kind == "material" and bits[1] == "waist":
 				_ready_reagent()
 				return
@@ -372,6 +375,25 @@ func _oil() -> void:
 		return
 	Alchemy.oil(hero, held)
 	_note = "%s: the next hit carries it" % held.name
+	held = {}
+	Sfx.play("tick")
+
+
+## A blade poison on the weapon in hand: anyone can, out of a fight.
+func _coat() -> void:
+	var hero: Fighter = level.heroes[who]
+	if remote:
+		_note = "Coat a weapon on the host's screen for now"
+		return
+	if _case().in_slot("main").is_empty():
+		_note = "There's no weapon in hand to coat"
+		return
+	var why := Alchemy.can_coat(held)
+	if why:
+		_note = why
+		return
+	Alchemy.coat(hero, held)
+	_note = "%s: the next %d hits carry it" % [held.name, Alchemy.BLADE_HITS]
 	held = {}
 	Sfx.play("tick")
 

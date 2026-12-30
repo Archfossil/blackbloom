@@ -28,6 +28,14 @@ func _ready() -> void:
 	var a := level.heroes[0]
 	var magic: Array[Dictionary] = [Enchants.make("Spatha", "flaming"), Enchants.worn_item("Helm of the Watch"), Alchemy.potion("minor_healing"),
 		Alchemy.material("Cold", "Good"), Rituals.scroll("alarm_ward")]
+	if "alchemy" in OS.get_cmdline_user_args():  # the newer pieces: herbs, tools, poison, draughts, Affinity-made
+		var twice := Enchants.make("Arming Sword", "balanced")
+		twice["affinity_made"] = true
+		Enchants.lay(twice, "flaming")
+		var room := Items.gear("Gambeson")
+		room["affinity_made"] = true
+		magic = [Alchemy.batch(), Alchemy.herb_tools(), Alchemy.potion("blade_poison"), Alchemy.potion("resistance", "Cold"),
+			Alchemy.potion("haste"), Alchemy.potion("greater_healing"), twice, room]
 	for item in magic:
 		Run.party[0].case.stow(item)
 	for t: Array in [["a bolt of dyed silk", "Luxuries", "Good"], ["a carved skull", "Memento Mori", "High"],

@@ -31,13 +31,23 @@ static func build(item: Dictionary) -> Node3D:
 			_ring(root, 0.06, 0.012, Vector3(0, 0.25, 0), BRASS, true)
 			_ball(root, 0.035, Vector3.ZERO, Color("ffcf70"), 2.0)
 		"potion":
-			var c := _potion_colour(String(item.get("potion", "")))
+			var c := _potion_colour(String(item.get("potion", "")), String(item.get("resists", "")))
 			_flask(root, c, 0.1)
 		"material":
 			var colour := _affinity_colour(String(item.get("affinity", "")))
 			for i in 3:
 				var shard := _box(root, Vector3(0.07, 0.22 - i * 0.05, 0.07), Vector3((i - 1) * 0.08, -0.04 * i, 0), colour, 1.2 if item.get("quality", "Junk") != "Junk" else 0.0)
 				shard.rotation = Vector3(0.3 * (i - 1), 0.7 * i, 0.2 * (1 - i))
+		"batch":
+			for i in 4:
+				var stem := _cyl(root, 0.012, 0.012, 0.32, Vector3((i - 1.5) * 0.04, 0, 0), Color("5f8a3e"))
+				stem.rotation.z = (i - 1.5) * 0.12
+				_ball(root, 0.05, Vector3((i - 1.5) * 0.06, 0.17, 0), Color("7aa860").lerp(Color("c8d070"), i / 4.0))
+			_cyl(root, 0.03, 0.03, 0.04, Vector3(0, -0.02, 0), Color("b08a50"))  # the twine
+		"kit" when item.get("name", "") == Alchemy.HERB_TOOLS:
+			_box(root, Vector3(0.34, 0.16, 0.2), Vector3.ZERO, Color("5a6a3a"))
+			_cyl(root, 0.015, 0.015, 0.22, Vector3(0.03, 0.18, 0), Color("8a6a40")).rotation.z = 0.5  # trowel handle
+			_box(root, Vector3(0.025, 0.12, 0.07), Vector3(-0.04, 0.32, 0), Color("a0a4a8")).rotation.z = 0.5  # and its blade
 		"kit":
 			_box(root, Vector3(0.36, 0.2, 0.22), Vector3.ZERO, LEATHER)
 			_box(root, Vector3(0.38, 0.03, 0.24), Vector3(0, 0.11, 0), Color("4a3020"))
@@ -251,8 +261,12 @@ static func _flask(root: Node3D, colour: Color, radius: float) -> void:
 	_cyl(root, 0.028, 0.028, 0.03, Vector3(0, radius + 0.07, 0), WOOD)
 
 
-static func _potion_colour(id: String) -> Color:
+static func _potion_colour(id: String, resists := "") -> Color:
 	var p: Dictionary = Alchemy.POTIONS.get(id, {})
+	if id == "resistance":  # the colour of what made it
+		for affinity: String in Alchemy.RESIST_BY:
+			if Alchemy.RESIST_BY[affinity] == (resists if resists else "Heat"):
+				return _affinity_colour(affinity)
 	return _affinity_colour(String(p.get("affinity", "Body")))
 
 

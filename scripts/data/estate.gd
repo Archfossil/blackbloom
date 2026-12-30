@@ -42,7 +42,7 @@ const OFFICER_INFO := {
 const BUILDINGS := {
 	"granary": {"name": "Granary", "cost": 1, "staff": 2,
 		"text": "Each month, 100 Camp Supplies for the wagon, and in spring and autumn 1d4 Retainers come for the surplus."},
-	"herb_garden": {"name": "Herb Garden", "cost": 1, "staff": 1, "text": "Each Term, a Minor Healing Potion or a Good Flora, kept in the stores."},
+	"herb_garden": {"name": "Herb Garden", "cost": 1, "staff": 1, "text": "Each Term, a Minor Healing Potion or a Good Flora, and a Batch of herbs for brewing, kept in the stores."},
 	"watchtower": {"name": "Watchtower", "cost": 1, "staff": 2, "text": "Estate Defense +2."},
 	"vault": {"name": "Vault", "cost": 1, "staff": 0, "text": "Treasure kept here waits for a better buyer, and can't be stolen."},
 	"stables": {"name": "Stables & Yard", "cost": 1, "staff": 2, "text": "Buy, mend and upgrade your wagon at home."},
@@ -69,7 +69,7 @@ const ATLAS_ROAD_POSTS: Array[String] = ["guide", "outrider"]
 const FORGE := 0.9
 const DEFENSE := {"watchtower": 2, "barracks": 2}
 ## What a building lets you take at home, beside Peaceful Rest and Estate Management.
-const HOME_LIFE := {"forge": ["crafting"], "library": ["research", "mentorship"], "barracks": ["mentorship"], "abbey": ["devotion", "recovery"]}
+const HOME_LIFE := {"forge": ["crafting"], "herb_garden": ["alchemy"], "library": ["research", "mentorship"], "barracks": ["mentorship"], "abbey": ["devotion", "recovery"]}
 const RETAINER_GIFT := 4            ## the Granary's and the Abbey's 1d4
 
 ## The calendar's seasons, three months each: the year starts in spring (Estrao is the world's March).

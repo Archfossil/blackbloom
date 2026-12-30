@@ -50,6 +50,7 @@ const UPGRADES := {
 	"cabinet": {"name": "Artifact Restoration Cabinet", "group": "Comfort", "crew": 1, "text": "Cargo +3. Treasure that rode home in the wagon sells for 10% more. Needs a hand to tend it."},
 	"medical": {"name": "Medical Supplies", "group": "Comfort", "text": "Hit Dice spent at camp always roll their highest."},
 	"stew_pot": {"name": "Stew Pot", "group": "Comfort", "crew": 1, "text": "The crew and Followers each eat 2 fewer Camp Supplies at camp. Needs a cook."},
+	"herb_table": {"name": "Herbalist's Table", "group": "Comfort", "crew": 1, "text": "Beds of herbs along the wagon's side: a Herbalist post can be held. Needs a hand to keep them watered."},
 	"tea": {"name": "Tea Service", "group": "Comfort", "text": "Once a card, a hostile Wayfarer's mood is rolled again."},
 	"waffles": {"name": "Waffle Iron", "group": "Comfort", "text": "Makes delicious waffles. Everyone likes waffles."},
 	# Equipment

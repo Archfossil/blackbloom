@@ -25,6 +25,9 @@ const RESALE := Vector2(0.25, 0.75)
 const HAGGLE_STEP := 0.05
 const HAGGLE_FROM := 10
 const HAGGLE_SKILL := "CHA (Oration)"
+## What a shop's work fetches back: never more than this share of what was paid for it, so buying cheap
+## with Influence and selling dear can't be done round and round. Found, crafted and stolen value sells as before.
+const SHOP_BACK := 0.9
 const BARE_HANDS := 2.0            ## a fist's average, for an empty main hand
 const HAND_LIMITS := Vector2(0.5, 1.8)
 
@@ -206,6 +209,19 @@ static func resale(name: String, total := 0, influence := 0) -> int:
 	return floori(int(entry(name).get("price", 0)) * resale_share(total, influence))
 
 
-## The same for a piece in hand: a masterwork one is worth its material too.
+## The same for a piece in hand: a masterwork one is worth its material too. The part of its worth bought
+## from a shop ("bought", at list price, for "paid" coin) fetches no more than SHOP_BACK of what was paid.
 static func resale_item(item: Dictionary, total := 0, influence := 0) -> int:
-	return floori(Enchants.price(item) * resale_share(total, influence))
+	var share := resale_share(total, influence)
+	var value := Enchants.price(item)
+	var bought := mini(int(item.get("bought", 0)), value)
+	if bought <= 0:
+		return floori(value * share)
+	return floori((value - bought) * share + minf(bought * share, int(item.get("paid", 0)) * SHOP_BACK))
+
+
+## A shop's work on a piece: its list worth and the coin paid for it, remembered for resale.
+static func bought(item: Dictionary, list: int, paid: int) -> Dictionary:
+	item["bought"] = int(item.get("bought", 0)) + list
+	item["paid"] = int(item.get("paid", 0)) + paid
+	return item

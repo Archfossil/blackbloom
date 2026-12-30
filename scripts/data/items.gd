@@ -6,7 +6,8 @@ class_name Items
 ##   {kind: "lantern"}                          hangs under the pack and holds the oil
 ##   {kind: "scroll", name, ritual}             a ritual anyone can read once (Rituals.scroll)
 ##   {kind: "ritual_book", name, ritual}        a Ritualist's book (Rituals.book)
-##   {kind: "material" | "potion" | "kit", ...}  Affinity Materials, potions and the Alchemy Kit (Alchemy)
+##   {kind: "material" | "potion" | "kit" | "batch", ...}  Affinity Materials, potions, the Alchemy Kit and
+##     Herbalist's Tools, and Batches of cultivated herbs (Alchemy)
 ## A shape is the squares it covers, from its top-left corner, before turning.
 
 const SQUARE: Array[Vector2i] = [Vector2i(0, 0)]
@@ -189,7 +190,10 @@ static func describe(item: Dictionary) -> String:
 				return "A worn magic item, from level %d. %s. Worth %d" % [int(w.level), w.text, int(w.price)]
 			if Enchants.of(item):
 				var tier: String = ["", "Simple", "Advanced", "Elite"][int(Enchants.data(Enchants.of(item)).tier)]
-				return "%s, enchanted (%s: needs that tier to work). %s. Worth %d" % [gear_line(item.name), tier, Enchants.text(item), Enchants.price(item)]
+				return "%s, enchanted (%s: needs that tier to work)%s. %s. Worth %d" % [gear_line(item.name), tier,
+					", Affinity-made" if Enchants.affinity_made(item) else "", Enchants.text(item), Enchants.price(item)]
+			if Enchants.affinity_made(item):
+				return "%s. Affinity-made: it takes two enchantments" % gear_line(item.name)
 			var material := Materials.material_of(item)
 			if material:
 				return "Masterwork (Elite: needs Expert to work). %s, +1. %s. %s" % [gear_line(item.name), Materials.DATA[material].text, "Worth %d" % Materials.price(item)]
@@ -207,7 +211,7 @@ static func describe(item: Dictionary) -> String:
 			return "A ritual book: %s Sells for %d" % [Rituals.DATA[item.ritual].text, Rituals.book_resale(item)]
 		"scroll":
 			return "A ritual anyone can perform once, at a camp's fire: %s It crumbles after" % Rituals.DATA[item.ritual].text
-		"material", "potion", "kit":
+		"material", "potion", "kit", "batch":
 			return Alchemy.describe(item)
 	return ""
 
@@ -233,7 +237,9 @@ static func color(item: Dictionary) -> Color:
 		"potion":
 			return Color("c95a6a") if Alchemy.POTIONS[item.potion].has("heal") else Color("7a8fd0")
 		"kit":
-			return Color("9a8466")
+			return Color("6f8a5a") if item.name == Alchemy.HERB_TOOLS else Color("9a8466")
+		"batch":
+			return Color("7aa860")
 	return Color.GRAY
 
 

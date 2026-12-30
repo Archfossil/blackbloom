@@ -1592,15 +1592,18 @@ func _on_extract() -> void:
 const POSTS := {"guide": "Guide: their level on Mobility, and you can't get lost", "warden": "Warden: the camp is harder to find, by their level",
 	"wainwright": "Wainwright: mends the wagon each night",
 	"quartermaster": "Quartermaster: everyone eats half, and they forage a d6 for each level",
+	"herbalist": "Herbalist: with a Herbalist's Table on the wagon, each night they roll a d4 for each level: health for whoever is worst hurt, and each 8 left over a Minor Healing Potion. They break fevers too",
 	"outrider": "Outrider: a hero on their own horse. Before each day's travel, they learn the suits and ranks of the next three cards, not which is which, and can set one of them aside"}
-const CAMP_WORK: Array[String] = ["Keep watch", "Forage", "Scout ahead", "Repair", "Tend"]
+const CAMP_WORK: Array[String] = ["Keep watch", "Forage", "Scout ahead", "Repair", "Tend", "Cultivate"]
 const TEND_CURES := 20            ## Tend: INT (Medicine) that ends a disease or poison instead of healing
+const HERBALIST_POTION := 8       ## the Herbalist's points left over that make a Minor Healing Potion
 const CAMP_WORK_TEXT := {
 	"Keep watch": "If something finds the camp in the night, the watch sees it coming and you're on your feet. With nobody watching, it's at the fire before you wake.",
 	"Forage": "INT (Survival): Camp Supplies, the roll rounded down to tens (snares add more). A Quartermaster forages a d6 x 10 for each of their levels instead.",
 	"Scout ahead": "INT (Survival) against 15: see the next card of road before you draw it.",
 	"Repair": "INT (Crafting) against 15: the wagon's Armor up by 1, to 5 at most.",
 	"Tend": "INT (Medicine): a hero with a disease is cured on 20 or more; otherwise whoever is worst hurt after the night gets half the roll in health (x8). A full night heals everyone anyway. Advantage with a Healer's Satchel.",
+	"Cultivate": "With Herbalist's Tools: tend a bed of herbs by the fire, and a Batch of herbs is ready by morning. A Batch stands in for any material a potion wants, up to Good.",
 	"Call Back the Fallen": "The ritual, all night: 500 coin, 5 Hit Dice from the party and INT (Medicine) against 15. On a success the dead hero is back with 1 health and 3 Exhaustion.",
 }
 
@@ -1654,6 +1657,8 @@ func show_caravan() -> void:
 		POSTS.keys().map(func(post: String) -> String: return "  %s: %s" % [_post_name(post), _post_holder(post)]))]]
 	entries.append(["Posts on the wagon", Callable()])
 	for post: String in POSTS:
+		if post == "herbalist" and not "herb_table" in Caravan.fitted(Run.journey.kit):
+			continue  # no beds on the wagon to tend
 		entries.append(["%s:  %s" % [_post_name(post), _post_holder(post)], _choose_post.bind(post), _post_text(post)])
 	_ui.add_child(MenuScreen.create("The wagon", lines, entries))
 
@@ -3177,6 +3182,8 @@ func _choose_work(key: int) -> void:
 	var entries: Array = []
 	for task: String in CAMP_WORK:
 		var bonus := ""
+		if task == "Cultivate" and not Alchemy.has_tools(Run.party[i].case, Alchemy.HERB_TOOLS):
+			continue
 		match task:
 			"Forage", "Scout ahead":
 				bonus = " (%s)" % Journey.bonus_text(Run.party[i].data, "INT (Survival)")
@@ -3317,6 +3324,68 @@ func _tend(i: int, j: Journey) -> String:
 	return ""
 
 
+## The Herbalist's level: the hero on the post, else a Hedge Druid Follower tends the beds. 0 without a
+## working Herbalist's Table.
+func _herbalist_level(j: Journey) -> int:
+	if not j.has("herb_table"):
+		return 0
+	if j.level_of("herbalist") > 0:
+		return j.level_of("herbalist")
+	var best := 0
+	for f: Dictionary in Run.crew.followers:
+		if String(f.get("template", "")) == "hedge_druid":
+			best = maxi(best, maxi(int(f.get("level", 0)), 1))
+	return best
+
+
+## The morning's Herbalist: a d4 a level, health on whoever is worst hurt (Followers at your side too),
+## then each 8 left a Minor Healing Potion. Fevers break.
+func _herbalist(j: Journey) -> Array[String]:
+	var out: Array[String] = []
+	var level := _herbalist_level(j)
+	if level <= 0:
+		return out
+	var who: String = Run.party[j.posts.herbalist].data.name if j.level_of("herbalist") > 0 else "The Hedge Druid"
+	for i in mini(_level.heroes.size(), Run.party.size()):
+		var hero: Fighter = _level.heroes[i]
+		if hero.state != Fighter.State.DEAD and Disease.DATA.has(hero.disease) and not Disease.is_curse(hero.disease):
+			var what := Disease.name_of(hero.disease)
+			Disease.cure(hero)
+			Run.party[i]["disease"] = ""
+			out.append("%s brews a tisane for %s: the %s breaks." % [who, Run.party[i].data.name, what])
+	var pool := 0
+	for d in level:
+		pool += j.rng.randi_range(1, 4)
+	var rolled := pool
+	var healed := 0
+	while pool > 0:
+		var worst: Fighter = null
+		for hero: Fighter in _level.heroes:
+			if hero.state != Fighter.State.DEAD and hero.max_hp - hero.hp >= HeroKits.HP_SCALE * 0.5 \
+					and (worst == null or hero.hp / hero.max_hp < worst.hp / worst.max_hp):
+				worst = hero
+		if worst == null:
+			break
+		var points := mini(pool, ceili((worst.max_hp - worst.hp) / HeroKits.HP_SCALE))
+		if worst.state == Fighter.State.DOWNED:
+			worst.revive(0.0)
+		worst.heal(points * HeroKits.HP_SCALE)
+		pool -= points
+		healed += points
+	var potions := 0
+	while pool >= HERBALIST_POTION:
+		pool -= HERBALIST_POTION
+		if _spread(Alchemy.potion("minor_healing")) >= 0:
+			potions += 1
+	var parts: Array[String] = []
+	if healed > 0:
+		parts.append("%d health shared among the hurt" % roundi(healed * HeroKits.HP_SCALE))
+	if potions > 0:
+		parts.append("%s from what's left" % ("a Minor Healing Potion" if potions == 1 else "%d Minor Healing Potions" % potions))
+	out.append("%s works the Herbalist's Table (%d on %dd4): %s." % [who, rolled, level, ", and ".join(parts) if parts else "nothing much needed, and not enough left for a potion"])
+	return out
+
+
 ## The morning: each Tend roll that didn't cure gives half itself in health (x HP_SCALE).
 func _tend_after() -> Array[String]:
 	var out: Array[String] = []
@@ -3383,6 +3452,13 @@ func _after_the_night() -> void:
 				var line := await _tend(i, j)
 				if line:
 					lines.append(line)
+			"Cultivate":
+				if not Alchemy.has_tools(Run.party[i].case, Alchemy.HERB_TOOLS):
+					lines.append("%s has no Herbalist's Tools to tend herbs with." % name)
+				elif Run.give(Alchemy.batch(), i) or _spread(Alchemy.batch()) >= 0:
+					lines.append("%s tends a bed of herbs by the fire: a Batch of herbs by morning." % name)
+				else:
+					lines.append("%s tends a bed of herbs, but there's no room in any pack for the Batch." % name)
 			"Repair":
 				if j.armor >= j.max_armor:
 					lines.append("%s checks the wagon. It's sound." % name)
@@ -3431,6 +3507,7 @@ func _after_the_night() -> void:
 			lines.append(await _call_back(key, j))
 			break
 	lines.append_array(_tend_after())  # Tend's health, on whoever the night left worst off
+	lines.append_array(_herbalist(j))  # the wagon's Herbalist: health, then potions
 	lines.append_array(Rituals.study(Run.party))  # a Ritualist's book, mastered
 	lines.append_array(Ammo.fletch_party(Run.party))  # arrows whittled by the fire
 	j.rest()
@@ -5862,6 +5939,12 @@ func _raise_hounds() -> Array[String]:
 var _haggles: Array = []
 
 
+## What no stall will buy: brewed things, which might be anything by the time they're found. Syringes,
+## troches and oils will join them.
+const UNSOLD: Array[String] = ["potion", "batch"]
+const UNSOLD_SAID := "\"Nobody in their right mind will buy those. Adventurers find all kinds of tonics in all kinds of ancient dungeons. You can never tell if they're cursed, rotten, or what. You're better off dumping your unwanted potions into a cauldron, making a brew of it.\""
+
+
 ## Gear from the packs (not what's worn: take it off first). The stall starts at a quarter of its
 ## price; a haggle, rolled in the tray, can bring that to three quarters.
 func _sell_gear(note: String) -> void:
@@ -5873,6 +5956,7 @@ func _sell_gear(note: String) -> void:
 		roundi(Catalog.resale_share(0, inf) * 100), Run.coins])
 	lines.append(_standing_line())
 	var entries: Array = []
+	var unsold := false
 	for i in Run.party.size():
 		if not Run.party[i].alive:
 			continue
@@ -5880,6 +5964,8 @@ func _sell_gear(note: String) -> void:
 			if item.kind == "ritual_book":
 				entries.append(["Sell %s from %s's pack for %d" % [item.name, Run.party[i].data.name, Rituals.book_resale(item)], _gear_sold.bind(i, item, Rituals.book_resale(item))])
 				continue
+			if item.kind in UNSOLD:
+				unsold = true
 			if item.kind != "gear" or Catalog.resale_item(item) <= 0 or item.has("heirloom"):
 				continue  # an Heirloom belongs to the Line, not to be sold
 			var total := _haggle_total(item)
@@ -5893,6 +5979,8 @@ func _sell_gear(note: String) -> void:
 					entries.append(["   Haggle over the %s, with a friend's word (1 Influence, advantage)" % Items.name_of(item), _haggle_over.bind(item, true)])
 	if entries.is_empty():
 		lines.append("There's no gear in your packs to sell.")
+	if unsold:
+		lines.append(UNSOLD_SAID)
 	entries.append(["Back", _trade.bind(Factions.MARKET, "")])
 	_ask("Selling gear", lines, entries)
 
@@ -6041,7 +6129,7 @@ func _apothecary(note: String) -> void:
 	if note:
 		lines.append(note)
 	lines.append("Minor Healing Potions and Antidotes on the shelf; anything stronger, you brew yourself from Affinity Materials, Trained in Alchemy with a kit. You have %d coin." % Run.coins)
-	var stock: Array = [[Alchemy.kit(), Alchemy.KIT_PRICE]]
+	var stock: Array = [[Alchemy.kit(), Alchemy.KIT_PRICE], [Alchemy.herb_tools(), Alchemy.HERB_TOOLS_PRICE]]
 	for id in Alchemy.SOLD:
 		stock.append([Alchemy.potion(id), int(Alchemy.POTIONS[id].price)])
 	var entries: Array = []
@@ -6543,13 +6631,28 @@ func _granary() -> void:
 		["Leave them", func() -> void: pass]])
 
 
-## The Herb Garden: a Minor Healing Potion or a Good Flora for every Term it grows.
+## The Herb Garden: a Minor Healing Potion or a Good Flora for every Term it grows, and a Batch of herbs.
 func _herbs(note := "") -> void:
 	var grown := int(Run.estate.get("herbs", 0))
+	var batches := int(Run.estate.get("batches", 0))
 	var lines: Array[String] = [note] if note else []
-	if grown <= 0:
+	if grown <= 0 and batches <= 0:
 		lines.append("Nothing's ready yet: the garden gives one a Term.")
 		_tell("The Herb Garden", lines)
+		return
+	var extra: Array = []
+	if batches > 0:
+		lines.append("%d Batch%s of herbs dried and tied, for brewing." % [batches, "" if batches == 1 else "es"])
+		extra.append(["Take a Batch of herbs", func() -> void:
+			var who := _spread(Alchemy.batch())
+			if who < 0:
+				_herbs.call_deferred("There's no room for it in anyone's pack.")
+				return
+			Run.estate.batches = int(Run.estate.batches) - 1
+			_herbs.call_deferred("A Batch of herbs goes into %s's pack." % Run.party[who].data.name)])
+	if grown <= 0:
+		extra.append(["Leave", func() -> void: pass])
+		_ask("The Herb Garden", lines, extra)
 		return
 	lines.append("%d ready, each a Minor Healing Potion or a Good Flora to sell." % grown)
 	var take := func(item: Dictionary, what: String) -> void:
@@ -6561,7 +6664,7 @@ func _herbs(note := "") -> void:
 		_herbs.call_deferred("%s goes into %s's pack." % [what, Run.party[who].data.name])
 	_ask("The Herb Garden", lines, [
 		["Take a Minor Healing Potion", take.bind(Alchemy.potion("minor_healing"), "A Minor Healing Potion")],
-		["Take a Good Flora", take.bind(Items.treasure(["a bundle of garden herbs", "Flora", "Good"]), "A bundle of herbs")],
+		["Take a Good Flora", take.bind(Items.treasure(["a bundle of garden herbs", "Flora", "Good"]), "A bundle of herbs")]] + extra + [
 		["Leave", func() -> void: pass]])
 
 
@@ -6837,7 +6940,7 @@ func _workshops(note := "") -> void:
 		for item: Dictionary in (Run.party[i].case as Backpack).items():
 			if item.kind == "gear" and Materials.material_of(item).is_empty() and not Materials.fitting(item.name).is_empty():
 				entries.append(["Rebuild %s's %s" % [Run.party[i].data.name, Enchants.title(item)], _commission_piece.bind(i, item)])
-			if item.kind == "gear" and Enchants.of(item).is_empty() and not Enchants.fitting(item.name, _enchant_tier()).is_empty():
+			if item.kind == "gear" and not Enchants.can_take(item, _enchant_tier()).is_empty():
 				enchantable = true
 	if enchantable:
 		entries.append(["The enchanter's bench", _enchanter.bind("")])
@@ -6871,6 +6974,7 @@ func _commission(who: int, item: Dictionary, material: String, price: int) -> vo
 	Run.coins -= price
 	var made := item.duplicate()  # an enchantment stays in it
 	made["material"] = material
+	Catalog.bought(made, int(Materials.DATA[material].price), price)
 	Run.commissions.append({"who": who, "item": made, "ready": Run.day() + Materials.DAYS})
 	Sfx.play("coin")
 	_workshops.call_deferred("The armourer takes the %s. \"%s. Come back %s.\"" % [item.name, material, Calendar.long_date(Run.day() + Materials.DAYS)])
@@ -6890,9 +6994,9 @@ func _enchanter(note := "") -> void:
 		for item: Dictionary in (Run.party[i].case as Backpack).items():
 			if item.kind != "gear":
 				continue
-			if Enchants.of(item).is_empty() and not Enchants.fitting(item.name, _enchant_tier()).is_empty():
+			if not Enchants.can_take(item, _enchant_tier()).is_empty():
 				entries.append(["Enchant %s's %s" % [Run.party[i].data.name, Enchants.title(item)], _enchant_piece.bind(i, item)])
-			elif Enchants.of(item) and not Enchants.is_worn_item(String(item.name)):
+			if Enchants.of(item) and not Enchants.is_worn_item(String(item.name)):
 				entries.append(["Move the %s out of %s's %s" % [Enchants.data(Enchants.of(item)).name, Run.party[i].data.name, item.name], _move_from.bind(i, item)])
 	entries.append(["Back", _workshops.bind("")])
 	_ask("The enchanter's bench", lines, entries, func() -> void: _workshops(""))
@@ -6905,7 +7009,9 @@ func _enchant_tier() -> int:
 func _enchant_piece(who: int, item: Dictionary) -> void:
 	var lines: Array[String] = ["%s's %s. %s" % [Run.party[who].data.name, item.name, Items.gear_line(item.name)], "You have %d coin." % Run.coins]
 	var entries: Array = []
-	for id: String in Enchants.fitting(item.name, _enchant_tier()):
+	for id: String in Enchants.can_take(item, _enchant_tier()):
+		if id == "resistant" and String(item.get("resist", "")):
+			continue  # one Resistant to a piece
 		var e := Enchants.data(id)
 		var price := _cost(int(e.price))
 		var said := Enchants.text(Enchants.make(item.name, id))
@@ -6927,9 +7033,8 @@ func _enchant(who: int, item: Dictionary, id: String, price: int, resist: String
 		return
 	Run.coins -= price
 	var made := item.duplicate()
-	made["enchant"] = id
-	if id == "resistant":
-		made["resist"] = resist
+	Enchants.lay(made, id, resist)
+	Catalog.bought(made, int(Enchants.data(id).price), price)
 	Run.commissions.append({"who": who, "item": made, "ready": Run.day() + Materials.DAYS})
 	Sfx.play("coin")
 	_enchanter.call_deferred("The enchanter takes the %s. \"%s. Come back %s.\"" % [item.name, Enchants.data(id).name, Calendar.long_date(Run.day() + Materials.DAYS)])
@@ -6944,7 +7049,7 @@ func _move_from(who: int, item: Dictionary) -> void:
 		if not Run.party[i].alive:
 			continue
 		for other: Dictionary in (Run.party[i].case as Backpack).items():
-			if other != item and other.kind == "gear" and Enchants.of(other).is_empty() and Enchants.fits(String(other.name), id):
+			if other != item and other.kind == "gear" and Enchants.room(other) and id != Enchants.of(other) and Enchants.fits(String(other.name), id):
 				entries.append(["Into %s's %s" % [Run.party[i].data.name, Enchants.title(other)], _move_enchant.bind(who, item, i, other, price)])
 	if entries.size() == 0:
 		lines.append("Nobody has a plain piece it fits in their pack.")
@@ -6962,13 +7067,8 @@ func _move_enchant(from: int, item: Dictionary, to: int, other: Dictionary, pric
 		_enchanter.call_deferred("That's not in the pack any more.")
 		return
 	Run.coins -= price
-	var id := Enchants.of(item)
-	var resist := String(item.get("resist", ""))
-	item.erase("enchant")
-	item.erase("resist")
-	other["enchant"] = id
-	if resist:
-		other["resist"] = resist
+	var taken := Enchants.take(item)
+	Enchants.lay(other, String(taken[0]), String(taken[1]))
 	Sfx.play("coin")
 	_enchanter.call_deferred("Done while you wait: %s's %s now." % [Run.party[to].data.name, Enchants.title(other)])
 
@@ -6985,7 +7085,7 @@ func _buy_arms(who: int, item_name: String, price: int) -> void:
 	if Run.coins < price:
 		_arms.call_deferred(who, "You can't pay for that.")
 		return
-	if not Run.give(Items.gear(item_name), who):
+	if not Run.give(Catalog.bought(Items.gear(item_name), int(Catalog.entry(item_name).get("price", 0)), price), who):
 		_arms.call_deferred(who, "There's no room in %s's pack. Make some, then come back." % Run.party[who].data.name)
 		return
 	Run.coins -= price
@@ -7486,17 +7586,38 @@ var _life := {}
 
 func _life_of(i: int) -> Dictionary:
 	var town: String = _job("town")
-	var choice: Dictionary = _life.get(i, {"id": "work"})
+	var choice: Dictionary = _life.get(i, _own_life(i))
 	var sheet := _sheet_of(i)
 	if not _life_open(choice.id) and not (choice.get("favour", false) and not _at_home()) or choice.id == "recovery" and sheet.injuries <= 0 \
 			or choice.id == "estate" and not _estate_act_ok(choice) or _at_home() and choice.get("favour", false) \
 			or choice.id == "faction_work" and not str(choice.get("faction", "")) in Run.buyers \
-			or choice.id == "crafting" and (Lifestyles.craft_tier(sheet) <= 0 or sheet.crafting.is_empty() and not choice.has("piece")) \
+			or choice.id == "crafting" and (Lifestyles.craft_tier(sheet) <= 0 and not choice.has("enchant") and not choice.has("move") or sheet.crafting.is_empty() and not choice.has("piece")) \
+			or choice.id == "alchemy" and (not Lifestyles.can_brew(Run.party[i].data, Run.party[i].case) or not choice.has("potion")) \
 			or choice.id in ["trade", "smuggling"] and not int(choice.get("stake", 0)) in Lifestyles.stakes(town) \
 			or choice.id == "patronage" and Run.limelight_of(i) < Run.patron_cost(i) \
 			or choice.id == "inquisitor" and (not Lifestyles.inquisitor(sheet) or choice.way == "serve" and sheet.shut_out):
 		choice = {"id": "rest"} if _at_home() else {"id": "work"}
 	return choice
+
+
+## What a companion does with a Term if nobody says otherwise: their own Alchemy, if they've the makings of
+## something in the pack; otherwise Work. A hero a player drives waits to be told.
+func _own_life(i: int) -> Dictionary:
+	if _is_companion(i) and _life_open("alchemy"):
+		var brew := Lifestyles.own_brew(Run.party[i].data, Run.party[i].case)
+		if not brew.is_empty():
+			return brew
+	return {"id": "work"}
+
+
+## Is this hero an AI companion: nobody at this table, or online, plays them.
+func _is_companion(i: int) -> bool:
+	if _level == null or i >= _level.heroes.size():
+		return i >= Controls.local_seats().size()
+	for p in _level.players:
+		if p.own == _level.heroes[i]:
+			return false
+	return true
 
 
 ## A Lifestyle you can take here: in town by its Districts, at home by the Estate's buildings.
@@ -7523,7 +7644,10 @@ func _life_cost(i: int) -> int:
 	if choice.id in ["trade", "smuggling"]:
 		cost += int(choice.stake)
 	if choice.id == "crafting" and _sheet_of(i).crafting.is_empty():
-		cost += int(choice.price) / 2
+		if choice.has("move"):
+			cost += int(choice.price)  # a quarter of the enchantment's price, in materials
+		elif not choice.has("enchant"):  # an enchantment's material is in the pack already
+			cost += maxi(int(choice.price) / 2 - int(choice.get("worth", 0)), 0)
 	return cost
 
 
@@ -7540,7 +7664,20 @@ func _life_label(i: int) -> String:
 		"crafting":
 			if not sheet.crafting.is_empty():
 				return "Crafting, the %s (%d of %d done)" % [sheet.crafting.name, sheet.crafting.progress, sheet.crafting.price]
+			if choice.has("move"):
+				return "Crafting, moving the %s out of the %s by hand (%d coin; %s)" % [Enchants.data(Enchants.of(choice.item)).name, choice.piece, int(choice.price),
+					Journey.bonus_text(Run.party[i].data, Lifestyles.enchant_skill(Enchants.of(choice.item)))]
+			if choice.has("enchant"):
+				return "Crafting, laying %s in the %s with the %s" % [Enchants.data(choice.enchant).name, choice.piece, choice.material.name]
+			if choice.has("material"):
+				return "Crafting, a %s Affinity-made round the %s (materials %d coin)" % [choice.piece, choice.material.name, maxi(int(choice.price) / 2 - int(choice.worth), 0)]
 			return "Crafting, a %s (materials %d coin)" % [choice.piece, int(choice.price) / 2]
+		"alchemy":
+			var r: Dictionary = Alchemy.POTIONS[choice.potion]
+			var brewing: Dictionary = Run.party[i].get("brewing", {})
+			var along := int(brewing.progress) if String(brewing.get("potion", "")) == String(choice.potion) else 0
+			return "Alchemy, brewing %s%s (%s)%s" % [_brew_title(choice), " (%d of %d toward the next)" % [along, int(r.price)] if along > 0 else "",
+				Journey.bonus_text(Run.party[i].data, Alchemy.SKILL), "  (their own idea)" if choice.get("own", false) else ""]
 		"inquisitor":
 			var skills := Lifestyles.SERVE_SKILLS if choice.way == "serve" else Lifestyles.ROB_SKILLS
 			var skill := Lifestyles.better_of(Run.party[i].data, skills)
@@ -7775,6 +7912,17 @@ func _pick_life(i: int) -> void:
 						Journey.bonus_text(data, Lifestyles.CRAFT_SKILL)], set_to.bind({"id": id})])
 				else:
 					entries.append(["Crafting: choose a piece to make. %s" % text, _pick_craft.bind(i)])
+				if sheet.crafting.is_empty() and not _hand_enchants(i).is_empty():
+					entries.append(["Crafting: lay an enchantment by hand, with an Affinity Material from the pack", _pick_hand_enchant.bind(i)])
+				if sheet.crafting.is_empty() and not _hand_moves(i).is_empty():
+					entries.append(["Crafting: move an enchantment from one piece to another by hand", _pick_hand_move.bind(i)])
+			"alchemy":
+				if not Alchemy.trained(data):
+					lines.append("%s isn't trained in %s, so can't take up Alchemy." % [sheet.name, Alchemy.SKILL])
+				elif not Alchemy.has_kit(Run.party[i].case):
+					lines.append("%s needs an Alchemy Kit in the pack to take up Alchemy." % sheet.name)
+				else:
+					entries.append(["Alchemy: choose what to brew. %s" % text, _pick_brew.bind(i)])
 			"inquisitor":
 				if not Lifestyles.inquisitor(sheet):
 					continue
@@ -7798,6 +7946,177 @@ func _pick_life(i: int) -> void:
 	_ask("%s's Term" % sheet.name, lines, entries)
 
 
+## Alchemy: what to brew this Term. Anything up to two levels past the hero's own.
+func _pick_brew(i: int) -> void:
+	var data: Dictionary = Run.party[i].data
+	var pack: Backpack = Run.party[i].case
+	var lines: Array[String] = ["Each Term adds %s result x %d coin of progress; every potion's price of it makes one, %d at most. Each takes a material (or a Batch) from %s's pack, the poorest that will do, or half its price in coin. Under %d, nothing, and a quarter of the price wasted. At %d, a dose more." % [
+		Alchemy.SKILL, Lifestyles.CRAFT_PER, Lifestyles.BREW_MOST, data.name, Lifestyles.CRAFT_FAILS, Lifestyles.BREW_EXTRA],
+		"A workshop makes potions a camp's fire can't, and some %d levels past %s's own." % [Lifestyles.BREW_ABOVE, data.name]]
+	var entries: Array = []
+	for id in Lifestyles.term_potions(data):
+		var r: Dictionary = Alchemy.POTIONS[id]
+		var kinds: Array = [""]
+		if id == "resistance":
+			kinds = ["Heat", "Cold", "Shock", "Toxic", "Soul", "Curse"]
+		for type: String in kinds:
+			var choice := {"id": "alchemy", "potion": id}
+			if type:
+				choice["resists"] = type
+			var stuff := Alchemy.brew_from(id, pack.items(), type)
+			entries.append(["%s (level %d, worth %d; %s)%s" % [_brew_title(choice), int(r.level), int(r.price),
+				"from the %s" % stuff.name if not stuff.is_empty() else "%d coin of materials each" % (int(r.price) / 2),
+				"  (only a workshop)" if r.get("term", false) else ""], func() -> void:
+					_life[i] = choice
+					_terms.call_deferred(), "[color=#d8b65a]%s[/color]\n%s" % [_brew_title(choice), r.text]])
+	entries.append(["Back", _pick_life.bind(i)])
+	_ask("%s at the stills" % data.name, lines, entries)
+
+
+func _brew_title(choice: Dictionary) -> String:
+	if choice.potion == "resistance":
+		return "Draughts of %s Resistance" % String(choice.get("resists", "Heat"))
+	return "%ss" % Alchemy.POTIONS[choice.potion].name if not String(Alchemy.POTIONS[choice.potion].name).ends_with("s") else String(Alchemy.POTIONS[choice.potion].name)
+
+
+## A Term of Alchemy: progress, then a potion for each price's worth, each from a material or coin.
+func _alchemy_term(i: int, choice: Dictionary) -> String:
+	var member: Dictionary = Run.party[i]
+	var name: String = member.data.name
+	var id := String(choice.potion)
+	var resists := String(choice.get("resists", ""))
+	var r: Dictionary = Alchemy.POTIONS[id]
+	var price := int(r.price)
+	var pack: Backpack = member.case
+	var brewing: Dictionary = (member.get("brewing", {}) as Dictionary).duplicate()
+	if String(brewing.get("potion", "")) != id or String(brewing.get("resists", "")) != resists:
+		brewing = {"potion": id, "resists": resists, "progress": 0}
+	var roll := await _dice.hero_test(i, Alchemy.SKILL, Lifestyles.CRAFT_FAILS)
+	if not roll[0]:
+		var waste := mini(price / 4, Run.coins)
+		Run.coins -= waste
+		member["brewing"] = brewing
+		return "%s spoils the work on the %s (%d): nothing made, and %d coin of materials wasted." % [name, _brew_title(choice), roll[1], waste]
+	brewing.progress = int(brewing.progress) + int(roll[1]) * Lifestyles.CRAFT_PER
+	var made: Array[String] = []
+	var short := false
+	var spent := 0
+	var wagon := false
+	while int(brewing.progress) >= price and made.size() < Lifestyles.BREW_MOST:
+		var stuff := Alchemy.brew_from(id, pack.items(), resists)
+		if stuff.is_empty():
+			if Run.coins < price / 2:
+				short = true
+				break
+			Run.coins -= price / 2
+			spent += price / 2
+		else:
+			pack.remove(stuff)
+		var potion := Alchemy.made_from(id, stuff) if not stuff.is_empty() else Alchemy.potion(id, resists)
+		var doses := Alchemy.doses(member.data) + (1 if made.is_empty() and int(roll[1]) >= Lifestyles.BREW_EXTRA else 0)
+		for n in doses:
+			if not Run.give(potion.duplicate(), i):
+				Run.wagon.append(potion.duplicate())
+				wagon = true
+			made.append(String(potion.name))
+		brewing.progress = int(brewing.progress) - price
+	member["brewing"] = brewing
+	var line := "%s works the stills (%d)" % [name, roll[1]]
+	if made.is_empty():
+		line += ": %d of %d toward %s." % [int(brewing.progress), price, _brew_title(choice)] if not short else \
+			": enough work for one, but no material in the pack and no coin for it."
+		return line
+	line += ": %d %s" % [made.size(), made[0] if made.size() == 1 else _brew_title(choice)]
+	if spent > 0:
+		line += " (%d coin of materials)" % spent
+	line += "."
+	if wagon:
+		line += " Some wouldn't fit in the pack: they're in the wagon."
+	if short:
+		line += " There was work for more, but nothing left to make it from."
+	if int(brewing.progress) > 0:
+		line += " %d of %d toward the next." % [int(brewing.progress), price]
+	return line
+
+
+## The enchantments this hero could lay by hand now: [item, id, material], in their own pack.
+func _hand_enchants(i: int) -> Array:
+	var out: Array = []
+	var sheet := _sheet_of(i)
+	var pack: Backpack = Run.party[i].case
+	for item: Dictionary in pack.items():
+		if item.kind != "gear":
+			continue
+		for id in Enchants.can_take(item):
+			if id == "resistant" and String(item.get("resist", "")):
+				continue
+			if int(Enchants.data(id).tier) > Lifestyles.enchant_tier(sheet, Enchants.FOCUS.has(id)):
+				continue
+			var stuff := Lifestyles.enchant_material(id, pack.items())
+			if not stuff.is_empty():
+				out.append([item, id, stuff])
+	return out
+
+
+func _pick_hand_enchant(i: int) -> void:
+	var sheet := _sheet_of(i)
+	var lines: Array[String] = ["The enchantment's Affinity Material goes in (Simple wants Good, Advanced High, Elite Amazing), and the work is half its price: %s result x %d coin a Term (%s for a focus). Under %d, no progress." % [
+		Lifestyles.CRAFT_SKILL, Lifestyles.CRAFT_PER, Lifestyles.LORE_SKILL, Lifestyles.CRAFT_FAILS],
+		"%s can lay %s enchantments, and in a focus %s." % [sheet.name, ["no", "Simple", "Advanced", "Elite"][mini(Lifestyles.enchant_tier(sheet, false), 3)],
+			["none", "Simple", "Advanced", "Elite"][mini(Lifestyles.enchant_tier(sheet, true), 3)]]]
+	var entries: Array = []
+	for row: Array in _hand_enchants(i):
+		var item: Dictionary = row[0]
+		var id: String = row[1]
+		var stuff: Dictionary = row[2]
+		var e := Enchants.data(id)
+		var work := int(int(e.price) * Lifestyles.ENCHANT_SHARE)
+		var resist := String(Alchemy.RESIST_BY.get(stuff.affinity, "Heat")) if id == "resistant" else ""
+		var said := String(Enchants.ARMOUR.resistant.text) % resist if id == "resistant" else String(e.text)
+		entries.append(["%s in the %s, with the %s (work %d). %s" % [e.name, Enchants.title(item), stuff.name, work, said], func() -> void:
+			_life[i] = {"id": "crafting", "piece": String(item.name), "enchant": id, "resist": resist, "item": item, "material": stuff, "price": work}
+			_terms.call_deferred()])
+	entries.append(["Back", _pick_life.bind(i)])
+	_ask("%s's enchanting" % sheet.name, lines, entries)
+
+
+## Enchanted pieces this hero could move by hand: [item, other, to], any pack in the party.
+func _hand_moves(i: int) -> Array:
+	var out: Array = []
+	var sheet := _sheet_of(i)
+	for from in Run.party.size():
+		if not Run.party[from].alive:
+			continue
+		for item: Dictionary in (Run.party[from].case as Backpack).items():
+			var id := Enchants.of(item) if item.kind == "gear" and not Enchants.is_worn_item(String(item.name)) else ""
+			if id.is_empty() or int(Enchants.data(id).tier) > Lifestyles.enchant_tier(sheet, Enchants.FOCUS.has(id)):
+				continue
+			for to in Run.party.size():
+				if not Run.party[to].alive:
+					continue
+				for other: Dictionary in (Run.party[to].case as Backpack).items():
+					if other != item and other.kind == "gear" and Enchants.room(other) and id != Enchants.of(other) and Enchants.fits(String(other.name), id):
+						out.append([item, other, to, from])
+	return out
+
+
+func _pick_hand_move(i: int) -> void:
+	var lines: Array[String] = ["A quarter of the enchantment's price in materials, and a Term's test: %d or more and it moves; from %d it moves, but the old piece breaks; under that, the materials are lost. The Workshops' enchanter does it for half the price, and never breaks anything." % [
+		Lifestyles.MOVE_CLEAN, Lifestyles.CRAFT_FAILS]]
+	var entries: Array = []
+	for row: Array in _hand_moves(i):
+		var item: Dictionary = row[0]
+		var other: Dictionary = row[1]
+		var id := Enchants.of(item)
+		var price := int(int(Enchants.data(id).price) * Lifestyles.MOVE_SHARE)
+		entries.append(["The %s from %s's %s into %s's %s (%d coin)" % [Enchants.data(id).name, Run.party[row[3]].data.name, item.name,
+			Run.party[row[2]].data.name, Enchants.title(other), price], func() -> void:
+				_life[i] = {"id": "crafting", "piece": String(item.name), "move": true, "item": item, "other": other, "from": int(row[3]), "to": int(row[2]), "price": price}
+				_terms.call_deferred()])
+	entries.append(["Back", _pick_life.bind(i)])
+	_ask("%s moves an enchantment" % _sheet_of(i).name, lines, entries)
+
+
 ## A piece from the hero's own catalogues, up to what their Crafting allows.
 func _pick_craft(i: int) -> void:
 	var sheet := _sheet_of(i)
@@ -7810,6 +8129,13 @@ func _pick_craft(i: int) -> void:
 		entries.append(["%s (price %d, materials %d). %s" % [piece.name, price, price / 2, Items.gear_line(piece.name)], func() -> void:
 			_life[i] = {"id": "crafting", "piece": piece.name, "price": price}
 			_terms.call_deferred()])
+		var stuff := Lifestyles.affinity_material(piece.name, (Run.party[i].case as Backpack).items())
+		if not stuff.is_empty():
+			var worth := Treasure.base_price(String(stuff.quality))
+			entries.append(["%s, Affinity-made round the %s (materials %d, work %d): it takes two enchantments%s" % [piece.name, stuff.name, maxi(price / 2 - worth, 0),
+				maxi(price, worth), ". The material is worth more than this piece's materials" if worth > price / 2 else ""], func() -> void:
+				_life[i] = {"id": "crafting", "piece": piece.name, "price": price, "material": stuff, "worth": worth}
+				_terms.call_deferred()])
 	entries.append(["Back", _pick_life.bind(i)])
 	_ask("%s at the bench" % sheet.name, lines, entries)
 
@@ -7987,6 +8313,8 @@ func _live(i: int, choice: Dictionary) -> Array[String]:
 			lines.append("%s's venture of %d coin (%d) comes back as %d." % [name, stake, roll[1], back])
 		"crafting":
 			lines.append(await _craft(i, choice))
+		"alchemy":
+			lines.append(await _alchemy_term(i, choice))
 		"inquisitor":
 			lines.append_array(await _inquisitor(i, choice))
 	return lines
@@ -8313,26 +8641,82 @@ func _night_out(i: int) -> String:
 func _craft(i: int, choice: Dictionary) -> String:
 	var name: String = Run.party[i].data.name
 	var bench: Dictionary = (Run.party[i].data.sheet.get("crafting", {}) as Dictionary).duplicate()
+	var pack: Backpack = Run.party[i].case
+	if bench.is_empty() and choice.has("move"):
+		return await _move_by_hand(i, choice)
 	if bench.is_empty():
 		bench = {"name": choice.piece, "price": int(choice.price), "progress": 0}  # materials paid up front
-	var roll := await _dice.hero_test(i, Lifestyles.CRAFT_SKILL, Lifestyles.CRAFT_FAILS)
+		if choice.has("material") or choice.has("enchant"):
+			if not pack.remove(choice.material):
+				_life[i] = {"id": "work"}
+				return "%s goes to the bench, but the %s isn't in the pack any more: nothing done." % [name, choice.material.name]
+			if choice.has("enchant"):
+				bench["enchant"] = String(choice.enchant)
+				bench["resist"] = String(choice.resist)
+			else:
+				bench["affinity_made"] = true
+				bench.price = maxi(int(bench.price), int(choice.worth))  # never less work than the material's worth
+	var skill := Lifestyles.enchant_skill(String(bench.enchant)) if bench.has("enchant") else Lifestyles.CRAFT_SKILL
+	var roll := await _dice.hero_test(i, skill, Lifestyles.CRAFT_FAILS)
 	var line := ""
-	if not roll[0]:
+	if not roll[0] and bench.has("enchant"):
+		line = "%s can't make the %s take in the %s (%d): no progress." % [name, Enchants.data(bench.enchant).name, bench.name, roll[1]]
+	elif not roll[0]:
 		var waste := mini(int(bench.price) / 4, Run.coins)
 		Run.coins -= waste
 		line = "%s botches the %s (%d): no progress, and %d coin more in materials." % [name, bench.name, roll[1], waste]
 	else:
 		bench.progress = int(bench.progress) + int(roll[1]) * Lifestyles.CRAFT_PER
 		line = "%s works on the %s (%d): %d of %d done." % [name, bench.name, roll[1], mini(bench.progress, bench.price), bench.price]
+	if int(bench.progress) >= int(bench.price) and bench.has("enchant"):
+		var id := String(bench.enchant)
+		var piece := {}
+		for item: Dictionary in pack.items():
+			if item.kind == "gear" and String(item.name) == String(bench.name) and id in Enchants.can_take(item):
+				piece = item
+				break
+		if piece.is_empty():
+			Run.party[i].data.sheet.crafting = bench
+			return line + " The %s is ready to lay, but there's no %s in %s's pack to take it. Bring one next Term." % [Enchants.data(id).name, bench.name, name]
+		Enchants.lay(piece, id, String(bench.get("resist", "")))
+		Run.party[i].data.sheet.crafting = {}
+		_life[i] = {"id": "work"}
+		return line + " It takes: %s's %s now." % [name, Enchants.title(piece)]
 	if int(bench.progress) >= int(bench.price):
 		Run.party[i].data.sheet.crafting = {}
 		_life[i] = {"id": "work"}
-		if Run.give(Items.gear(bench.name), i):
-			return line + " It's finished, and in %s's pack." % name
-		Run.wagon.append(Items.gear(bench.name))
+		var made := Items.gear(bench.name)
+		if bench.get("affinity_made", false):
+			made["affinity_made"] = true
+		if Run.give(made, i):
+			return line + " It's finished%s, and in %s's pack." % [", Affinity-made: room for two enchantments" if made.has("affinity_made") else "", name]
+		Run.wagon.append(made)
 		return line + " It's finished. There's no room in the pack, so it's in the wagon."
 	Run.party[i].data.sheet.crafting = bench
 	return line
+
+
+## Moving an enchantment by hand: a Term, the materials paid, and a test.
+func _move_by_hand(i: int, choice: Dictionary) -> String:
+	var name: String = Run.party[i].data.name
+	var item: Dictionary = choice.item
+	var other: Dictionary = choice.other
+	var from_pack := Run.party[int(choice.from)].case as Backpack
+	var to_pack := Run.party[int(choice.to)].case as Backpack
+	_life[i] = {"id": "work"}
+	var id := Enchants.of(item)
+	if id.is_empty() or not item in from_pack.items() or not other in to_pack.items() or not Enchants.room(other):
+		return "%s goes to the bench, but the pieces aren't both there any more: nothing done." % name
+	var roll := await _dice.hero_test(i, Lifestyles.enchant_skill(id), Lifestyles.CRAFT_FAILS)
+	var what := String(Enchants.data(id).name)
+	if not roll[0]:
+		return "%s tries to lift the %s out of the %s (%d), and it won't come: the materials are spent." % [name, what, item.name, roll[1]]
+	var taken := Enchants.take(item)
+	Enchants.lay(other, String(taken[0]), String(taken[1]))
+	if int(roll[1]) >= Lifestyles.MOVE_CLEAN:
+		return "%s lifts the %s out of the %s (%d) and into the %s: %s now." % [name, what, item.name, roll[1], other.name, Enchants.title(other)]
+	from_pack.remove(item)
+	return "%s gets the %s out (%d) and into the %s, but the %s cracks and is ruined." % [name, what, roll[1], Enchants.title(other), item.name]
 
 
 # --- Training ---
@@ -9206,10 +9590,11 @@ func _alchemy_options() -> Array:
 			var id: String = pair[0]
 			var r: Dictionary = Alchemy.POTIONS[id]
 			var stuff := Alchemy.brew_with(id, pack)
-			out.append(["%s brews %s%s (from %s)" % [name, "two doses of " if made > 1 else "a ", r.name, stuff.name], func() -> String:
+			var potion_name := String(Alchemy.made_from(id, stuff).name)
+			out.append(["%s brews %s%s (from %s)" % [name, "two doses of " if made > 1 else "a ", potion_name, stuff.name], func() -> String:
 				return _brew(i, id),
-				"[color=#d8b65a]Brew Potion[/color]  (level %d, %s)\n%s\nAn hour with the Alchemy Kit. Uses one %s material, %s or better: the poorest that will do.%s" % [
-					r.level, Alchemy.SKILL, r.text, r.affinity, r.quality, "\nMoon Pestle: two doses." if made > 1 else ""]])
+				"[color=#d8b65a]Brew Potion[/color]  (level %d, %s)\n%s\nAn hour with the Alchemy Kit. Uses one %s material, %s or better: the poorest that will do%s.%s" % [
+					r.level, Alchemy.SKILL, r.text, r.affinity, r.quality, ", or a Batch of herbs" if Alchemy.takes_batch(id) else "", "\nMoon Pestle: two doses." if made > 1 else ""]])
 		if Alchemy.trained(member.data) and Alchemy.has_kit(pack) and not _rites.has("volatile:%d" % i):
 			out.append(["%s starts a Volatile Reaction (a Smoke Pellet)" % name, func() -> String:
 				return _volatile(i),
@@ -9224,13 +9609,14 @@ func _brew(i: int, id: String) -> String:
 	if stuff.is_empty():
 		return "There's nothing left to brew it from."
 	pack.remove(stuff)
+	var made := Alchemy.made_from(id, stuff)
 	var kept := 0
 	for n in Alchemy.doses(member.data):
-		if Run.give(Alchemy.potion(id), i) or _spread(Alchemy.potion(id)) >= 0:
+		if Run.give(made.duplicate(), i) or _spread(made.duplicate()) >= 0:
 			kept += 1
-	Events.say("%s brews %s." % [member.data.name, Alchemy.POTIONS[id].name], Alchemy.COLOR)
+	Events.say("%s brews %s." % [member.data.name, made.name], Alchemy.COLOR)
 	return "%s works an hour over the kit: %s from the %s.%s" % [member.data.name,
-		"two doses of %s" % Alchemy.POTIONS[id].name if kept > 1 else Alchemy.POTIONS[id].name, stuff.name,
+		"two doses of %s" % made.name if kept > 1 else made.name, stuff.name,
 		"" if kept >= Alchemy.doses(member.data) else " There's no room for it in any pack, so it's poured away."]
 
 

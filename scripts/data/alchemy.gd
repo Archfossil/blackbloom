@@ -6,12 +6,30 @@ extends RefCounted
 ## with an Alchemy Kit in the pack, brews potions from them at a road camp (Brew Potion, an hour), or works
 ## one into an oil on the weapon in hand (lay it on the weapon in the backpack): the next hit adds the
 ## material's die and its affinity's effect. Potions are drunk with the Drink button.
-## Items: {kind: "material", affinity, quality, name}, {kind: "potion", potion, name}, {kind: "kit", name}.
+## Items: {kind: "material", affinity, quality, name}, {kind: "potion", potion, name (resists: a Draught of
+## Resistance's type)}, {kind: "kit", name} (the Alchemy Kit or Herbalist's Tools), {kind: "batch", name}.
+##
+## Cultivate Ingredients: a hero with Herbalist's Tools tends a bed of herbs at camp, and the Herb Garden grows
+## them at home. A Batch stands in for any material a recipe wants up to Good, but it's no good as an oil.
 
 const SKILL := "INT (Alchemy)"
 const HARVEST_SKILL := "PER (Harvesting)"
 const KIT := "Alchemy Kit"
 const KIT_PRICE := 25
+const HERB_TOOLS := "Herbalist's Tools"
+const HERB_TOOLS_PRICE := 25
+const BATCH := "Batch of herbs"
+const BATCH_UP_TO := "Good"         ## the best a Batch stands in for
+const BATCH_WORTH := "Low"          ## the grade its card shows: nobody buys a Batch
+## Blade poison: three hits, each poisoning the foe and eating at it; an Assassin's lasts twice as long.
+const BLADE_HITS := 3
+const BLADE_POISON := 8.0
+const BLADE_VENOM := 4.0           ## seconds of Toxic damage, as a burn's
+const ASSASSIN_LONGER := 2.0
+const HASTE_SECONDS := 60.0
+const RESIST_SECONDS := 600.0      ## ten minutes, as Night Eyes
+## A Draught of Resistance: the material's affinity sets what it keeps off.
+const RESIST_BY := {"Fire": "Heat", "Cold": "Cold", "Electric": "Shock", "Toxic": "Toxic", "Spirit": "Soul", "Umbra": "Curse"}
 const HARVEST_SECONDS := 3.0
 const HARVEST_REACH := 2.2
 ## A Harvesting total at least this gets this quality; under the last, Junk.
@@ -68,6 +86,16 @@ const POTIONS := {
 		"heal": [[8, 8], 2], "text": "Heals 2d8 + 2 (×8)."},
 	"spirit_ward": {"name": "Spirit Ward", "level": 3, "affinity": "Spirit", "quality": "Good", "price": 100,
 		"text": "Resist Soul and Curse damage for a minute."},
+	# Not drunk: laid on the weapon in hand, as an oil is.
+	"blade_poison": {"name": "Blade Poison", "level": 2, "affinity": "Toxic", "quality": "Low", "price": 50, "coat": true,
+		"text": "Coat the weapon in hand with it: its next three hits poison the foe (weaker blows) and eat at it with Toxic damage. An Assassin's poison lasts twice as long."},
+	# Only a Term of Alchemy makes these: they want a workshop, not a camp's fire.
+	"resistance": {"name": "Draught of Resistance", "level": 2, "affinity": "Any", "quality": "Low", "price": 50, "term": true,
+		"text": "Resist one type of damage for ten minutes: the material's affinity sets which (Fire for Heat, Cold, Electric for Shock, Toxic, Spirit for Soul, Umbra for Curse)."},
+	"haste": {"name": "Quicksilver Draught", "level": 3, "affinity": "Air", "quality": "Good", "price": 100, "term": true,
+		"text": "Your swings and spells come quicker for a minute."},
+	"greater_healing": {"name": "Greater Healing Potion", "level": 4, "affinity": "Body", "quality": "High", "price": 200, "term": true,
+		"heal": [[8, 8, 8, 8], 4], "text": "Heals 4d8 + 4 (×8)."},
 }
 ## What the outfitter sells. The rest have to be brewed.
 const SOLD: Array[String] = ["minor_healing", "antidote"]
@@ -80,12 +108,42 @@ static func material(affinity: String, quality: String) -> Dictionary:
 		"name": "%s %s" % [quality, AFFINITIES[affinity].stuff]}
 
 
-static func potion(id: String) -> Dictionary:
+static func potion(id: String, resists := "") -> Dictionary:
+	if id == "resistance":
+		var type := resists if resists else "Heat"
+		return {"kind": "potion", "potion": id, "resists": type, "name": "Draught of %s Resistance" % type}
 	return {"kind": "potion", "potion": id, "name": POTIONS[id].name}
 
 
 static func kit() -> Dictionary:
 	return {"kind": "kit", "name": KIT}
+
+
+static func herb_tools() -> Dictionary:
+	return {"kind": "kit", "name": HERB_TOOLS}
+
+
+static func batch() -> Dictionary:
+	return {"kind": "batch", "name": BATCH}
+
+
+## Is this recipe one a Batch can stand in for? Not a blade poison, and not past Good.
+static func takes_batch(id: String) -> bool:
+	var r: Dictionary = POTIONS[id]
+	return not r.get("coat", false) and r.affinity != "Any" and rank(String(r.quality)) <= rank(BATCH_UP_TO)
+
+
+## What a recipe wants from this material: its affinity (any of RESIST_BY's for a Draught of Resistance,
+## or the one for `resists`).
+static func suits(id: String, item: Dictionary, resists := "") -> bool:
+	var r: Dictionary = POTIONS[id]
+	if item.kind == "batch":
+		return takes_batch(id)
+	if item.kind != "material" or rank(String(item.quality)) < rank(String(r.quality)):
+		return false
+	if r.affinity == "Any":
+		return RESIST_BY.has(item.affinity) and (resists.is_empty() or RESIST_BY[item.affinity] == resists)
+	return item.affinity == r.affinity
 
 
 static func rank(quality: String) -> int:
@@ -100,10 +158,19 @@ static func describe(item: Dictionary) -> String:
 			return "%s Affinity Material, %s. Worth %d at Base Price to anyone. %s" % [item.affinity, item.quality,
 				Treasure.base_price(item.quality), oil]
 		"potion":
-			return "%s Drink it with the Drink button, or pour it into a fallen friend" % POTIONS[item.potion].text \
-				if POTIONS[item.potion].has("heal") else "%s Drink it with the Drink button" % POTIONS[item.potion].text
+			var r: Dictionary = POTIONS[item.potion]
+			if r.get("coat", false):
+				return "%s Lay it on the weapon in hand, in the backpack" % r.text
+			if item.potion == "resistance":
+				return "Resist %s damage for ten minutes. Drink it with the Drink button" % String(item.get("resists", "Heat"))
+			return "%s Drink it with the Drink button, or pour it into a fallen friend" % r.text \
+				if r.has("heal") else "%s Drink it with the Drink button" % r.text
 		"kit":
+			if item.name == HERB_TOOLS:
+				return "Herbalist's tools: tend a bed of herbs at camp (Cultivate) for a Batch, and hold the wagon's Herbalist post"
 			return "Alchemist's tools: brew potions at a road camp, and oil a weapon (Trained in Alchemy)"
+		"batch":
+			return "Cultivated herbs: stand in for any material a potion wants, up to Good. No good as an oil, and nobody buys them"
 	return ""
 
 
@@ -135,7 +202,11 @@ static func trained(data: Dictionary) -> bool:
 
 
 static func has_kit(pack: Backpack) -> bool:
-	return pack != null and pack.items().any(func(i: Dictionary) -> bool: return i.kind == "kit" and i.name == KIT)
+	return has_tools(pack, KIT)
+
+
+static func has_tools(pack: Backpack, name: String) -> bool:
+	return pack != null and pack.items().any(func(i: Dictionary) -> bool: return i.kind == "kit" and i.name == name)
 
 
 ## Moon Pestle: two doses from one material.
@@ -144,7 +215,8 @@ static func doses(data: Dictionary) -> int:
 	return 2 if pestle else 1
 
 
-## [potion id, material] pairs this hero could brew now: any material that meets a recipe of their level or lower.
+## [potion id, material] pairs this hero could brew at a camp now: any material (or a Batch) that meets a
+## recipe of their level or lower. A Term's recipes wait for a workshop.
 static func brewable(data: Dictionary, pack: Backpack) -> Array:
 	var out: Array = []
 	if not trained(data) or not has_kit(pack):
@@ -152,24 +224,39 @@ static func brewable(data: Dictionary, pack: Backpack) -> Array:
 	var level := int(data.sheet.get("level", 1))
 	for id: String in POTIONS:
 		var r: Dictionary = POTIONS[id]
-		if int(r.level) > level:
+		if int(r.level) > level or r.get("term", false):
 			continue
-		for item: Dictionary in pack.items():
-			if item.kind == "material" and item.affinity == r.affinity and rank(item.quality) >= rank(r.quality):
-				out.append([id, item])
-				break  # the poorest that will do is found in brew_with
+		var stuff := brew_with(id, pack)
+		if not stuff.is_empty():
+			out.append([id, stuff])
 	return out
 
 
-## The poorest material in the pack that meets the recipe, so the fine ones are kept.
+## What a recipe is made from: the poorest material in the pack that meets it, so the fine ones are kept,
+## and a Batch before anything better than Low.
 static func brew_with(id: String, pack: Backpack) -> Dictionary:
-	var r: Dictionary = POTIONS[id]
+	return brew_from(id, pack.items() if pack != null else [])
+
+
+static func brew_from(id: String, items: Array, resists := "") -> Dictionary:
 	var best := {}
-	for item: Dictionary in pack.items():
-		if item.kind == "material" and item.affinity == r.affinity and rank(item.quality) >= rank(r.quality) \
-				and (best.is_empty() or rank(item.quality) < rank(best.quality)):
+	var herbs := {}
+	for item: Dictionary in items:
+		if item.kind == "batch":
+			if herbs.is_empty() and takes_batch(id):
+				herbs = item
+		elif suits(id, item, resists) and (best.is_empty() or rank(item.quality) < rank(best.quality)):
 			best = item
+	if not herbs.is_empty() and (best.is_empty() or rank(best.quality) > rank("Low")):
+		return herbs
 	return best
+
+
+## The potion a material makes: a Draught of Resistance takes its type from it.
+static func made_from(id: String, stuff: Dictionary) -> Dictionary:
+	if id == "resistance":
+		return potion(id, String(RESIST_BY.get(stuff.get("affinity", ""), "Heat")))
+	return potion(id)
 
 
 # --- Harvesting ---
@@ -215,7 +302,7 @@ static func harvest(hero: Fighter, body: Fighter) -> Dictionary:
 static func pick(f: Fighter) -> Dictionary:
 	if f.pack == null:
 		return {}
-	var potions := f.pack.items().filter(func(i: Dictionary) -> bool: return i.kind == "potion")
+	var potions := f.pack.items().filter(func(i: Dictionary) -> bool: return i.kind == "potion" and not POTIONS[i.potion].get("coat", false))
 	if f.has_effect("poison"):
 		for item: Dictionary in potions:
 			if item.potion == "antidote":
@@ -234,14 +321,16 @@ static func pick(f: Fighter) -> Dictionary:
 ## Something to drink that isn't for healing or poison: out of a fight, the button drinks these too.
 static func _other(f: Fighter) -> Dictionary:
 	for item: Dictionary in f.pack.items():
-		if item.kind == "potion" and item.potion in ["night_eyes", "spirit_ward"] and not f.has_effect(item.potion):
+		if item.kind == "potion" and item.potion in ["night_eyes", "spirit_ward", "haste"] and not f.has_effect(effect_of(item)):
+			return item
+		if item.kind == "potion" and item.potion == "resistance" and not f.has_effect(effect_of(item)):
 			return item
 	return {}
 
 
 ## The Drink button. Returns why not, or "".
 static func drink(f: Fighter) -> String:
-	if f.pack == null or not f.pack.items().any(func(i: Dictionary) -> bool: return i.kind == "potion"):
+	if f.pack == null or not f.pack.items().any(func(i: Dictionary) -> bool: return i.kind == "potion" and not POTIONS[i.potion].get("coat", false)):
 		return "No potions"
 	var item := pick(f)
 	if item.is_empty():
@@ -249,14 +338,28 @@ static func drink(f: Fighter) -> String:
 	if item.is_empty():
 		return "Nothing to drink for"
 	f.pack.remove(item)
-	quaff(f, String(item.potion))
+	quaff(f, String(item.potion), String(item.get("resists", "")))
 	return ""
 
 
+## The effect a draught puts on whoever drinks it.
+static func effect_of(item: Dictionary) -> String:
+	match String(item.get("potion", "")):
+		"haste":
+			return "quickened"
+		"resistance":
+			return "resist_" + String(item.get("resists", "Heat")).to_lower()
+	return String(item.get("potion", ""))
+
+
 ## What a potion does to whoever has it.
-static func quaff(f: Fighter, id: String) -> void:
+static func quaff(f: Fighter, id: String, resists := "") -> void:
 	var r: Dictionary = POTIONS[id]
 	match id:
+		"haste":
+			f.add_effect("quickened", HASTE_SECONDS)
+		"resistance":
+			f.effects["resist_" + (resists if resists else "Heat").to_lower()] = RESIST_SECONDS
 		"antidote":
 			f.effects.erase("poison")
 			f.effects["antidote"] = ANTIDOTE_SECONDS
@@ -315,7 +418,7 @@ static func blocks(f: Fighter, effect: String) -> bool:
 
 
 static func warded(f: Fighter, type: String) -> bool:
-	return f.has_effect("spirit_ward") and type in ["Soul", "Curse"]
+	return f.has_effect("spirit_ward") and type in ["Soul", "Curse"] or f.has_effect("resist_" + type.to_lower())
 
 
 # --- Weapon Oils ---
@@ -335,6 +438,26 @@ static func can_oil(f: Fighter, item: Dictionary) -> String:
 	return ""
 
 
+## Lay a blade poison on the weapon in hand: anyone can, out of a fight. Returns why not, or "".
+static func can_coat(item: Dictionary) -> String:
+	if item.kind != "potion" or not POTIONS[item.potion].get("coat", false):
+		return ""
+	if Tension.fighting:
+		return "Not in the middle of a fight"
+	return ""
+
+
+static func coat(f: Fighter, item: Dictionary) -> void:
+	f.oil = {"affinity": "Toxic", "quality": "Low", "poison": BLADE_HITS}
+	Events.say("%s coats their weapon with %s. The next %d hits carry it." % [f.display_name, item.name, BLADE_HITS], COLOR)
+
+
+## Is this hero an Assassin, whose poisons last twice as long?
+static func assassin(f: Fighter) -> bool:
+	var sheet: Dictionary = f.data.get("sheet", {})
+	return sheet.get("job", "") == "Rogue" and sheet.get("calling", "") == "Assassin"
+
+
 static func oil(f: Fighter, item: Dictionary) -> void:
 	f.oil = {"affinity": item.affinity, "quality": item.quality}
 	Events.say("%s works the %s into an oil on their weapon. The next hit carries it." % [f.display_name, item.name], COLOR)
@@ -344,12 +467,28 @@ static func oil(f: Fighter, item: Dictionary) -> void:
 static func oiled(source: Fighter, foe: Fighter, swing: Attack) -> void:
 	if source.oil.is_empty() or swing.seeking or not foe.is_hostile_to(source):
 		return
+	if source.oil.has("poison"):
+		_envenom(source, foe)
+		return
 	var affinity := String(source.oil.affinity)
 	var die := empower(String(source.oil.quality))
 	source.oil = {}
 	foe.take_magic(die * (2.0 if affinity == "Metal" else 1.0), source, AFFINITIES[affinity].type)
 	Events.feature_used.emit(source, foe, affinity.to_upper() + " OIL", COLOR)
 	affect(source, foe, affinity, die)
+
+
+## A blade poison's hit: Poisoned, and the venom eats at the foe. Spent after its hits.
+static func _envenom(source: Fighter, foe: Fighter) -> void:
+	var longer := ASSASSIN_LONGER if assassin(source) else 1.0
+	foe.add_effect("poison", BLADE_POISON * longer)
+	foe.add_effect("venom", BLADE_VENOM * longer)
+	var left := int(source.oil.poison) - 1
+	if left <= 0:
+		source.oil = {}
+	else:
+		source.oil["poison"] = left
+	Events.feature_used.emit(source, foe, "POISONED", COLOR)
 
 
 ## An affinity's effect on a foe that was hit (the wiki's Infuse rider, adapted): Weapon Oils and Reagents
@@ -512,7 +651,9 @@ static func empowers(source: Fighter, foe: Fighter) -> void:
 ## A line for the HUD: what's on the weapon and at the belt.
 static func readied(f: Fighter) -> String:
 	var parts: Array[String] = []
-	if not f.oil.is_empty():
+	if f.oil.has("poison"):
+		parts.append("Blade poison: %d hit%s" % [int(f.oil.poison), "" if int(f.oil.poison) == 1 else "s"])
+	elif not f.oil.is_empty():
 		parts.append("Oil: %s %s" % [f.oil.quality, AFFINITIES[f.oil.affinity].stuff])
 	if not f.reagent.is_empty():
 		parts.append("Reagent: %s %s%s" % [f.reagent.quality, AFFINITIES[f.reagent.affinity].stuff, " (lit)" if f.has_effect("reagent_lit") else ""])
@@ -538,7 +679,7 @@ static func carry_out(hero: Fighter, member: Dictionary) -> void:
 	member["oil"] = hero.oil.duplicate() if alive else {}
 	member["reagent"] = hero.reagent.duplicate() if alive else {}
 	var left := {}
-	for id in CARRIED:
-		if alive and hero.has_effect(id):
+	for id: String in hero.effects:
+		if alive and (id in CARRIED or id.begins_with("resist_")) and hero.has_effect(id):
 			left[id] = float(hero.effects[id])
 	member["draughts"] = left

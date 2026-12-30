@@ -61,7 +61,8 @@ const PARTS := {
 	"omen_dice": ["_test_omen_dice"],
 	"ammo": ["_test_ammo", "_test_companion_throws"],
 	"disease": ["_test_disease", "_test_tend"],
-	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp", "_test_reagents"],
+	"alchemy": ["_test_alchemy_rules", "_test_alchemy_fight", "_test_alchemy_camp", "_test_reagents", "_test_cultivate_rules", "_test_blade_poison", "_test_herbalist"],
+	"crafting": ["_test_affinity_slots", "_test_alchemy_term", "_test_hand_enchanting"],
 	"coop": ["_test_seats", "_test_coop_level", "_test_coop_changes", "_test_roster_news", "_test_guest_pools"],
 	"growth": ["_test_growth", "_test_dice", "_test_training"],
 	"magic": ["_test_enchants", "_test_enchant_fight", "_test_enchanter", "_test_item_cards"],
@@ -9857,7 +9858,7 @@ func _test_alchemy_camp() -> void:
 		await get_tree().process_frame
 	main._apothecary("")
 	await ticks(1)
-	check(main._pause_menu.heading == "Potions" and main._pause_menu.buttons.size() == Alchemy.SOLD.size() + 2, "the outfitter sells the kit, Minor Healing Potions and Antidotes")
+	check(main._pause_menu.heading == "Potions" and main._pause_menu.buttons.size() == Alchemy.SOLD.size() + 3, "the outfitter sells the kit, Herbalist's Tools, Minor Healing Potions and Antidotes")
 	main._pause_menu.buttons[0][1].call()
 	await ticks(1)
 	check(Run.party.any(func(m: Dictionary) -> bool: return Alchemy.has_kit(m.case)) and Run.coins == 1000 - main._cost(Alchemy.KIT_PRICE), "an Alchemy Kit, bought")
@@ -9905,6 +9906,308 @@ func _test_alchemy_camp() -> void:
 	check(main._alchemy_options().filter(func(o: Array) -> bool: return String(o[0]).contains("Volatile")).is_empty(), "once a camp")
 	main.queue_free()
 	await ticks(2)
+
+
+func _test_cultivate_rules() -> void:
+	section("alchemy: Batches, the workshop's potions and a companion's own brewing")
+	var data := {"sheet": _of("Paxiu").to_dict()}
+	var pack := Backpack.grid(6, 6)
+	pack.stow(Alchemy.kit())
+	var herbs := Alchemy.batch()
+	pack.stow(herbs)
+	check(Alchemy.brew_with("minor_healing", pack) == herbs, "a Batch stands in for a material")
+	pack.stow(Alchemy.material("Body", "Junk"))
+	check(Alchemy.brew_with("minor_healing", pack).kind == "material", "but Junk goes first: it's worth less")
+	var good := Alchemy.material("Body", "Good")
+	var only_good := Backpack.grid(6, 6)
+	only_good.stow(good)
+	only_good.stow(Alchemy.batch())
+	check(Alchemy.brew_with("minor_healing", only_good).kind == "batch", "and a Batch before anything better than Low")
+	check(not Alchemy.takes_batch("blade_poison") and not Alchemy.takes_batch("greater_healing") and not Alchemy.takes_batch("resistance") and Alchemy.takes_batch("spirit_ward"),
+		"a Batch stands in up to Good: not for poison, Greater Healing or a Draught of Resistance")
+	var drakes := Alchemy.made_from("resistance", Alchemy.material("Fire", "Low"))
+	check(drakes.name == "Draught of Heat Resistance" and drakes.resists == "Heat", "a Draught of Resistance takes its type from the material")
+	data.sheet.level = 5
+	var at_camp := Backpack.grid(6, 6)
+	at_camp.stow(Alchemy.kit())
+	at_camp.stow(Alchemy.material("Air", "Good"))
+	at_camp.stow(Alchemy.material("Fire", "Good"))
+	check(Alchemy.brewable(data, at_camp).is_empty(), "the workshop's potions aren't brewed at a camp's fire")
+	check("haste" in Lifestyles.term_potions({"sheet": {"level": 1}}) and not "greater_healing" in Lifestyles.term_potions({"sheet": {"level": 1}}),
+		"a Term brews up to two levels past the hero's own")
+	var own := Lifestyles.own_brew(data, at_camp)
+	check(own.id == "alchemy" and own.potion == "haste" and own.own, "a companion picks the dearest thing it has the makings of")
+	check(Lifestyles.own_brew({"sheet": _of("Tiriande Human").to_dict()}, at_camp).is_empty(), "nothing, untrained")
+	check(Items.describe(Alchemy.herb_tools()).contains("Herbalist") and Items.describe(herbs).contains("Good"), "the tools and a Batch say what they're for")
+
+
+func _test_blade_poison() -> void:
+	section("alchemy: blade poison and the workshop's draughts")
+	get_tree().paused = false
+	var arena := _arena()
+	var hero := _hero_of(arena, "Paxiu")
+	hero.pack = Backpack.grid(6, 6)
+	await ticks(2)
+	var vial := Alchemy.potion("blade_poison")
+	hero.pack.stow(vial)
+	check(Alchemy.drink(hero) == "No potions", "a blade poison isn't drunk")
+	check(Alchemy.can_coat(vial) == "", "anyone can coat a blade, out of a fight")
+	Alchemy.coat(hero, vial)
+	check(int(hero.oil.poison) == Alchemy.BLADE_HITS and Alchemy.readied(hero).contains("3 hits"), "three hits' worth, on the HUD")
+	var foe := _dummy(arena, Vector3(0, 0, -1.4))
+	await ticks(1)
+	var swing := Attack.new()
+	swing.damage = 1.0
+	foe.receive_attack(hero, swing)
+	check(foe.has_effect("poison") and foe.has_effect("venom") and int(hero.oil.poison) == 2, "a hit poisons, and the venom eats at it")
+	var hp := foe.hp
+	await get_tree().create_timer(1.1).timeout
+	check(foe.hp < hp, "Toxic damage over time")
+	foe.receive_attack(hero, swing)
+	foe.receive_attack(hero, swing)
+	check(hero.oil.is_empty(), "three hits, and it's spent")
+	var sheet: Dictionary = hero.data.get("sheet", {})
+	sheet["job"] = "Rogue"
+	sheet["calling"] = "Assassin"
+	hero.data["sheet"] = sheet
+	foe.effects.erase("poison")
+	Alchemy.coat(hero, vial)
+	foe.receive_attack(hero, swing)
+	check(float(foe.effects.get("poison", 0.0)) > Alchemy.BLADE_POISON * 1.5, "an Assassin's lasts twice as long")
+	Alchemy.quaff(hero, "resistance", "Cold")
+	check(is_equal_approx(hero.type_share("Cold", null), 0.5) and is_equal_approx(hero.type_share("Heat", null), 1.0), "a Draught of Cold Resistance")
+	var member := {}
+	Alchemy.carry_out(hero, member)
+	check(member.draughts.has("resist_cold"), "and it lasts past the place")
+	Alchemy.quaff(hero, "haste")
+	check(hero.has_effect("quickened"), "a Quicksilver Draught quickens")
+	arena.queue_free()
+
+
+func _test_herbalist() -> void:
+	section("alchemy: Herbalist's Tools, Cultivate and the Herbalist")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[0], 21, false)
+	await ticks(2)
+	main.resume()
+	main._enter_road("camp")
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var j := Run.journey
+	main._choose_work(0)
+	await ticks(1)
+	check(not main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Cultivate")), "no tools, no Cultivate")
+	Run.party[0].case.stow(Alchemy.herb_tools())
+	main._choose_work(0)
+	await ticks(1)
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Cultivate")), "with Herbalist's Tools, a bed of herbs")
+	# The Herbalist
+	check(main._herbalist_level(j) == 0 and main._herbalist(j).is_empty(), "no Herbalist's Table, no Herbalist")
+	j.kit["upgrades"] = ["herb_table"]
+	j.crew = Caravan.CREW + 1
+	check(j.has("herb_table"), "a Herbalist's Table, with a hand to water it")
+	j.posts["herbalist"] = 0
+	check(main._herbalist_level(j) == int(Run.party[0].data.get("level", 1)), "at their level")
+	var hurt: Fighter = main._level.heroes[1]
+	hurt.hp = hurt.max_hp * 0.5
+	var before := hurt.hp
+	var said: Array[String] = main._herbalist(j)
+	check(hurt.hp > before and said.any(func(l: String) -> bool: return l.contains("Herbalist's Table")), "each night, health for whoever is worst hurt")
+	Run.party[0].data["level"] = 5
+	var potions := 0
+	for n in 12:
+		for h: Fighter in main._level.heroes:
+			h.hp = h.max_hp
+		main._herbalist(j)
+		potions = Run.party.reduce(func(c: int, m: Dictionary) -> int:
+			return c + (m.case as Backpack).items().filter(func(i: Dictionary) -> bool: return i.kind == "potion").size(), 0)
+		if potions > 0:
+			break
+	check(potions > 0, "with nobody hurt, every 8 makes a Minor Healing Potion")
+	j.posts.erase("herbalist")
+	Run.crew.followers.append({"name": "Mabli", "template": "hedge_druid", "archetype": 0, "level": 2, "loyalty": 5})
+	check(main._herbalist_level(j) == 2, "a Hedge Druid tends the beds with nobody on the post")
+	Run.crew.followers.clear()
+	# Cultivate, through the night
+	main._work = {0: "Cultivate"}
+	main._night = {}
+	await main._after_the_night()
+	check((Run.party[0].case as Backpack).items().any(func(i: Dictionary) -> bool: return i.kind == "batch"), "a Batch of herbs by morning")
+	main.show_caravan()
+	await ticks(1)
+	var wagon_menu: Array = main._ui.get_children().filter(func(c: Node) -> bool: return c is MenuScreen)
+	check(not wagon_menu.is_empty() and (wagon_menu[-1] as MenuScreen).buttons.any(func(b: Array) -> bool: return str(b[0]).begins_with("Herbalist")), "and the post can be held")
+	main.queue_free()
+	await ticks(2)
+
+
+func _test_affinity_slots() -> void:
+	section("Affinity-made pieces: two enchantments")
+	var sword := Items.gear("Spatha")
+	check(Enchants.room(sword) and not Enchants.room(Enchants.make("Spatha", "balanced")), "a plain piece has room for one")
+	sword["affinity_made"] = true
+	Enchants.lay(sword, "balanced")
+	check(Enchants.room(sword) and not "balanced" in Enchants.can_take(sword) and "flaming" in Enchants.can_take(sword), "an Affinity-made one for a second, not the same twice")
+	Enchants.lay(sword, "flaming")
+	check(not Enchants.room(sword) and Enchants.title(sword) == "Balanced Flaming Spatha" and Enchants.ids(sword) == ["balanced", "flaming"], "both, named")
+	check(Enchants.price(sword) == int(Catalog.entry("Spatha").price) + 150 + 500 and Items.describe(sword).contains("Affinity-made"), "worth both")
+	var expert := _fighter(1, "Ironclad Protector")
+	expert.gear_steps.assign(["arsenal"])
+	var held := Backpack.new()
+	held.wear(sword, "main")
+	var tags: Dictionary = HeroKits.worn_numbers(expert, held.hands()).tags
+	check(tags.enchants.has("balanced") and tags.enchants.has("flaming"), "and both work")
+	var taken := Enchants.take(sword)
+	check(taken[0] == "balanced" and Enchants.of(sword) == "flaming" and Enchants.second(sword).is_empty(), "taking one out moves the other up")
+	check(Lifestyles.affinity_material("Spatha", [Alchemy.material("Fire", "High")]).size() > 0 and Lifestyles.affinity_material("Spatha", [Alchemy.material("Fire", "Good")]).is_empty(),
+		"Affinity-made wants High or better, of an affinity the piece takes")
+	# Buying cheap with Influence and selling dear can't go round and round.
+	var list := int(Catalog.entry("Spatha").price)
+	for inf in [0, 10, 20]:
+		var paid := Towns.price(list, inf)
+		var shop_sword := Catalog.bought(Items.gear("Spatha"), list, int(paid * Estate.FORGE))
+		check(Catalog.resale_item(shop_sword, 30, inf) < int(paid * Estate.FORGE), "a bought piece never sells for what it cost (Influence %d)" % inf)
+	var found := Items.gear("Spatha")
+	check(Catalog.resale_item(found, 30, 20) == floori(list * Catalog.RESALE.y), "a found one sells as before")
+	var enchanted := Catalog.bought(Items.gear("Spatha"), 150, 90)
+	check(Catalog.resale_item(enchanted, 30, 20) <= floori(list * Catalog.RESALE.y + 90 * Catalog.SHOP_BACK), "a shop's enchantment fetches no more than it cost")
+	check(Lifestyles.enchant_material("flaming", [Alchemy.material("Fire", "Good")]).is_empty() and not Lifestyles.enchant_material("balanced", [Alchemy.material("Metal", "Good")]).is_empty(),
+		"an Advanced enchantment wants High; a Simple one Good")
+
+
+func _test_alchemy_term() -> void:
+	section("a Term of Alchemy")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.start_party(HeroKits.fill_party(HeroKits.companions()[1]), 33, "fernhollow", true)
+	main.enter_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	check(main._life_open("alchemy"), "Thornwick's Workshops have stills")
+	var who := 3
+	var sheet: CharacterSheet = main._sheet_of(who)
+	if sheet.skill_tier(Alchemy.SKILL) < 1:
+		sheet.advances.append(Alchemy.SKILL)
+	main._set_sheet(who, sheet)
+	var pack: Backpack = Run.party[who].case
+	check(main._is_companion(who) and main._life_of(who).id == "work", "a companion with no kit works")
+	pack.stow(Alchemy.kit())
+	pack.stow(Alchemy.material("Body", "Junk"))
+	check(main._life_of(who).id == "alchemy" and main._life_label(who).contains("their own idea"), "with a kit and the makings, they brew on their own")
+	check(not main._is_companion(0), "the player's hero waits to be told")
+	Run.coins = 1000
+	var choice := {"id": "alchemy", "potion": "minor_healing"}
+	main._life[who] = choice
+	check(main._life_cost(who) == 0, "nothing up front: materials as they're used")
+	var made := 0
+	for n in 6:
+		main._alchemy_term(who, choice)
+		made = pack.items().filter(func(i: Dictionary) -> bool: return i.kind == "potion").size() \
+			+ Run.wagon.filter(func(i: Dictionary) -> bool: return i.get("kind", "") == "potion").size()
+		if made > 0:
+			break
+	check(made > 0 and made <= (Lifestyles.BREW_MOST + 1) * Alchemy.doses(Run.party[who].data), "potions made, a few at most")
+	check(not pack.items().any(func(i: Dictionary) -> bool: return i.kind == "material"), "the material went in first")
+	check(Run.coins < 1000, "and coin for the rest")
+	main._pick_brew(who)
+	await ticks(1)
+	check(main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).contains("only a workshop")), "the workshop's own potions on the list")
+	main.resume()
+	pack.stow(Alchemy.potion("minor_healing"))
+	main._sell_gear("")
+	await ticks(1)
+	check(main._pause_menu.lines.any(func(l: String) -> bool: return l.contains("right mind")) and not main._pause_menu.buttons.any(func(b: Array) -> bool: return str(b[0]).contains("Potion")),
+		"nobody buys potions, and the stall says why")
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	main.free()
+
+
+func _test_hand_enchanting() -> void:
+	section("Crafting: Affinity-made, and enchanting and moving by hand")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.start_party(HeroKits.fill_party(HeroKits.companions()[1]), 33, "fernhollow", true)
+	main.enter_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var who := 3
+	var sheet: CharacterSheet = main._sheet_of(who)
+	sheet.advances.append(Lifestyles.CRAFT_SKILL)
+	main._set_sheet(who, sheet)
+	var pack: Backpack = Run.party[who].case
+	Run.coins = 2000
+	# Affinity-made
+	var ember := Alchemy.material("Fire", "High")
+	pack.stow(ember)
+	var piece: Dictionary = Catalog.for_sale([sheet.job], 1)[0]
+	var stuff := Lifestyles.affinity_material(piece.name, pack.items())
+	var made := {}
+	if not stuff.is_empty():
+		var choice := {"id": "crafting", "piece": piece.name, "price": int(piece.entry.price), "material": stuff, "worth": Treasure.base_price("High")}
+		main._life[who] = choice
+		check(main._life_cost(who) == maxi(int(piece.entry.price) / 2 - Treasure.base_price("High"), 0), "the material counts at its Base Price")
+		for n in 40:
+			if main._craft(who, choice).contains("finished"):
+				break
+		for i: Dictionary in pack.items() + Run.wagon:
+			if i.get("affinity_made", false):
+				made = i
+		check(not made.is_empty() and Enchants.room(made) and not pack.holds(ember), "Affinity-made, round the material")
+		var cheap := {"id": "crafting", "piece": "Sling", "price": 1, "material": Alchemy.material("Fire", "High"), "worth": Treasure.base_price("High")}
+		pack.stow(cheap.material)
+		var said: String = main._craft(who, cheap)
+		check(said.contains("of %d done" % Treasure.base_price("High")) or said.contains("botches"), "a cheap piece is still the material's worth of work")
+		var cleared: CharacterSheet = main._sheet_of(who)
+		cleared.crafting = {}
+		main._set_sheet(who, cleared)
+	else:
+		check(Enchants.fitting(piece.name).is_empty(), "(nothing in this catalogue takes an enchantment)")
+	# By hand
+	var sword := Items.gear("Spatha")
+	var metal := Alchemy.material("Metal", "Good")
+	pack.stow(sword)
+	pack.stow(metal)
+	var rows: Array = main._hand_enchants(who)
+	var row: Array = []
+	for r: Array in rows:
+		if r[0] == sword and r[1] == "balanced":
+			row = r
+	check(not row.is_empty(), "Balanced, in the Spatha, with the Metal")
+	var lay := {"id": "crafting", "piece": "Spatha", "enchant": "balanced", "resist": "", "item": sword, "material": metal, "price": int(150 * Lifestyles.ENCHANT_SHARE)}
+	main._life[who] = lay
+	check(main._life_cost(who) == 0, "no coin: the material is the cost")
+	var took := false
+	for n in 40:
+		if main._craft(who, lay).contains("It takes"):
+			took = true
+			break
+	check(took and Enchants.of(sword) == "balanced" and not pack.holds(metal), "laid by hand")
+	# Moved by hand
+	var javelin := Items.gear("Javelin")
+	pack.stow(javelin)
+	var moves: Array = main._hand_moves(who).filter(func(r: Array) -> bool: return r[0] == sword and r[1] == javelin)
+	check(moves.size() == 1, "the Balanced can go into the javelin")
+	var move := {"id": "crafting", "piece": "Spatha", "move": true, "item": sword, "other": javelin, "from": who, "to": who, "price": int(150 * Lifestyles.MOVE_SHARE)}
+	main._life[who] = move
+	check(main._life_cost(who) == int(150 * Lifestyles.MOVE_SHARE), "a quarter of its price in materials")
+	var line: String = main._craft(who, move)
+	if line.contains("won't come"):
+		check(Enchants.of(sword) == "balanced" and Enchants.of(javelin).is_empty(), "under 10: the materials are spent, nothing moves")
+	elif line.contains("ruined"):
+		check(Enchants.of(javelin) == "balanced" and not pack.holds(sword), "10 to 14: it moves, and the old piece breaks")
+	else:
+		check(Enchants.of(javelin) == "balanced" and pack.holds(sword) and Enchants.of(sword).is_empty(), "15 or more: it moves clean")
+	for c in main._ui.get_children():
+		if c is DiceTray:
+			c.free()
+	main.free()
 
 
 func _test_mounts_road() -> void:

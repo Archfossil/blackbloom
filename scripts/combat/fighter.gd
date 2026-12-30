@@ -1753,7 +1753,7 @@ func _tick_timers(delta: float) -> void:
 		stamina = minf(stamina + STAMINA_REGEN * delta, max_stamina)
 	if exhausted and stamina >= max_stamina * EXHAUSTED_UNTIL:
 		exhausted = false
-	if (has_effect("burn") or has_effect("bleed")) and is_up() and not pacified:
+	if (has_effect("burn") or has_effect("bleed") or has_effect("venom")) and is_up() and not pacified:
 		_wound_tick -= delta
 		if _wound_tick <= 0.0:
 			_wound_tick = 0.5

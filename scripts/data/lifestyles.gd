@@ -10,7 +10,8 @@ const DATA := {
 	"recovery": {"name": "Recovery", "district": "", "text": "Rest, and win back 1d4 points of Injury."},
 	"carousing": {"name": "Carousing", "district": "Tavern", "text": "CHA (Performance) for Influence, then whatever the nights bring."},
 	"trade": {"name": "Trade", "district": "Market", "text": "Put coin into a venture, and CHA (Oration) says what comes back."},
-	"crafting": {"name": "Crafting", "district": "Workshops", "text": "Make a piece from your own catalogues, a little each Term."},
+	"crafting": {"name": "Crafting", "district": "Workshops", "text": "Make a piece from your own catalogues, a little each Term, or lay an enchantment with your own hands."},
+	"alchemy": {"name": "Alchemy", "district": "Workshops", "text": "A workshop's stills and a Term of care: finer potions than a camp's fire makes, a few at a time."},
 	"inquisitor": {"name": "Inquisitor", "district": "", "text": "Dead Drops: tap the Amber Inquisition's hidden network of supplies and contacts, serving it or robbing it."},
 	"faction_work": {"name": "Faction Work", "district": "", "text": "Errands, books, guard duty or broken heads for a Faction with a hall here: half the result in coin, and a chance at Promotion, which raises your Standing."},
 	"prize_fighting": {"name": "Prize Fighting", "district": "Arena", "text": "A bout in the ring, fought for real when the Term is spent: win and earn %d coin a level and a point of Limelight; lose and take an Injury."},
@@ -22,7 +23,7 @@ const DATA := {
 	"estate": {"name": "Estate Management", "district": "Estate", "text": "Directing the work on your land in person: grow it, build, or appoint or promote an Officer. Every clock there runs a Term faster."},
 	"devotion": {"name": "Devotion", "district": "Temple", "text": "Prayer and service: at %d you go into the next dungeon blessed, and the first %d Dread there passes you by (%d at %d). At %d the priests lift a curse."},
 }
-const ORDER: Array[String] = ["work", "rest", "recovery", "faction_work", "devotion", "carousing", "trade", "crafting", "prize_fighting", "patronage",
+const ORDER: Array[String] = ["work", "rest", "recovery", "faction_work", "devotion", "carousing", "trade", "crafting", "alchemy", "prize_fighting", "patronage",
 	"smuggling", "skulduggery", "research", "inquisitor", "mentorship", "estate"]
 ## What a favour can stand in for, where the town has no District for it (not the Arena: a bout needs a ring).
 const BY_FAVOUR: Array[String] = ["carousing", "trade", "devotion", "patronage", "smuggling", "skulduggery", "research"]
@@ -39,6 +40,24 @@ const TRADE_SKILL := "CHA (Oration)"
 const CRAFT_SKILL := "INT (Crafting)"
 const CRAFT_PER := 5                ## progress a Term: the result times this, in coin of the piece's price
 const CRAFT_FAILS := 10             ## under this, no progress, and a quarter of the price more in materials
+## Alchemy (the wiki names it, and leaves it to us): Crafting's maths for potions. The result x CRAFT_PER is
+## progress, a potion made for each price's worth, BREW_MOST a Term; each takes a material from the pack or
+## half its price in coin. Potions up to BREW_ABOVE levels past the hero's own; at BREW_EXTRA a dose more.
+const BREW_MOST := 3
+const BREW_ABOVE := 2
+const BREW_EXTRA := 20
+## Enchanting by hand (a Crafting Term): the Affinity Material it needs, by the enchantment's tier, and the
+## progress it takes, as a share of its price (the rest is the material). A focus's is WIS (Lore).
+const ENCHANT_QUALITY := {1: "Good", 2: "High", 3: "Amazing"}
+const ENCHANT_SHARE := 0.5
+const LORE_SKILL := "WIS (Lore)"
+## Moving one by hand: a quarter of its price in materials, and a test: MOVE_CLEAN or more it moves, from
+## CRAFT_FAILS it moves but the old piece is ruined, under that the materials are lost.
+const MOVE_SHARE := 0.25
+const MOVE_CLEAN := 15
+## Affinity-made: crafted round a material of at least this quality, of an affinity the piece can take.
+## The work is the piece's price, or the material's Base Price if that's more.
+const AFFINITY_QUALITY := "High"
 ## The Inquisitor (Dead Drops, a Special Lifestyle). Serve: the better of these, half the result in coin, a
 ## drop at DROP_AT, a contact's rumour at CONTACT_AT. Rob: the better of those; caught under CAUGHT_UNDER (the
 ## town's law, a fine of 20), a drop from 10, the result in coin too from 15, double and a Good material from 20.
@@ -201,6 +220,73 @@ static func carouse_influence(result: int) -> int:
 ## The highest catalogue tier a hero can make: Trained Simple, Adept Advanced. 0: they can't.
 static func craft_tier(sheet: CharacterSheet) -> int:
 	return mini(sheet.skill_tier(CRAFT_SKILL), Catalog.SOLD_UP_TO)
+
+
+## The tier of enchantment a hero can lay in this piece: INT (Crafting), or WIS (Lore) for a focus.
+static func enchant_tier(sheet: CharacterSheet, focus: bool) -> int:
+	return sheet.skill_tier(LORE_SKILL if focus else CRAFT_SKILL)
+
+
+static func enchant_skill(id: String) -> String:
+	return LORE_SKILL if Enchants.FOCUS.has(id) else CRAFT_SKILL
+
+
+## The Affinity Material an enchantment wants: {affinity, quality}.
+static func enchant_needs(id: String) -> Dictionary:
+	var e := Enchants.data(id)
+	return {"affinity": String(e.get("affinity", "Any")), "quality": String(ENCHANT_QUALITY[int(e.tier)])}
+
+
+## The poorest material in these items that an enchantment can be laid with, or {}.
+static func enchant_material(id: String, items: Array) -> Dictionary:
+	var need := enchant_needs(id)
+	var best := {}
+	for item: Dictionary in items:
+		if item.kind == "material" and (need.affinity == "Any" or item.affinity == need.affinity) \
+				and Alchemy.rank(item.quality) >= Alchemy.rank(need.quality) and (best.is_empty() or Alchemy.rank(item.quality) < Alchemy.rank(best.quality)):
+			best = item
+	return best
+
+
+## A material a new piece could be made round, Affinity-made: High or better, of an affinity one of its
+## enchantments wants. The poorest that will do, or {}.
+static func affinity_material(name: String, items: Array) -> Dictionary:
+	var wanted: Array[String] = []
+	for id in Enchants.fitting(name):
+		wanted.append(String(Enchants.data(id).get("affinity", "Any")))
+	var best := {}
+	for item: Dictionary in items:
+		if item.kind == "material" and ("Any" in wanted or item.affinity in wanted) and Alchemy.rank(item.quality) >= Alchemy.rank(AFFINITY_QUALITY) \
+				and (best.is_empty() or Alchemy.rank(item.quality) < Alchemy.rank(best.quality)):
+			best = item
+	return best
+
+
+## Can this hero take up Alchemy: Trained, with a kit.
+static func can_brew(data: Dictionary, pack: Backpack) -> bool:
+	return Alchemy.trained(data) and Alchemy.has_kit(pack)
+
+
+## The potions a Term of Alchemy can make for this hero: up to BREW_ABOVE levels past their own.
+static func term_potions(data: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var level := int(data.get("sheet", {}).get("level", data.get("level", 1)))
+	for id: String in Alchemy.POTIONS:
+		if int(Alchemy.POTIONS[id].level) <= level + BREW_ABOVE:
+			out.append(id)
+	return out
+
+
+## What a companion brews on their own: the dearest potion they have the makings of in the pack. {} if none.
+static func own_brew(data: Dictionary, pack: Backpack) -> Dictionary:
+	if not can_brew(data, pack):
+		return {}
+	var best := ""
+	for id in term_potions(data):
+		var stuff := Alchemy.brew_with(id, pack)
+		if not stuff.is_empty() and (best.is_empty() or int(Alchemy.POTIONS[id].price) > int(Alchemy.POTIONS[best].price)):
+			best = id
+	return {} if best.is_empty() else {"id": "alchemy", "potion": best, "own": true}
 
 
 static func inquisitor(sheet: CharacterSheet) -> bool:

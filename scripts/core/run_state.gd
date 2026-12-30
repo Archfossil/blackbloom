@@ -1984,6 +1984,7 @@ func _estate_term(term: int) -> void:
 		_estate_news("Term %d: the fields are blighted, and there's no rent." % (term + 1))
 	if Estate.has(estate, "herb_garden"):
 		estate.herbs = int(estate.get("herbs", 0)) + 1 + Estate.ups(estate, "herb_garden")
+		estate.batches = int(estate.get("batches", 0)) + 1  # Cultivate Ingredients: a Batch of herbs besides
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([seed_value, "estate works", term])
 	for line in EstateLand.work_term(estate, rng, Estate.works_running(estate)):

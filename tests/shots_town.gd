@@ -27,6 +27,10 @@ func _ready() -> void:
 		await _holdings()
 		get_tree().quit()
 		return
+	if "crafting" in OS.get_cmdline_user_args():
+		await _crafting()
+		get_tree().quit()
+		return
 	if "estate" in OS.get_cmdline_user_args():
 		await _estate()
 		get_tree().quit()
@@ -160,6 +164,47 @@ func _city() -> void:
 		await wait(1.2)
 		await shot("%02d_bout_%d" % [n, k])
 		n += 1
+
+
+## Thornwick's Terms with Alchemy and Crafting: a companion brewing on their own, the stills, enchanting and
+## moving by hand, Affinity-made at the bench, and the wagon's Herbalist post.
+func _crafting() -> void:
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[1], 7)
+	await ready_level()
+	Run.coins = 2000
+	var who := 3
+	var sheet: CharacterSheet = main._sheet_of(who)
+	if sheet.skill_tier(Alchemy.SKILL) < 1:
+		sheet.advances.append(Alchemy.SKILL)
+	sheet.advances.append(Lifestyles.CRAFT_SKILL)
+	main._set_sheet(who, sheet)
+	var pack: Backpack = Run.party[who].case
+	for item: Dictionary in [Alchemy.kit(), Alchemy.material("Air", "Good"), Alchemy.batch(), Alchemy.material("Fire", "High"),
+			Alchemy.material("Metal", "Good"), Items.gear("Spatha"), Enchants.make("Javelin", "returning")]:
+		pack.stow(item)
+	var n := 1
+	main._terms()
+	await wait(0.3)
+	await shot("%02d_terms_companion_brews" % n)
+	n += 1
+	var names: Array[String] = ["life", "brew", "craft", "hand_enchant", "hand_move"]
+	var steps: Array[Callable] = [main._pick_life.bind(who), main._pick_brew.bind(who), main._pick_craft.bind(who), main._pick_hand_enchant.bind(who), main._pick_hand_move.bind(who)]
+	for k in steps.size():
+		main.resume()
+		steps[k].call()
+		await wait(0.3)
+		await shot("%02d_%s" % [n, names[k]])
+		n += 1
+	main.resume()
+	if Run.journey == null:
+		return  # the wagon's posts come with a road
+	Run.journey.kit["upgrades"] = ["herb_table"]
+	Run.journey.crew = Caravan.CREW + 1
+	Run.journey.posts["herbalist"] = who
+	main.show_caravan()
+	await wait(0.3)
+	await shot("%02d_wagon_herbalist" % n)
 
 
 func _holdings() -> void:
