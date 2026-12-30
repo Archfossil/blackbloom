@@ -1,0 +1,58 @@
+class_name SheetText
+## What each attribute and skill does in the game, in one place: the creator and the party sheet both read
+## it, so they can't drift apart. Update it when a skill gets a new use.
+
+## What each attribute does, in the game and on the sheet.
+const ATTRIBUTE := {
+	"STR": "Strength. How much your pack holds (one slot a point), and how quickly you wrestle out of a grab.",
+	"DEX": "Dexterity. Your Phase, how fast you move, and your Defense in light armour (some of it in medium).",
+	"CON": "Constitution. Health at every level, your stamina, and your Defense in heavy armour (some of it in medium).",
+	"INT": "Intelligence. Learning and know-how: crafting, the wild, medicine, beasts.",
+	"PER": "Perception. How far off you notice traps and things lying in wait.",
+	"CHA": "Charisma. Talking, haggling and carousing, how many followers you can lead, and how far your name carries (Limelight).",
+	"ATT": "Attunement. The divine: a Paladin's and a Cleric's powers and spells grow with it.",
+	"ESS": "Essence. The size of your mana dice for anyone who casts, how much Refocus brings back, and little tricks of magic.",
+	"WIS": "Wisdom. Old lore and the arcane: a Ranger's and a Wizard's spellcasting.",
+}
+## Where the game rolls a skill so far. Anything else is a d20, your modifier die and your proficiency die.
+const SKILL := {
+	"CHA (Oration)": "Haggling with the steward and the stalls, asking around in the tavern, trading ventures.",
+	"CHA (Performance)": "A night's carousing in a Term.",
+	"CHA (Poise)": "Keeping your head in town talk.",
+	"INT (Survival)": "Foraging and scouting at camp, finding the trail when lost or in the Wolfswood, surveying for a contract, and treats for beasts.",
+	"INT (Crafting)": "Mending the wagon and the rutted road, making gear in a Term of Crafting, and enchanting by hand.",
+	"INT (Knowledge)": "Reading a waystone, and old things on the road.",
+	"INT (Animal Handling)": "Soothing a beast pack with a treat, and beasts met on the road.",
+	"INT (Medicine)": "Tending wounds.",
+	"INT (Alchemy)": "Brewing potions at a camp's fire, and in a Term of Alchemy at the stills or the Estate's Lab.",
+	"PER (Awareness)": "Spotting what's coming: ambushes, webbed hollows, hidden doors and things by the road.",
+	"PER (Harvesting)": "Taking materials from a beast's body once the fight is over.",
+	"PER (Insight)": "Reading people, when you serve or skulk in a Term.",
+	"PER (Investigation)": "Searching things out: hidden doors, and what lies by the road.",
+	"DEX (Stealth)": "Going unseen: lifting things in town, slipping past on the road, skulking in a Term.",
+	"DEX (Sleight of Hand)": "Loading the dice in the back room.",
+	"DEX (Agility)": "Quick feet and balance.",
+	"STR (Athletics)": "Heaving a deadfall off the road, working an ore vein, and digging out trapped miners.",
+	"CON (Endurance)": "Trained, it adds 2 health and a d6 Hit Die. It also fights off sickness.",
+	"CON (Concentration)": "Trained, a heavy blow doesn't break your spell.",
+	"ATT (Divinity)": "Praying at a crossroads shrine, and some Rituals.",
+	"ATT (Occultism)": "Some Rituals.",
+	"WIS (Arcana)": "The workings of spells, and some Rituals.",
+	"WIS (Ancient Customs)": "Some Rituals.",
+	"WIS (Lore)": "Enchanting a focus by hand.",
+	"ESS (Manipulation)": "Trained, tricks at a distance with the Trick button: lighting a torch, working loose a spotted trap, a clatter to draw foes away. It also hides that a trick was yours.",
+	"ESS (Refresh)": "Trained, Refocus never brings back fewer than the skill's dice, and Steady Ally gives a casting friend dice back.",
+}
+
+
+const TABLETOP_ONLY := "The game doesn't roll it yet; it's on your sheet for the tabletop rules."
+
+
+## What a skill does here, or that it's tabletop only.
+static func skill(id: String) -> String:
+	return String(SKILL.get(id, TABLETOP_ONLY))
+
+
+## Does the game use this skill yet?
+static func in_game(id: String) -> bool:
+	return SKILL.has(id)
