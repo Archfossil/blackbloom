@@ -430,9 +430,16 @@ func _draw_party(me: Fighter) -> void:
 		Ui.bar(self, Rect2(at, Vector2(w, 15 if mine else 9)), hero.hp / hero.max_hp, Ui.BLOOD)
 		Ui.bar(self, Rect2(at + Vector2(0, 19 if mine else 12), Vector2(w, 7 if mine else 4)), hero.stamina / hero.max_stamina,
 			Color("6f6f6f") if hero.exhausted else Color("b9a86a"))
-		# A Weapon Oil and a Reagent, under the stamina.
-		if mine and hero.is_up() and not (hero.oil.is_empty() and hero.reagent.is_empty()):
-			Ui.text(self, at + Vector2(0, 42), Alchemy.readied(hero), 13, Alchemy.COLOR)
+		# What's on you, under the stamina: a Weapon Oil and a Reagent, then harm in red and help in blue.
+		if mine and hero.is_up():
+			var x := 0.0
+			if not (hero.oil.is_empty() and hero.reagent.is_empty()):
+				var readied := Alchemy.readied(hero)
+				Ui.text(self, at + Vector2(0, 42), readied, 13, Alchemy.COLOR)
+				x = Ui.width(readied, 13) + 14.0
+			for chip: Array in on_you(hero):
+				Ui.text(self, at + Vector2(x, 42), chip[0], 13, chip[1])
+				x += Ui.width(chip[0], 13) + 14.0
 		# The Abjurer's Arcane Ward, over the health.
 		if ArcanePaths.ward_left(hero) > 0.0 and hero.feature("arcane_ward") > 0.0:
 			Ui.bar(self, Rect2(at + Vector2(0, -2), Vector2(w, 3 if mine else 2)), ArcanePaths.ward_left(hero) / hero.feature("arcane_ward"), ArcanePaths.WARD)
@@ -527,6 +534,39 @@ func _draw_party(me: Fighter) -> void:
 			if not status.is_empty():
 				Ui.text(self, at + Vector2(0, 52), ", ".join(status), 16, Color("9ec3dd"))
 		y -= 78.0 if mine else 56.0
+
+
+## The effects worth knowing about, by the name a player would use: true for harm.
+const SHOWN := {
+	"poison": ["Poisoned", true], "burn": ["Burning", true], "bleed": ["Bleeding", true], "venom": ["Venom", true],
+	"frightened": ["Frightened", true], "blinded": ["Blinded", true], "rooted": ["Rooted", true], "slowed": ["Slowed", true],
+	"sleep": ["Asleep", true], "muddled": ["Muddled", true], "hobbled": ["Hobbled", true], "weakness": ["Weakened", true],
+	"exposed": ["Exposed", true], "festering": ["Festering", true], "grabbed": ["Grabbed", true], "marked": ["Marked", true],
+	"quickened": ["Hasted", false], "blessed": ["Blessed", false], "shield_of_faith": ["Shield of Faith", false],
+	"sanctuary": ["Sanctuary", false], "guidance": ["Guidance", false], "warded": ["Warded", false],
+	"guardian_spirits": ["Guardian Spirits", false], "sacred_weapon": ["Sacred Weapon", false], "night_eyes": ["Night Eyes", false],
+	"spirit_ward": ["Spirit Ward", false], "vanish": ["Unseen", false], "camouflage": ["Camouflaged", false], "daylight": ["Daylight", false],
+}
+const HARM := Color("e06a5a")
+const HELP := Color("9fb4ff")
+
+
+## [text, colour] for each thing on this hero worth a glance: effects with their seconds, the Elixir, coats.
+static func on_you(hero: Fighter) -> Array:
+	var out: Array = []
+	for id: String in hero.effects:
+		var left := float(hero.effects[id])
+		var shown: Array = SHOWN.get(id, [])
+		if shown.is_empty() and id.begins_with("resist_"):
+			shown = ["Resist " + id.trim_prefix("resist_").capitalize(), false]
+		if shown.is_empty() or left <= 0.0:
+			continue
+		out.append([String(shown[0]) + (" %ds" % ceili(left) if left < 600.0 else ""), HARM if shown[1] else HELP])
+	if Alchemy.elixir_of(hero) != "":
+		out.append([String(Alchemy.POTIONS[Alchemy.elixir_of(hero)].name), Color("c9a04a")])
+	for slot: String in hero.coats:
+		out.append(["%s: %s" % ["Blade" if slot == "main" else "Worn", String(hero.coats[slot]).capitalize()], Alchemy.COLOR])
+	return out
 
 
 func _draw_abilities(me: Fighter) -> void:

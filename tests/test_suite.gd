@@ -11415,6 +11415,13 @@ func _test_steady_ally() -> void:
 	Spells.steady_ally(steadier)
 	check(caster.mana_tapped == 5 and Spells.steady_ally(steadier) == "Nobody beside you has mana to steady", "not the same friend twice in a moment")
 	check(steadier.cooldown_left("refocus") > 0.0, "Refocus waits a moment after")
+	caster.add_effect("poison", 12.0)
+	caster.add_effect("resist_fire", 30.0)
+	caster.add_effect("shield_up", 5.0)
+	caster.coats["main"] = "flaming"
+	var chips: Array = Hud.on_you(caster).map(func(c: Array) -> String: return String(c[0]))
+	check("Poisoned 12s" in chips and "Resist Fire 30s" in chips and "Blade: Flaming" in chips and not chips.any(func(c: String) -> bool: return c.contains("Shield")),
+		"the HUD names what's on you, with time left, and leaves out the inner workings (%s)" % [chips])
 	arena.queue_free()
 
 
