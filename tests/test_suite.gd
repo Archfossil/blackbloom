@@ -4577,6 +4577,15 @@ func _test_journey_rules() -> void:
 	var hrodna: Dictionary = Run.party[0].data
 	check(Journey.bonus_text(hrodna, "INT (Medicine)").contains("+d4"), "a trained skill adds a d4: %s" % Journey.bonus_text(hrodna, "INT (Medicine)"))
 	check(Journey.bonus_text(Characters.DATA.warrior, "INT (Knowledge)") == "+0", "a ready-made hero rolls the bare d20")
+	var bare: Dictionary = Characters.DATA.warrior
+	check(is_equal_approx(Journey.chance(bare, "INT (Knowledge)", 11), 0.5) and is_equal_approx(Journey.chance(bare, "INT (Knowledge)", 11, true), 0.75)
+		and is_equal_approx(Journey.chance(bare, "INT (Knowledge)", 11, false, true), 0.25) and is_equal_approx(Journey.chance(bare, "INT (Knowledge)", 11, true, true), 0.5),
+		"odds before a check: the bare d20 against 11 is even, three in four with advantage, one in four with disadvantage, both cancel")
+	check(Journey.chance(hrodna, "INT (Medicine)", 12) > Journey.chance(bare, "INT (Medicine)", 12) and Journey.chance(hrodna, "INT (Medicine)", 60) == 0.0,
+		"dice help, and out of reach is out of reach")
+	check(Journey.percent(1.0) == "certain" and Journey.percent(0.0) == "no chance" and Journey.percent(0.999) == "99%" and Journey.percent(0.001) == "1%",
+		"percents never round to 0 or 100 unless they are")
+	check(Journey.range_text(bare, "INT (Knowledge)") == "+0, most rolls 2 to 18", "graded checks show where most rolls land (%s)" % Journey.range_text(bare, "INT (Knowledge)"))
 	for i in 30:
 		var r := await j.hero_test(0, "INT (Medicine)", 12)
 		if r[1] < 1 or r[1] > 30:

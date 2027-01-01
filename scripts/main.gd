@@ -2091,7 +2091,7 @@ func _on_find(index: int, hero: Fighter) -> void:
 				lines = ["%s, resting off the road under a banner. They watch you come." % find.wayfarers] as Array[String]
 				entries.append(["Hail them", _hail_wayfarers.bind(index, hero, who)])
 		"mound":
-			entries.append(["Search the mound (%s)" % Journey.bonus_text(Run.party[who].data, "PER (Investigation)") if who >= 0 and who < Run.party.size() else "Search the mound",
+			entries.append(["Search the mound (%s)" % Run.journey.odds(who, "PER (Investigation)", RoadFinds.MOUND_DC) if who >= 0 and who < Run.party.size() else "Search the mound",
 				_search_mound.bind(index, hero, who)])
 	entries.append(["Leave it", func() -> void: pass])
 	_ask(data.name, lines, entries)
@@ -2207,7 +2207,7 @@ func _road_on_entries(label: String, act: Callable) -> Array:
 		return [[label, act.bind(-1)]]
 	var out: Array = [[label, Callable()]]  # a heading over who finds the way, so each name shows in full
 	for i in _finders():
-		out.append(["%s finds the way (%s, DC %d)" % [Run.party[i].data.name, Journey.bonus_text(Run.party[i].data, SURVIVAL), dc], act.bind(i)])
+		out.append(["%s finds the way (%s)" % [Run.party[i].data.name, j.odds(i, SURVIVAL, dc, Journey.explorer(i) or j.contract in Run.estate.get("maps", []))], act.bind(i)])
 	return out
 
 
@@ -2319,7 +2319,7 @@ func _on_way(index: int, _hero: Fighter) -> void:
 	var entries: Array = []
 	for i in mini(level.heroes.size(), Run.party.size()):
 		if Run.party[i].alive and level.heroes[i].is_up() and not i in way.read:
-			entries.append(["%s reads the signs (%s)" % [Run.party[i].data.name, Journey.bonus_text(Run.party[i].data, SURVIVAL)], _read_way.bind(index, i)])
+			entries.append(["%s reads the signs (%s)" % [Run.party[i].data.name, Journey.range_text(Run.party[i].data, SURVIVAL)], _read_way.bind(index, i)])
 	entries.append(["Take this way, past %s" % name, _take_way.bind(index)])
 	entries.append(["Not yet", func() -> void: pass])
 	_ask("The way past %s" % name, lines, entries)
@@ -3129,7 +3129,7 @@ func _waystone() -> void:
 	var entries: Array = []
 	for i in _level.heroes.size():
 		if _level.can_carry(_level.heroes[i]):
-			entries.append(["%s reads them (%s)" % [Run.party[i].data.name, Journey.bonus_text(Run.party[i].data, "INT (Knowledge)")], _read_stone.bind(i)])
+			entries.append(["%s reads them (%s)" % [Run.party[i].data.name, Run.journey.odds(i, "INT (Knowledge)", JourneyCards.dc("waystone"), Heritage.trait_in(Run.party[i].data, "Old World Memory"))], _read_stone.bind(i)])
 	entries.append(["Leave it", func() -> void: pass])
 	_ask("The waystone", lines, entries)
 
@@ -3222,7 +3222,7 @@ func _ruts() -> void:
 		lines.append("A Wainwright, or a hero who checks the axle first (INT Crafting), gives the test advantage.")
 		for i in _level.heroes.size():
 			if _level.can_carry(_level.heroes[i]) and not j.done.has("axle"):
-				entries.append(["%s checks the axle (%s)" % [Run.party[i].data.name, Journey.bonus_text(Run.party[i].data, "INT (Crafting)")], _check_axle.bind(i)])
+				entries.append(["%s checks the axle (%s)" % [Run.party[i].data.name, j.odds(i, "INT (Crafting)", JourneyCards.dc("rutted_road"))], _check_axle.bind(i)])
 	entries.append(["Not yet", func() -> void: pass])
 	_ask("The ruts", lines, entries)
 
@@ -3334,11 +3334,11 @@ func _choose_work(key: int) -> void:
 			continue
 		match task:
 			"Forage", "Scout ahead":
-				bonus = " (%s)" % Journey.bonus_text(Run.party[i].data, "INT (Survival)")
+				bonus = " (%s)" % Journey.range_text(Run.party[i].data, "INT (Survival)")
 			"Repair":
-				bonus = " (%s)" % Journey.bonus_text(Run.party[i].data, "INT (Crafting)")
+				bonus = " (%s)" % Journey.range_text(Run.party[i].data, "INT (Crafting)")
 			"Tend":
-				bonus = " (%s%s)" % [Journey.bonus_text(Run.party[i].data, "INT (Medicine)"), ", %s" % _tend_plan(i)]
+				bonus = " (%s%s)" % [Journey.range_text(Run.party[i].data, "INT (Medicine)"), ", %s" % _tend_plan(i)]
 		entries.append(["%s%s%s" % [task, bonus, "  (now)" if _work.get(key, "") == task else ""], func() -> void:
 			if _work.get(key, "") == CALL_BACK_TASK:
 				_calling_back = -1  # the ritual is off
@@ -3729,11 +3729,12 @@ func _stuck(heading: String, first: String, failed := false) -> void:
 		" Everyone takes %d Exhaustion." % cost if cost > 0 else ""]] as Array[String])
 
 
-func _heroes_who_can(skill: String, verb: String, act: Callable) -> Array:
+## Who could try a card's check, each with their odds at its DC (dis: at disadvantage).
+func _heroes_who_can(skill: String, verb: String, act: Callable, dc: int, dis := false) -> Array:
 	var entries: Array = []
 	for i in _level.heroes.size():
-		if _level.can_carry(_level.heroes[i]):
-			entries.append(["%s %s (%s)" % [Run.party[i].data.name, verb, Journey.bonus_text(Run.party[i].data, skill)], act.bind(i)])
+		if _level.can_carry(_level.heroes[i]) and i < Run.party.size():
+			entries.append(["%s %s (%s)" % [Run.party[i].data.name, verb, Run.journey.odds(i, skill, dc, false, dis)], act.bind(i)])
 	return entries
 
 
@@ -3747,7 +3748,7 @@ func _shrine_card() -> void:
 			entries.append(["Offer %s (%s %s, worth %d)" % [find.name, find.quality, find.type, Treasure.base_price(find.quality)], _offer_at_shrine.bind(find)])
 	if not j.done.has("prayed") and not j.deck.is_empty():
 		lines.append("One of you can pray: ATT (Divinity) against DC %d. If the god hears, the shrine shows you the next card." % JourneyCards.dc("crossroads_shrine"))
-		entries.append_array(_heroes_who_can("ATT (Divinity)", "prays", _pray_at_shrine))
+		entries.append_array(_heroes_who_can("ATT (Divinity)", "prays", _pray_at_shrine, JourneyCards.dc("crossroads_shrine")))
 	if entries.is_empty():
 		_tell("The shrine", ["The shrine has given what it gives."] as Array[String])
 		return
@@ -3792,7 +3793,7 @@ func _deadfall() -> void:
 		j.cleared.append("deadfall")
 		_stuck("The deadfall", "Eight hours of sawing.")]]
 	if not j.done.has("axe"):
-		entries.append_array(_heroes_who_can("STR (Athletics)", "takes the axe", _chop))
+		entries.append_array(_heroes_who_can("STR (Athletics)", "takes the axe", _chop, JourneyCards.dc("deadfall")))
 	entries.append(["Drive round", _drive_round])
 	entries.append(["Not yet", func() -> void: pass])
 	_ask("The deadfall", lines, entries)
@@ -4108,7 +4109,7 @@ func _farmsteads() -> void:
 	var lines: Array[String] = ["Pass by, and nothing happens.",
 		"Or search the ruins: PER (Investigation) against DC %d finds %d Camp Supplies and an Heirloom. Someone sees you picking through the ashes either way: Profile +1." % [
 			JourneyCards.dc("burned_farmsteads"), JourneyCards.FARM_SUPPLIES]]
-	var entries: Array = _heroes_who_can("PER (Investigation)", "searches the ruins", _search_farms)
+	var entries: Array = _heroes_who_can("PER (Investigation)", "searches the ruins", _search_farms, JourneyCards.dc("burned_farmsteads"))
 	entries.append(["Pass by", func() -> void: pass])
 	_ask("The farmsteads", lines, entries)
 
@@ -4161,7 +4162,7 @@ func _battlefield() -> void:
 	var lines: Array[String] = ["Search it: PER (Investigation) against DC %d finds Heirlooms and Coins, and on 20 or more a Memento Mori." % JourneyCards.dc("battlefield")]
 	if j.now == Journey.Hour.NIGHT:
 		lines.append("It's night. Whatever lies here won't let you take from it without a fight.")
-	var entries: Array = _heroes_who_can("PER (Investigation)", "searches", _search_battlefield)
+	var entries: Array = _heroes_who_can("PER (Investigation)", "searches", _search_battlefield, JourneyCards.dc("battlefield"))
 	entries.append(["Leave the dead be", func() -> void: pass])
 	_ask("The battlefield", lines, entries)
 
@@ -4309,7 +4310,7 @@ func _seep() -> void:
 		j.done.append("crossed")
 		j.raise(1)
 		_stuck("The seep", "Eight hours the long way round. Someone saw the caravan go: Profile +1.")], ["Rush through", _rush_seep]]
-	entries.append_array(_heroes_who_can("WIS (Arcana)", "banishes it", _banish_seep))
+	entries.append_array(_heroes_who_can("WIS (Arcana)", "banishes it", _banish_seep, JourneyCards.dc("bloom_seep")))
 	entries.append(["Not yet", func() -> void: pass])
 	_ask("The seep", lines, entries)
 
@@ -4440,7 +4441,7 @@ func _pride() -> void:
 	var entries: Array = []
 	if j.now == Journey.Hour.DAY and not j.done.has("stalked"):
 		lines.append("It's day, and the pride is asleep. One of you can lead the wagon past without waking them: DEX (Stealth) against %d." % dc)
-		entries.append_array(_heroes_who_can("DEX (Stealth)", "leads the wagon past", _slip_past_pride))
+		entries.append_array(_heroes_who_can("DEX (Stealth)", "leads the wagon past", _slip_past_pride, JourneyCards.dc("lion_pride")))
 	entries.append_array([["Fight", _fight_threat.bind(false)], ["Defend the wagon", _defend_wagon], ["Run for it", _run_threat.bind("The lions")],
 		["Not yet", func() -> void: pass]])
 	_ask("The lions", lines, entries)
@@ -4677,7 +4678,7 @@ func _spiders() -> void:
 			_stuck("The webs", "Eight slow hours round the hollow.")])
 	elif not j.done.has("looked"):
 		lines.append("One of you can look for the webs before you walk into them: PER (Awareness) against DC %d. Spot them, and you can go round." % dc)
-		entries.append_array(_heroes_who_can("PER (Awareness)", "looks for webs", _look_for_webs))
+		entries.append_array(_heroes_who_can("PER (Awareness)", "looks for webs", _look_for_webs, JourneyCards.dc("webbed_hollow")))
 	entries.append(["Not yet", func() -> void: pass])
 	_ask("The webs", lines, entries)
 
@@ -4704,7 +4705,8 @@ func _trails() -> void:
 		j.done.append("crossed")
 		j.cleared.append("tangled_trails")
 		_stuck("The trails", "Eight hours of marking trees.")]]
-	entries.append_array(_heroes_who_can("INT (Survival)", "picks a path", _pick_path))
+	entries.append_array(_heroes_who_can("INT (Survival)", "picks a path", _pick_path, JourneyCards.dc("tangled_trails"),
+		night and not Heritage.party_has("Star Navigator")))
 	entries.append(["Not yet", func() -> void: pass])
 	_ask("The trails", lines, entries)
 
@@ -5030,7 +5032,7 @@ func _wyvern() -> void:
 	var entries: Array = []
 	if j.now == Journey.Hour.TWILIGHT and not j.done.has("stalked"):
 		lines.append("It's out hunting at this hour. One of you can lead the wagon past quietly: DEX (Stealth) against DC %d. Fail, and it's back." % dc)
-		entries.append_array(_heroes_who_can("DEX (Stealth)", "leads the wagon past", _slip_past_wyvern))
+		entries.append_array(_heroes_who_can("DEX (Stealth)", "leads the wagon past", _slip_past_wyvern, JourneyCards.dc("wyvern_ledge")))
 	lines.append("Fight: it circles out of reach and dives with its sting. Hit it while it's down; hurt it badly in one landing and a wing breaks.")
 	lines.append("Defend: d20 + Armor %d against %d. If it fails, it carries off one of the crew." % [j.armor, dc])
 	lines.append("Run: the wagon's Mobility test, d20 + %d against %d: Profile +1. If it fails, it's on you at the wagon." % [j.mobility + j.level_of("guide"), dc])
@@ -5059,7 +5061,7 @@ func _aerie() -> void:
 	if j.done.has("aerie") or level.pegasus == null:
 		_tell("The aerie", ["The herd has gone higher, out of reach."] as Array[String])
 		return
-	var entries: Array = _heroes_who_can("INT (Animal Handling)", "climbs up to them", _win_pegasus)
+	var entries: Array = _heroes_who_can("INT (Animal Handling)", "climbs up to them", _win_pegasus, JourneyCards.dc("pegasus_aerie"), true)
 	entries.append(["Leave them be", func() -> void: pass])
 	_ask("The aerie", ["A wild herd of pegasi nests on the crag. One of you can climb up and try to win one over: INT (Animal Handling), at disadvantage, against DC %d." % JourneyCards.dc("pegasus_aerie"),
 		"It takes eight hours whatever happens (Stuck). Won over, it's that hero's mount from now on, in place of any horse. Fail, and it kicks: %dd%d Crush." % [JourneyCards.KICK_DICE, JourneyCards.KICK_DIE]] as Array[String], entries)
@@ -5643,7 +5645,7 @@ func _negotiate() -> void:
 			lines.append("One of you can haggle: CHA (Oration) against DC %d. Every 5 over wins another term; failing by 5 ends the talk." % dc)
 			for i in Run.party.size():
 				if Run.party[i].alive:
-					entries.append(["%s haggles (%s)" % [Run.party[i].data.name, Journey.bonus_text(Run.party[i].data, "CHA (Oration)")], _haggle.bind(i)])
+					entries.append(["%s haggles (%s)" % [Run.party[i].data.name, _dice.odds(i, "CHA (Oration)", dc, _negotiator(i))], _haggle.bind(i)])
 	entries.append(["Not yet", _not_yet])
 	_ask(_client(), lines, entries)
 
@@ -7497,7 +7499,7 @@ func _tavern(note := "") -> void:
 		if not _asked_around:
 			for i in Run.party.size():
 				if Run.party[i].alive:
-					entries.append(["%s gets them talking (%s)" % [Run.party[i].data.name, Journey.bonus_text(Run.party[i].data, "CHA (Oration)")], _ask_around.bind(i)])
+					entries.append(["%s gets them talking (%s)" % [Run.party[i].data.name, _dice.odds(i, "CHA (Oration)", Rumours.DC)], _ask_around.bind(i)])
 	else:
 		lines.append("You've heard everything they have to say.")
 	if Run.journey == null and Run.job in ["", "taken"]:
@@ -8055,15 +8057,15 @@ func _life_label(i: int) -> String:
 	match choice.id:
 		"work":
 			var skill := Lifestyles.best_skill(Run.party[i].data)
-			return "Work, at %s (%s)" % [skill, Journey.bonus_text(Run.party[i].data, skill)]
+			return "Work, at %s (%s)" % [skill, Journey.range_text(Run.party[i].data, skill)]
 		"trade":
-			return "Trade, a venture of %d coin (%s)" % [choice.stake, Journey.bonus_text(Run.party[i].data, Lifestyles.TRADE_SKILL)]
+			return "Trade, a venture of %d coin (%s)" % [choice.stake, Journey.range_text(Run.party[i].data, Lifestyles.TRADE_SKILL)]
 		"crafting":
 			if not sheet.crafting.is_empty():
 				return "Crafting, the %s (%d of %d done)" % [sheet.crafting.name, sheet.crafting.progress, sheet.crafting.price]
 			if choice.has("move"):
 				return "Crafting, moving the %s out of the %s by hand (%d coin; %s)" % [Enchants.data(Enchants.of(choice.item)).name, choice.piece, int(choice.price),
-					Journey.bonus_text(Run.party[i].data, Lifestyles.enchant_skill(Enchants.of(choice.item)))]
+					Journey.range_text(Run.party[i].data, Lifestyles.enchant_skill(Enchants.of(choice.item)))]
 			if choice.has("enchant"):
 				return "Crafting, laying %s in the %s with the %s" % [Enchants.data(choice.enchant).name, choice.piece, choice.material.name]
 			if choice.has("material"):
@@ -8074,24 +8076,24 @@ func _life_label(i: int) -> String:
 			var brewing: Dictionary = Run.party[i].get("brewing", {})
 			var along := int(brewing.progress) if String(brewing.get("potion", "")) == String(choice.potion) else 0
 			return "Alchemy, brewing %s%s (%s)%s" % [_brew_title(choice), " (%d of %d toward the next)" % [along, int(r.price)] if along > 0 else "",
-				Journey.bonus_text(Run.party[i].data, Alchemy.SKILL), "  (their own idea)" if choice.get("own", false) else ""]
+				Journey.range_text(Run.party[i].data, Alchemy.SKILL), "  (their own idea)" if choice.get("own", false) else ""]
 		"inquisitor":
 			var skills := Lifestyles.SERVE_SKILLS if choice.way == "serve" else Lifestyles.ROB_SKILLS
 			var skill := Lifestyles.better_of(Run.party[i].data, skills)
 			return "Inquisitor, %s the network for %s (%s, %s)" % ["serving" if choice.way == "serve" else "robbing", Lifestyles.DROPS[choice.drop],
-				skill, Journey.bonus_text(Run.party[i].data, skill)]
+				skill, Journey.range_text(Run.party[i].data, skill)]
 		"smuggling":
 			var skill := Lifestyles.better_of(Run.party[i].data, Lifestyles.SMUGGLE_SKILLS)
-			return "Smuggling, a load of %d coin (%s, %s)%s" % [choice.stake, skill, Journey.bonus_text(Run.party[i].data, skill), _favour_note(choice)]
+			return "Smuggling, a load of %d coin (%s, %s)%s" % [choice.stake, skill, Journey.range_text(Run.party[i].data, skill), _favour_note(choice)]
 		"prize_fighting":
 			return "Prize Fighting (%d coin; a bout in the ring)" % Lifestyles.ENTRY
 		"patronage":
-			return "Patronage (%d Limelight; %s)%s" % [Run.patron_cost(i), Journey.bonus_text(Run.party[i].data, Lifestyles.PATRON_SKILL), _favour_note(choice)]
+			return "Patronage (%d Limelight; %s)%s" % [Run.patron_cost(i), Journey.range_text(Run.party[i].data, Lifestyles.PATRON_SKILL), _favour_note(choice)]
 		"faction_work":
 			var skill := Lifestyles.better_of(Run.party[i].data, _work_skills(choice.faction))
-			return "Faction Work for %s, at %s (%s)" % [Factions.display_name(choice.faction), skill, Journey.bonus_text(Run.party[i].data, skill)]
+			return "Faction Work for %s, at %s (%s)" % [Factions.display_name(choice.faction), skill, Journey.range_text(Run.party[i].data, skill)]
 		"devotion":
-			return "Devotion (%d coin; %s)%s" % [Lifestyles.DONATION, Journey.bonus_text(Run.party[i].data, Lifestyles.DEVOTION_SKILL), _favour_note(choice)]
+			return "Devotion (%d coin; %s)%s" % [Lifestyles.DONATION, Journey.range_text(Run.party[i].data, Lifestyles.DEVOTION_SKILL), _favour_note(choice)]
 		"estate":
 			return "Estate Management: %s" % choice.label
 	var cost := _life_cost(i)
@@ -8265,14 +8267,14 @@ func _pick_life(i: int) -> void:
 					var skill := Lifestyles.better_of(data, _work_skills(buyer))
 					var standing := Run.standing_of(i, buyer)
 					var promoted := int(sheet.promotions.get(buyer, 0))
-					entries.append(["Faction Work for %s, at %s (%s). %s: %s" % [Factions.display_name(buyer), skill, Journey.bonus_text(data, skill),
+					entries.append(["Faction Work for %s, at %s (%s). %s: %s" % [Factions.display_name(buyer), skill, Journey.range_text(data, skill),
 						sheet.name, Factions.rank(standing)], set_to.bind({"id": id, "faction": buyer}),
 						"[color=#d8b65a]Faction Work[/color]\n%s\n\n%s is %s %s: %s\nPromotion: 1d4 against %d, +1 for every %d the result beats %d%s. Each Promotion raises Standing by 1." % [
 							text, sheet.name, "an" if Factions.rank(standing)[0] in "AEIOU" else "a", Factions.rank(standing), Factions.GIVES[standing],
 							Factions.promotion_dc(promoted), Factions.YIELD_PER, Factions.YIELD_FROM,
 							", +1 for sharing its colour" if _shares_colour(i, buyer) else "" ] if standing < Factions.TOP else "%s is already an Officer." % sheet.name])
 			"devotion":
-				entries.append(["Devotion (a donation of %d coin; %s). %s" % [Lifestyles.DONATION, Journey.bonus_text(data, Lifestyles.DEVOTION_SKILL), text],
+				entries.append(["Devotion (a donation of %d coin; %s). %s" % [Lifestyles.DONATION, Journey.range_text(data, Lifestyles.DEVOTION_SKILL), text],
 					set_to.bind({"id": id})])
 			"prize_fighting":
 				entries.append(["Prize Fighting (%d coin entry; a %d-coin purse). %s" % [Lifestyles.ENTRY,
@@ -8282,31 +8284,31 @@ func _pick_life(i: int) -> void:
 					lines.append("Patronage costs %d Limelight; %s has %d." % [Run.patron_cost(i), sheet.name, Run.limelight_of(i)])
 					continue
 				entries.append(["Patronage (%d Limelight%s; %s). %s" % [Run.patron_cost(i), ", as nobility of a Sworn House" if Run.patron_cost(i) < Lifestyles.PATRON_COST else "",
-					Journey.bonus_text(data, Lifestyles.PATRON_SKILL), text], set_to.bind({"id": id})])
+					Journey.range_text(data, Lifestyles.PATRON_SKILL), text], set_to.bind({"id": id})])
 			"smuggling":
 				var skill := Lifestyles.better_of(data, Lifestyles.SMUGGLE_SKILLS)
 				for stake in Lifestyles.stakes(town):
-					entries.append(["Smuggling: a load of %d coin (%s, %s). %s" % [stake, skill, Journey.bonus_text(data, skill), text], set_to.bind({"id": id, "stake": stake})])
+					entries.append(["Smuggling: a load of %d coin (%s, %s). %s" % [stake, skill, Journey.range_text(data, skill), text], set_to.bind({"id": id, "stake": stake})])
 			"skulduggery", "research":
 				var skill := Lifestyles.better_of(data, Lifestyles.SKULK_SKILLS if id == "skulduggery" else Lifestyles.RESEARCH_SKILLS)
 				var cost := Lifestyles.cost(id, town)
-				entries.append(["%s%s (%s, %s). %s" % [Lifestyles.DATA[id].name, " (%d coin)" % cost if cost > 0 else "", skill, Journey.bonus_text(data, skill), text],
+				entries.append(["%s%s (%s, %s). %s" % [Lifestyles.DATA[id].name, " (%d coin)" % cost if cost > 0 else "", skill, Journey.range_text(data, skill), text],
 					set_to.bind({"id": id})])
 			"work":
 				var skill := Lifestyles.best_skill(data)
-				entries.append(["Work: %s (%s). %s" % [skill, Journey.bonus_text(data, skill), text % Lifestyles.WORK_STEP], set_to.bind({"id": id})])
+				entries.append(["Work: %s (%s). %s" % [skill, Journey.range_text(data, skill), text % Lifestyles.WORK_STEP], set_to.bind({"id": id})])
 			"recovery":
 				if sheet.injuries > 0:
 					entries.append(["Recovery (%s). %s" % ["free, at the Abbey" if _at_home() else "%d coin" % Lifestyles.cost(id, town), text], set_to.bind({"id": id})])
 			"trade":
 				for stake in Lifestyles.stakes(town):
-					entries.append(["Trade: a venture of %d coin (%s). %s" % [stake, Journey.bonus_text(data, Lifestyles.TRADE_SKILL), text], set_to.bind({"id": id, "stake": stake})])
+					entries.append(["Trade: a venture of %d coin (%s). %s" % [stake, Journey.range_text(data, Lifestyles.TRADE_SKILL), text], set_to.bind({"id": id, "stake": stake})])
 			"crafting":
 				if Lifestyles.craft_tier(sheet) <= 0:
 					lines.append("%s isn't trained in %s, so can't take up Crafting." % [sheet.name, Lifestyles.CRAFT_SKILL])
 				elif not sheet.crafting.is_empty():
 					entries.append(["Crafting: go on with the %s (%d of %d done; %s)" % [sheet.crafting.name, sheet.crafting.progress, sheet.crafting.price,
-						Journey.bonus_text(data, Lifestyles.CRAFT_SKILL)], set_to.bind({"id": id})])
+						Journey.range_text(data, Lifestyles.CRAFT_SKILL)], set_to.bind({"id": id})])
 				else:
 					entries.append(["Crafting: choose a piece to make. %s" % text, _pick_craft.bind(i)])
 				if sheet.crafting.is_empty() and not _hand_enchants(i).is_empty():
@@ -8334,7 +8336,7 @@ func _pick_life(i: int) -> void:
 						Lifestyles.DROP_AT, Lifestyles.CONTACT_AT]) if way == "serve" else ("Rob: %s. Under %d you're caught, and the watch comes; from 10 a drop; from %d its coin too; at %d double, and a Good Affinity Material. Caught, the Inquisition won't have you serve again." % [
 						skill, Lifestyles.CAUGHT_UNDER, Lifestyles.ROB_COIN_AT, Lifestyles.ROB_RICH_AT])
 					for drop: String in Lifestyles.DROPS:
-						entries.append(["Inquisitor: %s, for %s (%s)" % [way.capitalize(), Lifestyles.DROPS[drop], Journey.bonus_text(data, skill)],
+						entries.append(["Inquisitor: %s, for %s (%s)" % [way.capitalize(), Lifestyles.DROPS[drop], Journey.range_text(data, skill)],
 							set_to.bind({"id": id, "way": way, "drop": drop}), "[color=#d8b65a]Inquisitor[/color]\n%s" % about])
 			_:
 				var cost := Lifestyles.cost(id, town)

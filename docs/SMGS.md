@@ -898,6 +898,12 @@ The Journey becomes a big part of play instead of a short stop between town and 
 - **Retreat on the road** goes back to the wagon, inside its ring, and never leaves the area.
 - **Still to come:** Break Rank and the survival afterwards, built on Lost (phase c).
 
+## Rulings (2027-01-01, odds before a check)
+
+- **A check with one DC** (a card's choice, the waystone, finding the way, the axle, haggling, asking around) shows each hero's dice, their chance and the DC on their button: "+d8 +d4, 65% against DC 13". It counts advantage and disadvantage the check will have, and not Luck, Omen or second chances (Seize the Day, a god's favour), which only help.
+- **A check with graded results** (the night's camp work, reading a Lost way, every Lifestyle) shows where most rolls land, the middle 80%: "+d6 +d4, most rolls 9 to 20".
+- Chances read in whole percents, never 0% or 100% unless it truly can't fail or can't pass ("certain", "no chance").
+
 ## Rulings (2027-01-01, the road chart anywhere)
 
 - **One chart, one key.** M (LB+Menu) opens the road chart anywhere on a card or at camp. It holds every road choice: take the road on, make camp, the side road's ways, reading the land, and the Outrider's word. The end of a card, the pause menu and the wagon's orders open the same chart. In a Lost area it's still only to look at.

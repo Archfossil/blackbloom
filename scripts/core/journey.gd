@@ -805,8 +805,7 @@ func defence() -> int:
 ## skill is a wiki skill such as "INT (Knowledge)". dis: disadvantage, which advantage cancels. bonus: added to the
 ## total, as from work done by hand at a bench (CraftStation). [passed, total]
 func hero_test(who: int, skill: String, dc: int, adv := false, dis := false, bonus := 0) -> Array:
-	var with_adv := adv or helped or in_camp and skill.begins_with("PER") and has("lamps") or skill == "INT (Use Magic Device)" and scholar(who) or Oaths.advantage(Run.party[who].data, skill) \
-		or not dis and Heritage.counsel(who, skill)  # a Sagax's Counsel
+	var with_adv := _with_adv(who, skill, adv, dis)
 	_open("%s: %s" % [Run.party[who].data.name, skill])
 	var nat := _d20_low() if dis and not with_adv else _d20(with_adv and not dis)
 	var result := _shut(await _lucky(who, skill, nat, nat + roll_bonus(Run.party[who].data, skill) + _flat(bonus), dc), dc)
@@ -829,6 +828,84 @@ func hero_test(who: int, skill: String, dc: int, adv := false, dis := false, bon
 		Luck.gain(Run.party[who], Run.party[who].data, 1, rng, "Lucky Break")
 	last_test = result
 	return result
+
+
+## Whether a check has advantage: asked for, or from the tinkers, the lamps, a Scholar, an Oath, a Sagax's Counsel.
+func _with_adv(who: int, skill: String, adv: bool, dis: bool) -> bool:
+	return adv or helped or in_camp and skill.begins_with("PER") and has("lamps") or skill == "INT (Use Magic Device)" and scholar(who) \
+		or Oaths.advantage(Run.party[who].data, skill) or not dis and Heritage.counsel(who, skill)
+
+
+# --- Odds before a check ---
+
+## Every total a hero's check can come to, and its chance: d20 (kept high with advantage, low with
+## disadvantage, both cancel) plus their bonus dice and a flat bonus. Before Luck, Omen and second chances.
+static func spread(data: Dictionary, skill: String, adv := false, dis := false, flat := 0) -> Dictionary:
+	var out := {}
+	for k in range(1, 21):
+		var p := 1.0 / 20.0
+		if adv and not dis:
+			p = float(k * k - (k - 1) * (k - 1)) / 400.0
+		elif dis and not adv:
+			p = float((21 - k) * (21 - k) - (20 - k) * (20 - k)) / 400.0
+		out[k + flat] = p
+	for sides: int in bonus_dice(data, skill):
+		var next := {}
+		for total: int in out:
+			for face in range(1, absi(sides) + 1):
+				var at: int = total + signi(sides) * face
+				next[at] = float(next.get(at, 0.0)) + float(out[total]) / absi(sides)
+		out = next
+	return out
+
+
+## The chance a hero's check meets dc, 0 to 1.
+static func chance(data: Dictionary, skill: String, dc: int, adv := false, dis := false, flat := 0) -> float:
+	var p := 0.0
+	var all := spread(data, skill, adv, dis, flat)
+	for total: int in all:
+		if total >= dc:
+			p += float(all[total])
+	return p
+
+
+## A chance as players read it: whole percents, never 0 or 100 unless it truly is.
+static func percent(p: float) -> String:
+	if p <= 0.0:
+		return "no chance"
+	if p >= 0.9999:
+		return "certain"
+	return "%d%%" % clampi(roundi(p * 100.0), 1, 99)
+
+
+## For a choice with one DC: the hero's dice, the DC and their chance, with any advantage this journey gives.
+## "+d8 +d4, 65% against DC 13" (no ": ", which a long menu label splits at)
+func odds(who: int, skill: String, dc: int, adv := false, dis := false, flat := 0) -> String:
+	if who < 0 or who >= Run.party.size():
+		return ""
+	var data: Dictionary = Run.party[who].data
+	var up := _with_adv(who, skill, adv, dis)
+	var dice := bonus_text(data, skill) + (" %+d" % flat if flat != 0 else "")
+	return "%s%s, %s against DC %d" % [dice, " with advantage" if up and not dis else " at disadvantage" if dis and not up else "",
+		percent(chance(data, skill, dc, up, dis, flat)), dc]
+
+
+## For a check with graded results (a Term's work, a trade): the hero's dice and where most rolls land.
+## "+d6 +d4, most rolls 9 to 20"
+static func range_text(data: Dictionary, skill: String, flat := 0) -> String:
+	var all := spread(data, skill, false, false, flat)
+	var totals: Array = all.keys()
+	totals.sort()
+	var low := 0
+	var high := 0
+	var run := 0.0
+	for total: int in totals:
+		run += float(all[total])
+		if low == 0 and run >= 0.1 - 0.0001:
+			low = total
+		if high == 0 and run >= 0.9 - 0.0001:
+			high = total
+	return "%s, most rolls %d to %d" % [bonus_text(data, skill), low, high]
 
 
 ## The last hero_test's [passed, total].
