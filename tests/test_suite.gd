@@ -4585,7 +4585,7 @@ func _test_journey_rules() -> void:
 		"dice help, and out of reach is out of reach")
 	check(Journey.percent(1.0) == "certain" and Journey.percent(0.0) == "no chance" and Journey.percent(0.999) == "99%" and Journey.percent(0.001) == "1%",
 		"percents never round to 0 or 100 unless they are")
-	check(Journey.range_text(bare, "INT (Knowledge)") == "+0, most rolls 2 to 18", "graded checks show where most rolls land (%s)" % Journey.range_text(bare, "INT (Knowledge)"))
+	check(Journey.range_text(bare, "INT (Knowledge)") == "most rolls 2 to 18", "graded checks show where most rolls land (%s)" % Journey.range_text(bare, "INT (Knowledge)"))
 	var sources := Journey.dice_sources(hrodna, "INT (Medicine)")
 	check(sources[0] == "d20" and sources.any(func(l: String) -> bool: return l.contains("Medicine, Trained")) and sources.any(func(l: String) -> bool: return l.contains("Intelligence")),
 		"where the dice come from: the d20, the attribute, the training (%s)" % str(sources))
@@ -4593,6 +4593,9 @@ func _test_journey_rules() -> void:
 	var long_entry := ["Work: INT (Medicine) (+d4, most rolls 3 to 21). Earn coin at a trade for the Term", func() -> void: pass, "the dice"]
 	check(MenuScreen.short_label(long_entry) == "Work" and MenuScreen.detail_of(long_entry).contains("Earn coin") and MenuScreen.detail_of(long_entry).ends_with("the dice"),
 		"a long button with detail stays short, its panel has both")
+	var twin := ["Work: INT (Crafting) (+d6, most rolls 4 to 22). Earn coin at another trade", func() -> void: pass]
+	check(MenuScreen.short_label(long_entry, [long_entry, twin]) == long_entry[0] and MenuScreen.short_label(long_entry, [long_entry]) == "Work",
+		"but two buttons that would shorten alike keep their whole labels")
 	for i in 30:
 		var r := await j.hero_test(0, "INT (Medicine)", 12)
 		if r[1] < 1 or r[1] > 30:
@@ -5444,7 +5447,7 @@ func _test_lost_road() -> void:
 	check(main._road_on_entries("Take the road", main._take_road).size() == 1, "by day, one way on")
 	j.time = Journey.Hour.NIGHT
 	var entries: Array = main._road_on_entries("Take the road", main._take_road)
-	check(entries.size() == Run.party.size() + 1 and MenuScreen.is_heading(entries[0]) and str(entries[1][0]).contains("finds the way") and str(entries[1][0]).contains("DC 15"),
+	check(entries.size() == Run.party.size() + 1 and MenuScreen.is_heading(entries[0]) and str(entries[1][0]).contains("finds the way") and str(entries[1][2]).contains("DC 15"),
 		"at night, a way on for each hero who could find it")
 	main._next_leg()
 	await ticks(2)
@@ -13467,7 +13470,7 @@ func _test_lifestyles() -> void:
 	main._pick_life(0)
 	await ticks(1)
 	var picks: Array = main._pause_menu.buttons.map(func(b: Array) -> String: return str(b[0]).get_slice(" ", 0))
-	check("Recovery" in picks and "Carousing" in picks and "Trade:" in picks and not "Crafting:" in picks, "a hero's choices: what this town has")
+	check("Recovery" in picks and "Carousing" in picks and "Trade," in picks and not "Crafting" in picks, "a hero's choices: what this town has")
 	main.resume()
 	main._life[0] = {"id": "recovery"}
 	main._life[1] = {"id": "carousing"}

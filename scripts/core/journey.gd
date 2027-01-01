@@ -893,16 +893,14 @@ static func percent(p: float) -> String:
 	return "%d%%" % clampi(roundi(p * 100.0), 1, 99)
 
 
-## For a choice with one DC: the hero's dice, the DC and their chance, with any advantage this journey gives.
-## "+d8 +d4, 65% against DC 13" (no ": ", which a long menu label splits at)
+## For a choice with one DC, on its button: the hero's chance, with any advantage this journey gives.
+## "65% with advantage". The dice and the DC are in the panel (odds_detail). No ": ", which a long label splits at.
 func odds(who: int, skill: String, dc: int, adv := false, dis := false, flat := 0) -> String:
 	if who < 0 or who >= Run.party.size():
 		return ""
 	var data: Dictionary = Run.party[who].data
 	var up := _with_adv(who, skill, adv, dis, true)
-	var dice := bonus_text(data, skill) + (" %+d" % flat if flat != 0 else "")
-	return "%s%s, %s against DC %d" % [dice, " with advantage" if up and not dis else " at disadvantage" if dis and not up else "",
-		percent(chance(data, skill, dc, up, dis, flat)), dc]
+	return "%s%s" % [percent(chance(data, skill, dc, up, dis, flat)), " with advantage" if up and not dis else " at disadvantage" if dis and not up else ""]
 
 
 const TIER_WORD: Array[String] = ["", "Trained", "Adept", "Expert", "Master"]
@@ -990,11 +988,11 @@ static func range_detail(data: Dictionary, skill: String) -> String:
 	return "\n".join(lines)
 
 
-## For a check with graded results (a Term's work, a trade): the hero's dice and where most rolls land.
-## "+d6 +d4, most rolls 9 to 20"
+## For a check with graded results (a Term's work, a trade), on its button: where most rolls land.
+## "most rolls 9 to 20". The dice are in the panel (range_detail).
 static func range_text(data: Dictionary, skill: String, flat := 0) -> String:
 	var middle := _middle(spread(data, skill, false, false, flat))
-	return "%s, most rolls %d to %d" % [bonus_text(data, skill), middle.x, middle.y]
+	return "most rolls %d to %d" % [middle.x, middle.y]
 
 
 ## The middle 80% of a spread: from the 10th to the 90th percentile.

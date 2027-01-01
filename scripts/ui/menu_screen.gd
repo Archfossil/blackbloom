@@ -40,11 +40,17 @@ static func create(p_heading: String, p_lines: Array[String], p_buttons: Array, 
 	return m
 
 
-## The short text on an entry's button.
-static func short_label(entry: Array) -> String:
+## The short text on an entry's button. Given the whole list, a short text two buttons would share
+## stays long (cut off at the edge), so no two buttons look the same.
+static func short_label(entry: Array, all: Array = []) -> String:
 	var label := str(entry[0])
 	if label.length() > SPLIT_AT and label.contains(": "):
-		return label.get_slice(": ", 0)
+		var short := label.get_slice(": ", 0)
+		for other: Array in all:
+			if other != entry and not is_heading(other) and str(other[0]) != label and str(other[0]).length() > SPLIT_AT \
+					and str(other[0]).get_slice(": ", 0) == short:
+				return label
+		return short
 	return label
 
 
@@ -95,7 +101,7 @@ func _ready() -> void:
 			title.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 			_column.add_child(title)
 			continue
-		var b := Ui.menu_button(short_label(entry), entry[1])
+		var b := Ui.menu_button(short_label(entry, buttons), entry[1])
 		b.custom_minimum_size = Vector2(LIST_WIDTH, 52)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

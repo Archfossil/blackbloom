@@ -5,7 +5,7 @@ extends Node
 ## Break Rank: the question, the scattered found under their smoke, the overrun wagon by a signal fire.
 ## Then a side road: the fork, the fingerpost and its choice, a footpath, and the chart with the card gone round.
 ## Or `cards <id> ...`: each card's place from above and up close, by day, and its foes on the field.
-##   godot --path . res://tests/shots_wilds.tscn -- <existing folder> [lost | broke | sideroads | roadchart | cards <id> ...]   (only those)
+##   godot --path . res://tests/shots_wilds.tscn -- <existing folder> [lost | broke | sideroads | roadchart | odds | cards <id> ...]   (only those)
 ## Point APPDATA somewhere else first, or it uses the real save. Heavy on the PC: ask first.
 
 var out := ""
@@ -24,6 +24,10 @@ func _ready() -> void:
 	if args.has("cards"):
 		for id: String in args.slice(args.find("cards") + 1):
 			await _card_views(id)
+		get_tree().quit()
+		return
+	if args.has("odds"):
+		await _odds_views()
 		get_tree().quit()
 		return
 	if args.has("roadchart"):
@@ -526,6 +530,60 @@ func _road_chart_views() -> void:
 			break
 	await wait(0.8)
 	await shot("rc_8_broke_camp_next_card")
+
+
+## The odds and where the dice come from: a road card's check, the camp tasks, and the Term's Lifestyles.
+func _odds_views() -> void:
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await wait(0.5)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[1], 7, false)
+	await wait(0.3)
+	var j := Run.journey
+	j.now = Journey.Hour.DAY
+	j.time = Journey.Hour.DAY
+	main.resume()
+	j.deck.push_front("deadfall")
+	main._show_card(j.draw())
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var level: JourneyLevel = main._level
+	for hero in level.squad.members():
+		hero.brain.process_mode = Node.PROCESS_MODE_DISABLED
+	await wait(0.6)
+	main.resume()
+	main._deadfall()
+	await _focus_on(func(label: String) -> bool: return label.contains("%") or label.contains("certain"))
+	await shot("od_1_deadfall_odds")
+	await _focus_on(func(label: String) -> bool: return label.contains("%") or label.contains("certain"), 1)
+	await shot("od_2_deadfall_odds_second_hero")
+	main.resume()
+	main._choose_work(0)
+	await _focus_on(func(label: String) -> bool: return label.begins_with("Forage"))
+	await shot("od_3_camp_forage_range")
+	await _focus_on(func(label: String) -> bool: return label.begins_with("Tend"))
+	await shot("od_4_camp_tend_range")
+	main.resume()
+	main._pick_life(0)
+	await _focus_on(func(label: String) -> bool: return label.contains("most rolls"))
+	await shot("od_5_lifestyle_range")
+	await _focus_on(func(label: String) -> bool: return label.contains("most rolls"), 2)
+	await shot("od_6_lifestyle_range_other")
+
+
+## Highlights the nth menu button whose label passes.
+func _focus_on(pick: Callable, nth := 0) -> void:
+	await wait(0.5)
+	var menu: MenuScreen = main._pause_menu
+	var seen := 0
+	for i in menu.buttons.size():
+		if not MenuScreen.is_heading(menu.buttons[i]) and pick.call(String(menu.buttons[i][0])):
+			if seen == nth:
+				menu.show_focus(i)
+				break
+			seen += 1
+	await wait(0.3)
 
 
 func _look(hero: Fighter, cam: Node, from: Vector3, at: Vector3) -> void:

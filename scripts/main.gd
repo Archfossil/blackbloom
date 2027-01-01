@@ -3339,12 +3339,11 @@ func _choose_work(key: int) -> void:
 		if task == "Cultivate" and not Alchemy.has_tools(Run.party[i].case, Alchemy.HERB_TOOLS):
 			continue
 		var rolls := {"Forage": "INT (Survival)", "Scout ahead": "INT (Survival)", "Repair": "INT (Crafting)", "Tend": "INT (Medicine)"}.get(task, "") as String
-		match task:
-			"Forage", "Scout ahead", "Repair":
-				bonus = " (%s)" % Journey.range_text(Run.party[i].data, rolls)
-			"Tend":
-				bonus = " (%s%s)" % [Journey.range_text(Run.party[i].data, rolls), ", %s" % _tend_plan(i)]
+		if rolls:
+			bonus = " (%s)" % Journey.range_text(Run.party[i].data, rolls)
 		var dice_note := "\n\n" + Journey.range_detail(Run.party[i].data, rolls) if rolls else ""
+		if task == "Tend":
+			dice_note = "\nTonight: %s." % _tend_plan(i) + dice_note
 		entries.append(["%s%s%s" % [task, bonus, "  (now)" if _work.get(key, "") == task else ""], func() -> void:
 			if _work.get(key, "") == CALL_BACK_TASK:
 				_calling_back = -1  # the ritual is off
@@ -8223,7 +8222,7 @@ func _pick_life(i: int) -> void:
 					Lifestyles.FAVOUR_DISTRICT, ", %d coin" % cost if cost > 0 else "", Lifestyles.DATA[id].district, text]
 				if id in ["trade", "smuggling"]:
 					for stake in Lifestyles.stakes(town):
-						entries.append(["%s: %s of %d coin, on a favour (%d Influence). %s" % [Lifestyles.DATA[id].name, "a venture" if id == "trade" else "a load",
+						entries.append(["%s, %s of %d coin: on a favour (%d Influence). %s" % [Lifestyles.DATA[id].name, "a venture" if id == "trade" else "a load",
 							stake, Lifestyles.FAVOUR_DISTRICT, text], set_to.bind({"id": id, "stake": stake, "favour": true})])
 				else:
 					entries.append([label, set_to.bind({"id": id, "favour": true})])
@@ -8261,12 +8260,12 @@ func _pick_life(i: int) -> void:
 				continue
 			"rest":
 				if _at_home():
-					entries.append(["Peaceful Rest at home, free. %s" % text, set_to.bind({"id": id})])
+					entries.append(["Peaceful Rest at home, free: %s" % text, set_to.bind({"id": id})])
 					continue
 				if _trusted_here(i):
 					entries.append(["Peaceful Rest, free: a hall that trusts %s puts them up. %s" % [sheet.name, text], set_to.bind({"id": id})])
 					continue
-				entries.append(["Peaceful Rest (%d coin). %s" % [Lifestyles.cost(id, town), text], set_to.bind({"id": id})])
+				entries.append(["Peaceful Rest (%d coin): %s" % [Lifestyles.cost(id, town), text], set_to.bind({"id": id})])
 				if Run.influence() >= Lifestyles.FAVOUR_REST:
 					entries.append(["Peaceful Rest, on a favour (%d Influence): a friend's spare room." % Lifestyles.FAVOUR_REST, set_to.bind({"id": id, "favour": true})])
 			"faction_work":
@@ -8276,54 +8275,54 @@ func _pick_life(i: int) -> void:
 					var skill := Lifestyles.better_of(data, _work_skills(buyer))
 					var standing := Run.standing_of(i, buyer)
 					var promoted := int(sheet.promotions.get(buyer, 0))
-					entries.append(["Faction Work for %s, at %s (%s). %s: %s" % [Factions.display_name(buyer), skill, Journey.range_text(data, skill),
+					entries.append(["Faction Work for %s: at %s (%s). %s, %s" % [Factions.display_name(buyer), skill, Journey.range_text(data, skill),
 						sheet.name, Factions.rank(standing)], set_to.bind({"id": id, "faction": buyer}),
 						("[color=#d8b65a]Faction Work[/color]\n%s\n\n%s is %s %s: %s\nPromotion: 1d4 against %d, +1 for every %d the result beats %d%s. Each Promotion raises Standing by 1." % [
 							text, sheet.name, "an" if Factions.rank(standing)[0] in "AEIOU" else "a", Factions.rank(standing), Factions.GIVES[standing],
 							Factions.promotion_dc(promoted), Factions.YIELD_PER, Factions.YIELD_FROM,
 							", +1 for sharing its colour" if _shares_colour(i, buyer) else "" ] if standing < Factions.TOP else "%s is already an Officer." % sheet.name) + "\n\n" + Journey.range_detail(data, skill)])
 			"devotion":
-				entries.append(["Devotion (a donation of %d coin; %s). %s" % [Lifestyles.DONATION, Journey.range_text(data, Lifestyles.DEVOTION_SKILL), text],
+				entries.append(["Devotion, a donation of %d coin: %s. %s" % [Lifestyles.DONATION, Journey.range_text(data, Lifestyles.DEVOTION_SKILL), text],
 					set_to.bind({"id": id}), Journey.range_detail(data, Lifestyles.DEVOTION_SKILL)])
 			"prize_fighting":
-				entries.append(["Prize Fighting (%d coin entry; a %d-coin purse). %s" % [Lifestyles.ENTRY,
+				entries.append(["Prize Fighting (%d coin entry): a %d-coin purse. %s" % [Lifestyles.ENTRY,
 					Lifestyles.purse(sheet.level, int(sheet.promotions.get(Lifestyles.FIGHT_KEY, 0))), text], set_to.bind({"id": id})])
 			"patronage":
 				if Run.limelight_of(i) < Run.patron_cost(i):
 					lines.append("Patronage costs %d Limelight; %s has %d." % [Run.patron_cost(i), sheet.name, Run.limelight_of(i)])
 					continue
-				entries.append(["Patronage (%d Limelight%s; %s). %s" % [Run.patron_cost(i), ", as nobility of a Sworn House" if Run.patron_cost(i) < Lifestyles.PATRON_COST else "",
-					Journey.range_text(data, Lifestyles.PATRON_SKILL), text], set_to.bind({"id": id}), Journey.range_detail(data, Lifestyles.PATRON_SKILL)])
+				entries.append(["Patronage (%d Limelight): %s%s. %s" % [Run.patron_cost(i), Journey.range_text(data, Lifestyles.PATRON_SKILL),
+					", as nobility of a Sworn House" if Run.patron_cost(i) < Lifestyles.PATRON_COST else "", text], set_to.bind({"id": id}), Journey.range_detail(data, Lifestyles.PATRON_SKILL)])
 			"smuggling":
 				var skill := Lifestyles.better_of(data, Lifestyles.SMUGGLE_SKILLS)
 				for stake in Lifestyles.stakes(town):
-					entries.append(["Smuggling: a load of %d coin (%s, %s). %s" % [stake, skill, Journey.range_text(data, skill), text], set_to.bind({"id": id, "stake": stake}), Journey.range_detail(data, skill)])
+					entries.append(["Smuggling, a load of %d coin: %s, %s. %s" % [stake, skill, Journey.range_text(data, skill), text], set_to.bind({"id": id, "stake": stake}), Journey.range_detail(data, skill)])
 			"skulduggery", "research":
 				var skill := Lifestyles.better_of(data, Lifestyles.SKULK_SKILLS if id == "skulduggery" else Lifestyles.RESEARCH_SKILLS)
 				var cost := Lifestyles.cost(id, town)
-				entries.append(["%s%s (%s, %s). %s" % [Lifestyles.DATA[id].name, " (%d coin)" % cost if cost > 0 else "", skill, Journey.range_text(data, skill), text],
+				entries.append(["%s%s: %s, %s. %s" % [Lifestyles.DATA[id].name, " (%d coin)" % cost if cost > 0 else "", skill, Journey.range_text(data, skill), text],
 					set_to.bind({"id": id}), Journey.range_detail(data, skill)])
 			"work":
 				var skill := Lifestyles.best_skill(data)
-				entries.append(["Work: %s (%s). %s" % [skill, Journey.range_text(data, skill), text % Lifestyles.WORK_STEP], set_to.bind({"id": id}), Journey.range_detail(data, skill)])
+				entries.append(["Work with %s: %s. %s" % [skill, Journey.range_text(data, skill), text % Lifestyles.WORK_STEP], set_to.bind({"id": id}), Journey.range_detail(data, skill)])
 			"recovery":
 				if sheet.injuries > 0:
-					entries.append(["Recovery (%s). %s" % ["free, at the Abbey" if _at_home() else "%d coin" % Lifestyles.cost(id, town), text], set_to.bind({"id": id})])
+					entries.append(["Recovery (%s): %s" % ["free, at the Abbey" if _at_home() else "%d coin" % Lifestyles.cost(id, town), text], set_to.bind({"id": id})])
 			"trade":
 				for stake in Lifestyles.stakes(town):
-					entries.append(["Trade: a venture of %d coin (%s). %s" % [stake, Journey.range_text(data, Lifestyles.TRADE_SKILL), text], set_to.bind({"id": id, "stake": stake}), Journey.range_detail(data, Lifestyles.TRADE_SKILL)])
+					entries.append(["Trade, a venture of %d coin: %s. %s" % [stake, Journey.range_text(data, Lifestyles.TRADE_SKILL), text], set_to.bind({"id": id, "stake": stake}), Journey.range_detail(data, Lifestyles.TRADE_SKILL)])
 			"crafting":
 				if Lifestyles.craft_tier(sheet) <= 0:
 					lines.append("%s isn't trained in %s, so can't take up Crafting." % [sheet.name, Lifestyles.CRAFT_SKILL])
 				elif not sheet.crafting.is_empty():
-					entries.append(["Crafting: go on with the %s (%d of %d done; %s)" % [sheet.crafting.name, sheet.crafting.progress, sheet.crafting.price,
+					entries.append(["Crafting the %s: %d of %d done; %s" % [sheet.crafting.name, sheet.crafting.progress, sheet.crafting.price,
 						Journey.range_text(data, Lifestyles.CRAFT_SKILL)], set_to.bind({"id": id}), Journey.range_detail(data, Lifestyles.CRAFT_SKILL)])
 				else:
-					entries.append(["Crafting: choose a piece to make. %s" % text, _pick_craft.bind(i)])
+					entries.append(["Crafting a new piece: %s" % text, _pick_craft.bind(i)])
 				if sheet.crafting.is_empty() and not _hand_enchants(i).is_empty():
-					entries.append(["Crafting: lay an enchantment by hand, with an Affinity Material from the pack", _pick_hand_enchant.bind(i)])
+					entries.append(["Lay an enchantment by hand: with an Affinity Material from the pack", _pick_hand_enchant.bind(i)])
 				if sheet.crafting.is_empty() and not _hand_moves(i).is_empty():
-					entries.append(["Crafting: move an enchantment from one piece to another by hand", _pick_hand_move.bind(i)])
+					entries.append(["Move an enchantment by hand: from one piece to another", _pick_hand_move.bind(i)])
 			"alchemy":
 				if not Alchemy.trained(data):
 					lines.append("%s isn't trained in %s, so can't take up Alchemy." % [sheet.name, Alchemy.SKILL])
@@ -8345,11 +8344,11 @@ func _pick_life(i: int) -> void:
 						Lifestyles.DROP_AT, Lifestyles.CONTACT_AT]) if way == "serve" else ("Rob: %s. Under %d you're caught, and the watch comes; from 10 a drop; from %d its coin too; at %d double, and a Good Affinity Material. Caught, the Inquisition won't have you serve again." % [
 						skill, Lifestyles.CAUGHT_UNDER, Lifestyles.ROB_COIN_AT, Lifestyles.ROB_RICH_AT])
 					for drop: String in Lifestyles.DROPS:
-						entries.append(["Inquisitor: %s, for %s (%s)" % [way.capitalize(), Lifestyles.DROPS[drop], Journey.range_text(data, skill)],
+						entries.append(["Inquisitor, %s for %s: %s, for %s" % [way, drop, Journey.range_text(data, skill), Lifestyles.DROPS[drop]],
 							set_to.bind({"id": id, "way": way, "drop": drop}), "[color=#d8b65a]Inquisitor[/color]\n%s\n\n%s" % [about, Journey.range_detail(data, skill)]])
 			_:
 				var cost := Lifestyles.cost(id, town)
-				entries.append(["%s%s. %s" % [Lifestyles.DATA[id].name, " (%d coin)" % cost if cost > 0 else "", text], set_to.bind({"id": id})])
+				entries.append(["%s%s: %s" % [Lifestyles.DATA[id].name, " (%d coin)" % cost if cost > 0 else "", text], set_to.bind({"id": id})])
 	entries.append(["Back", _terms.bind("")])
 	_ask("%s's Term" % sheet.name, lines, entries)
 
