@@ -42,6 +42,9 @@ var _camp_at := -1
 ## Things off the road: [{tile, side, kind, mark, lure}], from Wilds.plan.
 var finds: Array = []
 var _spinning: Array[Node3D] = []
+## The card's real name has come out (uncover_here): the HUD shows it.
+signal card_uncovered
+
 ## The card this ground belongs to, even once it's a camp.
 var ground_card := ""
 
@@ -49,7 +52,7 @@ var ground_card := ""
 static func open_leg(id: String) -> JourneyLevel:
 	var level := JourneyLevel.new()
 	level.card = id
-	level.setup({"id": 0, "kind": "road", "name": JourneyCards.CAMP.name if id == "camp" else JourneyCards.DATA[id].name,
+	level.setup({"id": 0, "kind": "road", "name": Run.journey.shown_name(id),
 		"seed": Run.journey.rng.randi(), "chain": 1, "threat": 0, "race": "", "shrine": false, "omens": [], "boons": []})
 	if id != "camp":
 		level.info.ground = Run.journey.ground(id)  # the same country both ways
@@ -168,6 +171,7 @@ func _physics_process(delta: float) -> void:
 	for spin in _spinning:
 		spin.rotation.y += delta * 0.6
 	_mind_the_riders()
+	_watch_for_the_event(delta)
 	if breaking:
 		_mind_the_caught()
 
@@ -841,6 +845,7 @@ func set_on(ids: Array[String], at_wagon: bool) -> void:
 		spots.append(_ground(round_it) if at_wagon else at)
 	threat = _make_pack(Enemies.DATA[ids[0]].race, ids, spots)
 	threat.turn_hostile(nearest_hero(spots[0]))
+	uncover_here()
 
 
 func _arrive() -> void:
@@ -854,10 +859,39 @@ func _announce() -> void:
 
 
 func banner() -> String:
-	return JourneyCards.CAMP.name if card == "camp" else JourneyCards.DATA[card].name
+	return Run.journey.shown_name(card) if Run.journey else (JourneyCards.CAMP.name if card == "camp" else JourneyCards.DATA[card].name)
+
+
+## How close a hero must come to the card's own ground to see what waits there.
+const UNCOVER_NEAR := 16.0
+var _uncover_check := 0.0
+
+
+## The card's event shows itself: its real name, and what to do about it.
+func uncover_here() -> void:
+	if not JourneyCards.DATA.has(card) or mirror or not Run.journey or not Run.journey.uncover(card):
+		return  # a camp, a town or the Estate: nothing to find
+	var data: Dictionary = JourneyCards.DATA[card]
+	info.name = data.name
+	Events.say("%s. %s" % [data.name, String(data.get("how", ""))], Color("d8b65a"))
+	card_uncovered.emit()  # the banner shows the real name
+
+
+func _watch_for_the_event(delta: float) -> void:
+	_uncover_check -= delta
+	if _uncover_check > 0.0 or not JourneyCards.DATA.has(card) or tiles.is_empty() or Run.journey == null or Run.journey.is_uncovered(card):
+		return
+	_uncover_check = 0.5
+	var at := event_tile().node.global_position
+	for hero in heroes:
+		if hero.is_up() and hero.global_position.distance_to(at) < UNCOVER_NEAR:
+			uncover_here()
+			return
 
 
 func objective() -> String:
+	if JourneyCards.DATA.has(card) and Run.journey and not Run.journey.is_uncovered(card):
+		return "Walk with the wagon down the road." if stitched() and wagon and not wagon_gone() else "Follow the road on."
 	if card == "camp":
 		return "Sit at the fire to make camp." if not Run.journey.done.has("camped") else "Break camp: take the road on."
 	if card == "rutted_road" and not Run.journey.done.has("crossed"):

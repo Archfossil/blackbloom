@@ -1855,6 +1855,7 @@ func _note_card(level: JourneyLevel) -> void:
 				hero.exhaustion = minf(hero.exhaustion + DOUBLE_TIME_COST, Fighter.MAX_STRAIN)
 		hurried = " At Double Time."
 		Events.say("Double Time: everyone who walked it takes %d Exhaustion" % int(DOUBLE_TIME_COST), Color("c8a070"))
+	j.uncover(id)  # through it: whatever it was, you know now
 	j.log.append("Day %d, %s: %s, %s. %d Camp Supplies.%s" % [Run.day(), Journey.TIME_NAME[j.now], JourneyCards.DATA[id].name, word, j.supplies, hurried])
 
 
@@ -2621,6 +2622,11 @@ func _ride_ahead() -> void:
 		ahead[swap] = held
 	var name: String = Run.party[int(j.posts.outrider)].data.name
 	var lines: Array[String] = ["%s rides ahead before the day's travel. Somewhere in the next %d cards:" % [name, ahead.size()]]
+	if not j.is_uncovered(j.deck[0]):
+		var look := _dice.hero_test_now(int(j.posts.outrider), SCOUT_SKILL, JourneyCards.dc(j.deck[0]) + 5)
+		if look[0]:
+			j.uncover(j.deck[0])
+			lines.append("And a long look at what's next (%d): the %s." % [look[1], JourneyCards.DATA[j.deck[0]].name])
 	var entries: Array = []
 	for at: int in ahead:
 		var card: Dictionary = JourneyCards.DATA[j.deck[at]]
@@ -2691,6 +2697,7 @@ func _at_fingerpost() -> void:
 			lines.append("%s: %s, Rank %d." % [card.name, card.suit, card.rank])
 			entries.append_array(_road_on_entries(str(card.name), func(finder: int) -> void:
 				j.take_side_path(id)
+				j.uncover(id)  # chosen by name: it's known
 				j.log.append("Day %d: took the side road: %s." % [Run.day(), card.name])
 				_onward(finder)))
 	var old := j.old_road()
@@ -2705,12 +2712,40 @@ func _at_fingerpost() -> void:
 	_paused_with(RoadChart.make("The fingerpost", lines, entries, j, level, resume, 0.92))
 
 
+## A mounted Outrider rides ahead onto a card not yet known: PER (Awareness) against its DC uncovers it.
+## The line to show, or "" with no Outrider riding.
+const SCOUT_SKILL := "PER (Awareness)"
+
+
+func _scout_ahead(id: String) -> String:
+	var j := Run.journey
+	var who := int(j.posts.get("outrider", -1))
+	if id == "camp" or j.is_uncovered(id) or who < 0 or not Run.party[who].alive or Run.party[who].data.get("sheet", {}).get("mount", {}).is_empty():
+		return ""
+	var name: String = Run.party[who].data.name
+	var roll := _dice.hero_test_now(who, SCOUT_SKILL, JourneyCards.dc(id))
+	if not roll[0]:
+		return "%s rides ahead, but can't make out what waits on this stretch (%d)." % [name, roll[1]]
+	j.uncover(id)
+	return "%s rides ahead and comes back with word (%d): %s." % [name, roll[1], JourneyCards.DATA[id].name]
+
+
 ## The card turned over: what's on the road ahead.
 func _show_card(id: String) -> void:
 	_clear()
 	var card: Dictionary = JourneyCards.DATA[id]
-	var lines: Array[String] = ["%s   Rank %d   DC %d   %s" % [card.suit, card.rank, JourneyCards.dc(id), Journey.TIME_NAME[Run.journey.now]],
+	var j := Run.journey
+	var scout := _scout_ahead(id)
+	if not j.is_uncovered(id):
+		var hidden: Array[String] = [Journey.TIME_NAME[j.now], String(JourneyCards.COVER_TEXT.get(String(card.biome), ""))]
+		if scout:
+			hidden.append(scout)
+		_ui.add_child(MenuScreen.create(j.shown_name(id), hidden, [["Go on", _enter_road.bind(id)]]))
+		return
+	var lines: Array[String] = ["%s   Rank %d   DC %d   %s" % [card.suit, card.rank, JourneyCards.dc(id), Journey.TIME_NAME[j.now]],
 		card.text, card.how]
+	if scout:
+		lines.push_front(scout)
 	if Run.journey.helped:
 		lines.append("The tinkers share the road with you: tests on this card have advantage.")
 	if Run.journey.passed_free(id):

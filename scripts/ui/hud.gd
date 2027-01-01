@@ -51,6 +51,8 @@ func _ready() -> void:
 	Events.hit_dice_rolled.connect(_on_hit_dice)
 	Tension.changed.connect(_on_tension)
 	level.phase_changed.connect(_on_phase)
+	if level.has_signal("card_uncovered"):
+		level.connect("card_uncovered", _on_phase.bind(0))
 
 
 func _process(delta: float) -> void:

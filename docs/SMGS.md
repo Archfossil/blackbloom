@@ -1397,6 +1397,13 @@ As built so far:
 - **Subtle Trick:** foes who can see you notice unless a Manipulation check beats 12.
 - **Still to come:** levers and bolts (the levels have none yet), muffling a sound, a thrown shout, and a wall mark for the chart. Companions don't use tricks.
 
+**Hidden Journey cards (approved 2027-01-01):**
+- **A card not yet met** goes by its land's plain name: "The open road", "A forest path", "Grassland track" or "A mountain pass". Its screen shows only the hour and the land; the suit, rank, DC and trouble stay hidden, and so does the HUD's objective.
+- **It's uncovered** when a hero comes within 16 m of the card's own ground, when its foes are set on you, or at the card's end at the latest. Then its real name and what to do about it show, and it keeps its name on the chart, in the log and on the way home.
+- **The Outrider** (mounted, on the post) rides ahead onto each new card: PER (Awareness) against its DC uncovers it before you set foot on it. The morning ride-ahead still gives the next three cards' suits and ranks, and a look at DC + 5 also names the next card.
+- **Other ways of knowing count:** cards known ahead, the moon's augury when it names one, cards dealt with on the way out, and a side road chosen by name. A Ranger's reading of the land gives the suit only.
+- **Later:** an Outrider played by hand, riding ahead in the area to find the event.
+
 ## Not in yet
 
 - Elite sections that need a monster not in the game yet.

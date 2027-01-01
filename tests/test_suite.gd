@@ -24,7 +24,7 @@ const PARTS := {
 	"barrow": ["_test_barrow_rooms", "_test_barrow_puzzle", "_test_barrow_door"],
 	"king": ["_test_barrow_king", "_test_banishing", "_test_barrow_contract"],
 	"treasure": ["_test_treasure", "_test_selling", "_test_packs"],
-	"journey": ["_test_journey_rules", "_test_journey_road"],
+	"journey": ["_test_journey_rules", "_test_journey_road", "_test_hidden_cards"],
 	"wilds": ["_test_wilds", "_test_wilds_road", "_test_road_chart"],
 	"caravan": ["_test_road_finds", "_test_caravan_orders"],
 	"lost": ["_test_lost_rules", "_test_lost_road"],
@@ -4616,7 +4616,8 @@ func _test_journey_road() -> void:
 	screen.buttons[0][1].call()
 	await ticks(2)
 	screen = main._ui.get_child(-1)
-	check(screen.heading == "Waystone", "the first card is turned over")
+	check(screen.heading == Run.journey.shown_name("waystone") and (screen.heading == "Waystone") == Run.journey.is_uncovered("waystone"),
+		"the first card is turned over, under its land's name until its event is known (%s)" % screen.heading)
 	screen.buttons[0][1].call()
 	while main._level == null or not main._level.ready_to_play:
 		await get_tree().process_frame
@@ -5218,6 +5219,24 @@ func _test_wilds_road() -> void:
 	await ticks(2)
 
 
+## A card goes by its land's name until its event shows, or someone finds it out.
+func _test_hidden_cards() -> void:
+	section("the road: cards hidden until met")
+	var j := Journey.new()
+	j.deck.assign(["bandit_ambush", "deadfall", "waystone"])
+	check(j.shown_name("bandit_ambush") == "The open road" and j.shown_name("deadfall") == "A forest path" and not j.is_uncovered("waystone"),
+		"unmet, a card is only its land")
+	check(JourneyCards.DATA.keys().all(func(id: String) -> bool: return JourneyCards.COVER.has(String(JourneyCards.DATA[id].biome))), "every card's land has a cover name")
+	j.known = 1
+	check(j.is_uncovered("bandit_ambush") and not j.is_uncovered("deadfall"), "a card known ahead is known")
+	j.known = 0
+	j.augury = "deadfall"
+	j.augury_named = true
+	check(j.is_uncovered("deadfall"), "and one the moon named")
+	check(j.uncover("waystone") and not j.uncover("waystone") and j.shown_name("waystone") == "Waystone", "met once, it keeps its name")
+	check(Journey.new().is_uncovered("camp"), "camp is always camp")
+
+
 func _test_road_chart() -> void:
 	section("the road chart")
 	var j := Journey.new()
@@ -5227,7 +5246,10 @@ func _test_road_chart() -> void:
 	j.deck.assign(["woodcutters_camp", "wolf_pack"])
 	j.known = 1
 	j.notes = {"crossroads_shrine": "passed", "deadfall": "crossed"}
+	j.uncover("deadfall")
 	var steps := RoadChart.steps(j, false)
+	check(steps[0].label == JourneyCards.cover("crossroads_shrine") and steps[0].suit == "" and steps[1].label == "Deadfall",
+		"a card whose event never showed keeps its land's name; one met shows its own")
 	check(steps.map(func(s: Dictionary) -> String: return s.state) == ["walked", "walked", "known", "unknown"], "walked, known and face down")
 	check(steps[1].note == "crossed" and steps[2].label == "Woodcutters' Camp" and steps[3].label == "?", "with what became of each, and names only when known")
 	check(RoadChart.steps(j, true)[1].state == "here", "the card underway is marked")
@@ -5291,7 +5313,7 @@ func _test_road_chart() -> void:
 	main._pause_menu.buttons[0][1].call()
 	await ticks(4)
 	screen = main._ui.get_child(-1)
-	check(screen.heading == "Woodcutters' Camp", "taking the road on turns the next card over")
+	check(screen.heading == Run.journey.shown_name("woodcutters_camp"), "taking the road on turns the next card over (%s)" % screen.heading)
 	main.queue_free()
 	await ticks(2)
 

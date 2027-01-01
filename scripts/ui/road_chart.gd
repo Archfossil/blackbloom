@@ -34,17 +34,17 @@ static func steps(j: Journey, underway: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for i in j.behind.size():
 		var id := j.behind[i]
-		out.append({"id": id, "state": "here" if underway and i == j.behind.size() - 1 else "walked", "label": _name(id),
-			"note": str(j.notes.get(id, "")), "suit": _suit(id)})
+		out.append({"id": id, "state": "here" if underway and i == j.behind.size() - 1 else "walked", "label": _name(id, j),
+			"note": str(j.notes.get(id, "")), "suit": _suit(id) if j.is_uncovered(id) else ""})
 	for i in j.deck.size():
 		var id := j.deck[i]
 		var step := {"id": id, "state": "unknown", "label": "?", "note": "", "suit": ""}
 		if j.home or i < j.known:
-			step.merge({"state": "known", "label": _name(id), "suit": _suit(id)}, true)
+			step.merge({"state": "known", "label": _name(id, j), "suit": _suit(id)}, true)
 		elif i == 0 and j.land_read == id and j.land_read_on == Run.day():
 			step.merge({"state": "suit", "label": "a %s" % _suit(id), "suit": _suit(id)}, true)
 		elif i == 0 and j.augury == id:
-			step.merge({"state": "suit", "label": _name(id) if j.augury_named else Rituals.omen_of(id), "suit": _suit(id) if j.augury_named else ""}, true)
+			step.merge({"state": "suit", "label": _name(id, j) if j.augury_named else Rituals.omen_of(id), "suit": _suit(id) if j.augury_named else ""}, true)
 		out.append(step)
 	return out
 
@@ -59,7 +59,11 @@ static func wagon_at(j: Journey, card_level: JourneyLevel) -> float:
 	return walked - 1.0 + clampf(card_level.wagon.along / maxf(card_level.wagon.length(), 1.0), 0.0, 1.0)
 
 
-static func _name(id: String) -> String:
+static func _name(id: String, j: Journey = null) -> String:
+	if j == null:
+		j = Run.journey
+	if JourneyCards.DATA.has(id) and j:
+		return j.shown_name(id)  # a card not yet met goes by its land's name
 	return str(JourneyCards.DATA[id].name) if JourneyCards.DATA.has(id) else id.capitalize()
 
 

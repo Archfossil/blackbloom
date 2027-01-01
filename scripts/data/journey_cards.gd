@@ -119,6 +119,18 @@ const DATA := {
 }
 
 ## A night's camp off the road. Not a card: it takes the place of one. Its tile is the road's own.
+## What an unknown card is called: only its land, the same for every card there, so the name gives nothing away.
+const COVER := {"Road": "The open road", "Forest": "A forest path", "Grasslands": "Grassland track", "Mountain": "A mountain pass"}
+const COVER_TEXT := {"Road": "The road runs on ahead. Whatever waits along it, you'll find out when you get there.",
+	"Forest": "The path winds in under the trees. You can't see far.",
+	"Grasslands": "Long grass either side of the track, and the wind in it.",
+	"Mountain": "The road climbs between the rocks, and the next bend hides what's past it."}
+
+
+static func cover(id: String) -> String:
+	return String(COVER.get(String(DATA[id].biome), "The road ahead"))
+
+
 const CAMP := {"name": "Abeyance", "tile": "camp",
 	"text": "Pull the wagon off the road, eat, rest, and hope nothing finds the fire."}
 const CAMP_TILE := {"fernhollow": "forest_camp", "climb": "mountain_camp", "workings": "mountain_camp"}

@@ -354,6 +354,32 @@ func wolves() -> int:
 
 
 ## Whether a card is passed with no test: a Hazard crossed on the way out, or a Threat settled.
+## The cards whose event you've met or learned of: until then a card goes by its land's plain name
+## (JourneyCards.cover), and its suit, rank and trouble stay hidden.
+var uncovered: Array[String] = []
+
+
+func uncover(id: String) -> bool:
+	if not JourneyCards.DATA.has(id) or id in uncovered:
+		return false
+	uncovered.append(id)
+	return true
+
+
+func is_uncovered(id: String) -> bool:
+	return not JourneyCards.DATA.has(id) or id in uncovered or passed_free(id) or (augury_named and augury == id) \
+		or deck.slice(0, mini(known, deck.size())).has(id)
+
+
+## The card's name as you know it now.
+func shown_name(id: String) -> String:
+	if id == "camp":
+		return JourneyCards.CAMP.name
+	if not JourneyCards.DATA.has(id):
+		return id.capitalize()
+	return String(JourneyCards.DATA[id].name) if is_uncovered(id) else JourneyCards.cover(id)
+
+
 func passed_free(id: String) -> bool:
 	return (home and cleared.has(id)) or settled.has(id)
 
