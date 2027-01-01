@@ -43,21 +43,20 @@ static func create(p_heading: String, p_lines: Array[String], p_buttons: Array, 
 ## The short text on an entry's button.
 static func short_label(entry: Array) -> String:
 	var label := str(entry[0])
-	if entry.size() > 2 and str(entry[2]) != "":
-		return label
 	if label.length() > SPLIT_AT and label.contains(": "):
 		return label.get_slice(": ", 0)
 	return label
 
 
-## What the panel says about an entry: its detail, or a long label in full. "" for nothing.
+## What the panel says about an entry: a long label in full, then its detail. "" for nothing.
 static func detail_of(entry: Array) -> String:
-	if entry.size() > 2 and str(entry[2]) != "":
-		return str(entry[2])
+	var parts: Array[String] = []
 	var label := str(entry[0])
 	if label.length() > SPLIT_AT and label.contains(": "):
-		return "[color=#d8b65a]%s[/color]\n%s" % [label.get_slice(": ", 0), label.substr(label.find(": ") + 2)]
-	return ""
+		parts.append("[color=#d8b65a]%s[/color]\n%s" % [label.get_slice(": ", 0), label.substr(label.find(": ") + 2)])
+	if entry.size() > 2 and str(entry[2]) != "":
+		parts.append(str(entry[2]))
+	return "\n\n".join(parts)
 
 
 static func is_heading(entry: Array) -> bool:

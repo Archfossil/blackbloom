@@ -903,6 +903,8 @@ The Journey becomes a big part of play instead of a short stop between town and 
 - **A check with one DC** (a card's choice, the waystone, finding the way, the axle, haggling, asking around) shows each hero's dice, their chance and the DC on their button: "+d8 +d4, 65% against DC 13". It counts advantage and disadvantage the check will have, and not Luck, Omen or second chances (Seize the Day, a god's favour), which only help.
 - **A check with graded results** (the night's camp work, reading a Lost way, every Lifestyle) shows where most rolls land, the middle 80%: "+d6 +d4, most rolls 9 to 20".
 - Chances read in whole percents, never 0% or 100% unless it truly can't fail or can't pass ("certain", "no chance").
+- **Where the dice come from.** Highlighting a check's button shows a breakdown beside the menu: the d20, the attribute's die with its score ("+d8  Strength 18"), the skill's die with its tier ("+d4  Athletics, Trained", or "untrained"), and any gift that adds one (Specialist, Survivalist, Remarkable Athlete, a Rogue's town Exploit). Then advantage or disadvantage and what gives it (the tinkers, the lamps, an Oath, a Sagax's Counsel, the dark, a born negotiator), then the chance, or for graded work where most rolls land and the average.
+- Looking at the odds never spends anything: a Sagax's Counsel is only spent on the roll.
 
 ## Rulings (2027-01-01, the road chart anywhere)
 

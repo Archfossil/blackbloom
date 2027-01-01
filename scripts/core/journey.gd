@@ -831,9 +831,24 @@ func hero_test(who: int, skill: String, dc: int, adv := false, dis := false, bon
 
 
 ## Whether a check has advantage: asked for, or from the tinkers, the lamps, a Scholar, an Oath, a Sagax's Counsel.
-func _with_adv(who: int, skill: String, adv: bool, dis: bool) -> bool:
-	return adv or helped or in_camp and skill.begins_with("PER") and has("lamps") or skill == "INT (Use Magic Device)" and scholar(who) \
-		or Oaths.advantage(Run.party[who].data, skill) or not dis and Heritage.counsel(who, skill)
+## peek: for the odds shown before it, so a Sagax's Counsel isn't spent by looking.
+func _with_adv(who: int, skill: String, adv: bool, dis: bool, peek := false) -> bool:
+	return adv or not _adv_reasons(who, skill).is_empty() \
+		or not dis and (Heritage.counsellor(who, skill) >= 0 if peek else Heritage.counsel(who, skill))
+
+
+## What gives this hero's check advantage from the journey and their gifts (not the choice itself).
+func _adv_reasons(who: int, skill: String) -> Array[String]:
+	var out: Array[String] = []
+	if helped:
+		out.append("the tinkers share the road")
+	if in_camp and skill.begins_with("PER") and has("lamps"):
+		out.append("the wagon's lamps")
+	if skill == "INT (Use Magic Device)" and scholar(who):
+		out.append("a Scholar's learning")
+	if Oaths.advantage(Run.party[who].data, skill):
+		out.append("their Oath")
+	return out
 
 
 # --- Odds before a check ---
@@ -884,28 +899,120 @@ func odds(who: int, skill: String, dc: int, adv := false, dis := false, flat := 
 	if who < 0 or who >= Run.party.size():
 		return ""
 	var data: Dictionary = Run.party[who].data
-	var up := _with_adv(who, skill, adv, dis)
+	var up := _with_adv(who, skill, adv, dis, true)
 	var dice := bonus_text(data, skill) + (" %+d" % flat if flat != 0 else "")
 	return "%s%s, %s against DC %d" % [dice, " with advantage" if up and not dis else " at disadvantage" if dis and not up else "",
 		percent(chance(data, skill, dc, up, dis, flat)), dc]
 
 
+const TIER_WORD: Array[String] = ["", "Trained", "Adept", "Expert", "Master"]
+
+
+## Where a hero's dice on a skill come from, a line each, as bonus_dice finds them: their attribute's
+## modifier die, their training, and any gift that adds one.
+static func dice_sources(data: Dictionary, skill: String) -> Array[String]:
+	var out: Array[String] = ["d20"]
+	if not data.has("sheet"):
+		out.append("nothing more: a ready-made hero has no sheet")
+		return out
+	var sheet := CharacterSheet.from_dict(data.sheet)
+	var attr := skill.get_slice(" ", 0)
+	var score := sheet.score(attr)
+	var value := Rulebook.mod_value(score)
+	var attr_name := String(SheetText.ATTRIBUTE.get(attr, attr)).get_slice(".", 0)
+	if value != 0:
+		out.append("%sd%d  %s %d" % ["+" if value > 0 else "-", absi(value) * 2, attr_name, score])
+	else:
+		out.append("no die from %s %d: it's middling" % [attr_name, score])
+	var tier := sheet.skill_tier(skill)
+	var skill_name := skill.get_slice("(", 1).trim_suffix(")") if skill.contains("(") else skill
+	if tier > 0:
+		out.append("+d%d  %s, %s" % [[4, 6, 8, 10][mini(tier, 4) - 1], skill_name, TIER_WORD[mini(tier, 4)]])
+	else:
+		out.append("no die from %s: untrained" % skill_name)
+	if skill in sheet.all_specialties():
+		out.append("+d4  %s" % ("Specialist" if skill in sheet.specialties else "Survivalist (Scout)"))
+	if sheet.subclass == "Champion" and tier == 0 and attr in ["STR", "DEX", "CON"]:
+		out.append("+d4  Remarkable Athlete (Champion)")
+	var exploit := Exploits.town_die(data, skill)
+	if exploit > 0:
+		var names: Array[String] = []
+		for id: String in data.sheet.get("exploits", []):
+			if skill in Exploits.TOWN_SKILLS.get(id, []):
+				names.append(String(Exploits.ROGUE.get(id, {}).get("name", id)))
+		out.append("+d%d  %s, while its uses last today" % [exploit, ", ".join(names)])
+	return out
+
+
+## The panel beside a check with one DC: where the dice come from, advantage and why, and the chance.
+## why_adv / why_dis: what the choice itself brings (a negotiator, the dark).
+func odds_detail(who: int, skill: String, dc: int, adv := false, dis := false, flat := 0, why_adv := "", why_dis := "") -> String:
+	if who < 0 or who >= Run.party.size():
+		return ""
+	var data: Dictionary = Run.party[who].data
+	var lines: Array[String] = ["[color=#d8b65a]%s: %s[/color]" % [data.name, skill]]
+	lines.append_array(dice_sources(data, skill))
+	if flat != 0:
+		lines.append("%+d  flat" % flat)
+	var ups := _adv_reasons(who, skill)
+	if adv:
+		ups.push_front(why_adv if why_adv else "the way it's done")
+	var giver := Heritage.counsellor(who, skill)
+	if giver >= 0 and not dis:
+		ups.append("%s's Counsel (spent on the roll)" % Run.party[giver].data.name)
+	var up := not ups.is_empty()
+	if up and dis:
+		lines.append("Advantage (%s) and disadvantage (%s) cancel out." % [", ".join(ups), why_dis if why_dis else "this check"])
+	elif up:
+		lines.append("Advantage: roll two d20 and keep the higher (%s)." % ", ".join(ups))
+	elif dis:
+		lines.append("Disadvantage: roll two d20 and keep the lower (%s)." % (why_dis if why_dis else "this check"))
+	var p := chance(data, skill, dc, up, dis, flat)
+	if p >= 0.9999:
+		lines.append("Certain to meet DC %d." % dc)
+	elif p <= 0.0:
+		lines.append("No chance against DC %d, whatever the dice do." % dc)
+	else:
+		lines.append("%s against DC %d. Luck and Omen can still save a miss." % [percent(p), dc])
+	return "\n".join(lines)
+
+
+## The panel beside a graded check: where the dice come from, and where rolls land.
+static func range_detail(data: Dictionary, skill: String) -> String:
+	var lines: Array[String] = ["[color=#d8b65a]%s: %s[/color]" % [data.get("name", ""), skill]]
+	lines.append_array(dice_sources(data, skill))
+	var all := spread(data, skill)
+	var mean := 0.0
+	for total: int in all:
+		mean += total * float(all[total])
+	var middle := _middle(all)
+	lines.append("Most rolls land from %d to %d; on average %d." % [middle.x, middle.y, roundi(mean)])
+	return "\n".join(lines)
+
+
 ## For a check with graded results (a Term's work, a trade): the hero's dice and where most rolls land.
 ## "+d6 +d4, most rolls 9 to 20"
 static func range_text(data: Dictionary, skill: String, flat := 0) -> String:
-	var all := spread(data, skill, false, false, flat)
+	var middle := _middle(spread(data, skill, false, false, flat))
+	return "%s, most rolls %d to %d" % [bonus_text(data, skill), middle.x, middle.y]
+
+
+## The middle 80% of a spread: from the 10th to the 90th percentile.
+static func _middle(all: Dictionary) -> Vector2i:
 	var totals: Array = all.keys()
 	totals.sort()
-	var low := 0
-	var high := 0
+	var out := Vector2i(totals[0], totals[-1])
 	var run := 0.0
+	var low_found := false
 	for total: int in totals:
 		run += float(all[total])
-		if low == 0 and run >= 0.1 - 0.0001:
-			low = total
-		if high == 0 and run >= 0.9 - 0.0001:
-			high = total
-	return "%s, most rolls %d to %d" % [bonus_text(data, skill), low, high]
+		if not low_found and run >= 0.1 - 0.0001:
+			out.x = total
+			low_found = true
+		if run >= 0.9 - 0.0001:
+			out.y = total
+			break
+	return out
 
 
 ## The last hero_test's [passed, total].

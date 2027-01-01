@@ -1277,16 +1277,26 @@ static func eats(data: Dictionary, each: int, sunlit: bool) -> int:
 
 
 ## Counsel: another hero's CHA or WIS test with a Sagax's word in their ear, once between camps.
+## Spent when it's given: to look without spending, ask counsellor.
 static func counsel(who: int, skill: String) -> bool:
-	if not (skill.begins_with("CHA") or skill.begins_with("WIS")):
+	var giver := counsellor(who, skill)
+	if giver < 0:
 		return false
+	var member: Dictionary = Run.party[giver]
+	member.spent["counsel"] = 1
+	Events.say("%s counsels %s." % [member.data.name, Run.party[who].data.name], Color("e8c070"))
+	return true
+
+
+## Who would counsel this hero's test now (a Sagax with it unspent), or -1. Spends nothing.
+static func counsellor(who: int, skill: String) -> int:
+	if not (skill.begins_with("CHA") or skill.begins_with("WIS")):
+		return -1
 	for i in Run.party.size():
 		var member: Dictionary = Run.party[i]
 		if i != who and member.get("alive", true) and trait_in(member.data, "Counsel") and not member.spent.has("counsel"):
-			member.spent["counsel"] = 1
-			Events.say("%s counsels %s." % [member.data.name, Run.party[who].data.name], Color("e8c070"))
-			return true
-	return false
+			return i
+	return -1
 
 
 ## Seize the Day: a failed test rolled again, once between camps.

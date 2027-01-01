@@ -4586,6 +4586,13 @@ func _test_journey_rules() -> void:
 	check(Journey.percent(1.0) == "certain" and Journey.percent(0.0) == "no chance" and Journey.percent(0.999) == "99%" and Journey.percent(0.001) == "1%",
 		"percents never round to 0 or 100 unless they are")
 	check(Journey.range_text(bare, "INT (Knowledge)") == "+0, most rolls 2 to 18", "graded checks show where most rolls land (%s)" % Journey.range_text(bare, "INT (Knowledge)"))
+	var sources := Journey.dice_sources(hrodna, "INT (Medicine)")
+	check(sources[0] == "d20" and sources.any(func(l: String) -> bool: return l.contains("Medicine, Trained")) and sources.any(func(l: String) -> bool: return l.contains("Intelligence")),
+		"where the dice come from: the d20, the attribute, the training (%s)" % str(sources))
+	check(Journey.range_detail(hrodna, "INT (Medicine)").contains("on average"), "and a graded check's panel says where rolls land")
+	var long_entry := ["Work: INT (Medicine) (+d4, most rolls 3 to 21). Earn coin at a trade for the Term", func() -> void: pass, "the dice"]
+	check(MenuScreen.short_label(long_entry) == "Work" and MenuScreen.detail_of(long_entry).contains("Earn coin") and MenuScreen.detail_of(long_entry).ends_with("the dice"),
+		"a long button with detail stays short, its panel has both")
 	for i in 30:
 		var r := await j.hero_test(0, "INT (Medicine)", 12)
 		if r[1] < 1 or r[1] > 30:
@@ -12161,6 +12168,8 @@ func _test_heritage_road() -> void:
 	Run.start_party([_of("Tiriande Human"), sagax, voidkin] as Array[CharacterSheet], 7)
 	j = Journey.out_to("barrow", 5)
 	Run.journey = j
+	check(j.odds(0, "CHA (Oration)", 15).contains("with advantage") and j.odds_detail(0, "CHA (Oration)", 15).contains("Counsel") and not Run.party[1].spent.has("counsel"),
+		"the odds before a check count a Sagax's Counsel, without spending it")
 	check(Heritage.counsel(0, "CHA (Oration)") and Run.party[1].spent.has("counsel") and not Heritage.counsel(0, "CHA (Oration)"), "Counsel: a Sagax's word, once between camps")
 	check(not Heritage.counsel(0, "STR (Athletics)"), "on CHA and WIS tests only")
 	var tests := j.pending.size()
