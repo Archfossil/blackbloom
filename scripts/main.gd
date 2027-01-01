@@ -42,7 +42,7 @@ const FIRST_TOWN: Array[String] = [
 ]
 const SEEN_TOWN := "user://seen_town"
 ## Said the first time this machine's players take to the road.
-const FIRST_ROAD := "On the road: walk up to the wagon and tap F (or B) for its orders. Someone has to walk with it to keep it rolling."
+const FIRST_ROAD := "On the road: M (LB+Menu) opens the road chart, to take the road on or make camp from anywhere. At the wagon, tap F (or B) for its orders."
 const SEEN_ROAD := "user://seen_road"
 
 var _world := Node.new()
@@ -1820,14 +1820,14 @@ func _road_chart_here(first := "", back := Callable()) -> void:
 	if level.card == "camp":
 		if j.done.has("camped"):
 			for e: Array in _road_on_entries("Break camp: take the road on", _rush_on):
-				entries.append([e[0], e[1], "Pack up and on to the next card."])
+				entries.append(e if MenuScreen.is_heading(e) else [e[0], e[1], "Pack up and on to the next card."])
 		else:
 			entries.append(["Make camp", _camp_now, "Sit down at the fire: the night's food, work and watch."])
 	elif j.arrived():
 		entries.append(["Go on to %s" % j.goal, _rush_on.bind(-1), "The road's end: on to %s." % j.goal])
 	else:
 		for e: Array in _road_on_entries("Take the road on", _rush_on):
-			entries.append([e[0], e[1], rush])
+			entries.append(e if MenuScreen.is_heading(e) else [e[0], e[1], rush])
 		entries.append(["Make camp here", _camp_now, "Pull off the road into the clearing past this stretch's end, and make camp there."])
 	var why := level.why_not_on()
 	if why and not (level.card == "camp" and not j.done.has("camped")):
@@ -2199,15 +2199,15 @@ const SURVIVAL := "INT (Survival)"
 const VANTAGE_READ := 5            ## climbing a vantage rock when Lost reads every way out, with this much more
 
 
-## The way on: one entry, or when it's dark enough to get Lost, one for each hero who could find the way, the best first.
+## The way on: one entry, or when it's dark enough to get Lost, a heading and one for each hero who could find the way, the best first.
 func _road_on_entries(label: String, act: Callable) -> Array:
 	var j := Run.journey
 	var dc := j.lost_dc()
 	if dc == 0 or j.deck.is_empty():
 		return [[label, act.bind(-1)]]
-	var out: Array = []
+	var out: Array = [[label, Callable()]]  # a heading over who finds the way, so each name shows in full
 	for i in _finders():
-		out.append(["%s: %s finds the way (%s, DC %d)" % [label, Run.party[i].data.name, Journey.bonus_text(Run.party[i].data, SURVIVAL), dc], act.bind(i)])
+		out.append(["%s finds the way (%s, DC %d)" % [Run.party[i].data.name, Journey.bonus_text(Run.party[i].data, SURVIVAL), dc], act.bind(i)])
 	return out
 
 
@@ -2808,17 +2808,19 @@ func _fingerpost_entries(j: Journey, lines: Array[String], entries: Array) -> vo
 		for id: String in j.side_offer:
 			var card: Dictionary = JourneyCards.DATA[id]
 			lines.append("%s: %s, Rank %d." % [card.name, card.suit, card.rank])
-			entries.append_array(_road_on_entries("The side road: %s" % card.name, go.bind(func() -> void:
+			entries.append(["Side path by the %s" % card.name, go.bind(-1, func() -> void:
 				j.take_side_path(id)
 				j.uncover(id)  # chosen by name: it's known
-				j.log.append("Day %d: took the side road: %s." % [Run.day(), card.name]))))
+				j.log.append("Day %d: took the side road: %s." % [Run.day(), card.name])),
+				"Round the next card by the %s (%s, Rank %d). The best of you finds the way if it's dark." % [card.name, card.suit, card.rank]])
 	var old := j.old_road()
 	if old >= 0:
 		var skipped: Dictionary = JourneyCards.DATA[j.detours[old].skipped]
 		lines.append("The old road, round which you came on the way out: %s, %s, Rank %d. One leg instead of two." % [skipped.name, skipped.suit, skipped.rank])
-		entries.append_array(_road_on_entries("The old road by the %s" % skipped.name, go.bind(func() -> void:
+		entries.append(["The old road by the %s" % skipped.name, go.bind(-1, func() -> void:
 			j.take_old_road(old)
-			j.log.append("Day %d: took the old road home: %s." % [Run.day(), skipped.name]))))
+			j.log.append("Day %d: took the old road home: %s." % [Run.day(), skipped.name])),
+			"The way you came round on the way out: one leg instead of two."])
 
 
 ## A mounted Outrider rides ahead onto a card not yet known: PER (Awareness) against its DC uncovers it.

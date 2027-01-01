@@ -5,7 +5,7 @@ extends Node
 ## Break Rank: the question, the scattered found under their smoke, the overrun wagon by a signal fire.
 ## Then a side road: the fork, the fingerpost and its choice, a footpath, and the chart with the card gone round.
 ## Or `cards <id> ...`: each card's place from above and up close, by day, and its foes on the field.
-##   godot --path . res://tests/shots_wilds.tscn -- <existing folder> [lost | broke | sideroads | cards <id> ...]   (only those)
+##   godot --path . res://tests/shots_wilds.tscn -- <existing folder> [lost | broke | sideroads | roadchart | cards <id> ...]   (only those)
 ## Point APPDATA somewhere else first, or it uses the real save. Heavy on the PC: ask first.
 
 var out := ""
@@ -24,6 +24,10 @@ func _ready() -> void:
 	if args.has("cards"):
 		for id: String in args.slice(args.find("cards") + 1):
 			await _card_views(id)
+		get_tree().quit()
+		return
+	if args.has("roadchart"):
+		await _road_chart_views()
 		get_tree().quit()
 		return
 	if OS.get_cmdline_user_args().has("sideroads"):
@@ -463,6 +467,65 @@ func _break_views() -> void:
 	main.resume()
 	main.queue_free()
 	await wait(0.3)
+
+
+## The road chart anywhere: straight onto a card, the chart mid-road, a rush refused, the trouble's choice
+## opening as you reach it, camp from the chart, the morning, and breaking camp straight onto the next card.
+func _road_chart_views() -> void:
+	main = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await wait(0.5)
+	main.take_contract("fernhollow")
+	main.begin_with(HeroKits.companions()[1], 7, false)
+	await wait(0.3)
+	var j := Run.journey
+	j.now = Journey.Hour.DAY
+	j.time = Journey.Hour.DAY
+	main.resume()
+	j.deck.push_front("deadfall")
+	main._show_card(j.draw())
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	var level: JourneyLevel = main._level
+	for hero in level.squad.members():
+		hero.brain.process_mode = Node.PROCESS_MODE_DISABLED
+	await wait(0.6)
+	await shot("rc_1_straight_onto_the_card")
+	main._chart_wanted(level.player)
+	await wait(0.4)
+	await shot("rc_2_chart_mid_road")
+	main._pause_menu.buttons.filter(func(e: Array) -> bool: return not MenuScreen.is_heading(e))[0][1].call()
+	await wait(0.3)
+	await shot("rc_3_rush_refused")
+	level._event_met = false
+	var hero := level.player.fighter
+	var mark: Vector3 = level.marks.deadfall.global_position
+	await _look(hero, level.player.camera, mark + Vector3(2.5, 0, 2.5), mark)
+	await wait(0.6)
+	await shot("rc_4_trouble_opens_on_reaching_it")
+	main.resume()
+	j.done.append("crossed")
+	main._chart_wanted(level.player)
+	await wait(0.4)
+	var labels: Array = main._pause_menu.buttons.map(func(e: Array) -> String: return e[0])
+	main._pause_menu.buttons[labels.find("Make camp here")][1].call()
+	await wait(1.0)
+	await shot("rc_5_camp_from_the_chart")
+	main.resume()
+	var fire: Vector3 = level.marks.fire.global_position
+	await _look(hero, level.player.camera, fire + Vector3(5, 0, 5), fire)
+	await shot("rc_6_round_the_fire")
+	j.done.append("camped")
+	main._after_the_night()
+	await wait(0.5)
+	await shot("rc_7_morning")
+	main._pause_menu.buttons[0][1].call()
+	for t in 600:
+		await get_tree().process_frame
+		if main._level != level and main._level and main._level.ready_to_play:
+			break
+	await wait(0.8)
+	await shot("rc_8_broke_camp_next_card")
 
 
 func _look(hero: Fighter, cam: Node, from: Vector3, at: Vector3) -> void:

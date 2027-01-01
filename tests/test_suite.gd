@@ -5170,7 +5170,7 @@ func _test_wilds_road() -> void:
 	var chart0: MenuScreen = main._pause_menu
 	check(chart0 is RoadChart and String(chart0.buttons[0][0]).begins_with("Take the road on") and chart0.lines.any(func(l: String) -> bool: return l.begins_with("Not yet: ")),
 		"holding the way on opens the road chart, which says what's in the way (%s %s)" % [chart0.buttons[0][0] if chart0 else "none", chart0.lines if chart0 else []])
-	chart0.buttons[0][1].call()
+	chart0.buttons[1 if MenuScreen.is_heading(chart0.buttons[0]) else 0][1].call()
 	await ticks(2)
 	check(main._level == level and not get_tree().paused and j.is_uncovered("deadfall"), "rushing on is refused with the trees down, and you know why now")
 	level._event_met = false
@@ -5428,7 +5428,7 @@ func _test_lost_road() -> void:
 	check(main._road_on_entries("Take the road", main._take_road).size() == 1, "by day, one way on")
 	j.time = Journey.Hour.NIGHT
 	var entries: Array = main._road_on_entries("Take the road", main._take_road)
-	check(entries.size() == Run.party.size() and str(entries[0][0]).contains("finds the way") and str(entries[0][0]).contains("DC 15"),
+	check(entries.size() == Run.party.size() + 1 and MenuScreen.is_heading(entries[0]) and str(entries[1][0]).contains("finds the way") and str(entries[1][0]).contains("DC 15"),
 		"at night, a way on for each hero who could find it")
 	main._next_leg()
 	await ticks(2)
