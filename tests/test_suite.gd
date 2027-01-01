@@ -12987,6 +12987,11 @@ func _test_rolled_damage() -> void:
 	await ticks(1)
 	hero.target = orc  # locked on, so the swing goes the way it's asked
 	var card := ItemCards.card(spatha.worn.main, sheet.proficiency(), hero)
+	var dagger := ItemCards.card(Items.gear("Dagger"), sheet.proficiency(), hero)
+	ItemCards.compare(dagger, card)
+	check(dagger.blows.size() == card.blows.size() and dagger.blows.all(func(r: Dictionary) -> bool: return r.has("light_delta") and r.has("heavy_delta"))
+		and int(dagger.blows[0].heavy_delta) == roundi((dagger.blows[0].heavy[0] + dagger.blows[0].heavy[1]) / 2.0 - (card.blows[0].heavy[0] + card.blows[0].heavy[1]) / 2.0),
+		"a weapon against the one in hand: each way's change, light and heavy, from the middle of its range (%s)" % [dagger.blows[0]])
 	var wrong: Array[String] = []
 	for row: Dictionary in card.blows:
 		for heavy: bool in [false, true]:
@@ -13094,7 +13099,33 @@ func _test_item_cards() -> void:
 	check(card.showing() and card.height() > card.height(true), "the card comes up; split screen's has no picture, so it's shorter")
 	card.show_item({})
 	check(not card.showing(), "and goes with nothing under the cursor")
+	# Against what's worn.
+	var worn := {"body": Items.gear("Leather Jack"), "main": Items.gear("Spatha")}
+	check(ItemCards.worn_against(Items.gear("Ringmail"), worn) == ["body", worn.body] and ItemCards.worn_against(Items.gear("Round Shield"), worn) == ["off", {}]
+		and ItemCards.worn_against(Items.treasure(["a find", "Flora", "Good"]), worn).is_empty(), "a piece is set against what's worn where it'd go; a free place, nothing; treasure, never")
+	var rings := {"ring_1": Enchants.worn_item("Ring of Protection")} if Enchants.WORN.has("Ring of Protection") else {}
+	if not rings.is_empty():
+		check(ItemCards.worn_against(Enchants.worn_item("Ring of Protection"), rings)[0] == "ring_2", "a second ring goes to the free finger, so nothing to set it against")
+	check(ItemCards.number("3") == 3 and ItemCards.number("3 +1") == 4 and ItemCards.number("+2") == 2 and ItemCards.number("24 m") == 24 and ItemCards.number("Reach") == null, "a card's numbers read as numbers")
+	var ringmail := ItemCards.card(Items.gear("Ringmail"))
+	ItemCards.compare(ringmail, ItemCards.card(Items.gear("Leather Jack")))
+	var gain := int(Catalog.entry("Ringmail").ar) - int(Catalog.entry("Leather Jack").ar)
+	check(ringmail.stats[0].size() == 4 and String(ringmail.stats[0][2]) == "%+d" % gain and ringmail.stats[1][2] == "was %s" % Catalog.entry("Leather Jack").armour,
+		"armour against armour: %s, and the weight it was (%s)" % [ringmail.stats[0][2] if ringmail.stats[0].size() > 2 else "nothing", ringmail.stats[1]])
+	var same := ItemCards.card(Items.gear("Spatha"))
+	ItemCards.compare(same, ItemCards.card(Items.gear("Spatha")))
+	check(same.stats.all(func(st: Array) -> bool: return st.size() == 2), "the same piece changes nothing")
+	card = ItemCard.new()
+	add_child(card)
+	await ticks(1)
+	card.show_item(Items.gear("Ringmail"), hero.proficiency(), null, ItemCards.worn_against(Items.gear("Ringmail"), worn))
+	check(card.beside.showing() and String(card.beside.data.grade[0]).begins_with("WORN NOW · BODY") and card.data.uses.any(func(u: String) -> bool: return u.contains("Set against the Leather Jack")),
+		"the worn piece's card comes up beside it")
+	card.show_item(Items.gear("Round Shield"), hero.proficiency(), null, ItemCards.worn_against(Items.gear("Round Shield"), worn))
+	check(not card.beside.showing() and card.data.uses.any(func(u: String) -> bool: return u.contains("Nothing is worn on the Off hand")), "and says so when nothing's worn there")
 	card.free()
+	var said := ItemCards.against_text(Items.gear("Ringmail"), worn)
+	check(said.begins_with("Against the Leather Jack on the Body: Armour") and said.contains("(%+d)" % gain), "the outfitter's panel says it in words: %s" % said)
 
 
 func _test_enchants() -> void:

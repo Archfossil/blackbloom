@@ -23,9 +23,20 @@ var _view: SubViewport
 var _pivot: Node3D
 var _tilt: Node3D   ## long things lie corner to corner
 var _model: Node3D
+## A card with no picture, only numbers and words: the one for what's worn now, beside the main card.
+var plain := false
+## The card for what the item would replace, when something's worn there (its own ItemCard, plain).
+var beside: ItemCard
+## What the item is set against: [slot, worn piece or {}] (ItemCards.worn_against), [] for nothing.
+var _against: Array = []
 
 
 func _ready() -> void:
+	if plain:
+		return
+	beside = ItemCard.new()
+	beside.plain = true
+	add_child(beside)
 	_view = SubViewport.new()
 	_view.size = Vector2i(384, 384)
 	_view.own_world_3d = true
@@ -61,24 +72,31 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if _pivot and _model:
+	if _pivot and _model and not plain:
 		_pivot.rotation.y += TURN * delta
 
 
 ## The card for this item (an empty one puts it away). The model is only rebuilt when the item changes.
-## hero: whose hands it'd be in, for a weapon's damage each way.
-func show_item(item: Dictionary, proficiency := {}, hero: Fighter = null) -> void:
+## hero: whose hands it'd be in, for a weapon's damage each way. against: what it'd replace on the figure
+## (ItemCards.worn_against): its numbers are marked against that piece's, whose card goes beside it.
+func show_item(item: Dictionary, proficiency := {}, hero: Fighter = null, against: Array = []) -> void:
 	if item.is_empty():
 		hide_card()
 		return
-	if item == _item and _model:
-		if Time.get_ticks_msec() - _read_at > REREAD_MS:
+	var same_against := against == _against
+	_against = against.duplicate()
+	if item == _item and (_model or plain):
+		if Time.get_ticks_msec() - _read_at > REREAD_MS or not same_against:
 			_read_at = Time.get_ticks_msec()
 			data = ItemCards.card(item, proficiency, hero)  # a hero tires, or puts a torch in hand
+			_compare(proficiency, hero)
 		return
 	data = ItemCards.card(item, proficiency, hero)
+	_compare(proficiency, hero)
 	_read_at = Time.get_ticks_msec()
 	_item = item.duplicate()
+	if plain:
+		return
 	if _model:
 		_model.free()
 	_model = ItemModel.build(item)
@@ -88,7 +106,29 @@ func show_item(item: Dictionary, proficiency := {}, hero: Fighter = null) -> voi
 	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 
+## Marks the numbers against what's worn, and fills the card beside with it.
+func _compare(proficiency: Dictionary, hero: Fighter) -> void:
+	if plain:
+		return
+	if _against.is_empty():
+		beside.hide_card()
+		return
+	var where: String = Items.SLOT_NAME.get(String(_against[0]), String(_against[0]))
+	var worn: Dictionary = _against[1]
+	if worn.is_empty():
+		beside.hide_card()
+		data.uses.append("Nothing is worn on the %s now" % where)
+		return
+	beside.show_item(worn, proficiency, hero)
+	ItemCards.compare(data, beside.data)
+	beside.data.grade = ["WORN NOW · %s" % where.to_upper(), beside.data.grade[1]]
+	data.uses.append("Set against the %s on the %s" % [Items.name_of(worn), where])
+
+
 func hide_card() -> void:
+	if beside:
+		beside.hide_card()
+	_against = []
 	data = {}
 	_item = {}
 	if _model:
@@ -172,7 +212,7 @@ func _layout(on: CanvasItem, at: Vector2, compact: bool) -> float:
 	y += 16.0
 	# The numbers, beside the picture (or in a row, when it's small).
 	var stats: Array = data.stats.slice(0, 4)
-	if compact:
+	if compact or plain:
 		if not stats.is_empty():
 			var cell := inner / stats.size()
 			for i in stats.size():
@@ -237,8 +277,9 @@ func _layout(on: CanvasItem, at: Vector2, compact: bool) -> float:
 
 ## The damage table: a row a way of swinging (or shot), its type, and the light and heavy ranges.
 func _blows(on: CanvasItem, x: float, y: float, inner: float) -> float:
-	var light_x := x + inner * 0.62
-	var heavy_x := x + inner * 0.86
+	var marked: bool = data.blows[0].has("light_delta")
+	var light_x := x + inner * (0.5 if marked else 0.62)
+	var heavy_x := x + inner * (0.78 if marked else 0.86)
 	if on:
 		Ui.text(on, Vector2(x, y + 12), "DAMAGE", 12, Color(data.grade[1], 0.9))
 		Ui.text(on, Vector2(light_x, y + 12), "LIGHT", 12, FAINT, Ui.CENTER)
@@ -251,6 +292,11 @@ func _blows(on: CanvasItem, x: float, y: float, inner: float) -> float:
 			Ui.text(on, Vector2(x + 8 + Ui.width(String(row.name), 17) + 10, y + 20), String(row.type), 14, FAINT)
 			Ui.text(on, Vector2(light_x, y + 20), "%d–%d" % row.light, 18, CHALK, Ui.CENTER)
 			Ui.text(on, Vector2(heavy_x, y + 20), "%d–%d" % row.heavy, 18, CHALK, Ui.CENTER)
+			if marked:
+				for k: Array in [[light_x, row.light, row.light_delta], [heavy_x, row.heavy, row.heavy_delta]]:
+					if int(k[2]) != 0:
+						Ui.text(on, Vector2(float(k[0]) + Ui.width("%d–%d" % k[1], 18) / 2.0 + 5.0, y + 19), "%+d" % int(k[2]), 14,
+							ItemCards.GOOD if int(k[2]) > 0 else ItemCards.WARN)
 		y += 27.0
 	return y + 10.0
 
@@ -271,6 +317,9 @@ func _stat(on: CanvasItem, r: Rect2, stat: Array) -> void:
 		size = 13
 	Ui.text(on, Vector2(r.get_center().x, r.position.y + r.size.y * 0.5 + 4), value, size, CHALK, Ui.CENTER)
 	Ui.text(on, Vector2(r.get_center().x, r.position.y + r.size.y * 0.5 + 22), String(stat[1]), 11, FAINT, Ui.CENTER)
+	if stat.size() > 3:  # set against what's worn: "+2", "-1", "was Light"
+		var mark := String(stat[2])
+		Ui.text(on, Vector2(r.end.x - 8.0 - Ui.width(mark, 13), r.position.y + 17.0), mark, 13, stat[3])
 
 
 func _badge(on: CanvasItem, at: Vector2, badge: Array) -> void:

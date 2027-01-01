@@ -6428,7 +6428,7 @@ func _arms(who: int, note: String) -> void:
 		var label := "%s (%d coin). %s" % [piece.name, price, Items.gear_line(piece.name)]
 		if not sheet.can_use(piece.name):
 			label += " [%s]" % Catalog.refusal(piece.name, sheet.proficiency())
-		entries.append([label, _buy_arms.bind(who, piece.name, price)])
+		entries.append([label, _buy_arms.bind(who, piece.name, price), _against_worn(who, piece.name)])
 	entries.append(["Pocket something while the keeper's busy (%s)" % _steal_line(), _steal_arms.bind(who)])
 	entries.append(["Back", _outfitter.bind("")])
 	_ask("The outfitter: %s" % sheet.name, lines, entries)
@@ -7401,6 +7401,16 @@ var _favour_day := -1
 
 func _advanced_here() -> bool:
 	return Towns.has_district(_job("town"), "Market") or _favour_day == Run.day()
+
+
+## For the outfitter's panel: a piece set against what the hero wears where it'd go.
+func _against_worn(who: int, item_name: String) -> String:
+	var case: Backpack = Run.party[who].case
+	if case == null:
+		return ""
+	var hero: Fighter = _level.heroes[who] if _level and who < _level.heroes.size() else null
+	var text := ItemCards.against_text(Items.gear(item_name), case.worn, case.proficiency, hero)
+	return "[color=#d8b65a]%s[/color]\n%s" % [item_name, text] if text else ""
 
 
 func _buy_arms(who: int, item_name: String, price: int) -> void:

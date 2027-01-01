@@ -225,7 +225,18 @@ func _update_card(delta: float) -> void:
 	if item.is_empty():
 		card.hide_card()
 	elif not held.is_empty() or _resting >= ItemCard.DELAY:
-		card.show_item(item, _case().proficiency, level.heroes[who] if who < level.heroes.size() else null)
+		card.show_item(item, _case().proficiency, level.heroes[who] if who < level.heroes.size() else null, _against(item))
+
+
+## What the item under the cursor or in hand would replace on the figure (ItemCards.worn_against): held over
+## a place it fits, that place's piece. Nothing for a piece that's worn, or just taken off and not yet over a place.
+func _against(item: Dictionary) -> Array:
+	var over := _cursor.trim_prefix("s:") if _cursor.begins_with("s:") else ""
+	if held.is_empty():
+		return [] if over else ItemCards.worn_against(item, _case().worn)
+	if over == "" and _from.get("place", "") == "s":
+		return []
+	return ItemCards.worn_against(held, _case().worn, over)
 
 
 ## To the nearest spot that way, preferring ones straight ahead.
@@ -723,6 +734,15 @@ func _draw_card() -> void:
 	var h := card.height(compact)
 	var at := Vector2(40.0 if left else DESIGN.x - ItemCard.WIDTH - 40.0, clampf(150.0, 70.0, maxf(70.0, 1000.0 - h)))
 	card.draw_on(self, at, compact)
+	# What's worn now, beside it, or across the screen if beside would hide the cursor. Not on a small screen.
+	if compact or not card.beside.showing():
+		return
+	var wide := ItemCard.WIDTH + 16.0
+	var tall := card.beside.height(true)
+	for x: float in [at.x + wide if left else at.x - wide, DESIGN.x - ItemCard.WIDTH - 40.0 if left else 40.0]:
+		if not Rect2(x, at.y, ItemCard.WIDTH, tall).intersects(spot.grow(8.0)):
+			card.beside.draw_on(self, Vector2(x, at.y), true)
+			return
 
 
 ## An item on a grid: its squares filled and joined, its name on the first.

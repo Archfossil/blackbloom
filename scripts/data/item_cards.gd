@@ -330,3 +330,101 @@ static func _best_offer(item: Dictionary) -> Array:
 		if best.is_empty() or p > int(best[1]):
 			best = [f, p]
 	return best
+
+
+# --- Against what's worn ---
+
+## Stats that say what a piece is worth, not how it serves: never set against the worn one.
+const NOT_COMPARED: Array[String] = ["WORTH", "BASE PRICE", "BEST HERE", "QUALITY", "SHOTS"]
+
+
+## What a piece would be set against on this figure: [slot, the piece worn there, or {} when the place is
+## free]. A place it fits that's free comes first, as wearing it would; then the first one filled. Given a
+## slot it fits (held over the figure), that one. [] when it isn't worn at all.
+static func worn_against(item: Dictionary, worn: Dictionary, slot := "") -> Array:
+	if item.get("kind", "") != "gear":
+		return []
+	var kinds: Array = Items.info(String(item.name)).slots
+	if kinds.is_empty():
+		return []
+	if slot != "" and Items.fits_slot(item, slot):
+		return [slot, worn.get(slot, {})]
+	var full := ""
+	for kind: String in kinds:
+		for s: String in Items.SLOTS:
+			if s.trim_suffix("_1").trim_suffix("_2") == kind:
+				if not worn.has(s):
+					return [s, {}]
+				if full == "":
+					full = s
+	return [full, worn[full]] if full else []
+
+
+## A stat's value as a number, for setting against another: "3", "+2", "3 +1" (Masterwork), "24 m". null if it isn't one.
+static func number(value: String) -> Variant:
+	var found := RegEx.create_from_string("^([+-]?\\d+)(?: \\+(\\d+))?(?: m)?$").search(value.strip_edges())
+	if found == null:
+		return null
+	return int(found.get_string(1)) + (int(found.get_string(2)) if found.get_string(2) else 0)
+
+
+## The middle of a damage range.
+static func _mid(range: Array) -> float:
+	return (float(range[0]) + float(range[1])) / 2.0
+
+
+## Marks a card's numbers against the worn piece's card: a stat that changes gets a third and fourth
+## element, "+2" or "-1" (or "was Light") and its colour; a blow row gets light_delta and heavy_delta,
+## the change in the middle of each range. Higher is better for every number a card shows.
+static func compare(card: Dictionary, worn_card: Dictionary) -> void:
+	for stat: Array in card.stats:
+		if String(stat[1]) in NOT_COMPARED:
+			continue
+		for old: Array in worn_card.stats:
+			if String(old[1]) != String(stat[1]):
+				continue
+			var now: Variant = number(String(stat[0]))
+			var was: Variant = number(String(old[0]))
+			if now != null and was != null:
+				if int(now) != int(was):
+					stat.append_array(["%+d" % (int(now) - int(was)), GOOD if int(now) > int(was) else WARN])
+			elif String(stat[0]) != String(old[0]):
+				stat.append_array(["was %s" % old[0], FAINT])
+	var rows: Array = card.get("blows", [])
+	var olds: Array = worn_card.get("blows", [])
+	if rows.size() == olds.size():
+		for i in rows.size():
+			rows[i].light_delta = roundi(_mid(rows[i].light) - _mid(olds[i].light))
+			rows[i].heavy_delta = roundi(_mid(rows[i].heavy) - _mid(olds[i].heavy))
+
+
+## For a shop's panel: what a piece would change on this hero, in words. "Against the Arming Sword on the
+## Main hand: Armour 3 → 5 (+2). Heavy Top swing 8–12 against 6–9." Empty when it isn't worn.
+static func against_text(item: Dictionary, worn: Dictionary, proficiency := {}, hero: Fighter = null) -> String:
+	var place := worn_against(item, worn)
+	if place.is_empty():
+		return ""
+	var where: String = Items.SLOT_NAME.get(String(place[0]), String(place[0]))
+	var old: Dictionary = place[1]
+	if old.is_empty():
+		return "Nothing is worn on the %s now." % where
+	var now_card := card(item, proficiency, hero)
+	var old_card := card(old, proficiency, hero)
+	var parts: Array[String] = []
+	for stat: Array in now_card.stats:
+		if String(stat[1]) in NOT_COMPARED:
+			continue
+		for was: Array in old_card.stats:
+			if String(was[1]) == String(stat[1]) and String(was[0]) != String(stat[0]):
+				var a: Variant = number(String(was[0]))
+				var b: Variant = number(String(stat[0]))
+				parts.append("%s %s → %s%s" % [String(stat[1]).to_lower(), was[0], stat[0], " (%+d)" % (int(b) - int(a)) if a != null and b != null else ""])
+	if not now_card.blows.is_empty() and not old_card.blows.is_empty():
+		var top: Dictionary = now_card.blows[0]
+		var top_was: Dictionary = old_card.blows[0]
+		parts.append("heavy %s swing %d–%d against %d–%d" % [String(top.name), top.heavy[0], top.heavy[1], top_was.heavy[0], top_was.heavy[1]])
+	var text := "Against the %s on the %s" % [Items.name_of(old), where]
+	if parts.is_empty():
+		return text + ": nothing in the numbers changes."
+	var said := ", ".join(parts)
+	return "%s: %s%s." % [text, said.left(1).to_upper(), said.substr(1)]
