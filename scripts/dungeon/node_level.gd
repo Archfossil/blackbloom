@@ -19,6 +19,8 @@ signal stranded(standing: Array)
 signal phase_changed(phase: Phase)
 ## A player asked for their backpack.
 signal case_requested(player: PlayerController)
+## A player asked for the road chart.
+signal chart_wanted(player: PlayerController)
 
 enum Phase { CASING, LOUD, SECURED }
 
@@ -165,6 +167,8 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_bake()
 	await _navigation_ready()
+	if not is_inside_tree():
+		return  # taken away while it loaded: nothing to set up
 	_door_in = entrance_point()
 	_place_torches()
 	_hang_doors()
@@ -890,6 +894,7 @@ func _new_player(seat: Seat) -> PlayerController:
 	p.level = self
 	p.seat = seat
 	p.case_requested.connect(func(who: PlayerController) -> void: case_requested.emit(who))
+	p.chart_wanted.connect(func(who: PlayerController) -> void: chart_wanted.emit(who))
 	add_child(p)
 	return p
 
@@ -1965,6 +1970,8 @@ func _navigation_ready() -> void:
 	var map := get_world_3d().navigation_map
 	var middle := tiles[0].box.get_center()
 	for i in 600:
+		if not is_inside_tree():
+			return  # taken away while it loaded
 		await get_tree().physics_frame
 		if NavigationServer3D.map_get_closest_point_owner(map, middle) == _region.get_rid():
 			return

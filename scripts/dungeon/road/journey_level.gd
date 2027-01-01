@@ -94,7 +94,12 @@ func air() -> String:
 
 ## The time of day here.
 func hour() -> Journey.Hour:
-	return Run.journey.now
+	if Run.journey:
+		_hour = Run.journey.now
+	return _hour  # the journey's over and this road is on its way out: the last hour it had
+
+
+var _hour := Journey.Hour.DAY
 
 
 ## Only at night do you need a light.
@@ -165,6 +170,8 @@ func make_camp_here() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _done and Run.journey == null:
+		return  # gone on to the road's end: this road is on its way out, and nothing on it should stir
 	super(delta)
 	if mirror and stitched() and card != "camp" and Run.journey and Run.journey.camp_here and ready_to_play:
 		make_camp_here()
@@ -707,6 +714,8 @@ func _mark(spot: String, what: String, words: String, fire := false, shift := Ve
 	add_child(mark)
 	mark.global_transform = event_tile().node.spot(spot) * Transform3D(Basis.IDENTITY, shift)
 	marks[what] = mark
+	if not fire and _event_mark == "":
+		_event_mark = what  # the card's own trouble, the first thing marked on it
 	return mark
 
 
@@ -879,21 +888,49 @@ func uncover_here() -> void:
 
 func _watch_for_the_event(delta: float) -> void:
 	_uncover_check -= delta
-	if _uncover_check > 0.0 or not JourneyCards.DATA.has(card) or tiles.is_empty() or Run.journey == null or Run.journey.is_uncovered(card):
+	if _uncover_check > 0.0 or not JourneyCards.DATA.has(card) or tiles.is_empty() or Run.journey == null:
 		return
 	_uncover_check = 0.5
-	var at := event_tile().node.global_position
-	for hero in heroes:
-		if hero.is_up() and hero.global_position.distance_to(at) < UNCOVER_NEAR:
+	if not Run.journey.is_uncovered(card):
+		var at := event_tile().node.global_position
+		for hero in heroes:
+			if hero.is_up() and hero.global_position.distance_to(at) < UNCOVER_NEAR:
+				uncover_here()
+				break
+	_reach_the_event()
+
+
+## What the card's blocking trouble is marked by (a key of `marks`), or "": a card with none has nothing to stop for.
+var _event_mark := ""
+## Its choice has opened by itself once: after that it waits to be held, like any mark.
+var _event_met := false
+## How near a player must come to the card's trouble for its choice to open without a hold.
+const EVENT_REACH := 4.0
+
+
+## A player walks up to what blocks the road (a deadfall, a ford, a toll): its choice opens, no hold needed.
+## Once a card: back out of it and it's a mark to hold like any other.
+func _reach_the_event() -> void:
+	if _event_met or mirror or _done or _event_mark == "" or card == "camp" or not marks.has(_event_mark) or not blocked() \
+			or not (card in BLOCKING) or get_tree().paused or not ready_to_play:
+		return
+	var mark: Node3D = marks[_event_mark]
+	if not is_instance_valid(mark) or not mark.is_inside_tree():
+		return
+	for p in players:
+		var hero := p.fighter
+		if p.enabled and hero and hero.is_up() and Vector2(hero.global_position.x - mark.global_position.x, hero.global_position.z - mark.global_position.z).length() < EVENT_REACH:
+			_event_met = true
 			uncover_here()
+			landmark_requested.emit(_event_mark, hero)
 			return
 
 
 func objective() -> String:
 	if JourneyCards.DATA.has(card) and Run.journey and not Run.journey.is_uncovered(card):
-		return "Walk with the wagon down the road." if stitched() and wagon and not wagon_gone() else "Follow the road on."
+		return "Follow the road, or take it on from the road chart (%s)." % Controls.label("road_chart")
 	if card == "camp":
-		return "Sit at the fire to make camp." if not Run.journey.done.has("camped") else "Break camp: take the road on."
+		return ("Make camp at the fire, or from the road chart (%s)." if not Run.journey.done.has("camped") else "Break camp: take the road on from the road chart (%s).") % Controls.label("road_chart")
 	if card == "rutted_road" and not Run.journey.done.has("crossed"):
 		return "The road is washed out. Decide how to get the wagon across."
 	if threat and not Run.journey.done.has("fought"):
@@ -915,9 +952,7 @@ func objective() -> String:
 			"giants_toll": "A giant wants a toll for the pass. Speak to it.",
 			"wyvern_ledge": "A wyvern nests above the road. Decide what to do.",
 			"the_grove": "Rest at the fire, or take the road on."}.get(card, "")
-	if stitched() and wagon and not wagon_gone() and not wagon.at_end():
-		return "Walk with the wagon to the far end of the road."
-	return "Take the road on, at the far end."
+	return "Take the road on from the road chart (%s), or walk it with the wagon." % Controls.label("road_chart")
 
 
 ## The cards whose place the wagon can't pass until you've chosen how.
@@ -1060,20 +1095,70 @@ func wagon_through() -> void:
 	road_end.emit()
 
 
-## At the far end of a stitched leg: the choice of camp or road, if the wagon is here too.
+## The way on at the far end: the road chart, to take the road on or camp.
 func _road_on() -> void:
+	if _done or Run.journey == null:
+		return  # already gone on
 	if card == "camp":
 		travel_on()
 		return
-	if on_side_road:
-		Events.say("The wagon is on the side road. Turn it back at the wagon to come this way.", Color("d9cfc0"))
-		return
-	if wagon and not wagon_gone() and not wagon.at_end():
-		var back := wagon.length() - CaravanWagon.END_SHORT - wagon.along
-		Events.say("The wagon is %d m back down the road. It rolls while someone walks with it%s" % [int(back),
-			": %s" % objective().to_lower() if blocked() else "."], Color("d9cfc0"))
-		return
 	road_end.emit()
+
+
+## Why the party can't rush on to the card's end now, or "" if they can: the card's trouble first (met as
+## they rush into it), then a fight, then anyone caught out in the trees.
+func why_not_on() -> String:
+	if _done or Run.journey == null:
+		return "the road is already behind you."
+	if card == "camp":
+		return "" if Run.journey.done.has("camped") else "make camp first."
+	if blocked():
+		return objective().to_lower() if Run.journey.is_uncovered(card) else "something blocks the road ahead."
+	if _foes_about():
+		return "there's a fight on."
+	if breaking:
+		return "some of you are caught out in the trees."
+	return ""
+
+
+## How near a hostile foe keeps you from rushing on: to a hero on their feet, or to the wagon.
+const FIGHT_REACH := 20.0
+
+
+func _foes_about() -> bool:
+	for pack in packs:
+		if pack.state != Pack.State.HOSTILE:
+			continue
+		for foe in pack.active_members():
+			if wagon and not wagon_gone() and foe.global_position.distance_to(wagon.global_position) < FIGHT_REACH:
+				return true
+			for hero in heroes:
+				if hero.is_up() and foe.global_position.distance_to(hero.global_position) < FIGHT_REACH:
+					return true
+	return false
+
+
+## Rushing on, the party runs into what blocks the road: it's known now, and its choice waits to be held.
+func met_on_the_way() -> void:
+	if blocked():
+		uncover_here()
+		_event_met = true
+
+
+## Everyone round the camp's fire: making camp from the chart, they're already there.
+func gather_at_fire() -> void:
+	var fire: Node3D = marks.get("fire")
+	if fire == null or not is_instance_valid(fire):
+		return
+	var round_it := party_fighters()
+	for k in round_it.size():
+		var who: Fighter = round_it[k]
+		if who.state == Fighter.State.DEAD or who.process_mode == Node.PROCESS_MODE_DISABLED:
+			continue
+		if is_instance_valid(who.aboard):
+			climb_down(who)
+		var angle := TAU * float(k) / float(round_it.size())
+		who.global_position = _ground(fire.global_position + Vector3(cos(angle), 0, sin(angle)) * 2.4) + Vector3.UP * 0.05
 
 
 # --- Beasts at the wagon ---

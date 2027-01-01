@@ -43,6 +43,7 @@ const BINDINGS := {
 	"swap_hero": [[KEY_V], JOY_BUTTON_BACK, [], "V", "View"],
 	"pause": [[KEY_ESCAPE], JOY_BUTTON_START, [], "Esc", "Menu"],
 	"open_case": [[KEY_I], -1, [], "I", "LB+View"],  # on a pad, swap heroes with the modifier held
+	"road_chart": [[KEY_M], -1, [], "M", "LB+Menu"],  # on a pad, pause with the modifier held
 	# In an open backpack.
 	"case_up": [[KEY_W, KEY_UP], JOY_BUTTON_DPAD_UP, [JOY_AXIS_LEFT_Y, -1.0], "W", "LS"],
 	"case_down": [[KEY_S, KEY_DOWN], JOY_BUTTON_DPAD_DOWN, [JOY_AXIS_LEFT_Y, 1.0], "S", "LS"],

@@ -22,11 +22,11 @@ func _ready() -> void:
 	await shot("02_between_legs")
 	var n := 3
 	for id: String in ["waystone", "fellow_travellers"]:
-		main._show_card(Run.journey.draw())
-		await wait(0.3)
+		main._show_card(Run.journey.draw())  # straight onto it, the card's word over the road
+		await ready_level()
 		await shot("%02d_card_%s" % [n, id])
 		n += 1
-		await walk(id)
+		await wait(1.5)
 		await shot("%02d_area_%s" % [n, id])
 		n += 1
 		main._on_landmark("read" if id == "waystone" else "talk", null)
@@ -48,10 +48,9 @@ func _ready() -> void:
 	await shot("%02d_rats" % n)
 	n += 1
 	main._show_card(Run.journey.draw())
-	await wait(0.3)
+	await ready_level()
 	await shot("%02d_card_ruts" % n)
 	n += 1
-	await walk("rutted_road")
 	main._ruts()
 	await wait(0.3)
 	await shot("%02d_ruts_choice" % n)
@@ -59,11 +58,6 @@ func _ready() -> void:
 	main.resume()
 	await shot("%02d_area_ruts" % n)
 	get_tree().quit()
-
-
-func walk(_id: String) -> void:
-	main._enter_road(Run.journey.current())
-	await ready_level()
 
 
 func ready_level() -> void:

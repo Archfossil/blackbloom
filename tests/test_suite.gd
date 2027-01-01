@@ -4614,14 +4614,11 @@ func _test_journey_road() -> void:
 	check(screen.heading == "The River Road" and not screen.buttons.any(func(b: Array) -> bool: return String(b[0]).to_lower().contains("camp")),
 		"then the road, and no camping before the first leg")
 	screen.buttons[0][1].call()
-	await ticks(2)
-	screen = main._ui.get_child(-1)
-	check(screen.heading == Run.journey.shown_name("waystone") and (screen.heading == "Waystone") == Run.journey.is_uncovered("waystone"),
-		"the first card is turned over, under its land's name until its event is known (%s)" % screen.heading)
-	screen.buttons[0][1].call()
 	while main._level == null or not main._level.ready_to_play:
 		await get_tree().process_frame
 	var level: JourneyLevel = main._level
+	check(level.card == "waystone" and level.banner() == Run.journey.shown_name("waystone") and main._pause_menu == null,
+		"the first card is turned over and you're straight onto it, under its land's name until its event is known (%s)" % level.banner())
 	check(level.outdoors() and level.threat == null and level.marks.has("read"), "the waystone is a place to walk up to")
 	var far: Stitcher.Placed = level.camp_tile()  # past the road's end, the camp clearing, and past that nothing
 	var gap := Stitcher.door(far, Stitcher.blueprint(far.path).names.find("DoorN"))
@@ -5170,7 +5167,20 @@ func _test_wilds_road() -> void:
 	check(road_on != null and road_on.global_position.distance_to(level.exit_point()) < 4.0, "there's a way on at the far end")
 	road_on.on_use.call(level.heroes[0])
 	await ticks(2)
-	check(main._level == level, "but not without the wagon")
+	var chart0: MenuScreen = main._pause_menu
+	check(chart0 is RoadChart and String(chart0.buttons[0][0]).begins_with("Take the road on") and chart0.lines.any(func(l: String) -> bool: return l.begins_with("Not yet: ")),
+		"holding the way on opens the road chart, which says what's in the way (%s %s)" % [chart0.buttons[0][0] if chart0 else "none", chart0.lines if chart0 else []])
+	chart0.buttons[0][1].call()
+	await ticks(2)
+	check(main._level == level and not get_tree().paused and j.is_uncovered("deadfall"), "rushing on is refused with the trees down, and you know why now")
+	level._event_met = false
+	for hero in level.heroes:
+		hero.global_position = level.marks.deadfall.global_position + Vector3(1.5, 0.1, 0)
+	await ticks(40)
+	check(main._pause_menu != null and main._pause_menu.heading != "The River Road", "walking up to the trees, their choice opens with no hold (%s)" % (main._pause_menu.heading if main._pause_menu else "none"))
+	main.resume()
+	await ticks(40)
+	check(main._pause_menu == null, "once: after that it waits to be held")
 	for hero in level.heroes:
 		hero.global_position = level._ground(level.tiles[0].box.get_center() * Vector3(1, 0, 1) + Vector3(0, 0, 0))
 	wagon.set_along(wagon.hold_at - 0.5)
@@ -5200,12 +5210,14 @@ func _test_wilds_road() -> void:
 	var chart: MenuScreen = main._pause_menu
 	check(chart is RoadChart and get_tree().paused and chart.buttons[0][0] == "Take the road on" and chart.buttons[1][0] == "Make camp here",
 		"and the chart asks: camp here, or take the road on")
-	check(j.notes.get("deadfall", "") == "crossed" and j.log[-1].contains("Deadfall, crossed"), "the trip's log has the Deadfall crossed")
 	chart.buttons[1][1].call()
 	await ticks(3)
+	check(j.notes.get("deadfall", "") == "crossed" and j.log[-1].contains("Deadfall, crossed"), "the trip's log has the Deadfall crossed (%s)" % [j.log])
 	var camp_spot: Vector3 = level.camp_tile().node.spot("Wagon").origin
-	check(main._level == level and level.card == "camp" and level.marks.has("camp") and j.camp_here and not get_tree().paused,
-		"camping here: the same place, with a fire laid in the clearing past the road")
+	check(main._level == level and level.card == "camp" and level.marks.has("camp") and j.camp_here and main._pause_menu != null,
+		"camping here: the same place, with a fire laid in the clearing past the road, and the camp's choices at once")
+	check(level.heroes.all(func(h: Fighter) -> bool: return h.global_position.distance_to(level.marks.camp.global_position) < 4.0), "everyone round the fire")
+	main.resume()
 	check(level.wagon.global_position.distance_to(camp_spot) < 0.5 and not level.blocked(), "and the wagon pulled in beside it")
 	check(j.log[-1].ends_with("Camped."), "the log says so")
 	j.done.append("camped")
@@ -5308,12 +5320,35 @@ func _test_road_chart() -> void:
 	j.deck.push_front("woodcutters_camp")
 	j.done.append_array(["fought", "crossed"])  # the wolves dealt with
 	j.time = Journey.Hour.DAY
+	for foe in level.threat.members:
+		foe.take_damage(9999.0, level.heroes[0])
+	await ticks(2)
 	main._end_of_card()
 	await ticks(1)
 	main._pause_menu.buttons[0][1].call()
-	await ticks(4)
-	screen = main._ui.get_child(-1)
-	check(screen.heading == Run.journey.shown_name("woodcutters_camp"), "taking the road on turns the next card over (%s)" % screen.heading)
+	for t in 60:
+		await ticks(1)
+		if main._level != level and main._level and main._level.ready_to_play:
+			break
+	check(main._level is JourneyLevel and main._level.card == "woodcutters_camp" and main._pause_menu == null,
+		"taking the road on turns the next card over, straight onto it with no card screen (%s%s)" % [main._level.card if main._level else "none",
+		"" if main._level != level else ": " + level.why_not_on()])
+	# The road's end on the way home: "Go on to" it, then hold the way on again before the road is gone.
+	var last := main._level as JourneyLevel
+	var jj := Run.journey
+	jj.deck.clear()
+	jj.home = true
+	jj.done.append_array(["fought", "crossed"])
+	main._home_then = func() -> void: pass
+	main._end_of_card()
+	await ticks(1)
+	main._pause_menu.buttons[0][1].call()
+	await ticks(1)
+	if is_instance_valid(last):
+		last._road_on()
+	await ticks(6)
+	check(Run.journey == null and not get_tree().paused and (not is_instance_valid(last) or last.hour() == Journey.Hour.DAY),
+		"gone on to the road's end, holding the way on again does nothing, and the old road stays quiet till it's gone")
 	main.queue_free()
 	await ticks(2)
 
@@ -5402,7 +5437,8 @@ func _test_lost_road() -> void:
 	j.posts.guide = 0
 	var drawn := j.behind.size()
 	main._take_road(0)
-	await ticks(1)
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
 	check(j.lost == 0 and j.behind.size() == drawn + 1, "with a Guide, the road is never lost")
 	j.posts.erase("guide")
 
@@ -5905,7 +5941,8 @@ func _test_caravan_orders() -> void:
 	await ticks(1)
 	check(main._pause_menu != null and main._pause_menu.heading == "The Caravan", "a tap of B at the wagon: the Caravan's orders")
 	var labels: Array = main._pause_menu.buttons.map(func(e: Array) -> String: return e[0])
-	check(["Hold the wagon here", "Double time", "Climb aboard", "The road chart"].all(func(l: String) -> bool: return l in labels), "hold, double time, riding and the chart (%s)" % str(labels))
+	check(["Hold the wagon here", "Climb aboard", "The road chart"].all(func(l: String) -> bool: return l in labels) and not "Double time" in labels,
+		"hold, riding and the chart; no Double Time: hurrying is taking the road on (%s)" % str(labels))
 	main._pause_menu.buttons[labels.find("Hold the wagon here")][1].call()
 	await ticks(1)
 	var at := wagon.along
@@ -5914,19 +5951,9 @@ func _test_caravan_orders() -> void:
 	j.held = false
 	await ticks(40)
 	check(wagon.along > at, "told to roll on, it rolls")
-	j.double = true
-	check(is_equal_approx(wagon.pace(), CaravanWagon.PACE * CaravanWagon.DOUBLE_TIME), "Double Time is twice the pace")
-	await ticks(10)
-	check(j.hurried, "and the card is walked at Double Time")
 	level.climb_aboard(me)
 	await ticks(20)
 	check(is_instance_valid(me.aboard) and me.global_position.distance_to(wagon.seat(me.seat_index).origin) < 0.3, "aboard, you sit on the wagon and go where it goes")
-	var walker: Fighter = level.heroes[1]
-	var tired := walker.exhaustion
-	var rider_tired := me.exhaustion
-	main._note_card(level)
-	check(walker.exhaustion == tired + main.DOUBLE_TIME_COST and me.exhaustion == rider_tired, "Double Time tires those who walked, not those who rode")
-	j.double = false
 	var ids: Array[String] = ["wolf"]
 	level.set_on(ids, false)
 	level.threat.members[0].global_position = wagon.global_position + Vector3(6, 0.1, 6)
@@ -6561,7 +6588,7 @@ func _test_partial_rest() -> void:
 	check(j.supplies == before + need, "broken in the 2nd hour: the night's supplies come back")
 	check(hero.hp < hero.max_hp * 0.5 and is_equal_approx(hero.exhaustion, 2.0), "only a short rest: no Hit Dice left to mend it, and no Exhaustion off")
 	var screen: MenuScreen = main._ui.get_child(-1)
-	check(screen.heading == "Morning" and screen.buttons.size() == 2, "the morning offers to linger")
+	check(screen.heading == "Morning" and screen.buttons.size() == 3 and screen.buttons[0][0] == "Break camp: take the road on", "the morning offers the road on, or to linger")
 	# Broken late: half the share eaten, health to half, half the Hit Dice back.
 	main.resume()
 	before = night.call(6, true)
@@ -10714,13 +10741,17 @@ func _test_mounts_road() -> void:
 	if j.deck.size() >= 2:
 		check(main._outrider() == 1, "the Outrider rides ahead before the day's travel")
 		var before := j.deck.size()
-		main._ride_ahead()
-		await ticks(1)
-		var screen: MenuScreen = main._ui.get_children().filter(func(n: Node) -> bool: return n is MenuScreen)[-1]
-		check(screen.heading == "The Outrider" and screen.buttons.size() == mini(3, before) + 1, "the next cards' suits and ranks, one to set aside")
-		screen.buttons[0][1].call()
+		var lines: Array[String] = []
+		var entries: Array = []
+		main._outrider_news(lines, entries, func() -> void: pass)
+		check(lines.size() >= mini(3, before) + 1 and entries.size() == mini(3, before), "on the chart: the next cards' suits and ranks, one to set aside")
+		entries[0][1].call()
 		await ticks(2)
 		check(j.deck.size() == before - 1 and main._outrider() < 0, "set aside, and once a day")
+		lines.clear()
+		entries.clear()
+		main._outrider_news(lines, entries, func() -> void: pass)
+		check(entries.is_empty(), "and only one")
 	check("Born in the Saddle" in Heritage.IN_PLAY and "Mounted Raider" in Heritage.IN_PLAY, "both traits in play")
 	main.resume()
 	main.free()

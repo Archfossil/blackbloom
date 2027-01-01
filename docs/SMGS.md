@@ -870,8 +870,8 @@ The Journey becomes a big part of play instead of a short stop between town and 
 - **Steps.** A card you've walked shows its name and what became of it (crossed, settled, fought off, passed). A card ahead shows its name if you know it, only its suit if the land was read, the moon's omen after Augury, and otherwise it's face down. On the way home every card is known.
 - **The wagon** is drawn on the chart: on the card underway, as far through it as it has rolled.
 - **Side paths** show as a fork off the next card, with the two side cards on offer (face down until offered). You choose them from the chart's buttons. The fork you can walk to in the country comes in phase (d).
-- **Opening it.** It opens on its own between cards and at the end of each card. During a card, it opens from the pause menu, or by holding at the wagon, to look at only.
-- **The end of a card.** When the wagon reaches the far end with everyone, the chart asks: take the road on (the next card is turned over at once), or make camp here. Backing out leaves you on the road, and holding the mark at the far end brings the choice back.
+- **Opening it.** It opens on its own between cards and at the end of each card, and anywhere on the road with M (LB+Menu on a controller), the pause menu or the wagon's orders. On a card it's the same chart everywhere, with every road choice on it (see the 2027-01-01 rulings).
+- **The end of a card.** When the wagon reaches the far end with everyone, the chart opens: take the road on (the next card is turned over at once), or make camp here. Backing out leaves you on the road.
 - **Camping at a card's end.** Every card's ground has a camp clearing just past the road's far end. Camping there stays in the same place: the wagon pulls into the clearing, the fire is laid, and the night, its tasks and any raid all happen there. The next card loads in the morning. The old separate camp is still there for a leg that ends some other way.
 - **Beasts at the wagon.** A Threat's beasts, or a night raid's, go for the wagon when no hero is within 4 m of it and it's nearer than any hero. A blow every 2 seconds: d20 + Armor against the card's DC (12 for a raid). Every blow takes 1 Hold, and one the Armor doesn't turn tears the sacks (5 Camp Supplies). The wagon has Hold equal to Armor × 4. Out of Hold, it's torn up: a crewman and a horse are lost (Mobility −1), as on a failed Defend. **Ruling change:** it limps on at half pace rather than standing still, so a card can always be finished, and any night's camp mends it.
 - **The wagon's ring.** A gold band on the ground 15 m round the wagon shows how near a hero has to be to keep it rolling: bright while it rolls, faint while it waits.
@@ -892,11 +892,22 @@ The Journey becomes a big part of play instead of a short stop between town and 
 - **The Caravan's orders.** A tap of B within about 3.5 m of the wagon, with nothing hostile near, opens them. Elsewhere B is as before.
   - *Keep moving*, then *Who guides us?*: a companion the AI holds walks beside the wagon, keeps it rolling and fights whatever comes within 7 m of it, so the rest of you can go off the road. A player guides by walking with it. *Nobody* puts it back to rolling with whoever walks beside it.
   - *Hold the wagon here* / *Roll on.*
-  - *Double time* / *Normal pace:* twice the pace. Everyone who walked any of the card at Double Time takes 1 Exhaustion at its end; anyone riding at the end doesn't.
+  - *Double time* is gone (2027-01-01): to hurry, take the road on from the chart.
   - *Climb aboard* / *Climb down*, and *Everyone aboard* / *Everyone down* for the companions. Riders count as walking with it. They can't fight from up there, and they jump down when anything hostile comes near (or, for a player, as soon as they move off).
   - *The road chart* (its hold-to-look mark on the wagon is gone: it lives here now).
 - **Retreat on the road** goes back to the wagon, inside its ring, and never leaves the area.
 - **Still to come:** Break Rank and the survival afterwards, built on Lost (phase c).
+
+## Rulings (2027-01-01, the road chart anywhere)
+
+- **One chart, one key.** M (LB+Menu) opens the road chart anywhere on a card or at camp. It holds every road choice: take the road on, make camp, the side road's ways, reading the land, and the Outrider's word. The end of a card, the pause menu and the wagon's orders open the same chart. In a Lost area it's still only to look at.
+- **Rushing on.** *Take the road on* goes from wherever you are: everyone, wagon and all, rushes to the card's end and on to the next card, with no walk. It's refused, with the reason, while the card's trouble is in the way (a deadfall, an ambush, a toll, a Threat's beasts), while a fight is on (a hostile foe within 20 m of a hero or the wagon), or while some of you are caught out after Break Rank. Rushing into a card's hidden trouble uncovers it. The wagon still rolls at a walk for anyone who'd rather walk it.
+- **Double Time** is gone. Rushing on replaces it, at no cost.
+- **Making camp from the chart** pulls off past the card's end (with the same refusals) and starts the camp at once: everyone round the fire and the night's choices open. In the morning, *Break camp: take the road on* goes straight to the next card, or to the chart first when the Outrider has word, the land can be read, or it's dark enough to get Lost.
+- **No card screen.** A card turned over puts you straight onto it. Its name and the hour are the banner, and what's known of it (the Outrider's word, its land, or its text once known) is said over the road.
+- **The Outrider's ride ahead** is on the chart: the three cards' suits and ranks as lines, and one to set aside as buttons, once a day.
+- **The card's trouble opens when you reach it.** Walking up to what blocks the road (within 4 m of its mark), its choice opens with no hold, once a card; after that it's a mark to hold like any other.
+- **The side road's ways** (a side path, the old road home) are on the chart too, rushed to like the road on. The fingerpost is still there for those who walk to it.
 
 ## Rulings (2026-12-26, getting Lost, Journey phase c)
 

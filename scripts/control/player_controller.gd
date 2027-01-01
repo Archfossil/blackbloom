@@ -4,6 +4,8 @@ extends Node
 ## Sharing a screen, there's one of these per player, each with its own seat and its own camera.
 
 signal case_requested(player: PlayerController)
+## A player asked for the road chart: M, or Menu with the modifier held.
+signal chart_wanted(player: PlayerController)
 
 const LOCK_RANGE := 15.0
 const PARLEY_RANGE := 8.0
@@ -185,6 +187,8 @@ func _physics_process(delta: float) -> void:
 			level.swap_hero(self)
 	elif enabled and level.ready_to_play and seat.just_pressed("open_case"):
 		case_requested.emit(self)
+	elif enabled and level.ready_to_play and (seat.just_pressed("road_chart") or seat.is_pad() and seat.pressed("modifier") and seat.just_pressed("pause")):
+		chart_wanted.emit(self)
 	if not enabled:
 		_stale_press = true
 		_focus_time = 0.0

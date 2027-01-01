@@ -19,13 +19,14 @@ const CONTROLS_TEXT: Array[String] = [
 	"LB + R3 / G | Torch or lantern. A torch is brighter, but takes a hand and can't be hooded",
 	"View / V | Swap hero. When you fall you can crawl, or take over someone else",
 	"LB + View / I | Open your backpack. Everything you carry has to fit",
+	"LB + Menu / M | On the road: the road chart. Take the road on, make camp, side paths",
 ]
 
 ## The game in a page, from the title screen.
 const HOW_TO_PLAY: Array[String] = [
 	"A contract sends you somewhere the Black Bloom has taken root: a barrow, a cellar, a mine. You come back with the job done, or not at all.",
 	"In town | See the client at the inn and agree terms. Buy light, food and gear at the outfitter. Hire Soldiers and Followers at the tavern. A Term (five days) lets each hero work, rest, train or more. Then take the wagon out.",
-	"On the road | The road is dealt like cards: each place has its weather, travellers and trouble. Camp at night, keep the wagon fed, and don't get lost. At the wagon, tap F (B on a controller) for its orders: who guides it, wait or roll, and Double Time.",
+	"On the road | The road is dealt like cards: each place has its weather, travellers and trouble. Camp at night, keep the wagon fed, and don't get lost. At the wagon, tap F (B on a controller) for its orders: who guides it, wait or roll. M (LB+Menu) opens the road chart anywhere: take the road on, make camp, side paths.",
 	"Failed checks | When a check fails and Luck could save it, you're asked whether to spend it. Then you may call on Omen dice: they can save it too, but every one goes to the dungeon, to use against you. Turn the questions off in the pause menu.",
 	"In the dungeon | Light is everything: no light, no warning of traps, and Dread creeps in. Every fight, noise and wasted hour raises Tension, and with it what comes for you. Rest where it's safe, and your crew holds that ground behind you.",
 	"Falling | A fallen hero can crawl, be carried, or be raised by the healer in town. Left behind, or still dead when the run ends, they're gone for good.",
@@ -112,6 +113,8 @@ func _process(_delta: float) -> void:
 		if Tension.fighting or not _kneeling.is_up():
 			_leave_shrine()
 	elif Input.is_action_just_pressed("pause") and _level:
+		if _pause_menu == null and Controls.using_pad and Input.is_action_pressed("modifier") and _level is JourneyLevel:
+			return  # LB+Menu: the road chart, which the player's controller asks for
 		if _pause_menu:
 			resume()
 		else:
@@ -1740,10 +1743,8 @@ func _next_leg() -> void:
 	_clear()
 	_mouse(false)
 	var lines := _road_lines(j)
-	if _outrider() >= 0:
-		_ride_ahead()
-		return
 	var entries: Array = _road_on_entries("Take the road", _take_road)
+	_outrider_news(lines, entries, _next_leg)
 	var reader := _land_reader()
 	if reader >= 0:
 		entries.append(["%s reads the land (Primeval Awareness, once a day)" % Run.party[reader].data.name, func() -> void:
@@ -1790,34 +1791,117 @@ func _road_lines(j: Journey) -> Array[String]:
 	return lines
 
 
-## At the far end of a card, the wagon and everyone with it: camp here, or take the road on. The chart
-## over the paused road. Backing out goes back to the road (hold the way on, or the wagon's chart, to return).
+## At the far end of a card, the wagon and everyone with it: the road chart, to camp here or take the road on.
 func _end_of_card() -> void:
-	var j := Run.journey
 	var level := _level as JourneyLevel
 	if level == null or not is_instance_valid(level):
 		return
-	_note_card(level)
+	_road_chart_here("%s: the end of this stretch. Camp here, or take the road on." % level.banner())
+
+
+## The road chart over the paused road, from anywhere on it (M, LB+Menu, the wagon, the far end): every
+## choice of the road in one place. Taking the road on rushes to the card's end and on, wagon and all,
+## unless the card's trouble is still in the way. back: what closing it does.
+func _road_chart_here(first := "", back := Callable()) -> void:
+	var j := Run.journey
+	var level := _level as JourneyLevel
+	if j == null or level == null or not is_instance_valid(level) or level._done:
+		return
+	if not back.is_valid():
+		back = resume
 	get_tree().paused = true
 	_mouse(false)
+	var again := _road_chart_here.bind(first, back)
 	var lines := _road_lines(j)
-	lines.push_front("The end of the %s. Camp here, or take the road on." % level.banner())
+	if first:
+		lines.push_front(first)
 	var entries: Array = []
-	if j.arrived():
-		entries.append(["Go on to %s" % j.goal, _onward])
+	var rush := "Rush on to the end of this stretch, wagon and all, and on to the next card."
+	if level.card == "camp":
+		if j.done.has("camped"):
+			for e: Array in _road_on_entries("Break camp: take the road on", _rush_on):
+				entries.append([e[0], e[1], "Pack up and on to the next card."])
+		else:
+			entries.append(["Make camp", _camp_now, "Sit down at the fire: the night's food, work and watch."])
+	elif j.arrived():
+		entries.append(["Go on to %s" % j.goal, _rush_on.bind(-1), "The road's end: on to %s." % j.goal])
 	else:
-		entries.append_array(_road_on_entries("Take the road on", _onward))
-		entries.append(["Make camp here", _camp_here])
+		for e: Array in _road_on_entries("Take the road on", _rush_on):
+			entries.append([e[0], e[1], rush])
+		entries.append(["Make camp here", _camp_now, "Pull off the road into the clearing past this stretch's end, and make camp there."])
+	var why := level.why_not_on()
+	if why and not (level.card == "camp" and not j.done.has("camped")):
+		lines.insert(1 if first else 0, "Not yet: %s" % why)
+	if level.card != "camp" and not j.arrived():
+		if level.fork_at >= 0 and level.side_road_open():
+			_fingerpost_entries(j, lines, entries)
+		elif j.can_take_side_path():
+			entries.append(["Take a side path", _side_path.bind(true)])
 	var reader := _land_reader()
 	if reader >= 0:
 		entries.append(["%s reads the land (Primeval Awareness, once a day)" % Run.party[reader].data.name, func() -> void:
 			j.land_read_on = Run.day()
 			j.land_read = j.deck[0]
-			_end_of_card.call_deferred()])
-	if j.can_take_side_path() and level.fork_at < 0:  # with a fork, the side road is the way to them
-		entries.append(["Take a side path", _side_path.bind(true)])
-	entries.append(["Not yet: back to the road", resume])
-	_paused_with(RoadChart.make(_road_heading(j), lines, entries, j, level, resume, 0.92))
+			again.call_deferred()])
+	if level.card == "camp" and j.done.has("camped"):
+		_outrider_news(lines, entries, again)
+	entries.append(["Back to the road", back])
+	_paused_with(RoadChart.make(_road_heading(j), lines, entries, j, level, back, 0.92))
+
+
+## The road chart key, from a player on the road.
+func _chart_wanted(who: PlayerController) -> void:
+	if get_tree().paused or _case or _pause_menu or _shrine_menu or Run.journey == null or who.seat.is_remote():
+		return
+	var level := _level as JourneyLevel
+	if level == null or level is TownLevel:
+		return
+	if level is LostLevel or Net.is_guest() or not (level.card == "camp" or JourneyCards.DATA.has(level.card)):
+		show_road_chart(resume)  # to look at
+		return
+	_road_chart_here()
+
+
+## Take the road on from the chart: rush to the card's end and on. Refused, with the reason, while the
+## card's trouble (a deadfall, an ambush) is still in the way, or a fight is on.
+func _rush_on(finder := -1) -> void:
+	var j := Run.journey
+	var level := _level as JourneyLevel
+	if j == null or level == null or not is_instance_valid(level):
+		return
+	var why := level.why_not_on()
+	if why:
+		_refused(level, why)
+		return
+	if level.card == "camp" and (j.lost > 0 or j.signal_nights > 0):
+		resume()
+		level.travel_on()  # the morning's own business first
+		return
+	_note_card(level)
+	_onward(finder)
+
+
+func _refused(level: JourneyLevel, why: String) -> void:
+	resume()
+	level.met_on_the_way()
+	why = level.why_not_on() if level.why_not_on() else why  # run into, it's known for what it is
+	Events.say("Not yet: %s" % why, Color("e0913a"))
+
+
+## Make camp from the chart: at the fire now, everyone round it. On a card, past its end, once its trouble is dealt with.
+func _camp_now() -> void:
+	var level := _level as JourneyLevel
+	if level.card != "camp":
+		var why := level.why_not_on()
+		if why:
+			_refused(level, why)
+			return
+		_note_card(level)
+		_camp_here()
+	else:
+		resume()
+	level.gather_at_fire()
+	_camp()
 
 
 ## On from the end of a card: the leg is done, and the next card is turned over (or the road's end reached).
@@ -1836,7 +1920,7 @@ func _camp_here() -> void:
 	level.make_camp_here()
 	if not Run.journey.log.is_empty():
 		Run.journey.log[-1] += " Camped."
-	Events.say("The wagon pulls off the road into a clearing. Make camp at the fire.", Color("d9cfc0"))
+	Events.say("The wagon pulls off the road into a clearing for the night.", Color("d9cfc0"))
 
 
 ## What became of a card, for the chart and the trip's log: once a card.
@@ -1848,21 +1932,11 @@ func _note_card(level: JourneyLevel) -> void:
 	var id := level.card
 	var word := "fought off" if j.done.has("fought") else "settled" if j.settled.has(id) else "crossed" if j.done.has("crossed") else "passed"
 	j.notes[id] = word
-	var hurried := ""
-	if j.hurried:  # Double Time: everyone who walked it is the wearier
-		for hero in level.heroes:
-			if hero.is_up() and not is_instance_valid(hero.aboard):
-				hero.exhaustion = minf(hero.exhaustion + DOUBLE_TIME_COST, Fighter.MAX_STRAIN)
-		hurried = " At Double Time."
-		Events.say("Double Time: everyone who walked it takes %d Exhaustion" % int(DOUBLE_TIME_COST), Color("c8a070"))
 	j.uncover(id)  # through it: whatever it was, you know now
-	j.log.append("Day %d, %s: %s, %s. %d Camp Supplies.%s" % [Run.day(), Journey.TIME_NAME[j.now], JourneyCards.DATA[id].name, word, j.supplies, hurried])
+	j.log.append("Day %d, %s: %s, %s. %d Camp Supplies." % [Run.day(), Journey.TIME_NAME[j.now], JourneyCards.DATA[id].name, word, j.supplies])
 
 
 # --- The Caravan's orders: a tap of B at the wagon ---
-
-const DOUBLE_TIME_COST := 1.0      ## Exhaustion at a card's end for each hero who walked it at Double Time
-
 
 func _caravan_orders(who: PlayerController) -> void:
 	var j := Run.journey
@@ -1872,8 +1946,9 @@ func _caravan_orders(who: PlayerController) -> void:
 	get_tree().paused = true
 	_mouse(false)
 	var me := who.fighter
-	var lines: Array[String] = ["The wagon %s, at %s pace.%s" % ["waits where it is" if j.held else "rolls while someone walks with it",
-		"Double Time" if j.double else "a walking", " Torn up: half pace until a camp mends it." if j.limping else ""]]
+	var lines: Array[String] = ["The wagon %s.%s" % ["waits where it is" if j.held else "rolls at a walk while someone walks with it",
+		" Torn up: half pace until a camp mends it." if j.limping else ""],
+		"To hurry, take the road on from the road chart (%s): you rush to this stretch's end." % Controls.label("road_chart")]
 	if j.guide >= 0 and j.guide < Run.party.size():
 		lines.append("%s guides it: they walk beside it and keep it rolling, and fight whatever comes at it." % Run.party[j.guide].data.name)
 	var riding := level.riders()
@@ -1901,9 +1976,6 @@ func _caravan_orders(who: PlayerController) -> void:
 				if level.take_side_road(true):
 					Events.say("The wagon turns off at the fork", Color("d9cfc0"))
 				resume(), "At the fork ahead, the wagon turns down the side road to a fingerpost. There you choose a side path round the next card (it's set aside for good), or turn back. Nothing is decided until the fingerpost."])
-	entries.append(["Normal pace" if j.double else "Double time", func() -> void:
-		j.double = not j.double
-		resume(), "Twice the pace. Everyone who walks the card at Double Time takes %d Exhaustion at its end; riders don't." % int(DOUBLE_TIME_COST)])
 	if is_instance_valid(me.aboard):
 		entries.append(["Climb down", func() -> void:
 			level.climb_down(me)
@@ -2152,6 +2224,8 @@ func _finders() -> Array:
 
 ## On to the next card, finding the way first if it's dark enough to lose it.
 func _take_road(finder := -1) -> void:
+	if _save_due:
+		_autosave("road")
 	var j := Run.journey
 	var dc := j.lost_dc()
 	if dc > 0 and not j.deck.is_empty():
@@ -2590,9 +2664,12 @@ func show_road_chart(back: Callable) -> void:
 	if j == null:
 		back.call()
 		return
+	var level := _level as JourneyLevel if _level is JourneyLevel and not _level is TownLevel else null
+	if level and not level is LostLevel and not Net.is_guest() and (level.card == "camp" or JourneyCards.DATA.has(level.card)):
+		_road_chart_here("", back)
+		return
 	get_tree().paused = true
 	_mouse(false)
-	var level := _level as JourneyLevel if _level is JourneyLevel and not _level is TownLevel else null
 	_paused_with(RoadChart.make(_road_heading(j), _road_lines(j), [["Back", back]], j, level, back, 0.92))
 
 
@@ -2610,7 +2687,12 @@ func _outrider() -> int:
 	return who
 
 
-## Before the day's travel: the next three cards' suits and ranks, in no order, and one set aside if you like.
+## Today's ride ahead: the next cards, shuffled, until one is set aside; and what the Outrider said.
+var _ahead: Array = []
+var _ahead_lines: Array[String] = []
+
+
+## Before the day's travel: the next three cards' suits and ranks, in no order, and one to set aside.
 func _ride_ahead() -> void:
 	var j := Run.journey
 	j.outrider_day = Run.day()
@@ -2621,24 +2703,39 @@ func _ride_ahead() -> void:
 		ahead[k] = ahead[swap]
 		ahead[swap] = held
 	var name: String = Run.party[int(j.posts.outrider)].data.name
-	var lines: Array[String] = ["%s rides ahead before the day's travel. Somewhere in the next %d cards:" % [name, ahead.size()]]
+	_ahead_lines = ["%s rides ahead before the day's travel. Somewhere in the next %d cards:" % [name, ahead.size()]]
 	if not j.is_uncovered(j.deck[0]):
 		var look := _dice.hero_test_now(int(j.posts.outrider), SCOUT_SKILL, JourneyCards.dc(j.deck[0]) + 5)
 		if look[0]:
 			j.uncover(j.deck[0])
-			lines.append("And a long look at what's next (%d): the %s." % [look[1], JourneyCards.DATA[j.deck[0]].name])
-	var entries: Array = []
+			_ahead_lines.append("And a long look at what's next (%d): the %s." % [look[1], JourneyCards.DATA[j.deck[0]].name])
+	_ahead = []
 	for at: int in ahead:
 		var card: Dictionary = JourneyCards.DATA[j.deck[at]]
-		lines.append("  a %s card, Rank %d" % [card.suit, card.rank])
-		var id: String = j.deck[at]
-		entries.append(["Set aside the %s, Rank %d" % [card.suit, card.rank], func() -> void:
+		_ahead_lines.append("  a %s card, Rank %d" % [card.suit, card.rank])
+		_ahead.append(j.deck[at])
+
+
+## The Outrider's word on the chart, once they've ridden ahead today: lines, and a card to set aside.
+## again: the chart to come back to.
+func _outrider_news(lines: Array[String], entries: Array, again: Callable) -> void:
+	var j := Run.journey
+	if _outrider() >= 0:
+		_ride_ahead()
+	if j.outrider_day != Run.day() or _ahead.is_empty() or not j.posts.has("outrider"):
+		return
+	lines.append_array(_ahead_lines)
+	var name: String = Run.party[int(j.posts.outrider)].data.name
+	for id: String in _ahead:
+		if not id in j.deck:
+			continue
+		var card: Dictionary = JourneyCards.DATA[id]
+		entries.append(["%s sets aside the %s, Rank %d" % [name, card.suit, card.rank], func() -> void:
 			j.deck.erase(id)
 			j.known = 0
+			_ahead = []
 			Events.say("%s finds a way round it: the %s card is set aside." % [name, card.suit], Mounts.COLOR)
-			_next_leg.call_deferred()])
-	entries.append(["Leave the road as it is", func() -> void: _next_leg.call_deferred()])
-	_ui.add_child(MenuScreen.create("The Outrider", lines, entries))
+			again.call_deferred(), "%s found a way round one card ahead: it's gone from the road for good." % name])
 
 
 ## A Ranger of level 3 who could read the land now, or -1: once a day, with the next card unknown.
@@ -2656,7 +2753,7 @@ func _land_reader() -> int:
 ## at_end: chosen at the end of a card, over the paused road, and back to that choice after.
 func _side_path(at_end := false) -> void:
 	var j := Run.journey
-	var back: Callable = _end_of_card if at_end else _next_leg
+	var back: Callable = _road_chart_here.bind("", Callable()) if at_end else _next_leg
 	if not at_end:
 		_clear()
 	if j.side_offer.is_empty():
@@ -2688,6 +2785,22 @@ func _at_fingerpost() -> void:
 	_mouse(false)
 	var lines: Array[String] = []
 	var entries: Array = []
+	_fingerpost_entries(j, lines, entries)
+	entries.append(["Not yet: back to the road", resume])
+	_paused_with(RoadChart.make("The fingerpost", lines, entries, j, level, resume, 0.92))
+
+
+## The side road's ways: a side path round the next card, and the old road home. From the chart they're
+## rushed to, like the road on.
+func _fingerpost_entries(j: Journey, lines: Array[String], entries: Array) -> void:
+	var level := _level as JourneyLevel
+	var go := func(finder: int, then: Callable) -> void:  # bound: the action, then the finder ahead of it
+		var why := level.why_not_on()
+		if why and not (level.on_side_road and level.wagon.at_end()):
+			_refused(level, why)
+			return
+		then.call()
+		_onward(finder)
 	if j.can_take_side_path():
 		if j.side_offer.is_empty():
 			j.offer_side_path()
@@ -2695,21 +2808,17 @@ func _at_fingerpost() -> void:
 		for id: String in j.side_offer:
 			var card: Dictionary = JourneyCards.DATA[id]
 			lines.append("%s: %s, Rank %d." % [card.name, card.suit, card.rank])
-			entries.append_array(_road_on_entries(str(card.name), func(finder: int) -> void:
+			entries.append_array(_road_on_entries("The side road: %s" % card.name, go.bind(func() -> void:
 				j.take_side_path(id)
 				j.uncover(id)  # chosen by name: it's known
-				j.log.append("Day %d: took the side road: %s." % [Run.day(), card.name])
-				_onward(finder)))
+				j.log.append("Day %d: took the side road: %s." % [Run.day(), card.name]))))
 	var old := j.old_road()
 	if old >= 0:
 		var skipped: Dictionary = JourneyCards.DATA[j.detours[old].skipped]
 		lines.append("The old road, round which you came on the way out: %s, %s, Rank %d. One leg instead of two." % [skipped.name, skipped.suit, skipped.rank])
-		entries.append_array(_road_on_entries("The old road by the %s" % skipped.name, func(finder: int) -> void:
+		entries.append_array(_road_on_entries("The old road by the %s" % skipped.name, go.bind(func() -> void:
 			j.take_old_road(old)
-			j.log.append("Day %d: took the old road home: %s." % [Run.day(), skipped.name])
-			_onward(finder)))
-	entries.append(["Not yet: back to the road", resume])
-	_paused_with(RoadChart.make("The fingerpost", lines, entries, j, level, resume, 0.92))
+			j.log.append("Day %d: took the old road home: %s." % [Run.day(), skipped.name]))))
 
 
 ## A mounted Outrider rides ahead onto a card not yet known: PER (Awareness) against its DC uncovers it.
@@ -2730,27 +2839,27 @@ func _scout_ahead(id: String) -> String:
 	return "%s rides ahead and comes back with word (%d): %s." % [name, roll[1], JourneyCards.DATA[id].name]
 
 
-## The card turned over: what's on the road ahead.
+## The card turned over: straight onto it, and what's known of it said over the road (its name and the hour
+## are the level's banner).
 func _show_card(id: String) -> void:
-	_clear()
 	var card: Dictionary = JourneyCards.DATA[id]
 	var j := Run.journey
+	var news: Array[String] = []
 	var scout := _scout_ahead(id)
-	if not j.is_uncovered(id):
-		var hidden: Array[String] = [Journey.TIME_NAME[j.now], String(JourneyCards.COVER_TEXT.get(String(card.biome), ""))]
-		if scout:
-			hidden.append(scout)
-		_ui.add_child(MenuScreen.create(j.shown_name(id), hidden, [["Go on", _enter_road.bind(id)]]))
-		return
-	var lines: Array[String] = ["%s   Rank %d   DC %d   %s" % [card.suit, card.rank, JourneyCards.dc(id), Journey.TIME_NAME[j.now]],
-		card.text, card.how]
 	if scout:
-		lines.push_front(scout)
-	if Run.journey.helped:
-		lines.append("The tinkers share the road with you: tests on this card have advantage.")
-	if Run.journey.passed_free(id):
-		lines.append("You dealt with this on the way out. It won't trouble you now.")
-	_ui.add_child(MenuScreen.create(card.name, lines, [["Go on", _enter_road.bind(id)]]))
+		news.append(scout)
+	if not j.is_uncovered(id):
+		news.append(String(JourneyCards.COVER_TEXT.get(String(card.biome), "")))
+	else:
+		news.append("%s (%s, Rank %d, DC %d). %s" % [card.name, card.suit, card.rank, JourneyCards.dc(id), card.how])
+		if j.helped:
+			news.append("The tinkers share the road with you: tests on this card have advantage.")
+		if j.passed_free(id):
+			news.append("You dealt with this on the way out. It won't trouble you now.")
+	_enter_road(id)
+	for line in news:
+		if line:
+			Events.say.call_deferred(line, Color("d9cfc0"))
 
 
 func _enter_road(id: String) -> void:
@@ -2832,6 +2941,7 @@ func _add_hud(level: NodeLevel) -> void:
 	level.case_requested.connect(func(who: PlayerController) -> void:
 		if _case == null and Engine.get_process_frames() != _case_shut and not get_tree().paused:
 			open_case(who))
+	level.chart_wanted.connect(_chart_wanted)
 	if Controls.sharing():
 		var split := SplitScreen.new()
 		split.level = level
@@ -3548,11 +3658,21 @@ func _after_the_night() -> void:
 	j.rest()
 	_save_due = "road"  # written once the party is back on the road chart
 	lines.append("Dawn. Profile %d. %d Camp Supplies left." % [j.profile, j.supplies])
-	var entries: Array = [["Go on", func() -> void: pass], ["Stay another 8 hours (%d Camp Supplies, Profile -1)" % j.needed(j.eats()), _linger]]
+	var entries: Array = [["Break camp: take the road on", _break_camp, "On to the next card%s." % (", with the Outrider's word first" if _outrider() >= 0 else "")],
+		["Stay at the fire for now", func() -> void: pass, "Back to the camp. Take the road on from the road chart (%s) when you're ready." % Controls.label("road_chart")],
+		["Stay another 8 hours (%d Camp Supplies, Profile -1)" % j.needed(j.eats()), _linger]]
 	if _hermitage_rest and _any_talents():
 		lines.append("The monks will sit with anyone who wants to study: each of you can retrain a Talent, even one who swapped last night.")
 		entries.insert(1, ["Study with the monks", _study_with_monks])
 	_ask("Morning", lines, entries)
+
+
+## Break camp in the morning: straight on to the next card, or to the chart when there's news to weigh first.
+func _break_camp() -> void:
+	if _outrider() >= 0 or _land_reader() >= 0 or Run.journey.lost_dc() > 0:
+		_road_chart_here.call_deferred()
+	else:
+		_rush_on.call_deferred(-1)
 
 
 ## The Hermitage's morning: a Talent retrained with the monks, on top of the rest's own swap.

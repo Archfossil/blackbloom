@@ -10,7 +10,6 @@ const NEAR := 15.0         ## a hero this close keeps it rolling
 const TURN := 2.5          ## how fast it swings round a bend
 const END_SHORT := 4.0     ## where it stops, short of the far opening
 const FIGHT_NEAR := 25.0   ## a foe this near, up for a fight, halts it
-const DOUBLE_TIME := 2.0   ## Double Time's pace
 
 ## Its way, and how far along it it is. Empty: it stands where it was put.
 var road := PackedVector3Array()
@@ -167,12 +166,12 @@ func limit() -> float:
 	return minf(end, hold_at) if level.blocked() else end
 
 
-## Its pace now: Double Time doubles it, torn up halves it.
+## Its pace now: torn up halves it. (No Double Time: to hurry, take the road on from the chart.)
 func pace() -> float:
 	var j := Run.journey
 	if j == null:
 		return PACE
-	return PACE * (DOUBLE_TIME if j.double else 1.0) * (0.5 if j.limping else 1.0)
+	return PACE * (0.5 if j.limping else 1.0)
 
 
 ## Where someone riding sits: on the tailboard, then along the sides. -Z is the way it faces.
@@ -200,8 +199,6 @@ func _physics_process(delta: float) -> void:
 	var to := limit()
 	if along < to:
 		along = minf(along + pace() * delta, to)
-		if Run.journey and Run.journey.double and not level.mirror:
-			Run.journey.hurried = true
 		rolling = true
 		var here: Array = point_at(along)
 		global_position = here[0]
