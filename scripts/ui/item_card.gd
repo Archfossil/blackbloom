@@ -316,10 +316,13 @@ func _stat(on: CanvasItem, r: Rect2, stat: Array) -> void:
 		value = " ".join(parts.slice(1))
 		size = 13
 	Ui.text(on, Vector2(r.get_center().x, r.position.y + r.size.y * 0.5 + 4), value, size, CHALK, Ui.CENTER)
-	Ui.text(on, Vector2(r.get_center().x, r.position.y + r.size.y * 0.5 + 22), String(stat[1]), 11, FAINT, Ui.CENTER)
-	if stat.size() > 3:  # set against what's worn: "+2", "-1", "was Light"
+	if stat.size() > 3:  # set against what's worn: "+2", "-1" beside the number; "was Light" above it
 		var mark := String(stat[2])
-		Ui.text(on, Vector2(r.end.x - 8.0 - Ui.width(mark, 13), r.position.y + 17.0), mark, 13, stat[3])
+		if mark.begins_with("was"):
+			Ui.text(on, Vector2(r.get_center().x, r.position.y + 15.0), mark, 13, stat[3], Ui.CENTER)
+		else:
+			Ui.text(on, Vector2(minf(r.get_center().x + Ui.width(value, size) / 2.0 + 6.0, r.end.x - 6.0 - Ui.width(mark, 17)), r.position.y + r.size.y * 0.5 + 2), mark, 17, stat[3])
+	Ui.text(on, Vector2(r.get_center().x, r.position.y + r.size.y * 0.5 + 22), String(stat[1]), 11, FAINT, Ui.CENTER)
 
 
 func _badge(on: CanvasItem, at: Vector2, badge: Array) -> void:

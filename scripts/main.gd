@@ -6425,9 +6425,9 @@ func _arms(who: int, note: String) -> void:
 		var price := _cost(int(piece.entry.price))
 		if Estate.has(Run.estate, "forge"):
 			price = int(price * Estate.FORGE)  # your own smiths know the trade
-		var label := "%s (%d coin). %s" % [piece.name, price, Items.gear_line(piece.name)]
-		if not sheet.can_use(piece.name):
-			label += " [%s]" % Catalog.refusal(piece.name, sheet.proficiency())
+		var label := "%s (%d coin)" % [piece.name, price]
+		if not sheet.can_use(piece.name):  # "Advanced gear takes level 3": the panel says it's Advanced
+			label += " [%s]" % Catalog.refusal(piece.name, sheet.proficiency()).trim_prefix("Advanced gear ").trim_prefix("Simple gear ")
 		entries.append([label, _buy_arms.bind(who, piece.name, price), _against_worn(who, piece.name)])
 	entries.append(["Pocket something while the keeper's busy (%s)" % _steal_line(), _steal_arms.bind(who)])
 	entries.append(["Back", _outfitter.bind("")])
@@ -7410,7 +7410,7 @@ func _against_worn(who: int, item_name: String) -> String:
 		return ""
 	var hero: Fighter = _level.heroes[who] if _level and who < _level.heroes.size() else null
 	var text := ItemCards.against_text(Items.gear(item_name), case.worn, case.proficiency, hero)
-	return "[color=#d8b65a]%s[/color]\n%s" % [item_name, text] if text else ""
+	return "[color=#d8b65a]%s[/color]\n%s%s" % [item_name, Items.gear_line(item_name), "\n\n" + text if text else ""]
 
 
 func _buy_arms(who: int, item_name: String, price: int) -> void:

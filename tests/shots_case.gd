@@ -49,6 +49,9 @@ func _ready() -> void:
 			Alchemy.potion("elixir_body", "", 1), Alchemy.potion("elixir_umbra", "", 1),
 			{"kind": "codex", "name": Enchants.CODEX_NAME, "known": ["flaming", "resistant:Cold", "balanced"], "runes": 9},
 			{"kind": "rune_scroll", "name": "Rune Scroll: Guarding", "teaches": "guarding"}, {"kind": "salts", "name": "Alchemical salts", "base": 18}]
+	var compare := "compare" in OS.get_cmdline_user_args()
+	if compare:  # pieces set against what's worn: a weapon, armour, a shield, worn magic
+		magic = [Items.gear("Mace"), Items.gear("Ringmail"), Items.gear("Dagger"), Items.gear("Round Shield"), Enchants.worn_item("Helm of the Watch")]
 	for item in magic:
 		Run.party[0].case.stow(item)
 	for t: Array in [["a bolt of dyed silk", "Luxuries", "Good"], ["a carved skull", "Memento Mori", "High"],
@@ -80,6 +83,16 @@ func _ready() -> void:
 		await wait(0.7)
 		n += 1
 		await shot("02_card_%02d_%s" % [n, Items.name_of(screen.item_at(spot)).to_snake_case().validate_filename().left(24)])
+	if compare:  # armour in hand, over the body it'd go on
+		for p: Dictionary in screen._case().placed:
+			if p.item.get("name", "") == "Ringmail":
+				screen.lift("c:%d:%d" % [p.at.x, p.at.y])
+		screen._cursor = "s:body"
+		await wait(0.4)
+		await shot("02_held_over_body")
+		screen.put_back()
+		get_tree().quit()
+		return
 	screen.lift("s:off")
 	screen._cursor = "c:2:2"
 	await wait(0.2)

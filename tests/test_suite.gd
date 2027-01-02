@@ -13103,6 +13103,7 @@ func _test_item_cards() -> void:
 	var worn := {"body": Items.gear("Leather Jack"), "main": Items.gear("Spatha")}
 	check(ItemCards.worn_against(Items.gear("Ringmail"), worn) == ["body", worn.body] and ItemCards.worn_against(Items.gear("Round Shield"), worn) == ["off", {}]
 		and ItemCards.worn_against(Items.treasure(["a find", "Flora", "Good"]), worn).is_empty(), "a piece is set against what's worn where it'd go; a free place, nothing; treasure, never")
+	check(ItemCards.worn_against(Items.gear("Mace"), worn) == ["main", worn.main], "a weapon against the one in hand, not the empty holster it also fits")
 	var rings := {"ring_1": Enchants.worn_item("Ring of Protection")} if Enchants.WORN.has("Ring of Protection") else {}
 	if not rings.is_empty():
 		check(ItemCards.worn_against(Enchants.worn_item("Ring of Protection"), rings)[0] == "ring_2", "a second ring goes to the free finger, so nothing to set it against")

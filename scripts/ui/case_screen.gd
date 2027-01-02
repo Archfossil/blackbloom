@@ -734,14 +734,17 @@ func _draw_card() -> void:
 	var h := card.height(compact)
 	var at := Vector2(40.0 if left else DESIGN.x - ItemCard.WIDTH - 40.0, clampf(150.0, 70.0, maxf(70.0, 1000.0 - h)))
 	card.draw_on(self, at, compact)
-	# What's worn now, beside it, or across the screen if beside would hide the cursor. Not on a small screen.
+	# What's worn now: under it if there's room, else beside it, else across the screen, wherever it won't
+	# hide the cursor. Not on a small screen.
 	if compact or not card.beside.showing():
 		return
 	var wide := ItemCard.WIDTH + 16.0
 	var tall := card.beside.height(true)
-	for x: float in [at.x + wide if left else at.x - wide, DESIGN.x - ItemCard.WIDTH - 40.0 if left else 40.0]:
-		if not Rect2(x, at.y, ItemCard.WIDTH, tall).intersects(spot.grow(8.0)):
-			card.beside.draw_on(self, Vector2(x, at.y), true)
+	for place: Vector2 in [Vector2(at.x, at.y + h + 12.0), Vector2(at.x + wide if left else at.x - wide, at.y),
+			Vector2(DESIGN.x - ItemCard.WIDTH - 40.0 if left else 40.0, at.y)]:
+		var r := Rect2(place, Vector2(ItemCard.WIDTH, tall))
+		if r.end.y <= DESIGN.y - 60.0 and not r.intersects(spot.grow(8.0)):
+			card.beside.draw_on(self, place, true)
 			return
 
 

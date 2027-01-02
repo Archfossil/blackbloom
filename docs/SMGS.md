@@ -901,9 +901,9 @@ The Journey becomes a big part of play instead of a short stop between town and 
 ## Rulings (2027-01-01, gear against what's worn)
 
 - **The backpack's card compares.** When the item under the cursor, or in hand, would go where something is already worn, a second card, "Worn now", comes up beside it (no picture), and the item's numbers are marked against the worn piece's: green +2 or red -1 on Armour, Defense, Guard and Range, "was Light" for a weight or damage type that changes, and a weapon's damage table gets each way's change, light and heavy, from the middle of each range. Price and Quality aren't compared.
-- **Which piece.** The place it would go when worn: a free place first (then the card says "Nothing is worn on the Off hand now"), else the first one filled; held over a place on the figure, that one. A piece already worn, or just taken off, isn't compared until it's over a place.
+- **Which piece.** The piece's own place: a weapon's main hand (not the holster it also fits), armour's body. If that's free the card says "Nothing is worn on the Off hand now". Of two alike (rings) a free one first, else the first filled. Held over a place on the figure, that one. A piece already worn, or just taken off, isn't compared until it's over a place.
 - **No numbers to compare** (worn magic, rings and cloaks): the two cards side by side. An enchanted or Masterwork weapon or armour still compares its numbers.
-- **The outfitter** says it in the piece's panel: "Against the Leather Jack on the Body: Armour 2 → 4 (+2), weight Light → Medium", and for a weapon the heavy Top swing, new against old.
+- **The outfitter**'s buttons are the piece and its price; the panel has its line from the catalogue and then "Against the Leather Jack on the Body: Armour 2 → 4 (+2), weight Light → Medium", and for a weapon the heavy Top swing, new against old.
 - Always on: no button. Treasure, potions, ammunition and supplies aren't compared, nor is one hero's gear with another's (later, with the party sheet).
 - A big weapon doesn't take a shield off: the game has no two-handed rule yet (Bulky is room in the pack; only the firearms say Two-Handed), so the card doesn't claim one.
 

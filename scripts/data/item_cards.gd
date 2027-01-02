@@ -339,8 +339,9 @@ const NOT_COMPARED: Array[String] = ["WORTH", "BASE PRICE", "BEST HERE", "QUALIT
 
 
 ## What a piece would be set against on this figure: [slot, the piece worn there, or {} when the place is
-## free]. A place it fits that's free comes first, as wearing it would; then the first one filled. Given a
-## slot it fits (held over the figure), that one. [] when it isn't worn at all.
+## free]. Its own place, the first it's worn in (a weapon's main hand, not the holster it also fits): of two
+## alike (rings), a free one first, then the first filled. Given a slot it fits (held over the figure), that
+## one. [] when it isn't worn at all.
 static func worn_against(item: Dictionary, worn: Dictionary, slot := "") -> Array:
 	if item.get("kind", "") != "gear":
 		return []
@@ -350,13 +351,12 @@ static func worn_against(item: Dictionary, worn: Dictionary, slot := "") -> Arra
 	if slot != "" and Items.fits_slot(item, slot):
 		return [slot, worn.get(slot, {})]
 	var full := ""
-	for kind: String in kinds:
-		for s: String in Items.SLOTS:
-			if s.trim_suffix("_1").trim_suffix("_2") == kind:
-				if not worn.has(s):
-					return [s, {}]
-				if full == "":
-					full = s
+	for s: String in Items.SLOTS:
+		if s.trim_suffix("_1").trim_suffix("_2") == String(kinds[0]):
+			if not worn.has(s):
+				return [s, {}]
+			if full == "":
+				full = s
 	return [full, worn[full]] if full else []
 
 

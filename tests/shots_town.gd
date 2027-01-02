@@ -59,6 +59,10 @@ func _ready() -> void:
 		await _deep()
 		get_tree().quit()
 		return
+	if "arms" in OS.get_cmdline_user_args():
+		await _arms_views()
+		get_tree().quit()
+		return
 	if "grid" in OS.get_cmdline_user_args():
 		await _grid()
 		get_tree().quit()
@@ -932,6 +936,25 @@ func ready_level() -> void:
 	for hero in main._level.squad.members():
 		hero.brain.process_mode = Node.PROCESS_MODE_DISABLED
 	await wait(1.2)
+
+
+## The outfitter's pieces, each set against what the hero wears.
+func _arms_views() -> void:
+	main.take_contract("barrow")
+	main.begin_with(HeroKits.companions()[1], 7)
+	await ready_level()
+	main._arms(0, "")
+	await wait(0.4)
+	var menu: MenuScreen = main._pause_menu
+	var n := 1
+	for want: String in ["Armour", "swing", "Nothing is worn"]:
+		for i in menu.buttons.size():
+			if menu.buttons[i].size() > 2 and String(menu.buttons[i][2]).contains(want):
+				menu.show_focus(i)
+				await wait(0.3)
+				await shot("arms_%d_%s" % [n, want.to_snake_case()])
+				n += 1
+				break
 
 
 func wait(seconds: float) -> void:
