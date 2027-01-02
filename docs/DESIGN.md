@@ -879,6 +879,10 @@ Not yet: a playtest on two real machines.
   - The Guardroom is a second camp room, with bunks, a rack and three doors.
 - **Shallow water** (`scripts/combat/terrain.gd`) is Difficult Terrain: you wade at half pace. A tile marks it with a `CSGBox3D` named `Water…` outside its combiner, with no collision. `Terrain.flood` puts a wading zone under each one, and the level marks everyone in a zone "wading" every tick.
 
+### Reading a room: `scripts/dungeon/room_reading.gd`, `scripts/dungeon/chalk_mark.gd`
+
+Every room's chalk arrows (`ChalkMark`) are laid hidden when a stitched level is built, so online guests have them too and only their showing is sent. `RoomReading.settle` takes the roll; `info.read_rooms` keeps which rooms were tried, and whether it worked, for when the party comes back. Hand-made dungeons have no arrows, but hidden doors and traps still count there. Tune `DC` and `GREAT`.
+
 ## Doors between rooms: `scripts/dungeon/room_door.gd`
 
 - About three in five joints between rooms get a heavy door: `NodeLevel._hang_doors` picks them with its own RNG. The way in, the way out and hand-made places never get one.

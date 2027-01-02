@@ -909,6 +909,13 @@ The Journey becomes a big part of play instead of a short stop between town and 
 - **An origin that gives both halves of a fold** (the Scholar) gives one skill and a free pick.
 - **Heroes saved before this** keep the higher tier of the two halves. A pick or Skill Advance left over is chosen again from The Party in the pause menu: any skill. One is filled in until then, and companions keep that one (`CharacterSheet._fold_skills`, `Main._owed_skill`).
 
+## Rulings (2027-01-02, the first new skill uses)
+
+- **Athletics, more to carry:** each tier adds 2 to pack room (STR still sets the rest). Worn armour never took pack room here, so there was nothing to change for "weightless". The pack's squares shrink a little on screen for a very wide pack, so it stays clear of the torches and the ground.
+- **Agility, traps:** what a trap does is cut to 75% Trained, 60% Adept and 50% Expert: its damage, and how long it staggers, roots, slows or poisons.
+- **Dungeoneering, Read the Room:** a move for heroes Trained in it. One try a room for the whole party, out of a fight. DC 12 chalks arrows to the way on and to any crawlway; 17 or more also shows the room's hidden doors and names the kinds of trap here and in the next room, not where they are. When you search a room, a companion in it who has the skill reads it for you.
+- **Knowledge, Flashback:** at an outfitter, a hero Trained in it can leave room in their pack, once for each tier: two squares, free, and they can take it back. Out of a fight, the pause menu fills it with a Simple piece of their class's gear, a treat for beasts, a torch or a flask of oil, at full listed price. A piece too big for the pack isn't bought. Online, only the host's pause menu has it for now.
+
 ## Rulings (2027-01-01, How it works)
 
 - **A page of the rules in plain words,** in the pause menu under The Party and on the title. Ten topics: Fighting, Getting hurt, Checks and dice, Luck and Omen, Tension, Light and stealth, Resting, The Journey, Towns, The party. Highlight one and its text shows beside the list, like the party sheet.

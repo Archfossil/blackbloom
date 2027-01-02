@@ -55,6 +55,7 @@ const PARTS := {
 	"heights": ["_test_falls", "_test_ramps"],
 	"overlook": ["_test_high_ways"],
 	"secrets": ["_test_secrets"],
+	"flashback": ["_test_flashback"],
 	"ground": ["_test_room_doors", "_test_reclaim", "_test_water"],
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_partial_rest", "_test_cellar"],
 	"rituals": ["_test_rituals_sheet", "_test_rituals_camp", "_test_rituals_more"],
@@ -779,7 +780,51 @@ func _test_secrets() -> void:
 	path = NavigationServer3D.map_get_path(map, hero.global_position, inside, true)
 	check(door.open and not wall.use_collision and not path.is_empty() and path[-1].distance_to(inside) < 1.0, "pushed open, it's a way through (%.1f m short)" % (path[-1].distance_to(inside) if not path.is_empty() else INF))
 	p.crouching = false
+	_read_rooms(level, hero, door)
 	level.free()
+
+
+## Read the Room, in a level with a hidden door: a failure, a success, a great one, and a companion's.
+func _read_rooms(level: NodeLevel, hero: Fighter, door: SecretDoor) -> void:
+	section("reading a room")
+	check(not level.chalk.is_empty() and level.chalk.all(func(m: ChalkMark) -> bool: return not m.visible and not m.can_use(hero)), "chalk marks are laid, and hidden")
+	RoomReading.settle(level, hero, 0, RoomReading.DC - 1)
+	check(RoomReading.is_read(level, 0) and level.chalk.all(func(m: ChalkMark) -> bool: return not m.visible), "a failure shows nothing, and it's the only try")
+	RoomReading.settle(level, hero, 1, RoomReading.DC)
+	check(level.chalk.all(func(m: ChalkMark) -> bool: return m.visible == (m.room == 1)) and level.chalk.any(func(m: ChalkMark) -> bool: return m.visible), "a success chalks that room's ways on")
+	for mark in level.chalk:
+		if not mark.crawlway and not level.tiles[mark.room].branch:
+			var out := Stitcher.door(level.tiles[mark.room], level.tiles[mark.room].exit)
+			check(level.tiles[mark.room].box.grow(0.3).has_point(mark.global_position + Vector3.UP * 0.5) and (-mark.global_basis.z).dot(-out.basis.z) > 0.9
+				and (out.origin - mark.global_position).dot(-mark.global_basis.z) > 1.0, "room %d's arrow is inside it, pointing at the door" % mark.room)
+	var room := -1
+	for i in level.tiles.size():
+		if level.tiles[i].box.grow(1.0).has_point(Vector3(door.global_position.x, level.tiles[i].box.get_center().y, door.global_position.z)):
+			room = i
+	door.found = false
+	door.open = false
+	RoomReading.settle(level, hero, room, RoomReading.DC)
+	check(not door.found, "a hidden door takes a great roll")
+	RoomReading.settle(level, hero, room, RoomReading.GREAT)
+	check(door.found, "and shows on one")
+	for i in level.tiles.size():
+		for kind in RoomReading.traps_near(level, i):
+			check(kind in Trap.LABEL, "a trap ahead is named: %s" % kind)
+	(level.info.read_rooms as Dictionary).clear()
+	var sheet := CharacterSheet.from_dict(HeroKits.companions()[1].to_dict())
+	check(sheet.trained(RoomReading.SKILL) and "read_room" in HeroKits.gear_moves(sheet), "the Ironheart is Trained in it, and has the move")
+	var friend: Fighter = level.heroes[1] if level.heroes.size() > 1 else null
+	if friend and friend.brain is AllyBrain:
+		friend.data = friend.data.duplicate()
+		friend.data.sheet = sheet.to_dict()
+		hero.data.sheet = CharacterSheet.from_dict(HeroKits.companions()[0].to_dict()).to_dict()
+		var at := level.tiles[1].box.get_center()
+		hero.global_position = level._ground(at)
+		friend.global_position = hero.global_position + Vector3.RIGHT
+		friend.brain.active = true
+		level.search(hero)
+		check(RoomReading.is_read(level, 1), "a companion who can reads the room you search")
+		check(RoomReading.read(friend) == "This room's been read", "and only once")
 
 
 ## The plan alone, over many seeds: cheap, so it can look at lots of layouts.
@@ -1814,6 +1859,19 @@ func _test_traps() -> void:
 	me.global_position = trap.global_position
 	await ticks(10)
 	check(me.hp == me.max_hp and Tension.value - before < 2.0, "walking over it is now safe")
+	var held: Array[float] = []
+	var hurt: Array[float] = []
+	for tier in 4:
+		me.data = me.data.duplicate()
+		me.data.agility = tier
+		hurt.append(Talents.trap_hurt(me, 100.0))
+		trap.kind = Trap.Kind.PIT
+		me.effects.erase("root")
+		trap._spring(me)
+		held.append(float(me.effects.get("root", 0.0)))
+		me.heal(1000.0)
+	check(hurt[0] == hurt[1] / 0.75 and hurt[1] > hurt[2] and hurt[2] > hurt[3] and held[0] > held[1] and held[1] > held[2] and held[2] > held[3],
+		"each tier of Agility takes less from a trap, and is held for less time (%s, %s)" % [hurt, held])
 	level.free()
 
 
@@ -2191,7 +2249,7 @@ func _test_sheets() -> void:
 		"Ysolde Vane": [6, 3, 12, 7, 6, [6, 6], 18, 93, "d20"],
 		"Mott": [12, 1, 14, 8, 4, [], 0, 29, "d20 + d10 + 2"],
 		"Hrodna": [13, 3, 6, 14, 5, [4, 4], 18, 10, "d20 + d6 + 5"],
-		"Tamsin Holt": [17, 3, 8, 16, 5, [], 0, 9, "d20 + d8 + d4 + 6"],
+		"Tamsin Holt": [17, 3, 8, 18, 5, [], 0, 9, "d20 + d8 + d4 + 6"],
 	}
 	for sheet in HeroKits.companions():
 		var got: Array = [sheet.max_hp(), sheet.phase(), sheet.score("PER"), sheet.inventory_slots(), sheet.follower_capacity(),
@@ -2871,7 +2929,7 @@ func _test_class_features() -> void:
 	var paladin := _of_class(arena, "Paladin")
 	var friend := _of_class(arena, "Cleric", Vector3(4, 0, 0))
 	var orc := _dummy(arena, Vector3(0, 0, -3))
-	check(paladin.abilities == ["challenge", "lay_on_hands"] and paladin.special_list().is_empty(), "a level 1 paladin has Challenge and Lay on Hands, and nothing of the body's")
+	check(paladin.abilities.filter(_not_reading) == ["challenge", "lay_on_hands"] and paladin.special_list().is_empty(), "a level 1 paladin has Challenge and Lay on Hands, and nothing of the body's")
 	paladin.target = orc
 	check(paladin.use_ability("challenge"), "a paladin can challenge")
 	await ticks(30)
@@ -4573,12 +4631,70 @@ func _test_treasure() -> void:
 	Run.start("warrior", 5)
 
 
+## Read the Room is on the bar of anyone Trained in Dungeoneering, whatever their class.
+func _not_reading(id: String) -> bool:
+	return id != "read_room"
+
+
+func _test_flashback() -> void:
+	section("Flashback")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	Run.start_party(HeroKits.fill_party(HeroKits.companions()[3]), 33, "fernhollow", true)
+	main.enter_town()
+	while main._level == null or not main._level.ready_to_play:
+		await get_tree().process_frame
+	Run.coins = 50
+	var pack: Backpack = Run.party[0].case
+	var find := func(starts: String) -> Array:
+		return main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with(starts))
+	main._outfitter()
+	await ticks(1)
+	check_fills(main._pause_menu, "the outfitter, with room to leave")
+	var leave: Array = find.call("Ysolde Vane leaves room")
+	check(leave.size() == 1, "a Scholar can leave room for a Flashback")
+	leave[0][1].call()
+	await ticks(2)
+	check(Flashback.kept(pack) == 1 and find.call("Ysolde Vane leaves room").is_empty() and find.call("Ysolde Vane takes back").size() == 1, "once, while Trained")
+	main.resume()
+	main.pause()
+	await ticks(1)
+	check_fills(main._pause_menu, "paused, with a Flashback")
+	var flash: Array = find.call("Flashback: Ysolde")
+	check(flash.size() == 1, "the pause menu offers it")
+	flash[0][1].call()
+	await ticks(1)
+	check_fills(main._pause_menu, "choosing a Flashback")
+	var goods: Array = find.call("Raw Meat")
+	goods[0][1].call()
+	await ticks(2)
+	check(Flashback.kept(pack) == 0 and pack.items().any(func(i: Dictionary) -> bool: return i.name == "Raw Meat") and Run.coins == 50 - Beasts.TREAT_PRICE, "the room becomes a treat, at full price")
+	pack.stow(Flashback.room())
+	Tension.fighting = true
+	main._flashback(0, func() -> void: pass)
+	await ticks(1)
+	check(find.call("Raw Meat").is_empty(), "not in the middle of a fight")
+	Tension.fighting = false
+	Run.coins = 0
+	main._flash_back_to(0, {"name": "Raw Meat", "item": Items.gear("Raw Meat"), "price": 2}, func() -> void: pass)
+	await ticks(2)
+	check(Flashback.kept(pack) == 1, "nor without the coin")
+	var tight := Backpack.grid(1, 2)
+	tight.stow(Flashback.room())
+	check(not Flashback.pack_it(tight, Items.gear("Splint")).is_empty() and Flashback.kept(tight) == 1, "too big for the room: it's kept")
+	check(Flashback.kept(Backpack.from_net(str_to_var(var_to_str(pack.to_net())))) == 1, "and it's saved with the pack")
+	main.resume()
+	main.queue_free()
+	await ticks(2)
+
+
 func _test_packs() -> void:
 	section("the backpack grid")
 	check(Backpack.cols_for(7) == 4 and Backpack.cols_for(16) == 8 and Backpack.cols_for(2) == 3, "half the STR score wide, at least 3")
 	var tamsin: CharacterSheet = HeroKits.companions()[1]
 	var case := Backpack.for_hero(HeroKits.fighter_data(tamsin))
-	check(case.cols == Backpack.cols_for(tamsin.score("STR")) and case.rows == 5, "a Paladin's pack is %dx5" % case.cols)
+	check(case.cols == Backpack.cols_for(tamsin.score("STR") + CharacterSheet.CARRY * tamsin.skill_tier("STR (Athletics)")) and case.rows == 5, "a Paladin's pack is %dx5" % case.cols)
 	check(case.worn.get("body", {}).get("name") == "Splint" and case.worn.get("off", {}).get("name") == "Heater Shield"
 		and case.worn.get("main", {}).get("name") == "Arming Sword" and case.worn.get("holster_1", {}).get("name") == "Javelin",
 		"the kit is worn: armour, shield, sword, and the javelin holstered")
@@ -7896,7 +8012,7 @@ func _test_fighter_sheet() -> void:
 	var iron := _fighter(1, "Ironclad Protector")
 	check(iron.gear_tier("armory") == 2 and iron.can_use("Nemesis Cuirass") and not f1.can_use("Nemesis Cuirass"), "an Ironclad Protector wears Advanced armour from level 1")
 	var d1 := HeroKits.fighter_data(f1)
-	check(d1.specials == ["sure_strike"] and d1.abilities == ["second_wind"], "level 1: Sure Strike on X, Second Wind on the bar, Tide of Iron needs no button")
+	check(d1.specials == ["sure_strike"] and d1.abilities.filter(_not_reading) == ["second_wind"], "level 1: Sure Strike on X, Second Wind on the bar, Tide of Iron needs no button")
 	check(not "war_cry" in d1.abilities and not "shield_bash" in d1.specials and not "earthshaker" in d1.abilities, "the Warrior's old powers are gone")
 	var d5 := HeroKits.fighter_data(_fighter(5))
 	check(d5.specials.size() == 2 and "action_surge" in d5.abilities and d5.abilities.size() <= 8, "level 5: two strikes on X and Y, the rest on the bar (%s / %s)" % [d5.specials, d5.abilities])
@@ -8193,11 +8309,11 @@ func _test_paladin_sheet() -> void:
 	var d1 := HeroKits.fighter_data(p1)
 	var d2 := HeroKits.fighter_data(p2)
 	var d5 := HeroKits.fighter_data(p5)
-	check(d1.abilities == ["challenge", "lay_on_hands"] and d1.specials.is_empty(), "level 1: Challenge and Lay on Hands, nothing on X or Y")
+	check(d1.abilities.filter(_not_reading) == ["challenge", "lay_on_hands"] and d1.specials.is_empty(), "level 1: Challenge and Lay on Hands, nothing on X or Y")
 	check(not "war_cry" in d2.abilities and not "earthshaker" in d5.abilities and not "shield_bash" in d2.specials, "the Warrior's old powers are gone")
 	check(d2.specials == ["divine_smite"] and d2.cantrips.size() == 1 and d2.abilities.slice(0, 3) == ["challenge", "lay_on_hands", "refocus"] and "searing_smite" in d2.abilities,
 		"level 2: Divine Smite on X, the cantrip on Y, Refocus and Searing Smite on the bar")
-	check(d5.abilities.size() == 7 and d5.cantrips.size() == 2 and d5.features.smite_dice == 2.0 and d5.features.multi_attack == 1.0 and d5.features.aura >= 0.1
+	check(d5.abilities.filter(_not_reading).size() == 7 and d5.cantrips.size() == 2 and d5.features.smite_dice == 2.0 and d5.features.multi_attack == 1.0 and d5.features.aura >= 0.1
 		and d5.features.retribution == 36.0 and not d2.features.has("retribution"), "level 5: a bar with room for one more, two smite dice, Multi-Attack and the Aura; Retribution from 4")
 	check(d5.mana[0] == p5.mana_pool()[0] and d5.ess == p5.score("ESS"), "the duel knows the pool")
 	check(is_equal_approx(HeroKits.rerolled_gain("1d10 Slash"), 0.8) and is_equal_approx(HeroKits.rerolled_gain("2d6 Slash"), 4.0 / 3.0), "Great Weapon Fighting, on average")
@@ -11651,7 +11767,7 @@ func _test_heritage_sheet() -> void:
 	five.forms.assign(["avian", "equine"])
 	five.tidy()
 	check(five.forms == ["avian", "equine"] and Heritage.forms_allowed(5) == 2, "two from level 5")
-	check(five.inventory_slots() == five.score("STR") * 2, "and the Equine form's pack is twice the size")
+	check(five.inventory_slots() - CharacterSheet.CARRY * five.skill_tier("STR (Athletics)") == five.score("STR") * 2, "and the Equine form's pack is twice the size")
 	var dragon := _of("Dragonborn")
 	check(dragon.breath == "Heat" and HeroKits.fighter_data(dragon).breath == "Heat", "a Dragonborn breathes Heat until they choose")
 	check(HeroKits.fighter_data(_of("Kappa")).breath == "Cold" and _of("Kappa").breath.is_empty(), "a Kappa's River Breath is Cold, no choice")
@@ -11870,7 +11986,7 @@ func _test_heritage_duel() -> void:
 func _test_heritage_more_sheet() -> void:
 	section("heritage traits, batch 2: the sheet")
 	var pixie := _of("Pixie")
-	check(pixie.inventory_slots() == maxi(floori(pixie.score("STR") / 2.0), 1), "Pixie Wings: half the pack")
+	check(pixie.inventory_slots() - CharacterSheet.CARRY * pixie.skill_tier("STR (Athletics)") == maxi(floori(pixie.score("STR") / 2.0), 1), "Pixie Wings: half the pack")
 	var lithos := _of("Lithos")
 	check(lithos.defense([]).dice == [lithos.value("CON") * 2], "Stone Body: the CON die unarmoured")
 	check(_of("Scarab").defense([]).flat == _of("Tiriande Human").defense([]).flat + 1, "Shell Wings: +1 Armor Rating unarmoured")

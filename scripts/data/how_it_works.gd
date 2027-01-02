@@ -136,7 +136,7 @@ static func _light() -> String:
 		["Being seen", "Foes spot you by the light on you. Stay low, keep off the wall torches, or snuff them."],
 		["Being heard", "Sprinting is loud, walking less so, crouching nearly silent. Fighting carries. Walls muffle it."],
 		["Traps", "Sprint and you'll miss most of them. Once one is spotted, hold interact to disarm it."],
-		["Searching", "Crouch and keep still, out of a fight, to search. Not every wall is only a wall."],
+		["Searching", "Crouch and keep still, out of a fight, to search. Not every wall is only a wall. Someone Trained in Dungeoneering can also Read the Room, once a room."],
 		["Tricks", "With the Trick move anyone can snuff a torch from %d m away. Trained in Manipulation, you can also light one, work a spotted trap loose, or make a clatter that draws foes to the wrong place." % roundi(Tricks.REACH)],
 	])
 

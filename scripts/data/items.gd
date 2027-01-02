@@ -6,6 +6,7 @@ class_name Items
 ##   {kind: "lantern"}                          hangs under the pack and holds the oil
 ##   {kind: "scroll", name, ritual}             a ritual anyone can read once (Rituals.scroll)
 ##   {kind: "ritual_book", name, ritual}        a Ritualist's book (Rituals.book)
+##   {kind: "flashback", name}                  room left for a Flashback
 ##   {kind: "material" | "potion" | "kit" | "batch", ...}  Affinity Materials, potions, the Alchemy Kit and
 ##     Herbalist's Tools, and Batches of cultivated herbs (Alchemy)
 ## A shape is the squares it covers, from its top-left corner, before turning.
@@ -134,7 +135,7 @@ static func shape(item: Dictionary) -> Array[Vector2i]:
 			out.assign(info(item.name).shape)
 			if Materials.material_of(item) == "Bloom-Forged" and out == SLAB and info(item.name).armour == "body":
 				out.assign(BLOCK)  # Bloom-Forged: its weight is strange
-		"torch", "ritual_book":
+		"torch", "ritual_book", "flashback":
 			out.assign(PAIR)
 		_:
 			out.assign(SQUARE)
@@ -217,6 +218,8 @@ static func describe(item: Dictionary) -> String:
 			return "Alchemical salts: pour them into the Alchemist's Lab's cauldron for %d base. Nobody buys them" % int(item.get("base", 0))
 		"codex":
 			return "An Enchanter's Codex: %d runes, %d enchantments known" % [int(item.get("runes", 0)), Array(item.get("known", [])).size()]
+		"flashback":
+			return "Room left on purpose. Out of a fight, Flashback in the pause menu fills it with something you packed all along"
 		"rune_scroll":
 			return "A Rune Scroll: put it on an Enchanter's Codex to read it in. Nobody buys it"
 	return ""
@@ -254,6 +257,8 @@ static func color(item: Dictionary) -> Color:
 			return Color("d8d0b8")
 		"codex", "rune_scroll":
 			return Color("8a7ab0")
+		"flashback":
+			return Color("4a4f58")
 	return Color.GRAY
 
 

@@ -714,7 +714,7 @@ static func attribute_numbers(on: CharacterSheet, attribute: String) -> String:
 	var parts: Array[String] = ["modifier %s" % Rulebook.mod_text(on.score(attribute))]
 	match attribute:
 		"STR":
-			parts.append("pack room %d (%d wide)" % [on.inventory_slots(), Backpack.cols_for(on.score("STR"))])
+			parts.append("pack room %d (%d wide)" % [on.inventory_slots(), Backpack.cols_for(on.inventory_slots())])
 		"DEX":
 			parts.append("Phase %d" % on.phase())
 			parts.append("armour %d%% in your kit (DEX counts in light and medium)" % roundi(HeroKits.fighter_data(on).armor * 100.0))

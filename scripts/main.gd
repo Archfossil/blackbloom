@@ -1098,12 +1098,74 @@ func pause() -> void:
 		["Graphics: %s" % Graphics.label(), _choose_graphics.bind(pause), "How the world is lit and graded.\n\n" + Graphics.TEXT[Graphics.current()]],
 		["Sound", _choose_sound.bind(pause, 0), SOUND_TEXT],
 		["Players: %d" % Controls.local_seats().size(), _change_players],
+	] + _flashback_entries() + [
 		["The Party", _party_sheet.bind(_reopen.bind(pause)), "Everyone's sheet: attributes, skills, moves, and what your Followers can do."],
 		["How it works", how_it_works.bind(_reopen.bind(pause)), "The rules in plain words, a topic at a time: fighting, checks and dice, Tension, resting, the road and the towns."],
 		["Marching order: %s first" % Run.party[Run.march()[0]].data.name, _marching.bind(pause), MARCHING_TEXT],
 		[_luck_omen_label(), _choose_omen.bind(0), OMEN_TEXT],
 		["Leave the game" if Net.is_guest() else "Abandon the run", _abandon],
 	], resume, 0.88))
+
+
+## Heroes with room left for a Flashback. A guest's packs are the host's to change.
+func _flashback_entries() -> Array:
+	var out: Array = []
+	if Net.is_guest():
+		return out
+	for i in Run.party.size():
+		var member: Dictionary = Run.party[i]
+		if member.alive and not member.get("lost", false) and member.data.has("sheet") and member.case != null and Flashback.kept(member.case) > 0:
+			out.append(["Flashback: %s (%d)" % [member.data.name, Flashback.kept(member.case)], _flashback.bind(i, _reopen.bind(pause)),
+				"\"I packed one of those.\" %s left room for it in town. Out of a fight, fill it with a Simple piece of their own gear, a treat or spare light, at full price." % member.data.name])
+	return out
+
+
+func _flashback(i: int, back: Callable, note := "") -> void:
+	var sheet := _sheet_of(i)
+	var lines: Array[String] = []
+	if note:
+		lines.append(note)
+	var entries: Array = []
+	if Tension.fighting:
+		lines.append("Not in the middle of a fight.")
+	else:
+		lines.append("What did %s pack for just this? You have %d coin." % [sheet.name, Run.coins])
+		for goods in Flashback.goods(sheet):
+			entries.append(["%s (%d coin)" % [goods.name, goods.price], _flash_back_to.bind(i, goods, back), Items.describe(goods.item)])
+	entries.append(["Back", back])
+	_paused_with(MenuScreen.create("Flashback: %s" % sheet.name, lines, entries, back, 0.88))
+
+
+func _flash_back_to(i: int, goods: Dictionary, back: Callable) -> void:
+	if Run.coins < int(goods.price):
+		_flashback.call_deferred(i, back, "You can't have paid for that.")
+		return
+	var problem := Flashback.pack_it(Run.party[i].case, goods.item)
+	if not problem.is_empty():
+		_flashback.call_deferred(i, back, problem)
+		return
+	Run.coins -= int(goods.price)
+	Sfx.play("coin")
+	if goods.item.kind in ["torch", "oil"]:
+		Run.light_up()
+	if _level and i < _level.heroes.size():
+		_level.dress(i)
+	Events.say("%s had it all along: %s." % [Run.party[i].data.name, goods.name], Color("d8b65a"))
+	back.call_deferred()
+
+
+## In town: leave room for a Flashback, or have it back.
+func _keep_room(i: int, leave: bool) -> void:
+	var pack: Backpack = Run.party[i].case
+	if leave:
+		_outfitter.call_deferred("%s leaves room in their pack for something they'll think of." % Run.party[i].data.name if pack.stow(Flashback.room())
+			else "There's no room in %s's pack to leave any." % Run.party[i].data.name)
+		return
+	for item: Dictionary in pack.items():
+		if item.kind == "flashback":
+			pack.remove(item)
+			break
+	_outfitter.call_deferred("%s takes the room back." % Run.party[i].data.name)
 
 
 const OMEN_TEXT := "When a check fails, you choose: spend Luck if it could save it, then call on Omen dice. Omen is a d6 each, up to 3, rolled only while they could still save it. Every die rolled goes to the dungeon, to spend against you. A 1 on any of them is a Reckoning: the check fails, the dungeon takes 3 more, and its next spend isn't held to 3. Turn the questions off here if you'd rather not be asked."
@@ -6271,6 +6333,13 @@ func _outfitter(note := "") -> void:
 		if Run.party[i].alive:
 			var sheet := CharacterSheet.from_dict(Run.party[i].data.sheet)
 			entries.append(["Arms and armour for %s (%s)" % [sheet.name, sheet.job], _arms.bind(i, "")])
+			var most := Flashback.allowed(sheet)
+			var left := Flashback.kept(Run.party[i].case)
+			if left < most:
+				entries.append(["%s leaves room for a Flashback (%d of %d)" % [sheet.name, left, most], _keep_room.bind(i, true),
+					"Trained in Knowledge, %s thinks ahead. Two squares of the pack are left empty. Out of a fight, fill them from the pause menu with a Simple piece of their own gear, a treat or spare light, at full price: it was there all along." % sheet.name])
+			if left > 0:
+				entries.append(["%s takes back the room for a Flashback" % sheet.name, _keep_room.bind(i, false)])
 	if Run.contract == "workings":  # the Silver City: silver is cheap here
 		for i in Run.party.size():
 			if Run.party[i].alive and not bool(Run.party[i].data.sheet.get("silvered", false)):

@@ -418,6 +418,8 @@ static func gear_moves(sheet: CharacterSheet, main: Variant = null) -> Array[Str
 	out.append_array(Heritage.moves(sheet))  # breath, claws, horn, a mutation's
 	if sheet.skill_tier(Spells.REFRESH) > 0:
 		out.append("steady_ally")  # Trained in Refresh, with or without mana of their own
+	if sheet.skill_tier(RoomReading.SKILL) > 0:
+		out.append("read_room")  # Trained in Dungeoneering
 	out.append("trick")  # everyone's (Prestidigitation); on the bar by itself only for the Trained (lay_out)
 	out.append("grapple")  # everyone's; on the bar by itself only for a grappler (lay_out)
 	out.append("drink")  # everyone's; on the bar by itself while there's a potion in the pack (buttons)
@@ -729,6 +731,7 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	out.arsenal_pbv = Rulebook.TRAINED * sheet.gear_tier("arsenal")
 	out.inspiration = Talents.inspiration(sheet)  # Inspiring Leader
 	out.str_value = sheet.value("STR")  # Hand-to-Hand
+	out.agility = sheet.skill_tier("DEX (Agility)")  # Talents.nimble: traps hurt less, and for less time
 	out.athletics = sheet.skill_tier("STR (Athletics)")  # Grapple: Trained drags what it holds
 	out.riding = sheet.skill_tier("WIS (Ancient Customs)")  # Mounts: untrained riders fight worse
 	out.dex_value = sheet.value("DEX")  # Mounts: staying in the saddle

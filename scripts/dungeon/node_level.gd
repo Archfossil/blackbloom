@@ -78,6 +78,7 @@ var _environment := Environment.new()
 var waters: Array[Area3D] = []
 ## Hidden doors, found or not.
 var secrets: Array[SecretDoor] = []
+var chalk: Array[ChalkMark] = []          ## RoomReading: arrows, hidden until the room is read
 var crawlways: Array[CrawlTunnel.Way] = []
 var crawl_zones: Array[Area3D] = []
 var shortcuts: Array[ShortcutBar] = []
@@ -158,6 +159,7 @@ func _ready() -> void:
 	_seal_doors()
 	_dig_crawlways()
 	_place_secrets()
+	RoomReading.lay_marks(self)
 	_overgrow()
 	_before_bake()
 	for placed in tiles:
@@ -1919,7 +1921,26 @@ func search(hero: Fighter) -> int:
 			door.reveal(hero)
 			found += 1
 	Events.say("%s searches: %s." % [hero.display_name, "nothing hidden here" if found == 0 else "%d found" % found], Color("c8c0a8"))
+	_read_with(hero)
 	return found
+
+
+## A companion Trained in Dungeoneering, in the room with whoever's searching, reads it for them.
+func _read_with(hero: Fighter) -> void:
+	var room := RoomReading.room_at(self, hero.global_position)
+	if room < 0 or outdoors() or RoomReading.is_read(self, room) or RoomReading.trained(hero):
+		return
+	for friend in heroes:
+		if friend != hero and friend.is_up() and friend.brain is AllyBrain and friend.brain.active \
+				and RoomReading.room_at(self, friend.global_position) == room and RoomReading.trained(friend):
+			RoomReading.read(friend)
+			return
+
+
+func armed_traps() -> Array[Trap]:
+	var out: Array[Trap] = []
+	out.assign(_traps.filter(func(t: Trap) -> bool: return is_instance_valid(t) and t.armed))
+	return out
 
 
 func _seal_doors() -> void:

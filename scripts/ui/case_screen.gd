@@ -8,7 +8,7 @@ extends Control
 
 signal closed
 
-const CELL := 60.0
+const CELL := 60.0         ## a square, smaller for a pack too wide for the page
 const REACH := 4.0          ## to reach into a friend's pack
 const PILE_REACH := 2.5     ## piles this close are laid out on the ground
 const GROUND_COLS := 6
@@ -44,6 +44,7 @@ var held_turns := 0
 var _from := {}
 var _cursor := "c:0:0"
 var _spots := {}
+var _cell := CELL
 var _note := ""
 var _repeat := 0.0
 var _opened_frame := 0
@@ -138,12 +139,13 @@ func _open_to() -> Array[int]:
 func _layout() -> void:
 	_spots.clear()
 	var case := _case()
+	_cell = minf(CELL, (GROUND_AT.x - BAG.x - 200.0) / case.cols)  # the torch tubes go between
 	for y in case.rows:
 		for x in case.cols:
-			_spots["c:%d:%d" % [x, y]] = Rect2(BAG + Vector2(x, y) * CELL, Vector2.ONE * CELL)
+			_spots["c:%d:%d" % [x, y]] = Rect2(BAG + Vector2(x, y) * _cell, Vector2.ONE * _cell)
 	for y in GROUND_ROWS:
 		for x in GROUND_COLS:
-			_spots["g:%d:%d" % [x, y]] = Rect2(GROUND_AT + Vector2(x, y) * CELL, Vector2.ONE * CELL)
+			_spots["g:%d:%d" % [x, y]] = Rect2(GROUND_AT + Vector2(x, y) * _cell, Vector2.ONE * _cell)
 	for slot: String in Items.SLOTS:
 		_spots["s:" + slot] = Rect2(FIGURE + SLOT_AT[slot] - Vector2.ONE * SLOT_SIZE / 2.0, Vector2.ONE * SLOT_SIZE)
 	for i in Backpack.TORCH_ROOM:
@@ -155,11 +157,11 @@ func _layout() -> void:
 
 
 func _tubes_at() -> Vector2:
-	return BAG + Vector2(_case().cols * CELL + 50, 10)
+	return BAG + Vector2(_case().cols * _cell + 50, 10)
 
 
 func _lantern_at() -> Vector2:
-	return BAG + Vector2(_case().cols * CELL * 0.5, Backpack.ROWS * CELL + 150)
+	return BAG + Vector2(_case().cols * _cell * 0.5, Backpack.ROWS * _cell + 150)
 
 
 func _pouch_at() -> Vector2:
@@ -622,8 +624,8 @@ func _draw_figure() -> void:
 
 func _draw_bag() -> void:
 	var case := _case()
-	var w := case.cols * CELL
-	var h := case.rows * CELL
+	var w := case.cols * _cell
+	var h := case.rows * _cell
 	var body := Rect2(BAG - Vector2(34, 40), Vector2(w + 68, h + 74))
 	_chalk_round_rect(body, 26.0)
 	# the flap, straps and handle
@@ -639,9 +641,9 @@ func _draw_bag() -> void:
 	draw_arc(Vector2(body.get_center().x, body.position.y - 52), 28.0, PI, TAU, 16, CHALK, 3.0)
 	for y in case.rows:
 		for x in case.cols:
-			draw_rect(Rect2(BAG + Vector2(x, y) * CELL, Vector2.ONE * CELL).grow(-2), Color(1, 1, 1, 0.04))
+			draw_rect(Rect2(BAG + Vector2(x, y) * _cell, Vector2.ONE * _cell).grow(-2), Color(1, 1, 1, 0.04))
 	for p in case.placed:
-		_draw_item(p.item, BAG + Vector2(p.at) * CELL, p.turns)
+		_draw_item(p.item, BAG + Vector2(p.at) * _cell, p.turns)
 	# torch tubes, with a dashed line back to the pack
 	var tubes := _tubes_at()
 	draw_dashed_line(Vector2(body.end.x, tubes.y + 70), tubes + Vector2(-6, 70), FAINT, 2.0, 8.0)
@@ -679,16 +681,16 @@ func _draw_bag() -> void:
 
 
 func _draw_ground() -> void:
-	Ui.text(self, GROUND_AT + Vector2(GROUND_COLS * CELL / 2.0, -46), "On the ground", 22, CHALK, Ui.CENTER)
-	Ui.text(self, GROUND_AT + Vector2(GROUND_COLS * CELL / 2.0, -20), "left lying here when you close the pack", 14, FAINT, Ui.CENTER)
+	Ui.text(self, GROUND_AT + Vector2(GROUND_COLS * _cell / 2.0, -46), "On the ground", 22, CHALK, Ui.CENTER)
+	Ui.text(self, GROUND_AT + Vector2(GROUND_COLS * _cell / 2.0, -20), "left lying here when you close the pack", 14, FAINT, Ui.CENTER)
 	for y in GROUND_ROWS:
 		for x in GROUND_COLS:
-			var r := Rect2(GROUND_AT + Vector2(x, y) * CELL, Vector2.ONE * CELL)
-			draw_dashed_line(r.position, r.position + Vector2(CELL, 0), Color(FAINT, 0.4), 1.0, 5.0)
-			draw_dashed_line(r.position, r.position + Vector2(0, CELL), Color(FAINT, 0.4), 1.0, 5.0)
-	draw_rect(Rect2(GROUND_AT, Vector2(GROUND_COLS, GROUND_ROWS) * CELL), FAINT, false, 2.0)
+			var r := Rect2(GROUND_AT + Vector2(x, y) * _cell, Vector2.ONE * _cell)
+			draw_dashed_line(r.position, r.position + Vector2(_cell, 0), Color(FAINT, 0.4), 1.0, 5.0)
+			draw_dashed_line(r.position, r.position + Vector2(0, _cell), Color(FAINT, 0.4), 1.0, 5.0)
+	draw_rect(Rect2(GROUND_AT, Vector2(GROUND_COLS, GROUND_ROWS) * _cell), FAINT, false, 2.0)
 	for p in ground.placed:
-		_draw_item(p.item, GROUND_AT + Vector2(p.at) * CELL, p.turns)
+		_draw_item(p.item, GROUND_AT + Vector2(p.at) * _cell, p.turns)
 
 
 func _draw_cursor() -> void:
@@ -730,7 +732,7 @@ func _draw_info() -> void:
 func _draw_card() -> void:
 	var compact := size.x < 1100.0
 	var spot: Rect2 = _spots.get(_cursor, Rect2())
-	var left := spot.position.x >= GROUND_AT.x - CELL
+	var left := spot.position.x >= GROUND_AT.x - _cell
 	var h := card.height(compact)
 	var at := Vector2(40.0 if left else DESIGN.x - ItemCard.WIDTH - 40.0, clampf(150.0, 70.0, maxf(70.0, 1000.0 - h)))
 	card.draw_on(self, at, compact)
@@ -754,7 +756,7 @@ func _draw_item(item: Dictionary, at: Vector2, turns: int, alpha := 1.0, edge :=
 	var fill := Color(Items.color(item), alpha)
 	var inset := 4.0
 	for c in cells:
-		var r := Rect2(at + Vector2(c) * CELL, Vector2.ONE * CELL).grow(-inset)
+		var r := Rect2(at + Vector2(c) * _cell, Vector2.ONE * _cell).grow(-inset)
 		draw_rect(r, fill)
 		if Vector2i(c.x + 1, c.y) in cells:
 			draw_rect(Rect2(r.end.x, r.position.y, inset * 2.0, r.size.y), fill)
@@ -765,14 +767,14 @@ func _draw_item(item: Dictionary, at: Vector2, turns: int, alpha := 1.0, edge :=
 		draw_rect(Rect2(r.position, Vector2(r.size.x, 5)), Color(1, 1, 1, 0.12 * alpha))
 		if edge.a > 0.0:
 			draw_rect(r, edge, false, 2.0)
-	var first := at + Vector2(cells[0]) * CELL
+	var first := at + Vector2(cells[0]) * _cell
 	var run := 1
 	while Vector2i(cells[0].x + run, cells[0].y) in cells:
 		run += 1
-	Ui.text(self, first + Vector2(8, 21), _fit(_short(item), run * CELL - 14.0, 14), 14, Color(CHALK, alpha))
+	Ui.text(self, first + Vector2(8, 21), _fit(_short(item), run * _cell - 14.0, 14), 14, Color(CHALK, alpha))
 	if item.kind == "treasure":
 		for i in Treasure.QUALITIES.find(item.quality) + 1:
-			draw_circle(first + Vector2(CELL - 14 - i * 8, CELL - 13), 3.0, Color(1, 0.95, 0.7, alpha))
+			draw_circle(first + Vector2(_cell - 14 - i * 8, _cell - 13), 3.0, Color(1, 0.95, 0.7, alpha))
 
 
 ## An item shrunk into a box: on the figure, or in hand off the grid.

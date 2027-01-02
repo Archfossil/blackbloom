@@ -474,7 +474,14 @@ static func on_kill(source: Fighter, _foe: Fighter) -> void:
 
 ## Dungeon Dweller: a trap's damage, as this hero takes it.
 static func trap_hurt(f: Fighter, amount: float) -> float:
-	return amount * (DWELLER_HURT if has(f, "dungeon_dweller") else 1.0)
+	return amount * (DWELLER_HURT if has(f, "dungeon_dweller") else 1.0) * nimble(f)
+
+
+## DEX (Agility): what's left of a trap's harm, and of how long it holds, slows or poisons you.
+const NIMBLE: Array[float] = [1.0, 0.75, 0.6, 0.5]
+
+static func nimble(f: Fighter) -> float:
+	return NIMBLE[mini(int(f.data.get("agility", 0)), 3)]
 
 
 ## Inspiring Leader: at camp, the party's temporary HP.

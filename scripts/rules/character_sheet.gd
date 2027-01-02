@@ -676,6 +676,7 @@ func can_advance(skill: String) -> bool:
 # --- Levels ---
 
 const MAX_LEVEL := 5
+const CARRY := 2                   ## inventory slots a tier of STR (Athletics) adds
 const TRAINING_PER_LEVEL := 20     ## coin, times the new level
 
 ## The Experience it takes to reach a level, all told: each level costs Milestones (100 EXP) equal to the one before.
@@ -916,10 +917,13 @@ func phase() -> int:
 	return Rulebook.phase(score("DEX"))
 
 
+## How much they can carry: STR, and more for each tier of Athletics. What's worn takes no room.
 func inventory_slots() -> int:
 	var slots := score("STR") + (Talents.DRILL_STR if has_talent("drill_routine") else 0)  # Drill Routine
 	slots *= 2 if "equine" in forms else 1  # the Shifter's Equine form
-	return maxi(floori(slots / 2.0), 1) if heritage == "Pixie" else slots  # Pixie Wings
+	if heritage == "Pixie":
+		slots = maxi(floori(slots / 2.0), 1)  # Pixie Wings
+	return slots + CARRY * skill_tier("STR (Athletics)")
 
 
 func follower_capacity() -> int:

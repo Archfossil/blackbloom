@@ -48,6 +48,8 @@ static func fire(f: Fighter, id: String) -> void:
 			_or_refund(f, id, Spells.refocus(f))
 		"trick":
 			_or_refund(f, id, Tricks.trick(f))
+		"read_room":
+			_or_refund(f, id, RoomReading.read(f))
 		"steady_ally":
 			_or_refund(f, id, Spells.steady_ally(f))
 		"sacred_weapon":
