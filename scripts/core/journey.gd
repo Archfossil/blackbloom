@@ -904,6 +904,7 @@ func odds(who: int, skill: String, dc: int, adv := false, dis := false, flat := 
 
 
 const TIER_WORD: Array[String] = ["", "Trained", "Adept", "Expert", "Master"]
+const TIER_DIE: Array[int] = [4, 6, 8, 10]  ## the skill's die, from Trained up
 
 
 ## Where a hero's dice on a skill come from, a line each, as bonus_dice finds them: their attribute's
@@ -925,7 +926,7 @@ static func dice_sources(data: Dictionary, skill: String) -> Array[String]:
 	var tier := sheet.skill_tier(skill)
 	var skill_name := skill.get_slice("(", 1).trim_suffix(")") if skill.contains("(") else skill
 	if tier > 0:
-		out.append("+d%d  %s, %s" % [[4, 6, 8, 10][mini(tier, 4) - 1], skill_name, TIER_WORD[mini(tier, 4)]])
+		out.append("+d%d  %s, %s" % [TIER_DIE[mini(tier, 4) - 1], skill_name, TIER_WORD[mini(tier, 4)]])
 	else:
 		out.append("no die from %s: untrained" % skill_name)
 	if skill in sheet.all_specialties():
@@ -1338,7 +1339,7 @@ static func bonus_dice(data: Dictionary, skill: String) -> Array[int]:
 		out.append(signi(value) * absi(value) * 2)
 	var tier := sheet.skill_tier(skill)
 	if tier > 0:
-		out.append([4, 6, 8, 10][mini(tier, 4) - 1])  # Trained d4, Adept d6, Expert d8
+		out.append(TIER_DIE[mini(tier, 4) - 1])  # Trained d4, Adept d6, Expert d8
 	if skill in sheet.all_specialties():
 		out.append(4)  # the Rogue's Specialist, and the Scout's Survivalist
 	if sheet.subclass == "Champion" and tier == 0 and skill.get_slice(" ", 0) in ["STR", "DEX", "CON"]:

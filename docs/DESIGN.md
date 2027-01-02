@@ -531,7 +531,7 @@ The second contract. Reeve Odile Marsh of Thornwick pays 100 to have the valley'
 
 ## The title and saves: `scripts/core/saves.gd`, the title section of `scripts/main.gd`
 
-The title is **New Party**, **Load Game**, **Settings** (Controls, Graphics, Sound), How to play and Quit. New Party and Load Game each ask **Offline** (who plays at this screen, `PlayersScreen`) or **Online** (host, into a lobby guests join until the party sets out, or join).
+The title is **New Party**, **Load Game**, **Settings** (Controls, Graphics, Sound), How to play, How it works and Quit. New Party and Load Game each ask **Offline** (who plays at this screen, `PlayersScreen`) or **Online** (host, into a lobby guests join until the party sets out, or join).
 
 - **Slots.** Each party is a save slot: a folder under `user://saves` (`Saves.root`) holding its heroes (`Roster`), household (`Household`), learned words (the lexicon), `slot.json` (its name and what the Load Game list says) and, mid-trip, `run.json`. `Saves.slot` is the one being played; with none chosen (tests, screenshots), files go to `_loose`, which is never listed. The one save from before slots moves into a first slot of its own (`Saves.migrate`). Tests and playthroughs set `Saves.root` to a folder of their own and wipe it after.
 - **The trip.** `Saves.save_run(where)` writes every script variable of `Run` (but the lexicon and the Luck and Omen settings) and `Tension`, as plain data: the game's own objects (`Backpack`, `Journey`, `DungeonMap`, `Crew` and the rest) become `{"$class", "$props"}`, dice their seed and state, and it goes through `JSON.from_native`, so ints, vectors and colours come back as they were. `load_run` puts it back, keeping typed arrays typed; only classes under `res://scripts/` are rebuilt. A test checks every part of the run comes back the same.
@@ -540,7 +540,7 @@ The title is **New Party**, **Load Game**, **Settings** (Controls, Graphics, Sou
 
 ## Sharing a screen: `scripts/core/seat.gd`, `scripts/ui/split_screen.gd`
 
-Up to four play on one PC, joined under New Party or Load Game > **Offline** (or in the host's lobby, or the pause menu's **Players**; `PlayersScreen`): A or Enter takes a seat, B or Esc gives it up, and the first seat is the host.
+Up to four play on one PC, joined under New Party or Load Game > **Offline** (or in the host's lobby, or the pause menu's **Players**; `PlayersScreen`): A or Enter takes a seat, B or Esc gives up your own (or goes back, if nobody else is seated), and the first seat is the host, whose X or Backspace takes out the last to join. The mouse has a Remove for each player and a Back. `done` takes the new seats, `cancelled` leaves them as they were. The party table's **Players at this screen** opens it too, and `_reseat_places` keeps everyone's hero by their device.
 
 - **Seats.** A `Seat` is one player's device: the keyboard and mouse, or one controller. It reads that device directly, once a physics frame, so two players' A buttons never mix. Alone there's one seat on `Seat.ANY`, which reads the input map: any device works, as before.
 - **The host decides.** Sharing a screen, the input map's controller events answer only to the host's controller (`Controls.hand_menus_to`), so menus, cards and pausing are theirs. The keyboard always works there too. While a guest chooses their own hero, the menus are handed to them for that choice.
@@ -847,6 +847,7 @@ Not yet: a playtest on two real machines.
 - A menu entry is `[label, Callable, detail]`. The detail shows in a panel beside the list while that entry is highlighted, so a choice explains itself before you make it. An entry with an empty `Callable()` is a heading.
 - Anything you assign picks from a list, never cycles in place. Wagon posts, camp work, treasure buyers, Ranger camp choices and Forge blessings each open a "Who…?" or "What…?" picker. Each name in it shows class, level and what the choice is worth.
 - Character creation is a set of pages turned with the shoulder buttons, Q/E or Tab: People, Origin, Class, Attributes, Skills, Calling, Beliefs, Name. Each choice is a row. Step it left or right, or press to open the full list. The middle panel explains whatever is highlighted, and the right panel holds the sheet as it stands plus what's still to do.
+- **How it works** (`scripts/data/how_it_works.gd`, `HowItWorks`; `Main._how_menu`): `TOPICS` names the topics, `text(id)` writes one and `order(level)` puts the topic for where you are first. Any number a balance change could move is read from its constant, never typed in. When a system changes, update its topic; a test checks that each one fits the panel.
 - Online guests watching a host's menu get the headings and details too.
 
 ## Graphics: `scripts/core/graphics.gd`

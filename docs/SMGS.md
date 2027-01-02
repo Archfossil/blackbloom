@@ -898,6 +898,14 @@ The Journey becomes a big part of play instead of a short stop between town and 
 - **Retreat on the road** goes back to the wagon, inside its ring, and never leaves the area.
 - **Still to come:** Break Rank and the survival afterwards, built on Lost (phase c).
 
+## Rulings (2027-01-01, How it works)
+
+- **A page of the rules in plain words,** in the pause menu under The Party and on the title. Ten topics: Fighting, Getting hurt, Checks and dice, Luck and Omen, Tension, Light and stealth, Resting, The Journey, Towns, The party. Highlight one and its text shows beside the list, like the party sheet.
+- The topic for where you are is listed first: Towns in a town or at the Estate, The Journey on the road, Fighting anywhere else.
+- **No spoilers.** The Nemeses aren't named, and hidden cards and doors are only hinted at.
+- How to play stays on the title as the one-page introduction.
+- Later: links from a check's panel to its topic, and the bestiary.
+
 ## Rulings (2027-01-01, gear against what's worn)
 
 - **The backpack's card compares.** When the item under the cursor, or in hand, would go where something is already worn, a second card, "Worn now", comes up beside it (no picture), and the item's numbers are marked against the worn piece's: green +2 or red -1 on Armour, Defense, Guard and Range, "was Light" for a weight or damage type that changes, and a weapon's damage table gets each way's change, light and heavy, from the middle of each range. Price and Quality aren't compared.
@@ -912,7 +920,7 @@ The Journey becomes a big part of play instead of a short stop between town and 
 - **A check with one DC** (a card's choice, the waystone, finding the way, the axle, haggling, asking around) shows each hero's chance on their button: "65%", or "65% with advantage". The dice and the DC are in the breakdown beside it. It counts advantage and disadvantage the check will have, and not Luck, Omen or second chances (Seize the Day, a god's favour), which only help.
 - **A check with graded results** (the night's camp work, reading a Lost way, every Lifestyle) shows where most rolls land, the middle 80%: "most rolls 9 to 20".
 - Chances read in whole percents, never 0% or 100% unless it truly can't fail or can't pass ("certain", "no chance").
-- **Where the dice come from.** Highlighting a check's button shows a breakdown beside the menu: the d20, the attribute's die with its score ("+d8  Strength 18"), the skill's die with its tier ("+d4  Athletics, Trained", or "untrained"), and any gift that adds one (Specialist, Survivalist, Remarkable Athlete, a Rogue's town Exploit). Then advantage or disadvantage and what gives it (the tinkers, the lamps, an Oath, a Sagax's Counsel, the dark, a born negotiator), then the chance, or for graded work where most rolls land and the average.
+- **Where the dice come from.** Highlighting a check's button shows a breakdown beside the menu: the d20, the attribute's die with its score ("+d8  Strength 16"), the skill's die with its tier ("+d4  Athletics, Trained", or "untrained"), and any gift that adds one (Specialist, Survivalist, Remarkable Athlete, a Rogue's town Exploit). Then advantage or disadvantage and what gives it (the tinkers, the lamps, an Oath, a Sagax's Counsel, the dark, a born negotiator), then the chance, or for graded work where most rolls land and the average.
 - Looking at the odds never spends anything: a Sagax's Counsel is only spent on the roll.
 
 ## Rulings (2027-01-01, the road chart anywhere)

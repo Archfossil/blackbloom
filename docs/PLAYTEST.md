@@ -5,7 +5,7 @@ Thank you for playing. This is an early build: the art is plain shapes and the s
 ## Running it
 
 - **The build:** `BlackBloom.exe`. If it crashes or something breaks, run `BlackBloom.console.exe` instead and keep the text in its window.
-- **Controls:** a controller is best (Xbox layout). Keyboard and mouse work too. Title screen > Controls lists everything; **How to play** gives the game in a page.
+- **Controls:** a controller is best (Xbox layout). Keyboard and mouse work too. Title screen > Controls lists everything; **How to play** gives the game in a page. **How it works**, there and in the pause menu, explains the rules a topic at a time.
 - **Online:** see PLAYING_ONLINE.md.
 - **Saves:** each party has a save of its own. **New Party** starts one; **Load Game** picks a trip up where you last rested (every rest and every Term's end is saved) and has **Delete Saves**.
 

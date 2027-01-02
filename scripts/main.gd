@@ -142,6 +142,7 @@ func show_title() -> void:
 		["How to play", func() -> void:
 			_clear()
 			_ui.add_child(MenuScreen.create("How to play", HOW_TO_PLAY, [["Back", show_title]], show_title))],
+		["How it works", show_how_it_works, "The rules in plain words, a topic at a time."],
 		["Quit", get_tree().quit],
 	]))
 
@@ -163,6 +164,7 @@ var _in_lobby := false         ## the host's page while guests join
 var _fresh_slot := ""          ## a New Party's slot, until the party sets out: gone again if it backs out empty
 ## The party table: one place a hero, {kind: "player", "guest" or "ai", sheet: CharacterSheet or null, ready: a ready-made companion}.
 var _places: Array[Dictionary] = []
+var _seated: Array[int] = []      ## the devices seated when the party table opened the players screen; empty for one player
 ## Companions chosen on the party table, after the players' own heroes. begin_with() takes them.
 var _ai_picks: Array[CharacterSheet] = []
 
@@ -193,6 +195,7 @@ func _offline() -> void:
 	_clear()
 	var screen := PlayersScreen.new()
 	screen.done.connect(_after_players)
+	screen.cancelled.connect(_ask_way.bind(_loading))
 	_ui.add_child(screen)
 
 
@@ -247,6 +250,7 @@ func _lobby() -> void:
 			_clear()
 			var screen := PlayersScreen.new()
 			screen.done.connect(_lobby)
+			screen.cancelled.connect(_lobby)
 			_ui.add_child(screen)],
 		["Continue", func() -> void:
 			_in_lobby = false
@@ -380,6 +384,7 @@ func _party_table(note := "") -> void:
 					"A companion, played by the AI. Pick one of ours, one of your own heroes, or make one."])
 	if _places.any(func(p: Dictionary) -> bool: return p.kind == "ai" and p.sheet == null):
 		entries.append(["Fill with our companions", _fill_places, "Every empty place gets one of our companions, the callings the party lacks first, at the party's level."])
+	entries.append(["Players at this screen: %d" % Controls.local_seats().size(), _table_players, "Add a player, or take one out. Everyone still playing keeps the hero they've chosen."])
 	entries.append(["Set out", _party_sets_out, "Choose where the party starts."])
 	entries.append(["Back", func() -> void:
 		_drop_fresh_slot()
@@ -387,6 +392,39 @@ func _party_table(note := "") -> void:
 	_ui.add_child(MenuScreen.create("Load Game: the party" if _loading else "New Party", lines, entries, func() -> void:
 		_drop_fresh_slot()
 		_ask_way(_loading)))
+
+
+## Who plays at this screen, changed from the party table.
+func _table_players() -> void:
+	_clear()
+	var screen := PlayersScreen.new()
+	screen.done.connect(func() -> void: _reseat_places(screen.devices))
+	screen.cancelled.connect(_party_table)
+	_ui.add_child(screen)
+	_seated = screen.devices.duplicate()
+
+
+## The table again for the players there are now. Each keeps their hero, by their device, and the companions stay.
+func _reseat_places(now: Array[int]) -> void:
+	var mine := _places.filter(func(p: Dictionary) -> bool: return p.kind == "player")
+	var guests := _places.filter(func(p: Dictionary) -> bool: return p.kind == "guest")
+	var ais := _places.filter(func(p: Dictionary) -> bool: return p.kind == "ai" and p.sheet != null)
+	_new_places()
+	for i in _places.size():
+		match String(_places[i].kind):
+			"player":
+				var was := _seated.find(now[i]) if i < now.size() else -1
+				if _seated.is_empty() and i == 0:
+					was = 0  # alone until now, on any device
+				if was >= 0 and was < mine.size():
+					_places[i] = mine[was]
+			"guest":
+				if not guests.is_empty():
+					_places[i] = guests.pop_front()
+			_:
+				if not ais.is_empty():
+					_places[i] = ais.pop_front()
+	_party_table()
 
 
 ## A player's own place: chosen on their own controller.
@@ -742,6 +780,7 @@ func show_players() -> void:
 	_clear()
 	var screen := PlayersScreen.new()
 	screen.done.connect(show_title)
+	screen.cancelled.connect(show_title)
 	_ui.add_child(screen)
 
 
@@ -962,6 +1001,24 @@ func begin_with(lead: CharacterSheet, forced_seed := 0, in_town := true) -> void
 	show_map()
 
 
+## How it works: a topic a button, its text beside the list. The topic for where you are comes first.
+func _how_menu(back: Callable, dim := 1.0) -> MenuScreen:
+	var entries: Array = []
+	for id in HowItWorks.order(_level):
+		entries.append([HowItWorks.TOPICS[id], func() -> void: pass, HowItWorks.text(id)])  # highlighting it is enough
+	entries.append(["Back", back])
+	return MenuScreen.create("How it works", [HowItWorks.INTRO] as Array[String], entries, back, dim)
+
+
+func how_it_works(back: Callable) -> void:
+	_paused_with(_how_menu(back, 0.88))
+
+
+func show_how_it_works() -> void:
+	_clear()
+	_ui.add_child(_how_menu(show_title))
+
+
 func show_controls() -> void:
 	_clear()
 	_ui.add_child(MenuScreen.create("Controls", CONTROLS_TEXT, [["Back", show_title]], show_title))
@@ -1042,6 +1099,7 @@ func pause() -> void:
 		["Sound", _choose_sound.bind(pause, 0), SOUND_TEXT],
 		["Players: %d" % Controls.local_seats().size(), _change_players],
 		["The Party", _party_sheet.bind(_reopen.bind(pause)), "Everyone's sheet: attributes, skills, moves, and what your Followers can do."],
+		["How it works", how_it_works.bind(_reopen.bind(pause)), "The rules in plain words, a topic at a time: fighting, checks and dice, Tension, resting, the road and the towns."],
 		["Marching order: %s first" % Run.party[Run.march()[0]].data.name, _marching.bind(pause), MARCHING_TEXT],
 		[_luck_omen_label(), _choose_omen.bind(0), OMEN_TEXT],
 		["Leave the game" if Net.is_guest() else "Abandon the run", _abandon],
@@ -1241,6 +1299,11 @@ func _change_players() -> void:
 		_case_shut = Engine.get_process_frames()  # its Start mustn't also unpause
 		_level.reseat()
 		_fit_split()
+		pause())
+	_seating.cancelled.connect(func() -> void:
+		_seating.queue_free()
+		_seating = null
+		_case_shut = Engine.get_process_frames()
 		pause())
 
 

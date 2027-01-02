@@ -2,8 +2,8 @@ extends Node
 ## The playtest-ready screens: the title, Settings, How to play, New Party offline and online, a failed
 ## join, the party table and its menus, the starting area, Load Game and Delete Saves; then on the road,
 ## the wagon's prompt, a failed check's Luck and Omen questions, and their pause-menu setting.
-##   godot --audio-driver Dummy --path . res://tests/shots_ready.tscn -- <output folder> [menus]
-## "menus" stops after the title's menus.
+##   godot --audio-driver Dummy --path . res://tests/shots_ready.tscn -- <output folder> [menus | howto]
+## "menus" stops after the title's menus. "howto" takes only How it works, a shot a topic.
 var out := ""
 var main: Node
 
@@ -12,6 +12,15 @@ func _ready() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await wait(0.5)
+	if "howto" in OS.get_cmdline_user_args():
+		await shot("00_title")
+		main.show_how_it_works()
+		for i in HowItWorks.TOPICS.size():
+			main._ui.get_child(0).show_focus(i)
+			await wait(0.3)
+			await shot("howto_%02d_%s" % [i + 1, HowItWorks.order()[i]])
+		get_tree().quit()
+		return
 	# Something to load: a party saved mid-trip, and another between trips.
 	Saves.new_slot("Tamsin Holt's party")
 	Saves.note([["Tamsin Holt", "Paladin", 3], ["Hrodna", "Cleric", 3], ["Mott", "Rogue", 3]], "in Thornwick")

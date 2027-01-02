@@ -15,6 +15,7 @@ const PARTS := {
 	"places": ["_test_traps", "_test_retreat", "_test_parley_in_level"],
 	"shrines": ["_test_shrines", "_test_boons"],
 	"screens": ["_test_screens"],
+	"how_it_works": ["_test_how_it_works"],
 	"creator": ["_test_creator"],
 	"fallen": ["_test_last_stand", "_test_conditions", "_test_carrying", "_test_last_crawl"],
 	"ends": ["_test_who_gets_out", "_test_no_mercy", "_test_lost"],
@@ -41,7 +42,7 @@ const PARTS := {
 	"estate": ["_test_estate", "_test_estate_b"],
 	"land": ["_test_estate_land", "_test_blueprint", "_test_estate_defence", "_test_estate_raid", "_test_estate_delves"],
 	"legacy": ["_test_legacy", "_test_legacy_b"],
-	"ready": ["_test_playtest_ready", "_test_saves", "_test_party_table"],
+	"ready": ["_test_playtest_ready", "_test_saves", "_test_party_table", "_test_players_screen"],
 	"asked": ["_test_dice_asked"],
 	"board": ["_test_board", "_test_board_levels"],
 	"jobs": ["_test_board_kinds", "_test_hunt", "_test_retrieve", "_test_survey"],
@@ -2097,6 +2098,69 @@ func _test_screens() -> void:
 
 
 ## The example characters on the wiki's own numbers (examples-of-play parts 1 and 2).
+func _test_how_it_works() -> void:
+	section("the How it works page")
+	for id: String in HowItWorks.TOPICS:
+		var said := HowItWorks.text(id)
+		check(said.length() > 300 and not said.contains("%"  + "d") and not said.contains("%" + "s"), "%s has its text" % HowItWorks.TOPICS[id])
+	check(HowItWorks.text("hurt").contains("%d seconds" % roundi(Fighter.BLEED_OUT)) and HowItWorks.text("hurt").contains("At %d deaths" % Run.RAISE_LIMIT)
+		and HowItWorks.text("luck").contains("up to %d Omen dice" % Run.OMEN_MOST) and HowItWorks.text("luck").contains("takes %d more" % Run.RECKONING_OMEN)
+		and HowItWorks.text("light").contains("%d minutes" % roundi(Run.BURN[Run.Light.TORCH] / 60.0))
+		and HowItWorks.text("resting").contains("%d Camp Supplies" % Journey.SUPPLIES_EACH) and HowItWorks.text("towns").contains("%d days" % Lifestyles.DAYS),
+		"its numbers are the game's own")
+	check(HowItWorks.text("checks").contains("12 gives a d4, an 18 a d10") and HowItWorks.text("checks").contains("Trained d4, Adept d6, Expert d8, Master d10"), "the dice in Checks are the rules' dice")
+	var all := ""
+	for id: String in HowItWorks.TOPICS:
+		all += HowItWorks.text(id)
+	for n: String in Nemeses.SHAPES:
+		check(not all.contains(String(Nemeses.SHAPES[n].name)), "no Nemesis is named (%s)" % n)
+	var town := TownLevel.new()
+	var road := JourneyLevel.new()
+	var deep := NodeLevel.new()
+	check(HowItWorks.order()[0] == "fighting" and HowItWorks.order(deep)[0] == "fighting" and HowItWorks.order(road)[0] == "journey" and HowItWorks.order(town)[0] == "towns"
+		and HowItWorks.order(town).size() == HowItWorks.TOPICS.size(), "where you are comes first, and every topic is still there")
+	town.free()
+	road.free()
+	deep.free()
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	check(main._ui.get_child(0).buttons.any(func(b: Array) -> bool: return b[0] == "How it works"), "the title offers it")
+	main.show_how_it_works()
+	await ticks(3)
+	var page: MenuScreen = main._ui.get_child(0)
+	check_fills(page, "How it works")
+	check(page.buttons.size() == HowItWorks.TOPICS.size() + 1, "a button a topic, and Back")
+	for i in HowItWorks.TOPICS.size():
+		page.show_focus(i)
+		await ticks(2)
+		check(page._detail.text == page.buttons[i][2] and page._detail.get_content_height() <= page._detail.size.y,
+			"%s fits its panel (%d of %d)" % [page.buttons[i][0], page._detail.get_content_height(), page._detail.size.y])
+	page.buttons[3][1].call()
+	await ticks(1)
+	check(main._ui.get_child(0) == page, "pressing a topic stays on the page")
+	await _tap_b()
+	check(main._ui.get_child(0).heading == "The Black Bloom", "B goes back to the title")
+	main.begin("warrior", 4)
+	await ticks(3)
+	await _tap("interact")
+	while main._level == null or not main._level.ready_to_play:
+		await ticks(1)
+	main.pause()
+	await ticks(1)
+	var ask: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return b[0] == "How it works")
+	check(ask.size() == 1, "the pause menu offers it")
+	ask[0][1].call()
+	await ticks(2)
+	check(main._pause_menu.heading == "How it works" and get_tree().paused, "and opens it over the paused game")
+	main._pause_menu.back.call()
+	await ticks(2)
+	check(main._pause_menu.heading == "Paused", "Back returns to the pause menu")
+	main.resume()
+	main.queue_free()
+	await ticks(2)
+
+
 func _test_sheets() -> void:
 	section("character sheets")
 	#                  HP  phase PER slots followers mana     DC  wealth defense
@@ -14335,6 +14399,99 @@ func _test_saves() -> void:
 	Saves.slot = ""
 
 
+func _seat_key(code: Key) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.pressed = true
+	return e
+
+
+func _seat_pad(device: int, button: JoyButton) -> InputEventJoypadButton:
+	var e := InputEventJoypadButton.new()
+	e.device = device
+	e.button_index = button
+	e.pressed = true
+	return e
+
+
+func _test_players_screen() -> void:
+	section("who's playing: taking a player out, and going back")
+	Controls.set_seats([])
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	await ticks(2)
+	main._loading = false
+	main._offline()
+	await ticks(1)
+	var s: PlayersScreen = main._ui.get_child(0)
+	s._input(_seat_pad(0, JOY_BUTTON_A))
+	s._input(_seat_key(KEY_ENTER))
+	check(s.devices == [0, Seat.KEYBOARD], "a controller, then the keyboard by accident")
+	s._input(_seat_pad(0, JOY_BUTTON_X))
+	check(s.devices == [0], "the host takes the last player out")
+	s._input(_seat_pad(0, JOY_BUTTON_X))
+	check(s.devices == [0], "but never themselves")
+	s._input(_seat_key(KEY_ENTER))
+	s._input(_seat_key(KEY_BACKSPACE))
+	check(s.devices == [0, Seat.KEYBOARD], "only the host may")
+	s._input(_seat_key(KEY_ESCAPE))
+	check(s.devices == [0], "Esc gives up the keyboard's own seat")
+	s._input(_seat_key(KEY_ENTER))
+	await ticks(2)
+	check(s._removes[1].visible and not s._removes[2].visible, "a Remove button for each player seated")
+	s._removes[1].pressed.emit()
+	check(s.devices == [0], "and the mouse takes one out")
+	s._input(_seat_pad(0, JOY_BUTTON_B))
+	await ticks(1)
+	check(main._ui.get_child(0) is MenuScreen and main._ui.get_child(0).heading == "New Party" and Controls.local_seats().size() == 1 and main._fresh_slot == "",
+		"alone, B goes back to offline or online, not on to the party")
+	main._offline()
+	await ticks(1)
+	main._ui.get_child(0)._input(_seat_key(KEY_ESCAPE))
+	await ticks(1)
+	check(main._ui.get_child(0).heading == "New Party" and main._fresh_slot == "", "and with nobody seated, Esc goes back too")
+	# From the party table: the accidental second player goes, and everyone else keeps their hero.
+	Controls.set_seats([0, Seat.KEYBOARD])
+	main._new_party()
+	var ready := HeroKits.companions()
+	main._places[0].sheet = ready[0]
+	main._places[1].sheet = ready[1]
+	main._places[2].sheet = ready[2]
+	main._party_table()
+	await ticks(1)
+	var entry: Array = main._ui.get_child(0).buttons.filter(func(b: Array) -> bool: return str(b[0]) == "Players at this screen: 2")
+	check(entry.size() == 1, "the party table says how many play here")
+	entry[0][1].call()
+	await ticks(1)
+	s = main._ui.get_child(0)
+	s._input(_seat_pad(0, JOY_BUTTON_X))
+	s._input(_seat_pad(0, JOY_BUTTON_START))
+	await ticks(1)
+	check(Controls.local_seats().size() == 1 and main._places.size() == 4 and main._places[0].sheet == ready[0] and main._places[1].kind == "ai"
+		and main._places[1].sheet == ready[2] and not ready[1] in main._places.map(func(p: Dictionary) -> CharacterSheet: return p.sheet),
+		"Player 2 and their hero are gone, Player 1 and the companion stay")
+	Controls.set_seats([0, Seat.KEYBOARD])
+	main._new_places()
+	main._places[0].sheet = ready[0]
+	main._places[1].sheet = ready[1]
+	main._table_players()
+	await ticks(1)
+	s = main._ui.get_child(0)
+	s._input(_seat_pad(0, JOY_BUTTON_B))
+	s._input(_seat_key(KEY_ENTER))
+	await ticks(1)
+	check(main._places[0].sheet == ready[1] and main._places[0].kind == "player", "if Player 1 leaves, Player 2 keeps their own hero")
+	main._table_players()
+	await ticks(1)
+	main._ui.get_child(0)._input(_seat_key(KEY_ESCAPE))
+	await ticks(1)
+	check(main._ui.get_child(0).heading == "New Party" and main._places[0].sheet == ready[1], "backing out changes nothing")
+	main._drop_fresh_slot()
+	main.queue_free()
+	Controls.set_seats([])
+	await ticks(2)
+
+
 func _test_party_table() -> void:
 	section("New Party: the party table, the starting area, and Load Game picking it up")
 	Controls.set_seats([Seat.KEYBOARD])
@@ -14436,7 +14593,7 @@ func _test_playtest_ready() -> void:
 	await ticks(2)
 	main.show_title()
 	var title: Array = _texts(main._ui)
-	check(title.slice(0, 5) == ["New Party", "Load Game", "Settings", "How to play", "Quit"], "the title: New Party, Load Game, Settings, How to play, Quit (%s)" % [title])
+	check(title.slice(0, 6) == ["New Party", "Load Game", "Settings", "How to play", "How it works", "Quit"], "the title: New Party, Load Game, Settings, How to play, How it works, Quit (%s)" % [title])
 	main.show_settings()
 	var settings: Array = _texts(main._ui)
 	check(settings.has("Controls") and settings.any(func(t: String) -> bool: return t.begins_with("Graphics")) and settings.has("Sound"), "Settings holds Controls, Graphics and Sound")
