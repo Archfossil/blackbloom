@@ -47,13 +47,13 @@ const DATA := {
 	# --- Grasslands ---
 	"burned_farmsteads": {"name": "Burned Farmsteads", "suit": "Hazard", "rank": 2, "biome": "Grasslands", "tile": "farmsteads",
 		"text": "Black fields, empty houses, and crows. Soldiers passed through.",
-		"how": "Pass by, or search the ruins (PER Investigation) for Camp Supplies and an Heirloom. Someone sees you either way: Profile +1."},
+		"how": "Pass by, or search the ruins (PER Awareness) for Camp Supplies and an Heirloom. Someone sees you either way: Profile +1."},
 	"swollen_ford": {"name": "Swollen Ford", "suit": "Hazard", "rank": 4, "biome": "Grasslands", "tile": "ford",
 		"text": "The river was knee-deep this morning. Now it's brown and fast.",
 		"how": "Wait for it to drop and lose eight hours, or ford it (Mobility) and risk the wagon and its load."},
 	"battlefield": {"name": "Battlefield", "suit": "Wonder", "rank": 4, "biome": "Grasslands", "tile": "battlefield",
 		"text": "Broken banners and bones, from a war nobody's finished.",
-		"how": "Search it (PER Investigation) for Heirlooms and Coins, a Memento Mori on 20 or more. At night its dead get up to defend it."},
+		"how": "Search it (PER Awareness) for Heirlooms and Coins, a Memento Mori on 20 or more. At night its dead get up to defend it."},
 	"market_town": {"name": "Market Town", "suit": "Wayfarer", "rank": 1, "biome": "Grasslands", "tile": "market",
 		"text": "A little town having its market day.",
 		"how": "Buy supplies and light, sell Treasure, hire Crew. Resting here counts as a night's camp, but people talk: Profile +1."},
@@ -115,7 +115,7 @@ const DATA := {
 		"how": "The monks give you a night's rest and quiet the road: Profile -2. Rested, one of you can retrain a Talent with them."},
 	"pegasus_aerie": {"name": "Pegasus Aerie", "suit": "Wonder", "rank": 5, "biome": "Mountain", "tile": "aerie",
 		"text": "White wings on the peak above the road.",
-		"how": "One of you can climb up and try to win one over (INT (Animal Handling), at disadvantage). It takes eight hours, and a failure is a kick."},
+		"how": "One of you can climb up and try to win one over (WIS (Ancient Customs), at disadvantage). It takes eight hours, and a failure is a kick."},
 }
 
 ## A night's camp off the road. Not a card: it takes the place of one. Its tile is the road's own.

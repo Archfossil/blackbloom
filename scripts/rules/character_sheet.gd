@@ -32,6 +32,12 @@ var hp_gained: Array[int] = []
 var bonus := {}
 ## Skills raised a tier by Skill Advances or Improvements.
 var advances: Array[String] = []
+## Folding the wiki's skills together (Rulebook.FOLDS) can leave an older hero with the same skill twice.
+## freed: picks that may now be any skill. owed_picks: those of them the player hasn't chosen yet (one
+## is filled in meanwhile). owed_advances: Skill Advances to spend again.
+var freed: Array[int] = []
+var owed_picks: Array[int] = []
+var owed_advances := 0
 ## How many times they've died. Raising them costs more each time, and the tenth is the last.
 var deaths := 0
 ## Their backpack as the last run left it (var_to_str of Backpack.to_net), or empty for a fresh kit.
@@ -226,11 +232,76 @@ func skill_slots() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for options: Variant in people().choices:
 		out.append({"from": heritage, "options": Rulebook.skills() if options is String else options})
-	for i in int(people().skills.size() + past().skills.size()) - given_skills().size():
+	var both := {}
+	for skill: String in people().skills + past().skills:
+		both[skill] = true
+	for i in int(people().skills.size() + past().skills.size()) - both.size():
 		out.append({"from": origin, "options": Rulebook.skills()})
 	for i in int(calling().skill_count):
 		out.append({"from": job, "options": calling().skills if not calling().skills.is_empty() else Rulebook.skills()})
+	for i in freed:
+		if i < out.size():
+			out[i].options = Rulebook.skills()
 	return out
+
+
+## A hero saved under the wiki's 33 skills, under the game's: the higher tier of any two that became
+## one, and a skill or a Skill Advance to choose again for what that leaves over.
+func _fold_skills() -> void:
+	var slots := skill_slots()
+	var old: Array[String] = []
+	old.assign(picks + advances + specialties)
+	if picks.is_empty() or (picks.size() == slots.size() and not old.any(func(s: String) -> bool: return Rulebook.FOLDS.has(s))):
+		return
+	var had: Array[String] = Rulebook.skills_as_written(heritage, origin)
+	var written := had.map(Rulebook.fold)
+	for skill in given_skills():
+		if not skill in written:
+			had.append(skill)  # from a subclass
+	had.append_array(picks)
+	var tiers := {}
+	for skill: String in had + advances:
+		if not skill.is_empty():
+			var name := Rulebook.fold(skill)
+			tiers[name] = maxi(int(tiers.get(name, 0)), int(skill in had) + advances.count(skill))
+	# The heritage's choices are first and the class's last; what a repeated origin skill frees is between.
+	var first: int = people().choices.size()
+	var last := int(calling().skill_count)
+	var wanted: Array[String] = []
+	wanted.resize(slots.size())
+	for i in picks.size():
+		var to := i if i < picks.size() - last or i < first else slots.size() - (picks.size() - i)
+		if to >= 0 and to < wanted.size():
+			wanted[to] = Rulebook.fold(picks[i])
+	picks.clear()
+	var taken := given_skills()
+	for i in wanted.size():
+		if wanted[i] in taken:
+			wanted[i] = ""
+		picks.append(wanted[i])
+		taken.append(wanted[i])
+	for i in picks.size():
+		if not picks[i].is_empty():
+			continue
+		if not i in freed:
+			freed.append(i)
+		owed_picks.append(i)
+		var any := options_for(i)
+		var fitting := any.filter(func(s: String) -> bool: return s in calling().skills)
+		picks[i] = (fitting if not fitting.is_empty() else any)[0]
+	var before := advances.size()
+	advances.clear()
+	for skill: String in tiers:
+		for n in int(tiers[skill]) - int(skill in given_skills() or skill in wanted):
+			advances.append(skill)
+	owed_advances += before - advances.size()
+	var deft: Array[String] = []
+	for skill in specialties:
+		if not Rulebook.fold(skill) in deft:
+			deft.append(Rulebook.fold(skill))
+	specialties = deft
+	if job == "Rogue":
+		tidy_rogue()
 
 
 ## What slot `index` may hold, given everything else on the sheet.
@@ -949,7 +1020,7 @@ func defense_bonus(worn: Variant = null) -> float:
 func to_dict() -> Dictionary:
 	return {"name": name, "heritage": heritage, "origin": origin, "job": job, "spent": spent, "picks": picks,
 		"language": language, "primary": primary, "secondary": secondary, "faction": faction,
-		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "deaths": deaths, "kit": kit, "influence": influence, "standing": standing, "promotions": promotions, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout, "shopped": shopped, "bought": bought, "waiting": waiting, "debts": debts, "injuries": injuries, "shut_out": shut_out, "crafting": crafting, "beast": beast, "kennel": kennel,
+		"id": id, "level": level, "exp": exp, "hp_gained": hp_gained, "bonus": bonus, "advances": advances, "freed": freed, "owed_picks": owed_picks, "owed_advances": owed_advances, "deaths": deaths, "kit": kit, "influence": influence, "standing": standing, "promotions": promotions, "limelight": limelight, "wanted": wanted, "banned": banned, "calling": calling_choice, "feats": feats, "spells": spells, "style": style, "colour": colour, "channel": channel, "forge": forge, "prey": prey, "tactic": tactic, "constellation": constellation, "imbue": imbue, "blade": blade, "subclass": subclass, "kensei": kensei, "exploits": exploits, "specialties": specialties, "talents": talents, "gear_steps": gear_steps, "improved": improved, "layout": layout, "shopped": shopped, "bought": bought, "waiting": waiting, "debts": debts, "injuries": injuries, "shut_out": shut_out, "crafting": crafting, "beast": beast, "kennel": kennel,
 		"mutation": mutation, "mutation_rolled": mutation_rolled, "mutation_owed": mutation_owed, "forms": forms, "breath": breath, "ambition": ambition, "hybrid": hybrid,
 		"mask": mask, "essence": essence, "sworn": sworn, "charms": charms, "luck": luck, "rituals": rituals, "mastered": mastered, "studying": studying, "ritual_book": ritual_book, "grove": grove, "mount": mount, "silvered": silvered,
 		"line": line, "free_to": free_to, "legacy": legacy, "retiring": retiring}
@@ -974,6 +1045,11 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 	for attribute: String in from.get("bonus", {}):
 		sheet.bonus[attribute] = int(from.bonus[attribute])
 	sheet.advances.assign(from.get("advances", []))
+	for i: Variant in from.get("freed", []):
+		sheet.freed.append(int(i))
+	for i: Variant in from.get("owed_picks", []):
+		sheet.owed_picks.append(int(i))
+	sheet.owed_advances = int(from.get("owed_advances", 0))
 	sheet.deaths = int(from.get("deaths", 0))
 	sheet.kit = str(from.get("kit", ""))
 	for town: String in from.get("influence", {}):
@@ -1042,6 +1118,7 @@ static func from_dict(from: Dictionary) -> CharacterSheet:
 		sheet.beast = {"kind": str(walking.kind), "name": str(walking.name)}
 	for kept: Dictionary in from.get("kennel", []):
 		sheet.kennel.append({"kind": str(kept.kind), "name": str(kept.name)})
+	sheet._fold_skills()
 	if sheet.level >= 4 and not from.has("improved"):
 		sheet.improved.assign(["earlier"])  # improved before there were Talents
 	if sheet.job == "Fighter" and (sheet.feats.is_empty() or sheet.level >= Feats.SUBCLASS_AT and sheet.subclass.is_empty()) or Spells.casts_spells(sheet.job) and sheet.calling_choice.is_empty() \

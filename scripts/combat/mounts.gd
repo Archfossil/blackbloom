@@ -21,7 +21,7 @@ const NAMES: Array[String] = ["Bramble", "Ashfoot", "Moss", "Tallow", "Rook", "C
 const GALLOP := 1.5               ## a gallop's pace: half again a hero's sprint...
 const GALLOP_COST := 18.0         ## ...on the horse's stamina, a second
 const RAIDER_PACE := 7.0 / 6.0    ## Born in the Saddle, Mounted Raider: +5 ft on 30
-const UNTRAINED_BLOW := 0.85      ## riding without Animal Handling: the wiki's -3 ATK...
+const UNTRAINED_BLOW := 0.85      ## riding untrained in Ancient Customs: the wiki's -3 ATK...
 const UNTRAINED_DEF := 3.0        ## ...and -3 DEF, for rider and horse
 const SADDLE := 0.62              ## how far the rider sits above the ground they'd stand on
 const MOUNT_SECONDS := 1.0
@@ -166,7 +166,7 @@ static func takes_blow(rider: Fighter, source: Fighter) -> Fighter:
 	return rider.mount if absf(rider.forward().dot(to.normalized())) > 0.7 else null
 
 
-## Without Animal Handling, rider and horse both defend worse (Fighter._soaked): 1.5% a point of Defense.
+## Untrained in Ancient Customs, rider and horse both defend worse (Fighter._soaked): 1.5% a point of Defense.
 static func armour_lost(f: Fighter) -> float:
 	var rider := f.ridden_by if is_instance_valid(f.ridden_by) else f
 	if not riding(rider) or int(rider.data.get("riding", 0)) > 0:

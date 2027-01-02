@@ -331,7 +331,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 - **Which:** beasts and Bloomspawn (wolves, giant rats, giant spiders, the Bloom ooze). Not bosses, Nemeses, undead, people or beasts led by people; a pack's elite leader can be soothed with it, not kept.
 - **Treats:** Raw Meat (wolves, hounds), Grain Cake (rats), Live Grubs (spiders), Bloom-Sap (the ooze). One a try; 2 coin at the Market; a Ranger forages one a night at camp, INT (Survival) DC 12 (their own beast's treat, else meat).
 - **The pause:** beast packs that make you out stop and watch about 6 s, as people challenge; the Bloom-mad skip it.
-- **The try:** hold 2 s kneeling; INT (Animal Handling) against 10 + 2 × level, +2 for Bloomspawn; one try a pack. Won: the pack settles (Tension −9, a won parley's Experience) and a Master of Hounds may bond one. Lost: it attacks; failing by 5 adds an alarm's Tension.
+- **The try:** hold 2 s kneeling; WIS (Ancient Customs) against 10 + 2 × level, +2 for Bloomspawn; one try a pack. Won: the pack settles (Tension −9, a won parley's Experience) and a Master of Hounds may bond one. Lost: it attacks; failing by 5 adds an alarm's Tension.
 - **Anyone can throw one:** the beasts near where it lands stop to eat 6 s; a blow ends it.
 - **The beast:** the AI drives it; it bites the Ranger's quarry (the Quarry Die, and a Medium one knocked down), else follows and defends itself. The Master of Hounds' numbers (health 5 × level + 5, Defense 11 + WIS, bite 1d6 + WIS, ATK 13 + level) on its own kind's body, moves and traits. Pack Tactics. Coordinated Hunt (level 4): the free bite when the Ranger hits the quarry, and once every 4 s a blow on the beast halved while the Ranger is within 9 m.
 - **Falling:** it bleeds out as a hero does unless stabilised (being "hit again" doesn't apply: nothing in the game strikes the fallen); stabilised, it gets up on 1 once the fighting stops. A rest heals it. No Dread, no Exhaustion, no seat, no pack.
@@ -344,7 +344,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 
 - **Hidden doors and traps are found two ways.**
   - **In passing:** PER (Awareness) against the Hidden rating, using the same eyesight as trap spotting. A hidden door has to be nearer than a trap to be noticed.
-  - **By searching:** crouch (R3) with no fight on and keep still for 1.5 s. This is PER (Investigation): it finds traps and hidden doors further off than a glance would.
+  - **By searching:** crouch (R3) with no fight on and keep still for 1.5 s. This is PER (Awareness): it finds traps and hidden doors further off than a glance would.
   - A found door shows. Anyone can push it open, and once open, denizens path through it too.
 - **Falling:** 1d6 Crush for every whole 10 ft, so 19 ft is still 1d6. The 2 m gallery is a free drop; a 4 m pit costs 1d6.
 - **High ground gives no bonus.** Being up high already makes shots easier in 3D.
@@ -715,7 +715,7 @@ The Black Bloom is becoming the digital version of the tabletop RPG *Silver Moon
 2. One horse a hero, bought at the stable behind either town's market, which now always opens: a Riding Horse for 50 coin, or a Warhorse for 200 (more health, never panics, Trample). It's kept on the sheet; if it dies it's gone. Each horse eats 20 Camp Supplies a camp, except in Forest, Grasslands or Tropic.
 3. Heroes start each road area mounted. Holding interact (1 s) beside your own horse gets you up or down.
 4. A rider moves at the horse's pace. Sprinting is a gallop, half again as fast, on the horse's stamina. Dodge is a sidestep. Riders swing, shoot and cast.
-5. Without Animal Handling, rider and horse deal 15% less damage and have 3 less Defence.
+5. Untrained in Ancient Customs, rider and horse deal 15% less damage and have 3 less Defence.
 6. A blow lands on whichever of rider and horse it meets first. A knockdown or a hard push asks DEX against DC 10 to stay up. A thrown rider lands beside the horse; a riderless horse runs to the wagon.
 7. A Riding Horse bolts for 2 s the first time it's hurt.
 8. A ridden horse doesn't fight, except the Warhorse's Trample, galloping through a foe. A riderless horse keeps out of fights, and gets back up when the fight is over.
@@ -898,6 +898,17 @@ The Journey becomes a big part of play instead of a short stop between town and 
 - **Retreat on the road** goes back to the wagon, inside its ring, and never leaves the area.
 - **Still to come:** Break Rank and the survival afterwards, built on Lost (phase c).
 
+## Rulings (2027-01-01, a shorter skill list)
+
+- **33 skills become 26.** Seven fold into others: Conditioning into Athletics, Investigation into Awareness, Recall, Language and Lore into Knowledge, Synchronize into Use Magic Device, and Animal Handling into Ancient Customs (so calming beasts and riding are Wisdom now). Only the game changes; the wiki keeps its 33.
+- **How:** `Rulebook.FOLDS`. The rules data keeps the wiki's names and is folded as it's read, so a fresh import needs nothing done by hand. Use the game's names in code.
+- **Every attribute has a passive and an active skill** is the aim. The new uses come in batches after this.
+- **Enchanting a focus** is WIS (Arcana). Research in a library is INT (Knowledge) alone.
+- **The Honest Scriveners** wanted two skills that became one; their second is DEX (Sleight of Hand), for a fine hand with a pen.
+- **Awareness** now counts for spotting traps and hidden doors, in passing and when searching: Trained is worth 2 points of Perception, Adept 3, Expert 5.
+- **An origin that gives both halves of a fold** (the Scholar) gives one skill and a free pick.
+- **Heroes saved before this** keep the higher tier of the two halves. A pick or Skill Advance left over is chosen again from The Party in the pause menu: any skill. One is filled in until then, and companions keep that one (`CharacterSheet._fold_skills`, `Main._owed_skill`).
+
 ## Rulings (2027-01-01, How it works)
 
 - **A page of the rules in plain words,** in the pause menu under The Party and on the title. Ten topics: Fighting, Getting hurt, Checks and dice, Luck and Omen, Tension, Light and stealth, Resting, The Journey, Towns, The party. Highlight one and its text shows beside the list, like the party sheet.
@@ -978,7 +989,7 @@ The wiki has no rules for breaking rank, scattering or a wagon being overrun: ev
 - **Prowlers.** One wolf (forest) or giant rat (field) at a half-eaten mule by an overturned cart, two at night. They keep to their kill until they see a hero, then come; wolves scatter once half are down. Afterwards the cart's load has coin and a low Treasure.
 - **Wayfarers.** Pilgrims, a pedlar or a family under a banner, by Day or Twilight only (at night they won't answer). Hailed, their mood is d6 plus the Profile. Friendly: they say what the next card is and sell Camp Supplies; Lost, they read one way out with +5. Wary: nothing. Shady or hostile: they were bandits' scouts, and two bandits attack.
 - **Bandit camps.** Two or three bandits at a lookout platform. If they see you first they attack; hail them first and it's a parley. Beaten, their camp has coin and a Treasure. Let past, robbing them is still a choice, and the fight with it.
-- **Grave mounds**, in open country only: PER (Investigation) against 13 finds coin and an Heirloom. Dug at night, two to five skeletons get up out of it.
+- **Grave mounds**, in open country only: PER (Awareness) against 13 finds coin and an Heirloom. Dug at night, two to five skeletons get up out of it.
 - **On the road.** One card in four has someone on the road ahead of the wagon: prowlers or wayfarers (beasts only at night). Beasts on the road stop the wagon.
 - **Lost areas** have prowlers, wayfarers and bandit camps among their finds, never mounds.
 
@@ -986,9 +997,9 @@ The wiki has no rules for breaking rank, scattering or a wagon being overrun: ev
 
 - **Dealt decks.** A road's deck is dealt from the trip's seed: a third Road Cards, the rest its biome's (the River Road and the road between the towns cross the Grasslands, the Wolfswood the Forest), no card twice. The lengths stay 3 for the River Road and 4 for the Wolfswood. The Collectors are still added only for a debt. The Crossroads Shrine is a Road Card, as on the wiki. A Road Card's place looks like the country it's in.
 - **Side paths everywhere.** The two side cards on offer are the biome's cards that aren't in the deck, so every road has side paths and a side road at each card's fork.
-- **Burned Farmsteads** (Hazard 2). Pass by, or search: PER (Investigation) finds 30 Camp Supplies and an Heirloom. Searching raises the Profile by 1 either way.
+- **Burned Farmsteads** (Hazard 2). Pass by, or search: PER (Awareness) finds 30 Camp Supplies and an Heirloom. Searching raises the Profile by 1 either way.
 - **Swollen Ford** (Hazard 4). Wait (Stuck), or ford it: Mobility. Failing costs Damage 1, two pieces of the load (Treasure riding in the wagon first, then 10 Camp Supplies a piece), and Stuck.
-- **Battlefield** (Wonder 4). PER (Investigation) finds an Heirloom and Coins, and a Memento Mori on 20 or more. Searched at night, 1d4+1 skeletons get up to defend it, and the wagon waits until they're down.
+- **Battlefield** (Wonder 4). PER (Awareness) finds an Heirloom and Coins, and a Memento Mori on 20 or more. Searched at night, 1d4+1 skeletons get up to defend it, and the wagon waits until they're down.
 - **Market Town** (Wayfarer 1). A market on the card, not a town to walk: Camp Supplies (50 for 20 coin), torches and lamp oil (5), a hand for the wagon (10), and Treasure sold at market prices. Resting at its fire is a night's camp that nothing finds, but the Profile rises by 1 instead of dropping.
 - **Bandit Ambush** (Threat 3). They roll their mood first (d6 + Profile). Friendly, they let you by; wary, they take 50 coin or 30 Camp Supplies to let you pass; worse, it's 4 bandits: fight, defend (failing loses one of the crew and two pieces of the load) or run.
 - **Bloom Seep** (Hazard 5). Go round: Stuck, Profile +1. Rush through: Mobility; failing, each hero makes a CON save against 15 or is Blighted (a fifth of their health held back until camp), and one of the crew is lost. Banish it: any hero, WIS (Arcana) against 15, a leg's work; done, the Profile drops by 2; failed, the leg is gone and the seep is still there.
@@ -1163,7 +1174,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - **Patronage** (Noble Quarter) is the wiki's roll for now: 3 of the hero's own Limelight, CHA (Poise): 15 for 2 Influence, 20 for 3, under 10 an offence and Influence -1. The dinner as a parley comes later.
 - **Smuggling** (Undercity): as Trade with DEX (Sleight of Hand) or CHA (Performance), the better; 20 triples the load; under 5 caught, the load lost and Influence -2 (no watch, no choice to buy it off yet).
 - **Skulduggery** (Undercity): DEX (Stealth) or PER (Insight). From 15 a secret about a Faction in town or the House; from 20 Influence +1 too; under 10, noticed: Influence -1. A secret is let slip in the Noble Quarter for 2 Influence, or sold to the fence for 10 coin a size step (40 in a City), in its own town.
-- **Research** (Library): 10 coin, INT (Knowledge) or WIS (Lore). For every 5 over 10: a rumour about the job the party hasn't heard, and once they've heard them all, the least of the Enigmas and Vestiges carried studied up a quality (never past High). Asking about monsters, Houses and items, and learning written rituals, come later.
+- **Research** (Library): 10 coin, INT (Knowledge). For every 5 over 10: a rumour about the job the party hasn't heard, and once they've heard them all, the least of the Enigmas and Vestiges carried studied up a quality (never past High). Asking about monsters, Houses and items, and learning written rituals, come later.
 - **The fence** in the Undercity buys any Treasure at the Reduced Price, even what every hall refuses. It still waits for the client's claim to be settled.
 - A City takes ventures and loads up to 200.
 
@@ -1177,7 +1188,7 @@ In the dungeon so far: Goblin Raider, Goblin Boss, Hobgoblin and its Warlord, Ba
 - **Giant's Toll** (Wayfarer 6): 100 coin or a Luxury, or its mood (d8 + Profile). Only hostile throws rocks: fight, or defend (failing: Damage 3). No running past a giant on its own pass.
 - **Wyvern's Ledge** (Threat 6): a wyvern that circles and dives like the griffon. Defend failing: a crewman carried off. At twilight it's out hunting: one hero leads the wagon past with DEX (Stealth); failing, it's back and you fight.
 - **Mountain Hermitage** (Wonder 2): the night's camp, free (no Camp Supplies), safe, and the Profile 2 lower, past the Caravan's floor. In the morning anyone can retrain a Talent with the monks, even one who swapped that night.
-- **Pegasus Aerie** (Wonder 5): one hero tries INT (Animal Handling) at disadvantage against 15, Stuck either way. Won, the pegasus is their mount in place of any horse (it's white, faster, never panics; no stable sells one). Failing: a kick, 2d8 Crush, and the herd is gone.
+- **Pegasus Aerie** (Wonder 5): one hero tries WIS (Ancient Customs) at disadvantage against 15, Stuck either way. Won, the pegasus is their mount in place of any horse (it's white, faster, never panics; no stable sells one). Failing: a kick, 2d8 Crush, and the herd is gone.
 
 ## Rulings (2026-12-26, the Deep Workings, Quarters phase 2, batch c)
 
@@ -1343,7 +1354,7 @@ Measured with `playthrough -- 6 four board <kind> d<die> level<n>`, six runs of 
 3. **Cultivate Ingredients.** A Batch of herbs stands in for any material a recipe wants up to Good. It doesn't work as an oil, a reagent or blade poison, and nobody buys it. Herbalist's Tools (25 at the outfitter) add a "Cultivate" camp task that gives a Batch by morning. The Herb Garden grows a Batch each Term as well.
 4. **The Herbalist post.** The Herbalist's Table is a Comfort upgrade (1 Holding, 1 crew). Once it's on the wagon, the Herbalist post can be held. Each night it rolls a d4 per level: the points heal whoever is worst hurt (Followers at your side too), and every 8 left over makes a Minor Healing Potion. It breaks fevers. A Hedge Druid Follower tends the beds when no hero holds the post.
 5. **Blade poison.** A Low Toxic recipe, brewed at camp. Anyone can lay it on the weapon in hand from the backpack. Its next three hits Poison the foe (weaker blows) and deal Toxic damage over time. An Assassin's poison lasts twice as long. Venomous stays the permanent version.
-6. **Enchanting by hand** is a Crafting Term. It uses INT (Crafting), or WIS (Lore) for a focus, and that skill's tier caps the enchantment's tier. The enchantment's Affinity Material goes in (Simple wants Good, Advanced High, Elite Amazing), and the work is half its price in progress. No coin is needed.
+6. **Enchanting by hand** is a Crafting Term. It uses INT (Crafting), or WIS (Arcana) for a focus, and that skill's tier caps the enchantment's tier. The enchantment's Affinity Material goes in (Simple wants Good, Advanced High, Elite Amazing), and the work is half its price in progress. No coin is needed.
 7. **Moving an enchantment by hand** is a Crafting Term costing a quarter of the enchantment's price. On 15+ it moves; on 10–14 it moves but the old piece breaks; under 10 the materials are lost. The Workshops' enchanter still does it safely for half the price.
 8. **Affinity-made.** A piece crafted round a High or Amazing material, of an affinity one of its enchantments wants, takes a second enchantment. The material counts toward the piece's materials at its Base Price, and the work is never less than that Base Price (100 progress for High, 250 for Amazing), so a cheap piece takes a few Terms. The bench says when the material is worth more than the piece's materials.
 9. **Looting sentient foes** (a way like harvesting, for people and others you wouldn't carve up) will be planned later.

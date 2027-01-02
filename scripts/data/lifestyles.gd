@@ -47,10 +47,10 @@ const BREW_MOST := 3
 const BREW_ABOVE := 2
 const BREW_EXTRA := 20
 ## Enchanting by hand (a Crafting Term): the Affinity Material it needs, by the enchantment's tier, and the
-## progress it takes, as a share of its price (the rest is the material). A focus's is WIS (Lore).
+## progress it takes, as a share of its price (the rest is the material). A focus's is WIS (Arcana).
 const ENCHANT_QUALITY := {1: "Good", 2: "High", 3: "Amazing"}
 const ENCHANT_SHARE := 0.5
-const LORE_SKILL := "WIS (Lore)"
+const FOCUS_SKILL := "WIS (Arcana)"
 ## Moving one by hand: a quarter of its price in materials, and a test: MOVE_CLEAN or more it moves, from
 ## CRAFT_FAILS it moves but the old piece is ruined, under that the materials are lost.
 const MOVE_SHARE := 0.25
@@ -121,7 +121,7 @@ const SECRETS: Array[String] = [
 ]
 ## Research: the better of these; a finding for every RESEARCH_PER over RESEARCH_FROM.
 const RESEARCH_COST := 10
-const RESEARCH_SKILLS: Array[String] = ["INT (Knowledge)", "WIS (Lore)"]
+const RESEARCH_SKILLS: Array[String] = ["INT (Knowledge)"]
 const RESEARCH_FROM := 10
 const RESEARCH_PER := 5
 const STUDIED: Array[String] = ["Enigmas", "Vestiges"]
@@ -222,13 +222,13 @@ static func craft_tier(sheet: CharacterSheet) -> int:
 	return mini(sheet.skill_tier(CRAFT_SKILL), Catalog.SOLD_UP_TO)
 
 
-## The tier of enchantment a hero can lay in this piece: INT (Crafting), or WIS (Lore) for a focus.
+## The tier of enchantment a hero can lay in this piece: INT (Crafting), or WIS (Arcana) for a focus.
 static func enchant_tier(sheet: CharacterSheet, focus: bool) -> int:
-	return sheet.skill_tier(LORE_SKILL if focus else CRAFT_SKILL)
+	return sheet.skill_tier(FOCUS_SKILL if focus else CRAFT_SKILL)
 
 
 static func enchant_skill(id: String) -> String:
-	return LORE_SKILL if Enchants.FOCUS.has(id) else CRAFT_SKILL
+	return FOCUS_SKILL if Enchants.FOCUS.has(id) else CRAFT_SKILL
 
 
 ## The Affinity Material an enchantment wants: {affinity, quality}.

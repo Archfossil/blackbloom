@@ -7,6 +7,18 @@ const MAX_SCORE := 18             ## at creation
 const STARTING_GOLD := 100
 const TRAINED := 2                ## Proficiency Bonus Value. The die is twice this.
 
+## The wiki has 33 skills; the game folds seven of them into others. The rules data keeps the wiki's
+## names, and everything read through here has the game's.
+const FOLDS := {
+	"STR (Conditioning)": "STR (Athletics)",
+	"PER (Investigation)": "PER (Awareness)",
+	"INT (Recall)": "INT (Knowledge)",
+	"INT (Language)": "INT (Knowledge)",
+	"WIS (Lore)": "INT (Knowledge)",
+	"ATT (Synchronize)": "INT (Use Magic Device)",
+	"INT (Animal Handling)": "WIS (Ancient Customs)",
+}
+
 static var _files := {}
 
 
@@ -71,7 +83,46 @@ static func phase(dexterity: int) -> int:
 	return 3 if dexterity >= 6 else 4
 
 
+## The game's name for a skill, whichever name it was saved or written under.
+static func fold(skill: String) -> String:
+	return FOLDS.get(skill, skill)
+
+
+## Skills a heritage and an origin give, under the wiki's own names: for reading older saves.
+static func skills_as_written(heritage: String, origin: String) -> Array[String]:
+	var out: Array[String] = []
+	out.assign(_written("heritages").get(heritage, {}).get("skills", []) + _written("origins").get(origin, {}).get("skills", []))
+	return out
+
+
+static func _written(id: String) -> Dictionary:
+	return (load("res://data/rules/%s.json" % id) as JSON).data
+
+
 static func _file(id: String) -> Dictionary:
 	if not _files.has(id):
-		_files[id] = (load("res://data/rules/%s.json" % id) as JSON).data
+		_files[id] = _folded(_written(id))
 	return _files[id]
+
+
+## A copy with the folded names. A list to choose from loses the repeats this makes; the skills an
+## origin gives keep theirs, since CharacterSheet.skill_slots turns a repeat into a free pick.
+static func _folded(from: Variant, given := false) -> Variant:
+	if from is String:
+		var text: String = from
+		for old: String in FOLDS:
+			text = text.replace(old, FOLDS[old])
+		return text
+	if from is Array:
+		var list := []
+		for each: Variant in from:
+			var new: Variant = _folded(each)
+			if given or not (new is String and new in list and new in FOLDS.values()):
+				list.append(new)
+		return list
+	if from is Dictionary:
+		var out := {}
+		for k: Variant in from:  # a class's skills, and the full list, are to choose from
+			out[k] = _folded(from[k], str(k) == "skills" and not from.has("skill_count") and not from.has("languages"))
+		return out
+	return from

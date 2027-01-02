@@ -5,7 +5,7 @@ extends Node
 
 ## Independent parts, so tools/test.sh can run them side by side. No argument runs them all.
 const PARTS := {
-	"rules": ["_test_map", "_test_stitcher", "_test_lexicon", "_test_tension", "_test_parley_rules", "_test_sheets", "_test_monsters", "_test_omen"],
+	"rules": ["_test_map", "_test_stitcher", "_test_lexicon", "_test_tension", "_test_parley_rules", "_test_sheets", "_test_folded_skills", "_test_monsters", "_test_omen"],
 	"combat": ["_test_combat", "_test_flanks", "_test_ranged", "_test_feel", "_test_grit", "_test_rolled_damage"],
 	"friends": ["_test_friendly_fire"],
 	"levels": ["_test_levels", "_test_stealth", "_test_escape", "_test_graphics"],
@@ -1466,6 +1466,29 @@ func _test_crew_town() -> void:
 	check(pages.size() == Run.party.size() + Run.crew.followers.size() + 1 and hero_page.contains("Attributes") and hero_page.contains("Skills")
 		and String(pages[Run.party.size()][2]).contains("In a fight:") and String(pages[Run.party.size()][2]).contains("Posts"),
 		"the party sheet: every hero's attributes and skills, and what each Follower does")
+	var owing: CharacterSheet = main._sheet_of(0)
+	owing.freed.append(0)
+	owing.owed_picks.append(0)
+	owing.owed_advances = 1
+	main._set_sheet(0, owing)
+	for step in 2:
+		main._party_sheet(func() -> void: pass)
+		await ticks(1)
+		var ask: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Choose a skill for"))
+		check(ask.size() == 1, "a hero with folded skills has one to choose again (%d)" % step)
+		if ask.is_empty():
+			break
+		ask[0][1].call()
+		await ticks(1)
+		check_fills(main._pause_menu, "choosing a skill again")
+		var wants := "INT (Alchemy)"
+		var row: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with(wants))
+		check(row.size() == 1, "%s is offered" % wants)
+		if row.size() == 1:
+			row[0][1].call()
+		await ticks(2)
+	var settled: CharacterSheet = main._sheet_of(0)
+	check(settled.skill_tier("INT (Alchemy)") == 2 and settled.owed_picks.is_empty() and settled.owed_advances == 0, "picked, then stepped up, and nothing more owed")
 	main._follower(f)
 	await ticks(1)
 	var post: Array = main._pause_menu.buttons.filter(func(b: Array) -> bool: return str(b[0]).begins_with("Post: Captain"))
@@ -2194,6 +2217,40 @@ func _test_sheets() -> void:
 		check(again.to_dict() == sheet.to_dict(), "changed %d survives saving" % i)
 		var data := HeroKits.fighter_data(sheet)
 		check(data.hp > 0.0 and data.speed > 0.8 and data.speed < 1.3 and data.damage > 0.6, "changed %d makes a workable fighter" % i)
+
+
+func _test_folded_skills() -> void:
+	section("folded skills")
+	check(Rulebook.skills().size() == 26 and not Rulebook.skills().any(func(s: String) -> bool: return Rulebook.FOLDS.has(s)), "26 skills, none of them folded away (%d)" % Rulebook.skills().size())
+	for job: String in Rulebook.classes():
+		var list: Array = Rulebook.classes()[job].skills
+		check(list.all(func(s: String) -> bool: return s in Rulebook.skills() and list.count(s) == 1), "%s chooses from real skills, each once" % job)
+	for skill: String in Rulebook.skills():
+		check(SheetText.in_game(skill) or skill == "INT (Psicraft)", "%s says what it does" % skill)
+	for skill: String in SheetText.SKILL:
+		check(skill in Rulebook.skills(), "%s is still a skill" % skill)
+	# Saved under the old 33: a Scholar had Knowledge and Lore, and this one picked both of Awareness's halves.
+	var old := {"name": "Old", "heritage": "Amber Elf", "origin": "Scholar", "job": "Wizard", "level": 5, "improved": ["skill", "skill"],
+		"picks": ["PER (Investigation)", "WIS (Arcana)"], "advances": ["WIS (Lore)", "INT (Knowledge)", "PER (Awareness)"]}
+	var sheet := CharacterSheet.from_dict(old)
+	check(sheet.picks.size() == 3 and sheet.picks.slice(1) == (["PER (Awareness)", "WIS (Arcana)"] as Array[String]), "class picks stay put (%s)" % str(sheet.picks))
+	check(sheet.skill_tier("INT (Knowledge)") == 2 and sheet.skill_tier("PER (Awareness)") == 1, "the higher tier of two halves, not their sum")
+	check(sheet.owed_picks == ([0] as Array[int]) and sheet.owed_advances == 2, "a pick and two advances to choose again (%s, %d)" % [sheet.owed_picks, sheet.owed_advances])
+	var again := CharacterSheet.from_dict(JSON.parse_string(JSON.stringify(sheet.to_dict())))
+	check(again.to_dict() == sheet.to_dict(), "folded only once")
+	old.picks = ["DEX (Stealth)", "PER (Awareness)", "PER (Investigation)", "STR (Athletics)"]
+	old.merge({"heritage": "Khadrill", "origin": "Acolyte", "job": "Rogue", "advances": [], "calling": "Thief", "specialties": ["PER (Awareness)", "PER (Investigation)", "DEX (Stealth)"]}, true)
+	sheet = CharacterSheet.from_dict(old)
+	check(sheet.owed_picks == ([2] as Array[int]) and sheet.skills().all(func(s: String) -> bool: return sheet.skills().count(s) == 1), "two picks that became one leave a slot (%s)" % str(sheet.picks))
+	check("INT (Crafting)" in sheet.options_for(2), "which may be any skill")
+	check(sheet.specialties.size() == 3 and sheet.specialties.count("PER (Awareness)") == 1, "three specialties still (%s)" % str(sheet.specialties))
+	sheet.picks[2] = "INT (Crafting)"
+	sheet.tidy()
+	check(sheet.picks[2] == "INT (Crafting)", "and the choice outlasts a tidy")
+	var keen := CharacterSheet.from_dict(HeroKits.companions()[0].to_dict())
+	var dull := float(HeroKits.fighter_data(keen).spot_traps)
+	keen.advances.append("PER (Awareness)")
+	check(float(HeroKits.fighter_data(keen).spot_traps) > dull, "Awareness spots traps and hidden doors from further off")
 
 
 func _test_monsters() -> void:
@@ -9403,7 +9460,7 @@ func _test_mounts_duel() -> void:
 	hero.data.riding = 0
 	check(is_equal_approx(Mounts.blow(hero, 100.0, false), 100.0 * Mounts.UNTRAINED_BLOW) and Mounts.armour_lost(hero) > 0.0 and Mounts.armour_lost(horse) > 0.0, "untrained: weaker blows, and both defend worse")
 	hero.data.riding = 1
-	check(is_equal_approx(Mounts.blow(hero, 100.0, false), 100.0) and is_zero_approx(Mounts.armour_lost(hero)), "trained in Animal Handling: no penalty")
+	check(is_equal_approx(Mounts.blow(hero, 100.0, false), 100.0) and is_zero_approx(Mounts.armour_lost(hero)), "trained in Ancient Customs: no penalty")
 	hero.gear_tags["main"] = "Lance"
 	hero.charge_run = Mounts.LANCE_RUN + 1.0
 	check(Mounts.blow(hero, 100.0, false) > 100.0, "the Lance, after a straight run")
@@ -16128,7 +16185,7 @@ func _hound_master(level := 5) -> CharacterSheet:
 	return sheet
 
 
-## The hero's own dice, seeded so the next Animal Handling roll is at least (or below) the DC.
+## The hero's own dice, seeded so the next Ancient Customs roll is at least (or below) the DC.
 func _rig_roll(hero: Fighter, dc: int, pass_it: bool) -> void:
 	for s in 500:
 		var probe := RandomNumberGenerator.new()

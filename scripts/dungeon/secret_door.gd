@@ -2,7 +2,7 @@ class_name SecretDoor
 extends Interactable
 ## A stretch of wall that isn't. Heroes notice it in passing if their eyes are good and the light
 ## allows (PER (Awareness) against its Hidden rating), or find it by searching: crouch while no
-## fight is on, keep still, and PER (Investigation) sweeps everything near. Found, it shows, and
+## fight is on, keep still, and the same skill sweeps everything near. Found, it shows, and
 ## anyone can push it open. Denizens know their own walls: open, it's a way through for them too.
 
 const SIGHT := 0.6        ## of a hero's trap sight: a hidden door is harder to notice than a trap

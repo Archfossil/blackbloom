@@ -29,7 +29,7 @@ const DATA := {
 	"bandits": {"name": "Bandit camp", "lure": "a lookout platform", "words": "Hold to search the bandits' camp", "forest": 2, "field": 1, "mountain": 2,
 		"text": "A platform on poles, a fire pit and bedrolls: someone watches the road from here."},
 	"mound": {"name": "Grave mound", "lure": "a crooked stone", "words": "Hold to search the mound", "forest": 0, "field": 2, "mountain": 1,
-		"text": "A long low mound with a stone leaning on it. Old dead, and old dead are buried with things (PER (Investigation), DC 13)."},
+		"text": "A long low mound with a stone leaning on it. Old dead, and old dead are buried with things (PER (Awareness), DC 13)."},
 }
 ## The kinds with something alive at them, fought or talked to before they're found.
 const ENCOUNTERS: Array[String] = ["prowlers", "wayfarers", "bandits"]

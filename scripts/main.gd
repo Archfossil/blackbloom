@@ -2154,8 +2154,8 @@ func _on_find(index: int, hero: Fighter) -> void:
 				lines = ["%s, resting off the road under a banner. They watch you come." % find.wayfarers] as Array[String]
 				entries.append(["Hail them", _hail_wayfarers.bind(index, hero, who)])
 		"mound":
-			entries.append(["Search the mound (%s)" % Run.journey.odds(who, "PER (Investigation)", RoadFinds.MOUND_DC) if who >= 0 and who < Run.party.size() else "Search the mound",
-				_search_mound.bind(index, hero, who), Run.journey.odds_detail(who, "PER (Investigation)", RoadFinds.MOUND_DC)])
+			entries.append(["Search the mound (%s)" % Run.journey.odds(who, "PER (Awareness)", RoadFinds.MOUND_DC) if who >= 0 and who < Run.party.size() else "Search the mound",
+				_search_mound.bind(index, hero, who), Run.journey.odds_detail(who, "PER (Awareness)", RoadFinds.MOUND_DC)])
 	entries.append(["Leave it", func() -> void: pass])
 	_ask(data.name, lines, entries)
 
@@ -2218,7 +2218,7 @@ func _search_mound(index: int, hero: Fighter, who: int) -> void:
 	var level := _level as JourneyLevel
 	var j := Run.journey
 	level.take_find(index)
-	var result := await j.hero_test(maxi(who, 0), "PER (Investigation)", RoadFinds.MOUND_DC)
+	var result := await j.hero_test(maxi(who, 0), "PER (Awareness)", RoadFinds.MOUND_DC)
 	var lines: Array[String] = []
 	if result[0]:
 		var coin := j.rng.randi_range(RoadFinds.MOUND_COIN.x, RoadFinds.MOUND_COIN.y)
@@ -4176,9 +4176,9 @@ func _farmsteads() -> void:
 		_tell("The farmsteads", ["You've been through the ashes."] as Array[String])
 		return
 	var lines: Array[String] = ["Pass by, and nothing happens.",
-		"Or search the ruins: PER (Investigation) against DC %d finds %d Camp Supplies and an Heirloom. Someone sees you picking through the ashes either way: Profile +1." % [
+		"Or search the ruins: PER (Awareness) against DC %d finds %d Camp Supplies and an Heirloom. Someone sees you picking through the ashes either way: Profile +1." % [
 			JourneyCards.dc("burned_farmsteads"), JourneyCards.FARM_SUPPLIES]]
-	var entries: Array = _heroes_who_can("PER (Investigation)", "searches the ruins", _search_farms, JourneyCards.dc("burned_farmsteads"))
+	var entries: Array = _heroes_who_can("PER (Awareness)", "searches the ruins", _search_farms, JourneyCards.dc("burned_farmsteads"))
 	entries.append(["Pass by", func() -> void: pass])
 	_ask("The farmsteads", lines, entries)
 
@@ -4186,7 +4186,7 @@ func _farmsteads() -> void:
 func _search_farms(who: int) -> void:
 	var j := Run.journey
 	j.done.append("searched")
-	var result := await j.hero_test(who, "PER (Investigation)", JourneyCards.dc("burned_farmsteads"))
+	var result := await j.hero_test(who, "PER (Awareness)", JourneyCards.dc("burned_farmsteads"))
 	j.raise(1)
 	var name: String = Run.party[who].data.name
 	if not result[0]:
@@ -4228,10 +4228,10 @@ func _battlefield() -> void:
 	if j.done.has("searched"):
 		_tell("The battlefield", ["You've taken what the dead will give."] as Array[String])
 		return
-	var lines: Array[String] = ["Search it: PER (Investigation) against DC %d finds Heirlooms and Coins, and on 20 or more a Memento Mori." % JourneyCards.dc("battlefield")]
+	var lines: Array[String] = ["Search it: PER (Awareness) against DC %d finds Heirlooms and Coins, and on 20 or more a Memento Mori." % JourneyCards.dc("battlefield")]
 	if j.now == Journey.Hour.NIGHT:
 		lines.append("It's night. Whatever lies here won't let you take from it without a fight.")
-	var entries: Array = _heroes_who_can("PER (Investigation)", "searches", _search_battlefield, JourneyCards.dc("battlefield"))
+	var entries: Array = _heroes_who_can("PER (Awareness)", "searches", _search_battlefield, JourneyCards.dc("battlefield"))
 	entries.append(["Leave the dead be", func() -> void: pass])
 	_ask("The battlefield", lines, entries)
 
@@ -4239,7 +4239,7 @@ func _battlefield() -> void:
 func _search_battlefield(who: int) -> void:
 	var j := Run.journey
 	j.done.append("searched")
-	var result := await j.hero_test(who, "PER (Investigation)", JourneyCards.dc("battlefield"))
+	var result := await j.hero_test(who, "PER (Awareness)", JourneyCards.dc("battlefield"))
 	var name: String = Run.party[who].data.name
 	var lines: Array[String] = []
 	if result[0]:
@@ -4883,7 +4883,7 @@ func _scree() -> void:
 	var dc := JourneyCards.dc("loose_scree")
 	_ask("The scree", ["A whole slope of loose rock hangs over the road, shifting in the sun.",
 		"Creep under it: one at a time, in silence. You're Stuck for eight hours.",
-		"Rush past: the wagon's Mobility test, d20 + %d against %d. If it fails the slope comes down: each of you makes a DEX (Acrobatics) save against DC %d or takes %dd%d Crush, and the Caravan takes Damage 2 (Armor -2) and loses one of the crew." % [
+		"Rush past: the wagon's Mobility test, d20 + %d against %d. If it fails the slope comes down: each of you makes a DEX (Agility) save against DC %d or takes %dd%d Crush, and the Caravan takes Damage 2 (Armor -2) and loses one of the crew." % [
 			j.mobility + j.level_of("guide"), dc, JourneyCards.SCREE_DC, JourneyCards.SCREE_DICE, JourneyCards.SCREE_DIE]] as Array[String],
 		[["Creep under it", func() -> void:
 			j.done.append("crossed")
@@ -4903,7 +4903,7 @@ func _rush_scree() -> void:
 	j.crew = maxi(j.crew - 1, 0)
 	var lines: Array[String] = ["A rumble, then the hillside comes down (%d). Armor %d, and one of the crew is gone under it: %d left." % [result[1], j.armor, j.crew]]
 	for i in _heroes_on_road():
-		var save := await j.hero_test(i, "DEX (Acrobatics)", JourneyCards.SCREE_DC)
+		var save := await j.hero_test(i, "DEX (Agility)", JourneyCards.SCREE_DC)
 		if save[0]:
 			lines.append("%s throws themself clear (%d)." % [Run.party[i].data.name, save[1]])
 			continue
@@ -5130,9 +5130,9 @@ func _aerie() -> void:
 	if j.done.has("aerie") or level.pegasus == null:
 		_tell("The aerie", ["The herd has gone higher, out of reach."] as Array[String])
 		return
-	var entries: Array = _heroes_who_can("INT (Animal Handling)", "climbs up to them", _win_pegasus, JourneyCards.dc("pegasus_aerie"), true)
+	var entries: Array = _heroes_who_can("WIS (Ancient Customs)", "climbs up to them", _win_pegasus, JourneyCards.dc("pegasus_aerie"), true)
 	entries.append(["Leave them be", func() -> void: pass])
-	_ask("The aerie", ["A wild herd of pegasi nests on the crag. One of you can climb up and try to win one over: INT (Animal Handling), at disadvantage, against DC %d." % JourneyCards.dc("pegasus_aerie"),
+	_ask("The aerie", ["A wild herd of pegasi nests on the crag. One of you can climb up and try to win one over: WIS (Ancient Customs), at disadvantage, against DC %d." % JourneyCards.dc("pegasus_aerie"),
 		"It takes eight hours whatever happens (Stuck). Won over, it's that hero's mount from now on, in place of any horse. Fail, and it kicks: %dd%d Crush." % [JourneyCards.KICK_DICE, JourneyCards.KICK_DIE]] as Array[String], entries)
 
 
@@ -5140,7 +5140,7 @@ func _win_pegasus(who: int) -> void:
 	var j := Run.journey
 	var level := _level as JourneyLevel
 	j.done.append("aerie")
-	var result := await j.hero_test(who, "INT (Animal Handling)", JourneyCards.dc("pegasus_aerie"), false, true)
+	var result := await j.hero_test(who, "WIS (Ancient Customs)", JourneyCards.dc("pegasus_aerie"), false, true)
 	var name: String = Run.party[who].data.name
 	if not result[0]:
 		var kick := j.roll_dice("Kick: %s" % name, JourneyCards.KICK_DIE, JourneyCards.KICK_DICE)
@@ -7691,10 +7691,47 @@ func _party_sheet(back: Callable) -> void:
 		var member: Dictionary = Run.party[i]
 		var tag := "" if member.get("alive", true) else "  (fallen)"
 		entries.append([String(member.data.name) + tag, _party_sheet.bind(back), _hero_sheet_text(i)])
+	for i in Run.party.size():
+		if Run.party[i].data.has("sheet") and Run.party[i].get("alive", true) and not _is_companion(i):
+			var sheet := _sheet_of(i)
+			var left := sheet.owed_picks.size() + sheet.owed_advances
+			if left > 0:
+				entries.append(["Choose a skill for %s (%d)" % [sheet.name, left], _owed_skill.bind(i, back),
+					"Some skills have been folded together, and %s had both halves of one. They keep the higher tier, and choose again for the other." % sheet.name])
 	for f: Dictionary in Run.crew.followers:
 		entries.append(["%s (Follower)" % f.name, _party_sheet.bind(back), _follower_sheet_text(f)])
 	entries.append(["Back", back])
 	_paused_with(MenuScreen.create("The Party", ["Highlight anyone to read their sheet. Skills in grey aren't rolled in the game yet."] as Array[String], entries, back, 0.88))
+
+
+## A hero from before the skills were folded chooses again: any skill for a pick that came out double,
+## then a tier for a Skill Advance that did.
+func _owed_skill(i: int, back: Callable) -> void:
+	var sheet := _sheet_of(i)
+	var entries: Array = []
+	var line := "Any skill they aren't trained in."
+	if not sheet.owed_picks.is_empty():
+		var slot: int = sheet.owed_picks[0]
+		for skill in sheet.options_for(slot):
+			if sheet.skill_tier(skill) == 0 or skill == sheet.picks[slot]:
+				entries.append([skill + ("  (now)" if skill == sheet.picks[slot] else ""), func() -> void:
+					sheet.picks[slot] = skill
+					sheet.owed_picks.pop_front()
+					if sheet.job == "Rogue":
+						sheet.tidy_rogue()
+					_refit_hero(i, sheet)
+					_party_sheet.call_deferred(back), SheetText.skill(skill)])
+	else:
+		line = "A Skill Advance: one skill, a tier up."
+		for skill: String in Rulebook.skills():
+			if sheet.can_advance(skill):
+				entries.append([skill, func() -> void:
+					sheet.advances.append(skill)
+					sheet.owed_advances -= 1
+					_refit_hero(i, sheet)
+					_party_sheet.call_deferred(back), SheetText.skill(skill)])
+	entries.append(["Back", _party_sheet.bind(back)])
+	_paused_with(MenuScreen.create("%s: choose a skill" % sheet.name, [line] as Array[String], entries, _party_sheet.bind(back), 0.88))
 
 
 func _hero_sheet_text(i: int) -> String:
@@ -8674,7 +8711,7 @@ func _hand_enchants(i: int) -> Array:
 func _pick_hand_enchant(i: int) -> void:
 	var sheet := _sheet_of(i)
 	var lines: Array[String] = ["The enchantment's Affinity Material goes in (Simple wants Good, Advanced High, Elite Amazing), and the work is half its price: %s result x %d coin a Term (%s for a focus). Under %d, no progress." % [
-		Lifestyles.CRAFT_SKILL, Lifestyles.CRAFT_PER, Lifestyles.LORE_SKILL, Lifestyles.CRAFT_FAILS],
+		Lifestyles.CRAFT_SKILL, Lifestyles.CRAFT_PER, Lifestyles.FOCUS_SKILL, Lifestyles.CRAFT_FAILS],
 		"%s can lay %s enchantments, and in a focus %s." % [sheet.name, ["no", "Simple", "Advanced", "Elite"][mini(Lifestyles.enchant_tier(sheet, false), 3)],
 			["none", "Simple", "Advanced", "Elite"][mini(Lifestyles.enchant_tier(sheet, true), 3)]]]
 	var entries: Array = []
@@ -9090,7 +9127,7 @@ func _study() -> String:
 # --- The city's districts ---
 
 func _library() -> void:
-	var lines: Array[String] = ["Archives, colleges and scribes. Research here is a Term's work (%d coin): for every 5 over 10 on INT (Knowledge) or WIS (Lore), something true about %s, or an Enigma or Vestige you carry studied up a quality." % [
+	var lines: Array[String] = ["Archives, colleges and scribes. Research here is a Term's work (%d coin): for every 5 over 10 on INT (Knowledge), something true about %s, or an Enigma or Vestige you carry studied up a quality." % [
 		Lifestyles.RESEARCH_COST, _job("place")]]
 	lines.append("Scholars and fencing masters will train you here as well as at the inn.")
 	_ask("The Library", lines, [["Train", _train], ["Leave", func() -> void: pass]])

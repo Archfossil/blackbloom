@@ -7,6 +7,7 @@ const ARMOUR_PER_DEFENSE := 0.015 ## each point of average Defense bonus turns t
 const DAMAGE_PER_VALUE := 0.05    ## each point of the attacking attribute's Mod Value
 const SOLDIER_PER_POINT := 0.05   ## Professional Soldier: each point of the Superiority Die on a blow
 const PARTY_SIZE := 4
+const AWARE: Array[int] = [0, 2, 3, 5]  ## PER (Awareness) by tier: points of PER more for spotting traps and hidden doors
 
 ## body: the entry in Characters that supplies the weapon, abilities and AI.
 ## gear: Simple items from the class's own catalogue. attack: attribute behind the blows.
@@ -39,7 +40,7 @@ const COMPANIONS: Array[Dictionary] = [
 		"picks": ["DEX (Stealth)", "DEX (Agility)", "PER (Awareness)", "INT (Use Magic Device)"],
 		"language": "Wastespeak", "primary": "Black", "secondary": "Gold", "faction": "The Saltway Company"},
 	{"name": "Ysolde Vane", "heritage": "Amber Elf", "origin": "Scholar", "job": "Wizard",
-		"spent": {"CON": 3, "ESS": 4, "WIS": 8}, "picks": ["WIS (Arcana)", "PER (Investigation)"],
+		"spent": {"CON": 3, "ESS": 4, "WIS": 8}, "picks": ["INT (Use Magic Device)", "WIS (Arcana)", "PER (Awareness)"],
 		"language": "Amberwood", "primary": "Indigo", "secondary": "Teal", "faction": "The Saltway Company"},
 ]
 
@@ -683,7 +684,7 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	out.wits = _one_to_five(sheet, "INT")
 	out.charisma = _one_to_five(sheet, "CHA")
 	out.attunement = _one_to_five(sheet, "ATT")
-	out.spot_traps = sheet.score("PER") * 0.5
+	out.spot_traps = (sheet.score("PER") + AWARE[mini(sheet.skill_tier("PER (Awareness)"), 3)]) * 0.5
 	out.case_cols = Backpack.cols_for(sheet.inventory_slots())
 	out.gear = sheet.gear().duplicate()
 	out.proficiency = sheet.proficiency()
@@ -729,7 +730,7 @@ static func fighter_data(sheet: CharacterSheet) -> Dictionary:
 	out.inspiration = Talents.inspiration(sheet)  # Inspiring Leader
 	out.str_value = sheet.value("STR")  # Hand-to-Hand
 	out.athletics = sheet.skill_tier("STR (Athletics)")  # Grapple: Trained drags what it holds
-	out.riding = sheet.skill_tier("INT (Animal Handling)")  # Mounts: untrained riders fight worse
+	out.riding = sheet.skill_tier("WIS (Ancient Customs)")  # Mounts: untrained riders fight worse
 	out.dex_value = sheet.value("DEX")  # Mounts: staying in the saddle
 	if sheet.has_talent("chef"):
 		out.treats = Talents.TREATS

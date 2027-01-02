@@ -1,6 +1,6 @@
 class_name Beasts
 ## Beasts don't talk, so they get their own way in: treats. Any Ranger can kneel and offer one to a beast
-## pack that hasn't come to blows (INT (Animal Handling)), and anyone can throw one to keep beasts busy.
+## pack that hasn't come to blows (WIS (Ancient Customs)), and anyone can throw one to keep beasts busy.
 ## A Master of Hounds keeps a beast: a hound to start with, or one bonded from a soothed pack, which walks
 ## with them across nodes, towns and runs until it dies. The rest wait at the stable in town.
 ## The hooks are in Pack, EnemyBrain, PlayerController, NodeLevel, Fighter and main; BeastBrain drives it.
@@ -13,7 +13,7 @@ const TREAT_COLOR := {"Raw Meat": Color("a0463a"), "Grain Cake": Color("c9a86a")
 ## What can walk with a Master of Hounds. Leaders and elites can be soothed with their pack, not kept.
 const BONDABLE: Array[String] = ["hound", "wolf", "giant_rat", "giant_spider", "bloom_ooze"]
 
-const SKILL := "INT (Animal Handling)"
+const SKILL := "WIS (Ancient Customs)"
 const SUBCLASS := "Master of Hounds"
 const WARY_TIME := 6.0              ## a beast pack that makes you out waits this long before it comes
 const SOOTHE_TIME := 2.0            ## kneeling with the treat held out
