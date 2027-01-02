@@ -473,7 +473,31 @@ Odds from 1000 simulated talks each, at low Tension:
 
 Bandits, where words don't matter: Scout 80%, Warrior 67%.
 
+**Skills in a talk** (`ParleySession._read_skills`). Each tier of the speaker's Oration starts a pack's first talk 5 friendlier and adds 4% to asking for passage; each tier of Poise adds 8% to a threat. The best Insight among the party's standing heroes decides what you see: untrained, the odds are words ("could go either way"); Trained, a percentage; Adept, the approach that fits the mood is marked.
+
+**What they want** (`Pack.want`, `Doings.WANTS`): goblins and bandits each have one. The top of the wheel is *Work out what they want* (Insight, DC 12, one patience), and then becomes the way to give it, which always buys passage.
+
+| Want | It takes |
+|---|---|
+| toll | The price of a tribute |
+| food | Raw Meat or a Grain Cake from anyone's pack, or one Camp Supply |
+| healing | The speaker's weakest healing potion, or nothing if they're Trained in Medicine |
+| ground | A promise to take nothing from their room. Open a chest there and they attack (`NodeLevel._taken`) |
+| revenge | A promise to deal with another people in the place. Kept: 10 standing. Left undone: -12 |
+
+Promises last for one visit. AI speakers don't read or grant.
+
 Add lines in `parley_lines.gd`; new words join the vocabulary automatically.
+
+## Caught in the act: `scripts/control/doings.gd`, `scripts/dungeon/signs.gd`, `scripts/control/nerve.gd`
+
+These cover the packs a stitched level is built with. Hand-made dungeons, patrols and hunters have no doings or signs, but nerve applies to them too. Doings and signs use `NodeLevel._sign_rng`, so a seed still builds the same place.
+
+- **Doings** (`Pack.doing`): goblins, bandits, rats and wolves may be asleep, eating, squabbling or digging instead of on watch. Each sets how fast they notice you, how a talk opens and its first mood. A sleeping pack of three or more leaves a lookout; loud noise nearby, the lookout, or somebody starting a talk wakes the rest. Squabblers drop a piece of Treasure once they're beaten or give up. A gate's leader is always on watch.
+- **Signs:** with a hero in the next room, each pack gives itself away once. The sign is always vague. The party's best Awareness roll (twice for anyone creeping) at 12 adds how many and what they're doing. Being Trained in the right lore names them: Survival for beasts, Occultism for the dead and the Bloom's, Dungeoneering for the rest.
+- **Nerve:** tested once each for the first death (half the chance), half down, the leader's fall, and a Stern Word. The chance is 1 minus their courage, less 0.2 while a leader stands, and never over 0.8. Hobgoblins, captains, the dead, the Bloom's own and anyone under orders never break. Swarms at half keep their own rule (`Grit.fell`).
+- **Giving up:** goblins and bandits who break while no more of them stand than heroes kneel (`Pack.yield_up`); otherwise they run. `Verdict` puts the choice on the talk wheel: let them go (6 standing), rob them (coin, -4 standing), or ask what's ahead (the better of Poise and Insight, DC 12: traps and hidden doors within 45 m, and the next pack). Online guests can choose too.
+- **Stern Word** (`Nerve.stern_word`): the move for heroes Trained in Poise.
 
 ## Dungeons: `scripts/dungeon/`
 

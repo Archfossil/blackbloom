@@ -78,6 +78,8 @@ var _environment := Environment.new()
 var waters: Array[Area3D] = []
 ## Hidden doors, found or not.
 var secrets: Array[SecretDoor] = []
+var _sign_rng := RandomNumberGenerator.new()   ## Signs and Doings roll their own, so the place stays as its seed made it
+var _sign_in := 1.0
 var chalk: Array[ChalkMark] = []          ## RoomReading: arrows, hidden until the room is read
 var crawlways: Array[CrawlTunnel.Way] = []
 var crawl_zones: Array[Area3D] = []
@@ -141,6 +143,7 @@ func setup(node_info: Dictionary) -> void:
 		if "snares" in info.omens:
 			info.trap_chance += Omens.SNARE_CHANCE
 	_rng.seed = info.seed
+	_sign_rng.seed = hash([info.seed, "doings"])
 
 
 func _ready() -> void:
@@ -198,7 +201,9 @@ func _ready() -> void:
 	Events.pack_resolved.connect(_on_pack_resolved)
 	Events.fighter_died.connect(_on_fighter_died)
 	Events.hit_resolved.connect(_on_struck)
-	Events.item_found.connect(func(item: Dictionary, finder: Node3D, at: Vector3) -> void: stow(item, finder as Fighter, at))
+	Events.item_found.connect(func(item: Dictionary, finder: Node3D, at: Vector3) -> void:
+		stow(item, finder as Fighter, at)
+		_taken(at))
 	Events.fighter_downed.connect(_on_fighter_downed)
 	Controls.seat_dropped.connect(_on_seat_dropped)
 	Controls.seat_returned.connect(_on_seat_returned)
@@ -325,6 +330,10 @@ func _physics_process(delta: float) -> void:
 		return p.active_members().any(func(m: Fighter) -> bool: return m.brain.mood == EnemyBrain.Mood.COMBAT))
 	Tension.fighting = not on_you.is_empty()
 	Tension.only_the_nemesis = Tension.fighting and on_you.all(func(p: Pack) -> bool: return p.race == "nemesis")
+	_sign_in -= delta
+	if _sign_in <= 0.0:
+		_sign_in = Signs.EVERY
+		Signs.tick(self, _sign_rng)
 	squad.tick(delta)
 	_lead_followers()
 	# The Bloom thickens the air.
@@ -1202,6 +1211,22 @@ func start_parley(pack: Pack, hero: Fighter) -> void:
 	parley_requested.emit(session)
 
 
+## They've surrendered: the same wheel, to say what becomes of them.
+func start_verdict(pack: Pack, hero: Fighter) -> void:
+	for p in players:
+		p.enabled = false
+	var speaker := driver(hero) if driver(hero) else player
+	speaker.camera.look_target = pack.kneeling()[0]
+	var session := Verdict.new(pack, hero, _rng)
+	session.seat = speaker.seat
+	if speaker.seat.is_remote():
+		Net.open_parley(session)
+	session.ended.connect(func(_how: String) -> void:
+		for p in players:
+			p.enabled = true)
+	parley_requested.emit(session)
+
+
 ## The hero kneels: stand still until whoever shows the offer calls leave_shrine().
 func visit_shrine(shrine: Shrine, hero: Fighter) -> void:
 	for p in players:
@@ -1221,6 +1246,7 @@ func leave() -> void:
 	var secured := enemies_left() == 0
 	if not went_loud and not secured:
 		Tension.add(Tension.GHOSTED, "Passed unseen")
+	_break_promises()
 	_pack_up()
 	finished.emit(secured)
 
@@ -1607,10 +1633,42 @@ func _on_pack_challenged(pack: Pack) -> void:
 
 
 func _on_pack_resolved(pack: Pack, how: String) -> void:
-	if how in ["passage", "yielded", "soothed"]:
+	if how in ["passage", "yielded", "soothed", "surrendered"]:
 		earn(Run.EXP_DEED, pack.leader().global_position if pack.leader() else _door_in)
-		Run.crew.moved("mercy")
+		if how != "surrendered":
+			Run.crew.moved("mercy")  # a surrender's mercy is in what you do next (Verdict)
+	if how in ["surrendered", "gone"]:
+		Doings.drop_spoils(pack, _sign_rng)
+	if how == "gone":
+		_keep_promises(pack)
 	_check_secured()
+
+
+## The party gave its word to somebody that this pack would be dealt with.
+func _keep_promises(beaten: Pack) -> void:
+	for pack in packs:
+		if pack.promise == "revenge" and pack.promised_on == beaten:
+			pack.promise = ""
+			Run.shift_standing(pack.race, Doings.KEPT_WORD)
+			Events.say("You kept your word to the %s. They'll remember it." % Enemies.PEOPLE[pack.race], Color("9fc08a"))
+
+
+## Something in a room was taken. If you'd promised whoever lives there not to, they come for you.
+func _taken(at: Vector3) -> void:
+	for pack in packs:
+		if pack.promise == "ground" and pack.state == Pack.State.PACIFIED and RoomReading.room_at(self, at) == pack.room:
+			pack.promise = ""
+			Events.say("You gave your word. The %s saw that." % Enemies.PEOPLE[pack.race], Color("c2452d"))
+			pack.turn_hostile(nearest_hero(at))  # which costs standing, as striking them would
+
+
+## Gone, and a promised revenge not taken.
+func _break_promises() -> void:
+	for pack in packs:
+		if pack.promise == "revenge" and pack.promised_on and not pack.promised_on.active_members().is_empty():
+			pack.promise = ""
+			Run.shift_standing(pack.race, Doings.BROKEN_WORD)
+			Events.say("You left without keeping your word to the %s." % Enemies.PEOPLE[pack.race], Color("c2452d"))
 
 
 ## Where Experience is counted, for something that happened here: one place, with one cap.
@@ -1659,6 +1717,7 @@ func _on_fighter_died(fighter: Fighter) -> void:
 	for pack in packs:
 		if fighter in pack.members:
 			Grit.fell(pack, _rng)
+			Nerve.fell(pack, fighter, _rng)
 			if fighter.data.get("reassembles", false) and not fighter.last_type in ["Crush", "Radiant"] \
 					and _rng.randf() < MonsterMoves.REASSEMBLE_CHANCE:
 				get_tree().create_timer(MonsterMoves.REASSEMBLE_AFTER, false).timeout.connect(_reassemble.bind(fighter, pack))
@@ -2529,6 +2588,8 @@ func _spawn_packs() -> void:
 			spots.append(marker.global_position)
 		var pack := _make_pack(race, Grit.thin(Enemies.compose(race, spend, boss, _rng, int(info.get("die", 12)))), spots)
 		_face_the_way_in(pack, room)
+		pack.room = tiles.find(room)
+		Doings.settle(self, pack, _sign_rng, boss)
 
 
 ## The gate's last room has a leader in it, and so does a deep gallery of the Workings (an Earth Elemental).

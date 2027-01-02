@@ -41,6 +41,17 @@ const VOLLEY_WORD := 0.8          ## ...the first of them waiting for the word
 const IN_MELEE := 2.5             ## a hobgoblin with a hero this near keeps to its sword
 var _volley_in := VOLLEY_EVERY * 0.5
 
+## What they're in the middle of, and what would buy you past (Doings). Which tile they live in, or -1.
+var doing := "watch"
+var want := ""
+var room := -1
+var signed := false              ## the party has had its warning of them (Signs)
+var spoils_dropped := false
+var tested := {}                 ## what has tried their nerve already (Nerve)
+var yielded := false             ## on their knees, waiting to hear what you'll do (Verdict)
+var promise := ""                ## what the party gave its word on: "ground" or "revenge"
+var promised_on: Pack            ## and who the revenge is for
+
 var _standoff := 0.0
 var _mimic_in := 4.0
 
@@ -149,6 +160,7 @@ func standoff_share() -> float:
 
 ## A member has made one of the heroes out.
 func notice(_who: EnemyBrain, hero: Fighter) -> void:
+	Doings.wake(self)
 	if strikes_first and state == State.CALM:
 		turn_hostile(hero)
 		return
@@ -177,6 +189,8 @@ func turn_hostile(hero: Fighter) -> void:
 			return
 		_end_duel()
 		Events.say("The duel is broken. They all come for you.", Color("c2452d"))
+	Doings.wake(self)
+	yielded = false
 	if state == State.PACIFIED or state == State.GONE:
 		# Striking people who let you pass has consequences.
 		if hero == null:
@@ -209,7 +223,34 @@ func _cry() -> void:
 		Sfx.cry(who, "spot")
 
 
+## Weapons down. They stay where they are until somebody decides what becomes of them.
+func yield_up() -> void:
+	var those := active_members()
+	state = State.PACIFIED
+	yielded = true
+	for member in those:
+		member.brain.pacify()
+		member.add_effect("kneeling", INF)
+	Events.pack_resolved.emit(self, "surrendered")
+
+
+func kneeling() -> Array[Fighter]:
+	var out: Array[Fighter] = []
+	out.assign(members.filter(func(m: Fighter) -> bool: return is_instance_valid(m) and m.is_up() and m.pacified and m.has_effect("kneeling")))
+	return out
+
+
+## Whatever you decided, they don't wait for you to change your mind.
+func send_off() -> void:
+	yielded = false
+	for member in kneeling():
+		member.effects.erase("kneeling")
+		member.brain.mood = EnemyBrain.Mood.IDLE
+		member.brain.flee()
+
+
 func begin_parley(hero: Fighter) -> void:
+	Doings.wake(self)  # a word, and they're on their feet
 	state = State.PARLEY
 	speaker = hero
 

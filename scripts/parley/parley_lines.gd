@@ -136,6 +136,11 @@ const APPROACH := {
 	"threaten": ["Threaten", "\"Walk away while you still have legs.\""],
 	"passage": ["Ask for passage", "\"Let us by. We want nothing here.\""],
 	"learn": ["Ask about a word", "\"That word. What does it mean?\""],
+	"read": ["Work out what they want", "Watch their hands, and where they keep looking."],
+	"grant": ["Give them what they want", "\"I think I know what this is about.\""],
+	"release": ["Let them go", "\"Go on. Don't let us find you here again.\""],
+	"rob": ["Turn out their pockets", "\"Everything. On the floor.\""],
+	"question": ["Ask what's ahead", "\"Tell us what's in there, and you can walk.\""],
 }
 
 

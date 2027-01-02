@@ -191,11 +191,13 @@ func _sight_gain(hero: Fighter) -> float:
 	if not fighter.can_see(hero.chest()):
 		return 0.0
 	var gain := NOTICE_RATE * (1.15 - distance / sight_range) * (0.4 + visible)
+	if pack.state == Pack.State.CALM and mood == Mood.IDLE:
+		gain *= float(Doings.of(pack).notice)  # their minds on something else
 	return gain * (0.7 if level.phase == NodeLevel.Phase.CASING else 1.2)
 
 
 func _on_noise(at: Vector3, radius: float, source: Node3D) -> void:
-	if not fighter.is_up() or mood >= Mood.WARY or fighter.has_effect("sleep"):
+	if not fighter.is_up() or mood >= Mood.WARY or fighter.has_effect("sleep") and not fighter.has_meta("dozing"):
 		return
 	if source is Fighter and source.faction == fighter.faction and source.state != Fighter.State.RECOVER:
 		return
@@ -204,6 +206,10 @@ func _on_noise(at: Vector3, radius: float, source: Node3D) -> void:
 		return
 	if distance > radius * 0.6 and not fighter.can_see(at + Vector3.UP):
 		return  # stone muffles it
+	if fighter.has_meta("dozing"):
+		if distance > radius * Doings.WAKES:
+			return  # they turn over, and sleep on
+		Doings.wake(pack)
 	dormant = false
 	awareness = minf(awareness + 0.25 * (1.2 - distance / radius), 0.9)
 	_become_suspicious(at)
@@ -266,6 +272,7 @@ func engage(hero: Fighter) -> void:
 	if mood == Mood.FLEEING or mood == Mood.PACIFIED:
 		return
 	dormant = false
+	fighter.effects.erase("kneeling")
 	_focus = hero
 	if hero:
 		_last_seen = hero.global_position

@@ -73,6 +73,7 @@ static func _fighting() -> String:
 		["Block and parry", "Match your guard to the blow and you block it, for stamina. Press heavy just before it lands, guard matching, and you parry: they stagger, open to you."],
 		["Stamina", "Swings, blocks and dodges spend it. Run dry and your blows are slow and weak, and you can't dodge, until %s is back." % _share(Fighter.EXHAUSTED_UNTIL)],
 		["Catch them unaware", "A blow they don't see coming does %s times the damage." % String.num(Fighter.AMBUSH_MULT, 1)],
+		["Breaking them", "Lose a friend, a leader or half their number, and most foes may run, or kneel. Those who kneel are yours to free, rob or question. The dead and the Bloom's own fight to the last."],
 		["Damage types", "Some foes take double from a type, some take half, some none at all. A word over their head says so when it happens."],
 	])
 
@@ -134,6 +135,7 @@ static func _light() -> String:
 		["Lantern", "Dimmer, but it leaves your hands free. A filling lasts %s. Crouch to hood it." % _mins(Run.BURN[Run.Light.LANTERN])],
 		["No light", "You're hard to see, and so are the traps. Dread starts to fill."],
 		["Being seen", "Foes spot you by the light on you. Stay low, keep off the wall torches, or snuff them."],
+		["Who's next door", "The room before a pack gives a sign of it. Creep, and bring someone with sharp Awareness, to learn more. They may be asleep, eating or squabbling when you find them."],
 		["Being heard", "Sprinting is loud, walking less so, crouching nearly silent. Fighting carries. Walls muffle it."],
 		["Traps", "Sprint and you'll miss most of them. Once one is spotted, hold interact to disarm it."],
 		["Searching", "Crouch and keep still, out of a fight, to search. Not every wall is only a wall. Someone Trained in Dungeoneering can also Read the Room, once a room."],

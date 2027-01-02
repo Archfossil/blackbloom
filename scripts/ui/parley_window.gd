@@ -5,16 +5,6 @@ extends Control
 
 signal closed
 
-## Wheel slots, clockwise from up-right. Right side moves things on, left side digs in.
-const SLOTS: Array[Dictionary] = [
-	{"kind": "flatter", "angle": -38.0},
-	{"kind": "passage", "angle": 0.0},
-	{"kind": "threaten", "angle": 38.0},
-	{"kind": "tribute", "angle": 90.0},
-	{"kind": "story", "angle": 142.0},
-	{"kind": "learn", "angle": 180.0},
-	{"kind": "reassure", "angle": 218.0},
-]
 const RADIUS := 78.0
 const MOOD_TEXT := {
 	"proud": "They stand tall. Proud.",
@@ -27,6 +17,7 @@ var session: ParleySession
 ## Somebody playing elsewhere has the words: this screen only follows the talk. Who, to show.
 var watching := ""
 
+var _slots: Array = []           ## the wheel, from the session: it changes as you learn what they want
 var _selected := 1
 var _speech := RichTextLabel.new()
 var _open := 0.0
@@ -60,6 +51,8 @@ func _ready() -> void:
 
 func _refresh() -> void:
 	_speech.text = "[center]%s[/center]" % session.said()
+	_slots = session.slots()
+	_selected = mini(_selected, _slots.size() - 1)
 
 
 func _on_ended(how: String) -> void:
@@ -69,6 +62,10 @@ func _on_ended(how: String) -> void:
 		"fled": "They break and scatter into the dark.",
 		"walked_away": "You part, for now. Don't linger.",
 		"hostile": "Enough talk. Steel it is.",
+		"released": "They go, and don't look back.",
+		"robbed": "They go, lighter than they came.",
+		"questioned": "They tell you what they will, and go.",
+		"left_kneeling": "They stay on their knees, and watch you.",
 	}[how]
 	_close_time = 0.6 if how == "hostile" else 1.8
 
@@ -122,7 +119,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _confirm() -> void:
 	_armed = false
 	Sfx.play("tick")
-	session.choose(SLOTS[_selected].kind)
+	session.choose(_slots[_selected].kind)
 
 
 func _point() -> void:
@@ -138,8 +135,8 @@ func _point() -> void:
 func _select_angle(degrees: float) -> void:
 	var best := _selected
 	var best_gap := 999.0
-	for i in SLOTS.size():
-		var gap := absf(wrapf(degrees - float(SLOTS[i].angle), -180.0, 180.0))
+	for i in _slots.size():
+		var gap := absf(wrapf(degrees - float(_slots[i].angle), -180.0, 180.0))
 		if gap < best_gap:
 			best_gap = gap
 			best = i
@@ -161,12 +158,18 @@ func _draw() -> void:
 		return
 	var tint: Color = Lexicon.COLOR[session.race]
 	Ui.text(self, Vector2(size.x / 2, size.y - 340), session.speaker_name(), 22, tint, Ui.CENTER)
+	if session.verdict():
+		Ui.text(self, Vector2(60, size.y - 75), "[%s] Leave them there" % _seat.label("back"), 16, Color(Ui.BONE, 0.6))
+		_draw_wheel()
+		return
 	# What you can make of them.
 	var mood_text: String = MOOD_TEXT[session.mood] if session.mood_is_clear() else "You can't follow enough to read them."
 	var left := Vector2(60, size.y - 215)
 	Ui.text(self, left, mood_text, 19, Ui.BONE if session.mood_is_clear() else Color(Ui.BONE, 0.5))
 	if not session.reply.is_empty():
 		Ui.text(self, left + Vector2(0, -28), session.reply, 19, Color("d8b65a"))
+	elif session.want_line() != "":
+		Ui.text(self, left + Vector2(0, -28), session.want_line(), 19, Color("d8b65a"))
 	Ui.text(self, left + Vector2(0, 36), "Disposition", 16, Color(Ui.BONE, 0.7))
 	var track := Rect2(left + Vector2(0, 44), Vector2(300, 10))
 	draw_rect(track, Color(0, 0, 0, 0.8))
@@ -187,8 +190,8 @@ func _draw_wheel() -> void:
 	var c := _centre()
 	draw_circle(c, RADIUS, Color(0, 0, 0, 0.7))
 	draw_arc(c, RADIUS, 0, TAU, 64, Color(Ui.BONE, 0.4), 2.0, true)
-	for i in SLOTS.size():
-		var slot := SLOTS[i]
+	for i in _slots.size():
+		var slot: Dictionary = _slots[i]
 		var a := deg_to_rad(slot.angle)
 		var dir := Vector2.from_angle(a)
 		var allowed := session.can_choose(slot.kind)
@@ -206,4 +209,4 @@ func _draw_wheel() -> void:
 			at.y += 10
 		var color := Color("d8b65a") if chosen else Ui.BONE
 		Ui.text(self, at + Vector2(0, 7), session.label(slot.kind), 21, Color(color, 1.0 if allowed else 0.35), align)
-	Ui.text(self, Vector2(size.x - 60, size.y - 215), str(ParleyLines.approach(session.race, SLOTS[_selected].kind)[1]), 19, Color(Ui.BONE, 0.8), Ui.RIGHT)
+	Ui.text(self, Vector2(size.x - 60, size.y - 215), str(ParleyLines.approach(session.race, _slots[_selected].kind)[1]), 19, Color(Ui.BONE, 0.8), Ui.RIGHT)

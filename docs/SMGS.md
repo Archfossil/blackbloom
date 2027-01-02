@@ -909,6 +909,15 @@ The Journey becomes a big part of play instead of a short stop between town and 
 - **An origin that gives both halves of a fold** (the Scholar) gives one skill and a free pick.
 - **Heroes saved before this** keep the higher tier of the two halves. A pick or Skill Advance left over is chosen again from The Party in the pause menu: any skill. One is filled in until then, and companions keep that one (`CharacterSheet._fold_skills`, `Main._owed_skill`).
 
+## Rulings (2027-01-02, how monsters behave)
+
+- **Packs are doing something** when you find them, and the room before gives a sign of them. Everyone gets a vague sign; Awareness, Survival, Occultism and Dungeoneering add to it.
+- **Most things break.** First death, half losses, a fallen leader or a stern word may make them run or surrender. The dead and the Bloom-taken never do.
+- **You choose what happens to those who surrender:** let them go, rob them, or question them. Mercy raises your standing with their people.
+- **Goblins and bandits want something,** and giving it avoids the fight.
+- **Insight** shows the odds in a talk, what fits the mood and what they want. **Oration** makes talks start friendlier. **Poise** makes threats land, and gives the move Stern Word. Other checks still show their odds to everyone.
+- Next: beasts that warn in stages, two groups in one room, captives, and visible variants. With the updated bestiary: fights with a second problem, and known weaknesses.
+
 ## Rulings (2027-01-02, the first new skill uses)
 
 - **Athletics, more to carry:** each tier adds 2 to pack room (STR still sets the rest). Worn armour never took pack room here, so there was nothing to change for "weightless". The pack's squares shrink a little on screen for a very wide pack, so it stays clear of the torches and the ground.

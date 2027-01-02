@@ -16,9 +16,9 @@ const ATTRIBUTE := {
 }
 ## Where the game rolls a skill so far. Anything else is a d20, your modifier die and your proficiency die.
 const SKILL := {
-	"CHA (Oration)": "Haggling with the steward and the stalls, asking around in the tavern, trading ventures.",
+	"CHA (Oration)": "Talks with goblins and bandits start friendlier, and asking for passage goes better. Haggling with the steward and the stalls, asking around in the tavern, trading ventures.",
 	"CHA (Performance)": "A night's carousing in a Term.",
-	"CHA (Poise)": "Keeping your head in town talk.",
+	"CHA (Poise)": "Threats land better in a talk, and those who surrender tell you more. Trained, Stern Word: friends shake off fear, and foes may break. Keeping your head in town talk.",
 	"INT (Survival)": "Foraging and scouting at camp, finding the trail when lost or in the Wolfswood, surveying for a contract, and treats for beasts.",
 	"INT (Crafting)": "Mending the wagon and the rutted road, making gear in a Term of Crafting, and enchanting by hand.",
 	"INT (Knowledge)": "Trained, Flashback: leave room in your pack at an outfitter, once a tier, and decide later what you packed. Also waystones, old things on the road, and research in a library.",
@@ -28,7 +28,7 @@ const SKILL := {
 	"INT (Alchemy)": "Brewing potions at a camp's fire, and in a Term of Alchemy at the stills or the Estate's Lab.",
 	"PER (Awareness)": "Trained, you spot traps and hidden doors from further off, in passing or when you crouch to search. Also ambushes, and searching things out by the road.",
 	"PER (Harvesting)": "Taking materials from a beast's body once the fight is over.",
-	"PER (Insight)": "Reading people, when you serve or skulk in a Term.",
+	"PER (Insight)": "In a talk, working out what they want. Trained, you see the odds; Adept, what suits their mood. Reading people, when you serve or skulk in a Term.",
 	"DEX (Stealth)": "Going unseen: lifting things in town, slipping past on the road, skulking in a Term.",
 	"DEX (Sleight of Hand)": "Loading the dice in the back room.",
 	"DEX (Agility)": "Trained, traps hurt a quarter less and hold you for less time; more at each tier. Also running when the Caravan breaks rank, and throwing yourself clear when a slope comes down.",

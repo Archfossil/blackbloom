@@ -506,9 +506,16 @@ func _interact(delta: float) -> void:
 	var pack := _parley_candidate() if not dying else null
 	if pack and not (locked and Tension.fighting):
 		_claimed = true
-		prompt = "[%s] Parley with the %s" % [key, Enemies.PEOPLE[pack.race]]
+		prompt = ("[%s] Wake the %s, and talk" if pack.leader().has_meta("dozing") else "[%s] Parley with the %s") % [key, Enemies.PEOPLE[pack.race]]
 		if pressed:
 			level.start_parley(pack, fighter)
+		return
+	var beaten := _kneeling_candidate() if not dying and not Tension.fighting else null
+	if beaten:
+		_claimed = true
+		prompt = "[%s] Decide what becomes of the %s" % [key, Enemies.PEOPLE[beaten.race]]
+		if pressed:
+			level.start_verdict(beaten, fighter)
 		return
 	if _ride_prompt(key, delta):
 		return
@@ -721,6 +728,14 @@ func _parley_candidate() -> Pack:
 		var head := pack.leader()
 		if fighter.flat_distance(head) < PARLEY_RANGE and fighter.can_see(head.chest()) \
 				and _in_view(head.global_position):
+			return pack
+	return null
+
+
+## A pack on its knees, within arm's reach of a word.
+func _kneeling_candidate() -> Pack:
+	for pack in level.packs:
+		if pack.yielded and pack.kneeling().any(func(m: Fighter) -> bool: return fighter.flat_distance(m) < 3.0):
 			return pack
 	return null
 

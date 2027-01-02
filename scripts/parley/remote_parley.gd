@@ -32,12 +32,24 @@ func fluency() -> float:
 	return _state.fluency
 
 
+func slots() -> Array:
+	return _state.slots
+
+
+func verdict() -> bool:
+	return _state.verdict
+
+
+func want_line() -> String:
+	return _state.want
+
+
 func cut_short() -> String:
 	return ""
 
 
 func can_choose(kind: String) -> bool:
-	return not over and _state.kinds[kind][1]
+	return not over and _state.kinds.has(kind) and _state.kinds[kind][1]
 
 
 func label(kind: String) -> String:

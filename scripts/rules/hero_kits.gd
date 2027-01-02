@@ -420,6 +420,8 @@ static func gear_moves(sheet: CharacterSheet, main: Variant = null) -> Array[Str
 		out.append("steady_ally")  # Trained in Refresh, with or without mana of their own
 	if sheet.skill_tier(RoomReading.SKILL) > 0:
 		out.append("read_room")  # Trained in Dungeoneering
+	if sheet.skill_tier(Nerve.WORD) > 0:
+		out.append("stern_word")  # Trained in Poise
 	out.append("trick")  # everyone's (Prestidigitation); on the bar by itself only for the Trained (lay_out)
 	out.append("grapple")  # everyone's; on the bar by itself only for a grappler (lay_out)
 	out.append("drink")  # everyone's; on the bar by itself while there's a potion in the pack (buttons)

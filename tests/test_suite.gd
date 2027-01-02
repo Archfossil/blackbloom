@@ -56,6 +56,7 @@ const PARTS := {
 	"overlook": ["_test_high_ways"],
 	"secrets": ["_test_secrets"],
 	"flashback": ["_test_flashback"],
+	"doings": ["_test_doings", "_test_nerve", "_test_wants", "_test_verdict"],
 	"ground": ["_test_room_doors", "_test_reclaim", "_test_water"],
 	"fernhollow": ["_test_forest_rules", "_test_wolfswood", "_test_partial_rest", "_test_cellar"],
 	"rituals": ["_test_rituals_sheet", "_test_rituals_camp", "_test_rituals_more"],
@@ -4631,9 +4632,213 @@ func _test_treasure() -> void:
 	Run.start("warrior", 5)
 
 
-## Read the Room is on the bar of anyone Trained in Dungeoneering, whatever their class.
+## A pack of these in a level's second room, out of the way of the ones that came with it.
+func _put_pack(level: NodeLevel, race: String, ids: Array[String]) -> Pack:
+	var spot: Vector3 = level.packs[0].members[0].global_position
+	for old in level.packs:
+		for member in old.members:
+			member.state = Fighter.State.DEAD
+			member.retire()
+		old.state = Pack.State.GONE
+	var pack := level._make_pack(race, ids, [spot])
+	pack.disposition = 0.0
+	pack.room = RoomReading.room_at(level, spot)
+	return pack
+
+
+func _test_doings() -> void:
+	section("caught in the act")
+	var seen := {}
+	for s in 6:
+		var level := await _level(101 + s * 2, "den", Run.Approach.CASE, 4)
+		for pack in level.packs:
+			seen[pack.doing] = true
+			check(pack.want in Doings.WANTS and pack.room > 0, "goblins want something, and have a room")
+			if pack.doing != "watch" and pack.members.size() > 1:
+				var close := pack.members.filter(func(m: Fighter) -> bool: return m.flat_distance(pack.members[0]) < 3.5).size()
+				check(close * 2 >= pack.members.size(), "%s: gathered, %d of %d" % [pack.doing, close, pack.members.size()])
+		level.free()
+	check(seen.size() >= 3, "packs are found at different things: %s" % [seen.keys()])
+	var level := await _level(21, "den", Run.Approach.CASE)
+	var pack := _put_pack(level, "goblin", ["hobgoblin", "hobgoblin", "hobgoblin"])
+	Doings.begin(level, pack, "sleep")
+	await ticks(5)
+	var asleep := func() -> int: return pack.members.filter(func(m: Fighter) -> bool: return m.has_effect("sleep")).size()
+	check(asleep.call() == 2, "three asleep leave a lookout")
+	check(pack.will_talk(), "they can be woken to talk")
+	Events.noise.emit(pack.members[0].global_position + Vector3(8, 0, 0), 9.0, null)
+	check(asleep.call() == 2, "a far-off noise doesn't wake them")
+	pack.notice(pack.members[2].brain, level.heroes[0])
+	check(asleep.call() == 0 and pack.state == Pack.State.WARY, "the lookout does, and then they can talk")
+	pack.state = Pack.State.CALM
+	Doings.begin(level, pack, "sleep")
+	pack.begin_parley(level.heroes[0])
+	check(asleep.call() == 0, "a talk gets them up")
+	pack.state = Pack.State.CALM
+	Doings.begin(level, pack, "argue")
+	var piles := level.piles().size()
+	pack.turn_hostile(level.heroes[0])
+	for member in pack.members:
+		member.brain.flee()
+	check(level.piles().size() == piles + 1 and pack.spoils_dropped, "they leave what they were squabbling over")
+	# Signs
+	pack = _put_pack_again(level, "goblin", ["goblin_cutter", "goblin_cutter"])
+	pack.doing = "dig"
+	check(Signs.line(pack, false, false) == "From the next room: iron scraping on stone.", "a vague sign for everyone")
+	check("Goblins, a pair of them, digging" in Signs.line(pack, true, true), "skills say who, how many and what: %s" % Signs.line(pack, true, true))
+	check(not "oblin" in Signs.line(pack, false, true), "but not who, without the lore")
+	check(not pack.signed, "no sign yet")
+	var far := -1
+	for i in level.tiles.size():
+		if Signs.next_door(level, i, pack.room):
+			far = i
+	check(far >= 0, "the pack's room has a neighbour")
+	for hero in level.heroes:
+		hero.global_position = level.ground_at(level.tiles[far].box.get_center())
+	Signs.tick(level, level._sign_rng)
+	check(pack.signed, "next door, the party gets its sign")
+	level.free()
+
+
+func _put_pack_again(level: NodeLevel, race: String, ids: Array[String]) -> Pack:
+	var pack := level._make_pack(race, ids, [level.packs[0].members[0].global_position])
+	pack.disposition = 0.0
+	pack.room = RoomReading.room_at(level, pack.members[0].global_position)
+	return pack
+
+
+func _test_nerve() -> void:
+	section("nerve")
+	var level := await _level(21, "den", Run.Approach.CASE)
+	var pack := _put_pack(level, "bandit", ["bandit", "bandit", "bandit_captain"])
+	check(is_equal_approx(Nerve.chance(pack, "half"), 0.3) and is_equal_approx(Nerve.chance(pack, "first"), 0.15), "a captain standing steadies them")
+	var dead := _put_pack_again(level, "undead", ["skeleton", "skeleton"])
+	check(Nerve.chance(dead, "half") == 0.0, "the dead never break")
+	var hobs := _put_pack_again(level, "goblin", ["hobgoblin", "hobgoblin"])
+	check(Nerve.chance(hobs, "half") == 0.0, "nor do hobgoblins")
+	pack.bloodthirsty = true
+	check(Nerve.chance(pack, "half") == 0.0, "nor anything the Bloom has touched")
+	pack.bloodthirsty = false
+	level._rng.seed = 4
+	pack.turn_hostile(level.heroes[0])
+	pack.members[2].take_damage(99999.0)
+	await ticks(2)
+	check(pack.tested.has("leader"), "their captain's fall tries them")
+	var two := _put_pack_again(level, "bandit", ["bandit", "bandit"])
+	two.turn_hostile(level.heroes[0])
+	Nerve.break_pack(two)
+	check(two.yielded and two.state == Pack.State.PACIFIED and two.kneeling().size() == 2, "no more of them than of you: they kneel")
+	var many := _put_pack_again(level, "rat", ["giant_rat", "giant_rat"])
+	many.turn_hostile(level.heroes[0])
+	Nerve.break_pack(many)
+	check(many.active_members().is_empty() and not many.yielded, "beasts run")
+	two.turn_hostile(level.heroes[0])
+	check(not two.yielded and two.kneeling().is_empty() and two.active_members().size() == 2, "strike them on their knees, and they fight")
+	# Stern Word
+	var hero := level.heroes[0]
+	for member in two.members:
+		member.global_position = hero.global_position + Vector3(1.5, 0, 0)
+	hero.effects["frightened"] = 5.0
+	check(Nerve.stern_word(hero) == "" and not hero.has_effect("frightened") and two.tested.has("word"), "Stern Word shakes off fear, and tries their nerve")
+	level.free()
+
+
+func _test_wants() -> void:
+	section("what they want")
+	var level := await _level(21, "den", Run.Approach.CASE)
+	var pack := _put_pack(level, "goblin", ["hobgoblin", "hobgoblin"])
+	var hero := level.heroes[0]
+	var standing := float(Run.standing.get("goblin", 0.0))
+	pack.want = "ground"
+	pack.begin_parley(hero)
+	var s := ParleySession.new(pack, hero, level._rng)
+	var kinds := func() -> Array: return s.slots().map(func(d: Dictionary) -> String: return d.kind)
+	check("read" in kinds.call() and not "grant" in kinds.call(), "first you have to work it out")
+	for i in 60:
+		if s.want_known:
+			break
+		s.patience = 9
+		s.choose("read")
+	check(s.want_known and s.mood_is_clear() and "grant" in kinds.call() and s.want_line() == Doings.WANTS.ground, "reading them tells you what, and their mood")
+	s._insight = 0
+	check(not "%" in s.label("passage"), "without Insight, only a feeling for the odds: %s" % s.label("passage"))
+	s._insight = 2
+	s.mood = "proud"
+	check("%" in s.label("passage") and s.label("flatter").ends_with("fits"), "Insight puts a number on it, and an Adept sees what suits")
+	var net := s.to_net()
+	var far := RemoteParley.new()
+	far.apply(net)
+	check(far.slots().size() == 8 and far.can_choose("grant") and far.want_line() == s.want_line(), "a guest's screen has it all")
+	s.choose("grant")
+	check(s.over and pack.state == Pack.State.PACIFIED and pack.promise == "ground", "give your word, and they stand aside")
+	level._taken(pack.members[0].global_position)
+	check(pack.state == Pack.State.HOSTILE and pack.promise == "" and float(Run.standing.get("goblin", 0.0)) < standing + 8.0, "take something, and they come for you")
+	# Food
+	var hungry := _put_pack_again(level, "goblin", ["hobgoblin"])
+	hungry.want = "food"
+	hungry.begin_parley(hero)
+	var t := ParleySession.new(hungry, hero, level._rng)
+	check(not t.can_choose("grant"), "nothing to feed them with")
+	Run.party[0].case.stow(Items.gear("Raw Meat"))
+	check(t.can_choose("grant"), "meat will do")
+	t.choose("grant")
+	check(hungry.state == Pack.State.PACIFIED and Doings.food_in_hand().is_empty(), "fed, they let you by")
+	# Revenge
+	var foe := _put_pack_again(level, "rat", ["giant_rat"])
+	var wronged := _put_pack_again(level, "goblin", ["hobgoblin"])
+	for other in level.packs:
+		if other != foe and other != wronged:
+			other.state = Pack.State.GONE
+			for member in other.members:
+				member.retire()
+	wronged.want = "revenge"
+	wronged.begin_parley(hero)
+	var r := ParleySession.new(wronged, hero, level._rng)
+	r.choose("grant")
+	check(wronged.promise == "revenge" and wronged.promised_on == foe, "a promise to deal with the rats")
+	var before := float(Run.standing.goblin)
+	foe.members[0].take_damage(99999.0)
+	await ticks(2)
+	check(wronged.promise == "" and is_equal_approx(float(Run.standing.goblin), before + Doings.KEPT_WORD), "kept, and remembered")
+	level.free()
+
+
+func _test_verdict() -> void:
+	section("those who surrender")
+	for kind: String in ["release", "rob", "question", ""]:
+		var level := await _level(21, "den", Run.Approach.CASE)
+		var pack := _put_pack(level, "bandit", ["bandit", "bandit"])
+		var hero := level.player.fighter
+		pack.turn_hostile(hero)
+		pack.yield_up()
+		await ticks(3)
+		check(level.enemies_left() == 0, "on their knees, they're no threat")
+		var standing := float(Run.standing.get("bandit", 0.0))
+		var coins := Run.coins
+		var window := ParleyWindow.new()
+		level.parley_requested.connect(func(s: ParleySession) -> void: window.session = s)
+		level.start_verdict(pack, hero)
+		add_child(window)
+		await ticks(3)
+		check(not level.player.enabled and window._slots.size() == 3, "three choices")
+		if kind == "":
+			window.session.walk_away()
+		else:
+			window.session.choose(kind)
+		await ticks(4)
+		check(level.player.enabled, "and the controls back")
+		check(pack.yielded == (kind == "") and pack.kneeling().is_empty() == (kind != ""), "%s: %s" % [kind, "they go" if kind else "they wait"])
+		match kind:
+			"release": check(float(Run.standing.bandit) == standing + Verdict.MERCY, "mercy is remembered")
+			"rob": check(Run.coins > coins and float(Run.standing.bandit) < standing, "so is robbery")
+		if is_instance_valid(window):
+			window.queue_free()
+		level.free()
+
+
+## Read the Room and Stern Word are on the bar of anyone Trained in their skills, whatever their class.
 func _not_reading(id: String) -> bool:
-	return id != "read_room"
+	return not id in ["read_room", "stern_word"]
 
 
 func _test_flashback() -> void:
@@ -8968,7 +9173,7 @@ func _test_rogue_sheet() -> void:
 	var back := CharacterSheet.from_dict(r5.to_dict())
 	check(back.exploits == r5.exploits and back.specialties == r5.specialties and back.calling_choice == "Thief", "kept on the sheet")
 	var d1 := HeroKits.fighter_data(r1)
-	check(d1.specials.is_empty() and d1.abilities == ["smoke_pellet", "caltrops", "throw_dagger"], "level 1: the kit's buttons, nothing on X and Y (%s)" % str(d1.abilities))
+	check(d1.specials.is_empty() and d1.abilities.filter(_not_reading) == ["smoke_pellet", "caltrops", "throw_dagger"], "level 1: the kit's buttons, nothing on X and Y (%s)" % str(d1.abilities))
 	var old := ["mark", "disarm", "vanish", "pebble", "sleep_dart", "snare", "smoke", "throwing_knife", "viper_lunge", "cutthroat"]
 	check(not (d1.specials + d1.abilities).any(func(id: String) -> bool: return id in old), "the scout's old powers are gone")
 	var d2 := HeroKits.fighter_data(r2)
@@ -9389,7 +9594,7 @@ func _test_ranger_sheet() -> void:
 	var r1 := _ranger()
 	check(r1.calling_choice == "Monster Slayer" and r1.spells.is_empty() and r1.style == "", "level 1: the Monster Slayer waiting, no spells, no style")
 	var d1 := HeroKits.fighter_data(r1)
-	check(d1.specials == ["draw_bow", "quarry"] and d1.abilities.is_empty(), "Ready Bow on X, Favoured Quarry on Y (%s)" % str(d1.abilities))
+	check(d1.specials == ["draw_bow", "quarry"] and d1.abilities.filter(_not_reading).is_empty(), "Ready Bow on X, Favoured Quarry on Y (%s)" % str(d1.abilities))
 	var old := ["piercing_shot", "read_tracks", "field_dressing", "camouflage", "volley", "whistler", "snare", "barbed_arrow", "pinning_shot"]
 	check(not (d1.specials + d1.abilities).any(func(id: String) -> bool: return id in old), "the old powers are gone")
 	check(not d1.features.has("slayer") and is_equal_approx(d1.features.quarry, 2.5 * HeroKits.HP_SCALE), "a d4 Quarry Die, no Slayer's Mark yet")
@@ -11196,7 +11401,7 @@ func _test_wizard_sheet() -> void:
 	check(w1.spells.all(func(id: String) -> bool: return Spells.DIVINE[id].get("source", "") == "Arcane"), "all of them Arcane")
 	var d1 := HeroKits.fighter_data(w1)
 	check(d1.specials == ["draw_crossbow"] and d1.cantrips == w1.chosen_spells(true), "Ready Crossbow on X, the cantrips on Y (%s)" % str(d1.cantrips))
-	check(d1.abilities[0] == "refocus" and d1.abilities.size() == 1 + w1.chosen_spells(false).size(), "Refocus, then the spells (%s)" % str(d1.abilities))
+	check(d1.abilities[0] == "refocus" and d1.abilities.filter(_not_reading).size() == 1 + w1.chosen_spells(false).size(), "Refocus, then the spells (%s)" % str(d1.abilities))
 	var old := ["channel", "force_wave", "dispel", "mend", "blink", "fireball", "tongues", "glyph", "hush", "frost_ring", "arcane_recovery"]
 	check(not (d1.specials + d1.abilities).any(func(id: String) -> bool: return id in old), "the old powers are gone")
 	check(d1.weapon == "light_crossbow" and Weapons.DATA.light_crossbow.has("ranged"), "a light crossbow in hand")
